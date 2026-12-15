@@ -285,4 +285,5 @@ Entry format:
 **Decision:**
 - **The calendar (1c)** shows each day's meals and **marks the shopping day**: the plan's own shopping day, or the default preset's shopping weekday for weeks without a plan. It also shows **how many people each day feeds** (from `planned_meals.people`, D-032).
 - **Sharing and collaboration** go with accounts and sync (Phase 5, PLAN.md): shared or jointly made meal plans, a shared library others can add to, and a shared calendar with family events. Nothing is built for it now. Plans and meals are `SyncedRow`s, so adding an owner or household column later is a small migration.
+**Agreed:** Claude proposed the calendar as described in PROGRESS.md "Next steps" §2 (part 2): the Plan tab is the calendar; days from today through next week, each with its meals, people fed and the shopping day; a meal sheet to mark meals made, move, swap, change servings or delete; "Plan a week" → a preset → Generate → review → Save; "Add to plan" on recipes; a month view later. The owner answered "continue" (session 5).
 **Why:** The owner's notes. The people count is cheap now and useful even alone (cooking for guests).

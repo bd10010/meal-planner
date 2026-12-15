@@ -236,3 +236,25 @@ Entry format:
 **Rule:**
 - A request the owner waits on gets a short timeout for the first answer, separate from the time allowed to download the body.
 - To see where time goes in a release build, add temporary `print`s, read `adb logcat -d -s flutter`, and remove them before committing.
+
+## L-033 (2026-12-15) A planner test passed or failed at random: recipe ids are random UUIDs
+**Symptom:** In `test/data/plan_repository_test.dart`, the "hand edits" test expected the plan to pick "Chili" out of Chili and Soup. It passed alone and failed in the full run.
+**Root cause:** `generatePlan` sorts candidates by recipe id before its seeded pick, so the same seed always gives the same plan *for the same ids*. Recipes saved through the repository get random UUIDs, so which recipe a seed picks changes from run to run.
+**Fix:** The test saves Soup only after the plan is made, so Chili is the only candidate.
+**Rule:**
+- A test that plans from the database must either have a single candidate for the meal it checks, or check only things that don't depend on which recipe was picked (modes, servings, counts, links). Pure engine tests (`test/domain/planner_test.dart`) use fixed ids, so seeds are stable there.
+- Run a new data test a few times in a row (`for i in 1 2 3 4 5; do flutter test <file> | tail -1; done`) before trusting it.
+
+## L-034 (2026-12-15) A missing ORDER BY passed its test because SQLite happened to use an index
+**Symptom:** `PlanRepository.recentMeals` returned meals in date order in the test, although the query had no `orderBy`.
+**Root cause:** SQLite read the rows through the `planned_meals_day` index, so they came out sorted. Nothing guarantees that; another plan for the query would return them in insertion order.
+**Fix:** `_liveIn` orders by day.
+**Rule:** Every query whose result order matters gets an explicit `orderBy`, even when a test already passes without one.
+
+## L-035 (2026-12-15) "'MealSlot' isn't a type" in database.g.dart after adding tables
+**Symptom:** After adding the plan tables (schema v2), `build_runner` succeeded, but compiling failed in `database.g.dart` with "'Day' isn't a type", "'MealSlot' isn't a type" and so on.
+**Root cause:** `database.g.dart` is a `part of 'database.dart'`, so it only sees what `database.dart` imports. `tables.dart` imported the new types, but `database.dart` didn't.
+**Fix:** `database.dart` imports `domain/planner/day.dart` and `plan_enums.dart`, as it already did `recipe_enums.dart`.
+**Rule:**
+- When a table uses a new enum (`textEnum<X>`) or type converter type, import it in `database.dart` too.
+- Drift's generated migration helpers (`test/generated_migrations/schema_vN.dart`) have no data classes. Migration tests write the old version's rows with `customStatement` SQL; see `test/data/migration_test.dart`.
