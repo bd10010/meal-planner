@@ -14,7 +14,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | 0b. Flutter project, signing, app shell | ✅ Done, pushed (commit `3613868`) |
 | 1a. Recipe library | ✅ Done, on the phone, merged into `main` (`429d204`, session 3). |
 | 1b. Link import | ✅ **Merged into `main` as `dbb1931`** (session 5, at the owner's say-so). On the phone since `aae097a`. Includes recipes from shared or copied text (D-026) and no duplicate names (D-027). |
-| 1b2. In-app browser | 🟡 **Built on branch `phase-1b2-in-app-browser`, pushed (`953f766` + docs), checked on the emulator against Food Network.** Not yet on the phone (it wasn't plugged in). See "Next steps" §1. Not merged. |
+| 1b2. In-app browser (+ tag rename/delete, D-031) | 🟡 **Built on branch `phase-1b2-in-app-browser`, pushed (`7ed1835` + docs), checked on the emulator against Food Network.** Not yet on the phone (it dropped off adb before the install). See "Next steps" §1. Not merged. |
 | 1c. Planner + calendar | After 1b2 (D-028). |
 | 1d–1g, 2–5 | Not started. |
 
@@ -52,6 +52,10 @@ Branch `phase-1b2-in-app-browser` from `main` `e99f36b`.
 **Build:** `flutter build apk --release` from `953f766`: 60.5 MB, signer digest `fc952658…77de` (unchanged).
 
 **Checked on the emulator** (release build, Food Network's Ina Garten "Perfect Roast Chicken" shared as a link): the refusal screen with "Open the page" / Try again / Type it in instead; the page loads in the browser (site name in the bar, "Get recipe" clear of the 3-button bar); Get recipe → editor in under a second: name, description, 8 servings, prep 20 / cook 90 / total 130 min, Main + Gluten-free tags, all ingredients and steps; "The photo couldn't be downloaded" (Food Network's image server answers the app with 403, L-032); Save → the recipe page. Followed a link to the "Chicken Recipes" list → Get recipe → "No recipe on this page…" snack; back → the recipe page; back → closed. Selecting text in the browser shows "Add recipe" in the ⋮ of the selection menu, and it reaches the app (one word → "Share a recipe's link, or select its text first"); Android leaves that menu open afterwards (cosmetic).
+
+**Tags (D-031), also on this branch** (`7ed1835`): the owner left a note in their Reminders app, relayed by a Reminders session: "I added a tag but now I can't delete it". `TagRepository.deleteTag`/`restoreTag`/`renameTag`/`recipeCount`; `addTag` brings back a deleted tag of the same name. `tag_picker.dart`: `TagChip` (a `FilterChip` in a `GestureDetector(onLongPress:)`), `TagHint`, `editTagInteractive` (dialog: count, Cancel / Rename / Delete). Used in `showTagPicker` and the editor's tag sections. Tests: 2 in `recipe_repository_test.dart`, 2 in `test/features/tags_test.dart`. Checked on the emulator: the dialog on the Cuisine sheet (all three buttons on one row). The tags table has `UNIQUE(kind, name)` (deleted rows too), so `renameTag` renames a deleted tag with the exact name out of the way first.
+
+**Build:** from `7ed1835` (browser + tags), 60.6 MB.
 
 **Not checked:** the phone; the browser in dark mode (the page is the site's own); a page that needs a sign-in or a cookie banner.
 
@@ -199,8 +203,11 @@ Phase 1b2: in-app browser for sites that refuse apps
 - Photo servers get 10 s to answer (L-032). Food Network's refuses the
   app, so its recipes come without a photo.
 - New dependency: webview_flutter 4.14.1.
+- Tags can be renamed and deleted (D-031, the owner's report "I added
+  a tag but now I can't delete it"): press and hold a tag in the editor
+  or a Library filter sheet.
 
-Tests: 166 (11 new). Checked on the emulator and on the phone.
+Tests: 170 (15 new). Checked on the emulator and on the phone.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
