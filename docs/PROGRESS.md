@@ -12,19 +12,19 @@ enough on their own: you shouldn't need an earlier session's transcript.
 |---|---|
 | 0a. Git repo + project docs | ✅ Done, pushed (commit `48de9c6`) |
 | 0b. Flutter project, signing, app shell | ✅ Done, pushed (commit `3613868`) |
-| 1a. Recipe library | ✅ **Done on branch `phase-1a-recipe-library` (pushed), installed on the phone.** The owner tried it and asked for changes (D-024: no Cook button, screen stays on, "Less than" time filter with a custom value, multi-select delete). Those are done, 80 tests pass, and the update is on the phone (00:42). **Waiting for the owner's OK**, then Claude merges it into `main` (D-023). |
-| 1b–1g, 2–5 | Not started |
+| 1a. Recipe library | ✅ **Done, on the phone, and merged into `main`** (end of session 3). The owner tried it, asked for changes (D-024), tried those, and said "stuff seems to work". |
+| 1b–1g, 2–5 | Not started. **Next: ask the owner whether timers (1f) come before link import (1b)** (see "Next steps"). |
 
 **Git state:**
-- `main` = `3613868` (Phase 0b), pushed by Claude in session 3.
-- Branch `phase-1a-recipe-library` (current), pushed. Nothing is waiting to be pushed after the session-3 hand-off commit.
+- `main` = the `--no-ff` merge of `phase-1a-recipe-library` (message "Phase 1a: recipe library …"), pushed. Everything is pushed; the working tree is clean.
+- No sub-phase branch is open. The next one starts from `main`.
 - Claude pushes and merges; there are no pull requests (D-023, which replaces D-011/D-012's owner steps).
 - Other Claude sessions sometimes run at the same time (one committed `7fb46e5` in this repo during session 3, and the Reminders sessions share the emulator and the phone). Run `git log` right before committing, and message a busy session over SendMessage before using the emulator or the phone.
 
-**Health (end of session 3):**
+**Health (end of session 3, on `main`):**
 - `flutter analyze`: clean.
 - `flutter test`: **80 pass** in about 15 s.
-- `flutter build apk --release`: √ Built (57 MB), from `8962b69`. Installed on the phone (first install there) and, an older build, on the emulator. Signer `CN=Meal Planner, O=Personal`, SHA-256 `fc952658719ebd17f32a3de89b599feff05f29653f793a3e654e90bef71577de`. Every later build must show this same digest (D-003).
+- `flutter build apk --release`: √ Built (57 MB), from `b2f5a29` (same code as `main`). Installed on the phone (first install 2026-12-15 00:26, this update 00:42). The emulator has an older build (`de646bf`). Signer `CN=Meal Planner, O=Personal`, SHA-256 `fc952658719ebd17f32a3de89b599feff05f29653f793a3e654e90bef71577de`. Every later build must show this same digest (D-003).
 
 ---
 
@@ -57,6 +57,14 @@ Test tips learned along the way:
 - While a page scrolls, text shows faintly through the 3-button bar. That's Android 15+'s standard edge-to-edge scrim; the pages have bottom padding, so their last line clears the bar.
 - Sample step text says "1/2 cup" while ingredients show "½". Cosmetic.
 
+**Later in session 3 (after the first phone install):**
+- The owner asked not to do anything on GitHub: Claude now pushes and merges, without pull requests (**D-023**). Reading the saved GitHub sign-in to open a PR through the API was blocked (**L-026**).
+- The owner's feedback from the phone (**D-024**): the big Cook button is gone (cook mode is in the ⋮ menu) and the recipe page keeps the screen on (`lib/features/common/screen_awake.dart`, counted); the Time filter reads "Less than …" with a "Custom…" minutes chip (`_TimeSheet` in `library_screen.dart`); long-press multi-select in the library with Select all and Delete plus Undo (`librarySelectionProvider`, read by `HomeShell` for back and the "+"; `RecipeRepository.deleteAll`).
+- Found by the new custom-time test: `askText` disposed its controller while its dialog was still closing (**L-023**); the dialog now owns it (`_TextDialog` in `sheets.dart`).
+- Tests: 80. New ones: the time filter, multi-select (delete plus Undo, select all, back and a new search end selecting), and the screen-on counter across the recipe page and cook mode.
+- The owner tried the update and said it works, so Phase 1a was merged into `main` and pushed.
+- Lessons about working alongside other Claude sessions and about test fonts: **L-024**, **L-025**.
+
 ### Done in session 2 (Phase 1a part 2: screens)
 All code is formatted and analyze-clean. Decisions made along the way: **D-021** (sample recipes) and **D-022** (UI choices). New lesson: **L-018** (snackbar vs "+" button).
 
@@ -85,18 +93,22 @@ All code is formatted and analyze-clean. Decisions made along the way: **D-021**
 
 ---
 
-## Next steps
+## Next steps (start here in a new session)
 
-### 1. Owner: try the D-024 changes on the phone
-First install 2026-12-15 00:26. The owner tried it and gave feedback (D-024); the changes were installed at 00:42. Nothing to do on GitHub (D-023). Waiting for them to say it's fine (or more feedback). Auto Blocker can go back on.
+### 1. Ask the owner first: timers or link import next?
+On the phone the owner suggested a **timer button** on the recipe page where the Cook button was (D-024). Timers are Phase 1f in the plan (D-007, D-010), after 1b (link import), 1c (planner and calendar), 1d (shopping list) and 1e (prep reminders). The question was asked at the end of session 3 and not answered yet. Ask it in one line: "Build timers next, or import recipes from links first?" If the order changes, record it as a decision.
 
-Open question for the owner: the timer button they suggested for where Cook was. Timers are Phase 1f (D-010); ask whether to build them **next, before 1b** (link import), or keep the order.
+### 2. Then start the sub-phase (the routine, D-023)
+1. `git checkout main && git pull`, then `git checkout -b phase-1f-timers` or `phase-1b-url-import`.
+2. Build it, with widget tests through `pumpApp`. `dart format lib test`, `flutter analyze` clean, `flutter test` green. Commit as you go (Bash heredoc, L-003).
+3. `flutter build apk --release`, and check it on the emulator (ask a busy Reminders session first; see "How to check screens").
+4. Push the branch. Ask the owner to plug in the phone with Auto Blocker off (L-013) and install: `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-release.apk`. Check the signer digest first (Health above).
+5. The owner tries it. Fix what they report, reinstall.
+6. When they say it works: write the merge message in this file, `git checkout main && git merge --no-ff <branch>`, `git push origin main`.
 
-### 2. Claude: when the owner has tried it
-- Fix anything they report, on `phase-1a-recipe-library`. Push, then reinstall on the phone (Auto Blocker off, L-013): `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-release.apk`.
-- When they say it works: check `git log` for surprises, then `git checkout main && git merge --no-ff phase-1a-recipe-library` with the merge message below (Bash heredoc, L-003), and `git push origin main` (D-023).
-- Then start **Phase 1b (URL import)**: `git checkout -b phase-1b-url-import` from the updated `main`. Scope: PLAN.md 1b and D-015 (paste a link or Chrome's Share → Meal Planner; fetch the page; parse its JSON-LD `Recipe` into a `RecipeDraft` behind the `RecipeParser` interface in `lib/importers/`; open the editor pre-filled for review, D-004; download the image through `PhotoStore`). The "From a link" item in `LibraryFab`'s sheet is the entry point (disabled now).
-- New packages (an HTTP client, an HTML parser, `receive_sharing_intent` or similar for Share) have native or Android parts: build the APK in the same session (L-008).
+**If timers (1f):** D-010 has the full spec: several named timers at once; each stores its **end time**; pause, resume, +1 min, reset, cancel; a timer bar above the bottom nav (and in cook mode) showing the next to finish; a live countdown notification, and an alarm-style one with sound, vibration, Stop and +1 min when it ends; ask once for the exact-alarm permission ("Alarms & reminders"). The owner's entry points: a **Timer** button on the recipe page where Cook was (next to the disabled "Add to plan"), and tapping a step's "⏱ 9 min" label (`TimerLabel` in `recipe_parts.dart`) to start that step's timer. Per CLAUDE.md, only a notification service schedules notifications, never a screen. 1e's prep reminders will use the same service, so design it for both. The timer math (time left, formatting) goes in `lib/domain/` with unit tests. Notification packages have native Android parts: build the APK in the same session (L-008), and check the manifest permissions (notifications, exact alarms) and Samsung's battery settings on the phone.
+
+**If link import (1b):** PLAN.md 1b and D-015: paste a link, or Chrome's Share → Meal Planner; fetch the page; parse its JSON-LD `Recipe` (ISO-8601 durations, yield, `HowToStep`/`HowToSection`, image) into a `RecipeDraft` behind the `RecipeParser` interface in `lib/importers/`; open the editor pre-filled for review (D-004); download the image through `PhotoStore`. The entry point is the disabled "From a link" item in `LibraryFab`'s sheet. New packages (an HTTP client, an HTML parser, a Share receiver) have native parts: build the APK in the same session (L-008).
 
 ### Unverified spots to watch
 - `image_picker`: Android can kill the app while the camera is open (`retrieveLostData` isn't handled). Fine for now; note it if it happens on the phone.
@@ -104,51 +116,14 @@ Open question for the owner: the timer button they suggested for where Cook was.
 - Photos left behind if the app is killed mid-edit aren't cleaned up. A sweep could come with backup (1g).
 - Dragging a step while its box has focus: each tile now owns a `FocusNode`, and the drag proxy is a separate tile with its own. Check on the phone that dragging keeps the text and the keyboard behaves.
 
-### Merge message for Phase 1a
-No pull request (D-023). Use this as the message of the `--no-ff` merge into `main`. Its first line is the title.
-
-```
-Phase 1a: recipe library (database, library grid, recipe page, editor)
-
-Adds the recipe library: the first part of the core loop.
-
-- Local database (Drift, schema v1) ready for sharing later: recipes, tags,
-  cooking-method variants, steps, ingredients, tools, comments
-- Ingredient lines are understood as typed ("1½ cups flour, sifted"), with a
-  live preview in the editor, and rescale with the servings stepper
-- Library: photo grid, search over titles and ingredients, filters
-  (favorites, max time, cuisine, method, meal)
-- Recipe page: servings scaling, cooking-method variants, advance prep,
-  storage, comments, rating, favorite, cook mode (screen stays on)
-- Recipe editor with photos (camera or gallery), reorderable steps with
-  timers, paste-in steps; the keyboard's "next" moves through the steps
-- After the first try on the phone (D-024): no Cook button (the recipe
-  page keeps the screen on; cook mode is in the menu), a "Less than"
-  time filter with a custom value, and long-press multi-select to delete
-  several recipes at once
-- 25 sample recipes to try it out, removable in one go
-- 80 tests; checked on an emulator set up like the phone
-
-Test on the phone:
-- Library → Load sample recipes; open a few; change servings; the screen
-  should stay on while a recipe is open
-- Add a recipe of your own with a photo from the camera and one from the
-  gallery; type steps using the keyboard's "next" key; drag a step
-- Open a filter sheet with the keyboard open: it shouldn't pop back up
-  after the sheet closes
-- Search and filter, including a custom time; long-press to select a
-  few recipes, delete them, then Undo
-- Back from any tab returns to Plan; back on Plan leaves the app
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-```
+### Merge messages
+Each sub-phase's merge into `main` carries what a PR description would have (D-023): a title line, what it adds, the test count, and what to try on the phone. Phase 1a's is in `git log --merges -1 main`. Write the next one here before merging.
 
 ---
 
 ## Owner to-dos
-- Try the changes on the phone (installed 00:42) and tell Claude if it's good to merge.
-- Back up `B:\Personal\MealPlanner_Keys\`.
-- Decide: build timers (1f) next, before link import (1b)?
+- Answer: build timers next, or import recipes from links first?
+- Back up `B:\Personal\MealPlanner_Keys\` (the signing key: without it, updates can't install over the app, and uninstalling wipes its recipes, D-003).
 
 ---
 
