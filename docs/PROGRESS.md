@@ -13,19 +13,19 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | 0a. Git repo + project docs | ✅ Done, pushed (commit `48de9c6`) |
 | 0b. Flutter project, signing, app shell | ✅ Done, pushed (commit `3613868`) |
 | 1a. Recipe library | ✅ Done, on the phone, merged into `main` (`429d204`, session 3). |
-| 1b. Link import | 🟡 **Built on branch `phase-1b-url-import`, tested, checked on the emulator, pushed. Not on the phone yet: next, the owner tries it there**, then merge (see "Next steps"). |
+| 1b. Link import | 🟡 **Built on branch `phase-1b-url-import`, tested, checked on the emulator, pushed. Not on the phone yet: next, the owner tries it there**, then merge (see "Next steps"). Includes recipes from **shared or copied text** (D-026), added at the owner's request after link import was done. |
 | 1c–1g, 2–5 | Not started. The owner chose link import before timers (D-025), so the plan order stands. |
 
 **Git state:**
 - `main` = `e776ac6` (unchanged this session).
-- `phase-1b-url-import`: `e59fcdf` (the code) plus a docs commit after it. Pushed to `origin`.
+- `phase-1b-url-import`: `e59fcdf` (link import), `8aa50a0` (docs), `05dfec9` (text import, D-026), then a docs commit. Pushed to `origin`.
 - No pull requests; Claude merges (D-023).
 - Other Claude sessions run on this PC too (L-024). In session 4 they were idle; a "Continue with app (fork)" session existed but made no commits.
 
 **Health (end of session 4, on `phase-1b-url-import`):**
 - `flutter analyze`: clean.
-- `flutter test`: **126 pass** (80 before + 46 new) in about 20 s.
-- `flutter build apk --release`: √ Built (59.7 MB) from `e59fcdf`. Signer digest `fc952658…77de`, the same as before (D-003). The packaged manifest has INTERNET, `launchMode` singleTask and the SEND filter (checked with `aapt2 dump xmltree`).
+- `flutter test`: **150 pass** (80 before + 46 for link import + 24 for text import) in about 20 s.
+- `flutter build apk --release`: √ Built (59.8 MB) from `05dfec9`. Signer digest `fc952658…77de`, the same as before (D-003). The packaged manifest has INTERNET, `launchMode` singleTask, the SEND filter and the PROCESS_TEXT filter labelled "Add recipe" (checked with `aapt2 dump xmltree`).
 - Installed on the **emulator** (over the old build, data kept). **Not on the phone yet.**
 
 ---
@@ -47,8 +47,8 @@ The owner picked link import over timers at the start. Decisions: **D-025**. Les
 | `features/import/import_screen.dart` | `importFromLink(context)` (the "+" sheet: dialog pre-filled from the clipboard, "Get recipe"); `ImportScreen(url)` at `/recipe/import?url=`: spinner, then `RecipeEditorScreen(draft:, notice:)`; on failure the message, Try again, Type it in instead. Deletes the photo if closed while loading. |
 | `features/recipe_edit/recipe_editor_screen.dart` | New `draft` and `notice` parameters. `_prefilled` (a draft with content) = counts as unsaved, its photo is deleted on discard, no autofocus on the name. |
 | `app/router.dart` | `Paths.importRecipe(url)`; the route sits before `/recipe/:id`. |
-| `app/share_receiver.dart`, `app/app.dart` | `ShareReceiver` (channel `meal_planner/share`: Dart calls `takeSharedText`; Android calls `shareWaiting`). `MealPlannerApp` starts it and pushes the import route, or shows "Share a link to a recipe page" (via a `scaffoldMessengerKey`). |
-| `android/.../MainActivity.kt`, `AndroidManifest.xml` | Keeps the shared text until asked; `onNewIntent` for shares while running. INTERNET permission, SEND text/plain filter, `launchMode="singleTask"`. |
+| `app/share_receiver.dart`, `app/app.dart` | `ShareReceiver(onShared: (text, subject))` (channel `meal_planner/share`: Dart calls `takeShared`, which returns `{text, subject}` or null; Android calls `shareWaiting`). `MealPlannerApp` starts it and passes what arrives to `readSharedText` + `openShared` (see the text import part below), or shows a snack (via a `scaffoldMessengerKey`). |
+| `android/.../MainActivity.kt`, `AndroidManifest.xml` | Keeps the shared text and subject until asked; `onNewIntent` for shares while running. Reads `EXTRA_TEXT` (SEND) or `EXTRA_PROCESS_TEXT` (PROCESS_TEXT) with `getCharSequenceExtra` (styled text too). INTERNET permission, SEND and PROCESS_TEXT ("Add recipe") text/plain filters, `launchMode="singleTask"`. |
 | `features/library/library_screen.dart` | "From a link" enabled in `LibraryFab`'s sheet ("Paste one, or share it from Chrome"). |
 
 **Tests (46 new):** `test/importers/small_parts_test.dart` (durations, links, cleanText, brackets, yields, times, steps, photo choice, tag matching), `test/importers/web_recipe_parser_test.dart` (synthetic pages shaped like real ones: Yoast @graph with references and sections, a top-level list, HTML instructions, broken JSON, several recipes, borrowed og title/photo, microdata, og-only, block pages, site-name removal), `test/data/recipe_importer_test.dart` (`MockClient`: photo saved and tags matched, charset, non-image photo, https upgrade, 403/404/no connection, nothing to import), `test/features/import_test.dart` (the "+" sheet with a faked clipboard through Save; back + Discard deletes the photo; refusal + Type it in instead; a share at start-up and while running, via a faked `meal_planner/share` channel; text without a link). `pumpApp` takes `overrides:`.
@@ -58,6 +58,26 @@ The owner picked link import over timers at the start. Decisions: **D-025**. Les
 **Checked on the emulator** (release build): a share while the app is open goes to the running app (Love & Lemons: photo, 8 servings, Snack + Appetizer, ingredients and steps), Save shows the recipe page with the photo; a share with the app closed opens straight into the import (BBC: Dinner + Main); back asks "Discard changes?"; Allrecipes imports (Italian + Dinner, 195 min total kept); Food Network shows the refusal screen; `cmd package query-activities -a android.intent.action.SEND -t text/plain` lists Meal Planner next to Chrome and Messages.
 
 **Not checked:** Chrome's actual share sheet tapped by hand (Android lists the app as a target, and the SEND intent works); the "+" sheet's clipboard pre-fill on a device (Android 12+ shows a "pasted from your clipboard" toast); the phone itself.
+
+### Done in session 4, part 2 (1b: recipes from shared or copied text)
+After link import was built, the owner asked how to handle "every type of website" (they suggested saving pages as PDF, and asked whether AI would be needed). Agreed: text first, by rules; an in-app browser later if needed; screenshots, photos and PDFs with Phase 2's OCR; AI optional later. Decision: **D-026**.
+
+| File | What it is |
+|---|---|
+| `importers/text_recipe_parser.dart` | `TextRecipeParser(newId:).parse(text, link:, subject:) → ImportedRecipe` (always; `complete` = 2+ ingredients, 2+ steps, or one of each, else all the text goes into `notes`). Not a `RecipeParser` (no page URL needed). Lines are split into sections by headings (`_headingOf`); `_Facts.read` takes labelled times/servings/cuisine/category/keywords anywhere (in ingredient and step sections only with a colon or "time", so "Cook 10 minutes." stays a step); `_isNoise` drops buttons, ratings, "1x 2x 3x", "Cook Mode", and (outside notes) sign-up/affiliate lines. `_ingredientTexts`: bullets, price notes, brackets, "For the X" and Title-Case group lines above quantities → "X:" headings. `_stepDrafts`: numbering lines skipped, "X:" and Title-Case lines → step groups. Steps right after ingredients without a heading switch sections (a numbered line, or two sentences in a row). Without an "Ingredients" heading, `_Loose` judges each line (quantity → ingredient, numbered/sentence → step, first short line → name, sentences before the first ingredient → description). Name fallback: subject (site name removed), then `titleFromLink`. |
+| `importers/shared_text.dart` | `readShared(text, subject:, newId:) → SharedLink / SharedRecipe / SharedNothing` (rules in D-026). |
+| `importers/links.dart` | `firstWebLink` now drops Chrome's `#:~:text=` fragment; `withoutLinks`; `withoutSiteName` (moved from the web parser); `titleFromLink`. |
+| `importers/iso_duration.dart`, `schema_recipe.dart` | `durationMinutes` (ISO or "1 hour, 15 minutes", moved from the schema reader) and `servingsFrom` (public), shared by both parsers. |
+| `features/import/import_screen.dart` | `pasteRecipe(context)` ("+" → Paste a recipe; snack "Copy a recipe first: its text or its link"), `readSharedText`, `openShared(router, shared)` (false = nothing to open), `_loadTags` (shared with `ImportScreen`), `PastedRecipeScreen(recipe)` at `/recipe/paste` (`extra` = the `ImportedRecipe`): matches tags, then the editor with "Filled in from the recipe's text on site.com. Check the ingredients and steps, then Save." or the Notes message. |
+| `app/router.dart`, `features/library/library_screen.dart`, `recipe_editor_screen.dart` | `Paths.pasteRecipe` (before `/recipe/:id`); "Paste a recipe" in the "+" sheet; a draft with only notes counts as pre-filled (back asks first). |
+
+**Tests (24 new):** `test/importers/text_recipe_parser_test.dart` (a WPRM-shaped card with buttons, prices, groups, a sign-up form, "Cook 10 minutes.", "2 star anise"; a Tasty-shaped card with description, numbered steps, equipment and nutrition; step groups; steps without a heading; text without headings; "5-Minute Mug Cake" and "Diet Coke Chicken" as names; Chrome quotes + highlight link; subject names; the Notes fallback; `readShared`; link helpers; `durationMinutes`), and 3 new widget tests in `test/features/import_test.dart` (a shared card through Save with link and Mexican tag; "Paste a recipe" empty then with text; no-recipe text in Notes, back asks). The share fake now answers `takeShared` with a map.
+
+**Calibrated on real cards** (their text via `blockText`, close to what Chrome copies): Budget Bytes, Pinch of Yum, Sally's Baking Addiction, RecipeTin Eats all sort correctly (names, groups, prices removed, times, servings incl. "2 dozen" → 24, equipment, cuisine/category). Left alone: Budget Bytes' "See how we calculate recipe costs here." becomes a step if selected.
+
+**Checked on the emulator** (release build `05dfec9`): a SEND of a copied card in quotes + highlight link with the app closed → editor with name, 4 servings, 10 + 20 min, American tagged, groups "Chicken Pasta"/"Cajun Seasoning", 2 steps, source link without the fragment; back asks, Discard; a SEND with a subject while running → name from the subject, prices removed; a PROCESS_TEXT of a headingless omelette → name, 1 serving, Save → recipe page; a link share still imports (Love & Lemons); "Paste a recipe" with an empty clipboard → the snack; the "+" sheet with four items clears the nav bar. `cmd package query-activities -a android.intent.action.PROCESS_TEXT -t text/plain` lists Meal Planner.
+
+**Not checked:** Chrome's real selection menu and share sheet by hand (what exactly Chrome puts in the text and subject; the parser handles quotes and the highlight link either way); "Paste a recipe" with real copied text on a device (the emulator clipboard can't be set from adb; a widget test covers it).
 
 ### Done in session 3 (Phase 1a: tests, emulator check, fixes)
 **Bugs found and fixed:**
@@ -133,14 +153,16 @@ All code is formatted and analyze-clean. Decisions made along the way: **D-021**
    - In Chrome, open a recipe (e.g. on Allrecipes or Budget Bytes) → Share → Meal Planner. The app opens on the recipe, filled in: check it, Save.
    - Copy a recipe link, then Library → "+" → From a link → Get recipe.
    - A site that refuses (Food Network) shows why, with "Type it in instead".
+   - **Text:** on Food Network (or any page), select the recipe from its name to the end of the steps, then either tap **"Add recipe"** in the selection menu (may sit under ⋮) or Share → Meal Planner. Also: copy the text, then "+" → **Paste a recipe**. Check what got sorted wrongly; ask for the copied text if something's badly off, and turn it into a test.
    - Back from an imported recipe without saving asks first.
+   - Ask whether "Add recipe" in every app's selection menu is welcome or clutter (D-026 "Revisit if").
 4. Fix what they report on the same branch, reinstall.
 
 ### 2. Merge when the owner says it works
 Write this to `scratch/merge_msg.txt` (update the test count if it changed), then `git checkout main && git pull --ff-only origin main && git merge --no-ff phase-1b-url-import -F scratch/merge_msg.txt && git push origin main`:
 
 ```
-Phase 1b: import recipes from a link
+Phase 1b: import recipes from a link or from text
 
 - Library "+" → From a link: paste a link (a copied one is filled in),
   and the recipe opens in the editor, filled in, to check and save.
@@ -153,10 +175,17 @@ Phase 1b: import recipes from a link
   description and photo.
 - Sites that refuse apps (Food Network) say so, with Try again and
   Type it in instead. The app identifies itself honestly (D-025, L-027).
+- Recipes from text, for sites that refuse apps or pages without
+  recipe data (D-026): select the recipe's text, then "Add recipe" in
+  the selection menu or Share → Meal Planner; or copy it and use
+  "+" → Paste a recipe. Sorted by rules into name, servings, times,
+  ingredients (with groups), steps, notes, equipment and tags; recipe-
+  card buttons and sign-up forms are dropped. Text it can't sort opens
+  with everything in Notes.
 - Release builds now have the INTERNET permission; launchMode
   singleTask so shares reach the running app.
 
-Tests: 126 (46 new). Checked on the emulator and on the phone.
+Tests: 150 (70 new). Checked on the emulator and on the phone.
 
 ### 3. Then the next sub-phase
 Ask the owner in one line: "Next: the meal planner and calendar (1c), or cooking timers (1f)?" (1c is next in the plan; the owner had suggested timers in session 3, D-024.) Then the routine (D-023): `git checkout main && git pull`, a new branch (`phase-1c-planner` or `phase-1f-timers`), build with widget tests through `pumpApp`, `dart format lib test`, `flutter analyze` clean, `flutter test` green, commit as you go (Bash heredoc, L-003), build the APK, check on the emulator (ask a busy session first), push, install on the phone, the owner tries it, merge.
@@ -181,7 +210,7 @@ Each sub-phase's merge into `main` carries what a PR description would have (D-0
 ---
 
 ## Owner to-dos
-- Try link import on the phone (plug it in with Auto Blocker off), and say whether it works.
+- Try link import and text import on the phone (plug it in with Auto Blocker off), and say whether they work.
 - Back up `B:\Personal\MealPlanner_Keys\` (the signing key: without it, updates can't install over the app, and uninstalling wipes its recipes, D-003).
 
 ---
@@ -224,10 +253,12 @@ Each sub-phase's merge into `main` carries what a PR description would have (D-0
    - `input text "word%sword"` (`%s` is a space);
    - dark mode: `adb shell "cmd uimode night yes"`.
 8. Share a link to the app, as Chrome does (works whether it's open or closed): `adb shell "am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://www.loveandlemons.com/hummus-recipe/' -n com.personal.meal_planner/.MainActivity"`. Check it's a share target: `adb shell cmd package query-activities --brief -a android.intent.action.SEND -t text/plain`.
+   - Shared **text** works the same way: put the multi-line text in a bash variable and pass `--es android.intent.extra.TEXT '$TEXT'` (add `--es android.intent.extra.SUBJECT '…'` for a subject). Don't escape `$` or newlines: inside single quotes the device shell keeps them as they are (escaping `$` put stray backslashes into the text in session 4). Avoid `'` in the text.
+   - The selection menu's "Add recipe": `-a android.intent.action.PROCESS_TEXT --es android.intent.extra.PROCESS_TEXT '…'`.
 9. Which app is in front: `adb shell dumpsys activity activities | grep -m1 topResumedActivity`.
 10. When the phone and the emulator are both connected, pass `-s R5GL40DL5CR` (phone) or `-s emulator-5554` to adb, and `-d` with the same ID to `flutter run`.
 
-The emulator has the 1b build (`e59fcdf`, session 4), with the samples, a "Cheese toast" recipe and an imported "BEST Hummus". The Reminders app is installed there too, and its sessions use the emulator as well: don't uninstall it or clear its data, and ask a busy session before driving the emulator.
+The emulator has the 1b build (`05dfec9`, session 4), with the samples, a "Cheese toast" recipe, an imported "BEST Hummus" and a "Two-Egg Omelette" from text. The Reminders app is installed there too, and its sessions use the emulator as well: don't uninstall it or clear its data, and ask a busy session before driving the emulator.
 
 ## Environment notes
 - Windows 11. Flutter 3.38.7 at `B:\MoreApps\Flutter\flutter` (on PATH), Dart 3.10.7, Java 17 (Eclipse Adoptium), Android SDK at `%LOCALAPPDATA%\Android\Sdk` (platforms 34 and 36, build-tools 36.1.0). **Shared with Reminders: don't `flutter upgrade`.** The app targets SDK 36 (Android 16), so predictive back applies (L-014).
