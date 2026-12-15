@@ -5,7 +5,10 @@ import '../features/import/import_screen.dart';
 import '../features/library/library_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/pantry/pantry_screen.dart';
+import '../features/plan/plan_result_screen.dart';
 import '../features/plan/plan_screen.dart';
+import '../features/plan/plan_settings_screen.dart';
+import '../features/plan/plan_week.dart';
 import '../features/recipe/cook_mode_screen.dart';
 import '../features/recipe/recipe_screen.dart';
 import '../features/recipe_edit/recipe_editor_screen.dart';
@@ -20,6 +23,12 @@ abstract final class Paths {
   static const shopping = '/shopping';
   static const pantry = '/pantry';
   static const more = '/more';
+
+  /// The proposed plan; push with the `NewPlan` as `extra`.
+  static const planWeek = '/plan-week';
+
+  /// The plan wizard; push with `PlanSettingsArgs` as `extra`.
+  static const planSettings = '/plan-settings';
 
   static const newRecipe = '/recipe/new';
   static String importRecipe(String url) =>
@@ -56,6 +65,16 @@ GoRouter buildRouter() => GoRouter(
         _branch(Paths.pantry, const PantryScreen()),
         _branch(Paths.more, const MoreScreen()),
       ],
+    ),
+    GoRoute(
+      path: Paths.planWeek,
+      builder: (context, state) =>
+          PlanResultScreen(plan: state.extra as NewPlan?),
+    ),
+    GoRoute(
+      path: Paths.planSettings,
+      builder: (context, state) =>
+          PlanSettingsScreen(args: state.extra as PlanSettingsArgs?),
     ),
     // Before '/recipe/:id', or "new", "import" and "paste" would be taken
     // for ids.

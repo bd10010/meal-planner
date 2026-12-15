@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
+import '../../domain/planner/plan_settings.dart';
 
 /// "Tue 15 Dec".
 String shortDay(Day d) => DateFormat('EEE d MMM').format(d.localMidnight);
@@ -41,3 +42,44 @@ String periodRange(PlanPeriod p) {
 
 String plural(int n, String one, [String? many]) =>
     n == 1 ? '1 $one' : '$n ${many ?? '${one}s'}';
+
+const _mealPlurals = {
+  MealSlot.breakfast: 'breakfasts',
+  MealSlot.lunch: 'lunches',
+  MealSlot.dinner: 'dinners',
+  MealSlot.snack: 'snacks',
+};
+
+/// "Mon", for [DateTime.monday].
+String shortWeekday(int weekday) => weekdayName(weekday).substring(0, 3);
+
+/// One line about a plan's settings: "Dinners · 1 person · leftovers for
+/// the next day's dinner".
+String describeSettings(PlanSettings s) {
+  final meals = [
+    for (final m in MealSlot.values)
+      if (s.meals.contains(m)) _mealPlurals[m]!,
+  ];
+  final mealText = switch (meals.length) {
+    0 => 'no meals',
+    1 => meals.single,
+    _ => '${meals.take(meals.length - 1).join(', ')} and ${meals.last}',
+  };
+  final left =
+      s.excludedRecipeIds.length +
+      s.excludedTagIds.length +
+      s.excludedIngredients.length;
+  final target = s.leftovers.targetFor(s.meals);
+  final parts = [
+    '${mealText[0].toUpperCase()}${mealText.substring(1)}',
+    if (s.weekdays.length < 7)
+      ([...s.weekdays]..sort()).map(shortWeekday).join(', '),
+    plural(s.people, 'person', 'people'),
+    target == null
+        ? 'no leftovers'
+        : "leftovers for the next day's ${target.label.toLowerCase()}",
+    if (s.maxMinutes.isNotEmpty || s.maxEffort.isNotEmpty) 'busy days',
+    if (left > 0) '$left left out',
+  ];
+  return parts.join(' · ');
+}
