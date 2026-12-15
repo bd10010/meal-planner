@@ -1,0 +1,52 @@
+# Meal Planner app
+
+A personal meal-planning app for one person, on one phone (Samsung Galaxy S25 FE, Android 16 / One UI 8). The owner is a student who just started cooking for themselves, so **speed and low effort matter most**: deciding what to eat and what to buy should take as little time and thought as possible. Removing things (thrown-out food, eaten leftovers) must be so easy that laziness never gets in the way.
+
+The core loop: a recipe library → generate a weekly meal plan → calendar → shopping list. Later: pantry from scanned receipts, leftovers, nutrition. Much later: sharing recipes with other people (D-005 keeps the data model ready for that).
+
+## Before you start any work
+1. Read `docs/PROGRESS.md`: where things stand and the exact next steps.
+2. Read `docs/DECISIONS.md`: every product and architecture decision, and why. Where it differs from PLAN.md, DECISIONS.md wins.
+3. Read `docs/LESSONS.md`: past mistakes (many carried over from the owner's Reminders app) and the rules that prevent them.
+4. Read `docs/PLAN.md` for the overall roadmap and phases.
+
+## While you work
+- **A decision gets made** (by the owner or agreed with them): add a `D-0NN` entry to `docs/DECISIONS.md`. Reversing one means a new entry plus marking the old one "Superseded by".
+- **A bug's root cause is found**, or something cost real time to figure out: add an `L-0NN` entry to `docs/LESSONS.md` with the **Rule** that prevents a repeat.
+- Don't contradict a recorded decision without asking the owner first.
+- **At the end of a session or sub-phase** (or when the owner asks for a handoff): update `docs/PROGRESS.md` (status, what's done, exact next steps, PR text for the current branch), make sure decisions and lessons are logged, update "Current phase" below, then commit.
+- The docs are written mainly for Claude; the owner only glances at them. They must be enough on their own: a new session should never need an old transcript. If you had to look something up that isn't written down, write it into the docs.
+
+## Git and GitHub (D-011, D-012)
+- Private repo `bd10010/meal-planner`, remote `origin`, over HTTPS. **Claude commits; the owner pushes** (VS Code's Sync / Publish Branch button). Pushing uses the GitHub sign-in already saved in Git Credential Manager. There's no SSH key and no `gh` CLI; don't install one.
+- Phase 0 commits go straight to `main`. **From Phase 1a, every sub-phase gets its own branch** (`phase-1a-recipe-library`, `phase-1b-url-import`, …), created from an up-to-date `main`. When the sub-phase is done, put a ready-to-paste PR title and description in `docs/PROGRESS.md` and in your message. The owner opens the PR on GitHub, tests on the phone, merges, and syncs `main`.
+- Never commit straight to `main` after Phase 0. Before starting a branch, check that local `main` has the owner's last merge (`git log origin/main` after the owner syncs).
+- Make multi-line commits from **Bash with a heredoc**, not PowerShell (L-003). End commit messages with the Co-Authored-By line; end PR descriptions with the "Generated with Claude Code" line.
+
+## Commands (Windows; `flutter` is on PATH)
+- `flutter pub get`: fetch packages
+- `flutter analyze`: static checks (must be clean)
+- `flutter test`: unit and widget tests
+- `dart format lib test`: format (D-014: all code is formatted, always)
+- `dart run build_runner build --delete-conflicting-outputs`: regenerate Drift code
+- `flutter run --release`: build and install on the connected phone
+- `flutter build apk --release`: build without a phone (`build/app/outputs/flutter-apk/app-release.apk`)
+- adb isn't on PATH: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"`. The phone's serial is `R5GL40DL5CR`.
+- Emulator, set up to match the phone: see "How to check screens" in `docs/PROGRESS.md`.
+
+## Architecture rules
+- Layers: `lib/features/*` (screens) → Riverpod providers → `lib/data/repositories/` → Drift database. Screens never touch the DB directly.
+- `lib/domain/` is pure Dart with no Flutter imports, and fully unit-tested: the planner, ingredient-line parsing, units and scaling, shopping-list aggregation, timer math.
+- Importers (`lib/importers/`) turn HTML or text into a `RecipeDraft` behind the `RecipeParser` interface. They never save anything; the user always reviews the draft first (D-004).
+- Notifications (prep reminders and timers) are scheduled **only** by a notification service, never from screens.
+- Every table uses UUID keys, `createdAt`/`updatedAt` and soft delete (`deletedAt`). Recipes also have `ownerId` and `visibility` (D-005).
+- Open every bottom sheet through one helper that adds `SafeArea(top: false)` (L-012). Design for the phone's real size: 384×832 dp, 3-button navigation.
+
+## Hazards: never do these
+- Never change `applicationId` (`com.personal.meal_planner`) or the signing key. Either one makes Android treat it as a different app, and the owner's data is lost (D-003).
+- Never commit `android/key.properties`, `*.jks` or `*.keystore`. The key lives in `B:/Personal/MealPlanner_Keys/`.
+- Never change the database schema without bumping the schema version, writing a migration and testing it.
+- Don't run `flutter upgrade`: the Reminders project shares this Flutter SDK and has pinned packages.
+
+## Current phase
+Phase 0a: git repo and project docs. Next: the owner creates the GitHub repo and pushes, then Phase 0b (Flutter project). See `docs/PROGRESS.md`.

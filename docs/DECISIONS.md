@@ -1,0 +1,110 @@
+# Decisions
+
+What we decided and why. Add a new entry whenever a decision is made or changed;
+never silently rewrite an old one. If a decision is reversed, add a new entry
+that replaces it and mark the old one **Superseded by D-0NN**.
+
+Entry format:
+
+```
+## D-0NN (YYYY-MM-DD) Title
+**Decision:** …
+**Why:** …
+**Rejected:** alternatives considered
+**Revisit if:** what would make us reconsider
+```
+
+---
+
+## D-001 (2026-12-14) Flutter, Android only for now
+**Decision:** Build with Flutter/Dart for Android (Samsung Galaxy S25 FE). Only the `android` platform folder is created.
+**Why:** Flutter 3.38.7, Java 17 and Android SDK 36 were already installed and are proven on this PC by the Reminders app. A single codebase can add iOS later, which matters once friends share recipes (D-005). Mature packages exist for local DB, OCR, notifications and calendars.
+**Rejected:** native Kotlin/Compose (Android only; an iPhone version would mean a rewrite).
+**Revisit if:** a needed Android feature has no workable Flutter plugin.
+
+## D-002 (2026-12-14) Local-first: everything stored on the phone
+**Decision:** All data lives in a local SQLite database (Drift) on the phone, with photos as files in the app folder. No server, account or sync in this version. Backups are an exported zip (DB + photos). The only network use is fetching recipe pages the owner pastes in (and, later, an optional AI parser: D-004).
+**Why:** The owner asked for a completely local first version. No cost, no login, works offline, private.
+**Rejected:** a cloud backend from day 1 (much more work before anything is usable).
+**Revisit if:** recipe sharing between people starts (Phase 5+). D-005 keeps sync addable.
+
+## D-003 (2026-12-14) Installed straight from the PC, with a permanent app ID and signing key
+**Decision:** Install by USB or Wi-Fi debugging (`flutter run --release` / `adb install -r`), no Play Store. App ID `com.personal.meal_planner`. All builds, debug and release alike, are signed with one personal key in `B:/Personal/MealPlanner_Keys/` (outside the repo, referenced by a git-ignored `android/key.properties`).
+**Why:** Free and fast, and the same setup works for Reminders. One key for every build means any build installs over any other without uninstalling, and uninstalling would wipe the owner's recipes and plans.
+**Rejected:** Play Store internal testing (fee and review, no benefit for one user).
+**Revisit if:** never change the app ID or key. The owner should back up the key folder.
+
+## D-004 (2026-12-14) Offline-first parsing, with pluggable AI later
+**Decision:** Recipe photos and receipts are read with on-device OCR (Google ML Kit document scanner + text recognition), then rule-based parsers. Every parser returns a draft that the owner reviews and fixes on a quick review screen before anything is saved. Parsers sit behind `RecipeParser` / `ReceiptParser` interfaces, so an on-device model or a cloud AI (with the owner's own key) can replace them later without a rewrite. Receipt corrections are remembered (`receipt_aliases`), so the same store's receipts match automatically next time.
+**Why:** The owner chose "offline first, AI pluggable later". Rules plus a review screen are good enough to start, free and private.
+**Rejected:** strictly offline forever (rules out a cloud parser even as an option); cloud AI from the start (needs internet and costs money per scan).
+**Revisit if:** the review screens take too long in practice, especially for receipts.
+
+## D-005 (2026-12-14) Data model ready for sharing and sync from day 1
+**Decision:** Every table uses UUID primary keys, `createdAt`/`updatedAt` and soft delete (`deletedAt`). Recipes carry `ownerId` (a local "me" profile) and `visibility` (private/public). Comments and likes are their own tables with an `authorId`, even though only the owner uses them for now.
+**Why:** The owner plans Instagram-style recipe profiles, sharing, comments, recommendations and discussion boards later. With these fields, adding a backend (e.g. Supabase) means syncing tables, not migrating every row. It costs almost nothing now.
+**Rejected:** auto-increment integer IDs (they collide across devices once sync exists).
+**Revisit if:** the social features are dropped for good.
+
+## D-006 (2026-12-14) Stack: Drift, Riverpod, go_router, Material 3
+**Decision:**
+- Database: `drift` + `drift_flutter` (reactive queries, migrations, FTS5 full-text search for the library).
+- State: `flutter_riverpod`. Navigation: `go_router`, with bottom tabs Plan · Library · Shopping · Pantry · More.
+- UI: Material 3 with the wallpaper colors through `dynamic_color`, **pinned to 1.8.1** (L-008), and `table_calendar`.
+**Why:** The app has many related tables and live-updating screens (plan, shopping list, pantry), which Drift's reactive queries and Riverpod handle well.
+**Rejected:** a plain ChangeNotifier store as in Reminders (D-016 there). Fine for a prototype, but this app's data is bigger and more relational from the start.
+**Revisit if:** Riverpod adds more friction than it removes.
+
+## D-007 (2026-12-14) Build order: the weekly loop first
+**Decision:**
+- Phase 1: recipe library (manual entry + URL import) → plan generator → calendar → shopping list, plus prep reminders, cooking timers and backup.
+- Phase 2: pantry, receipt scanning, recipes from photos (one shared OCR pipeline).
+- Phase 3: cooked meals and leftovers.
+- Phase 4: nutrition estimates.
+- Phase 5+: AI parser, intake/weight tracking, stores and coupons, accounts, sharing.
+**Why:** The owner chose "Recipes → plan → shopping list" first: it's the loop they'd use every week, and everything later builds on the recipe library.
+**Rejected:** pantry first; a thin slice of every page at once.
+
+## D-008 (2026-12-14) Planner: hard filters, then weighted random picks
+**Decision:** The planner is pure Dart in `lib/domain/planner/`. For each open slot it applies hard filters (exclusions, meal type, time/effort limit, pinned cuisine, repeat window, advance prep allowed), scores the remaining recipes (cuisine weight, rating/favorite, shared ingredients with the week's other picks, recency penalty, later pantry use), and makes a weighted random pick from a seed. The same seed gives the same plan; "Regenerate" uses a new seed and only refills unlocked slots. Extra servings can fill a later slot as leftovers ("cook once, eat twice"). A budget pass swaps expensive picks for cheaper ones or warns. It returns warnings such as "only 2 recipes fit Tuesday's 15-minute limit".
+**Why:** Simple, explainable and testable; randomness keeps weeks varied, and the seed makes tests reproducible.
+**Rejected:** a full constraint solver (overkill for a few dozen recipes).
+
+## D-009 (2026-12-14) Saved plan presets and exclusions (Phase 1)
+**Decision:**
+- **Presets:** the owner can save the plan wizard's settings under a name ("School week", "Exam week (all easy)") and generate from a preset in one tap. Settings are stored relative to the week (weekdays, "the next shopping day"), never as fixed dates, so a preset works for any week. A preset can be tweaked for one week without saving, or saved back. One preset can be the default; the last used settings are kept as an extra "Last used" preset.
+- **Exclusions** (part of the settings, so presets save them): specific recipes, whole types by tag (cuisine, method, meal type, diet), and ingredients ("no mushrooms this week"). A recipe can also be marked "don't auto-plan": it stays in the library but is never picked automatically.
+**Why:** The owner asked for both, so that planning a typical week needs no fiddling with settings.
+
+## D-010 (2026-12-14) Several cooking timers at once (Phase 1)
+**Decision:** Built-in timers, any number running at once, each with a name. Start them as quick timers or from a recipe step that has a time ("Pasta: boil"). Each one can be paused, resumed, extended by 1 minute, reset or cancelled. While any timer runs, a small bar above the bottom nav (and in cook mode) shows the next one to finish. Each timer stores its **end time**, not a counter, so it stays right with the screen off or the app closed. A notification with a live countdown shows while it runs; when it ends, an alarm-style notification plays sound and vibrates, with Stop and +1 min. Timers ask once for Android's exact-alarm permission ("Alarms & reminders").
+**Why:** The owner asked for timers to run several things cooking at once.
+**Rejected:** a foreground service per timer (more battery and complexity; scheduled notifications plus stored end times do the job).
+
+## D-011 (2026-12-14) GitHub: private repo, Claude commits and the owner pushes
+**Decision:** The code is on GitHub at `https://github.com/bd10010/meal-planner` (**private**, remote `origin`). Claude commits locally; the owner pushes (VS Code's Sync / Publish Branch button). Pushing uses the GitHub sign-in already saved in Git Credential Manager (account `bd10010`), so there's no SSH key and no `gh` CLI.
+**Why:** It's how the owner already works in Reminders (D-022 there). No extra tool or sign-in.
+**Rejected:** installing `gh` so Claude can push and open PRs (one more tool and login); a public repo (personal app; the docs say where the signing key lives).
+**Revisit if:** opening PRs by hand gets tedious; then install `gh` and let Claude open them.
+
+## D-012 (2026-12-14) One branch and one pull request per sub-phase
+**Decision:** Phase 0 commits go straight to `main`. From Phase 1a, each sub-phase (1a, 1b, …) is built on its own branch from `main`. At the end, Claude writes a PR title and description (in `docs/PROGRESS.md` and in chat). The owner publishes the branch, opens the PR on GitHub, tests on the phone (fixes go on the same branch), merges, and syncs `main`. Claude starts the next branch from the updated `main`.
+**Why:** The owner chose it: `main` always holds a working app, and each PR records what changed.
+**Rejected:** committing straight to `main` (simpler, but `main` could be half-finished).
+
+## D-013 (2026-12-14) Tracking lives in the repo's .md docs only
+**Decision:** Progress, decisions and lessons are tracked in `docs/PROGRESS.md`, `docs/DECISIONS.md` and `docs/LESSONS.md`, with `CLAUDE.md` as the entry point and `docs/PLAN.md` as the roadmap. No GitHub issues, milestones or project board.
+**Why:** The owner said the tracking is mainly for Claude, and they'd only look back occasionally. Every session reads these files; Claude can't open GitHub issues without `gh` (D-011); and tracking in two places drifts apart.
+**Revisit if:** the owner starts wanting to file bugs or ideas from their phone; GitHub issues would suit that.
+
+## D-014 (2026-12-14) `dart format` from day 1
+**Decision:** All Dart code is formatted with `dart format` (the default "tall" style for Dart 3.7+), on every change.
+**Why:** A fresh project can be consistent from the start. (Reminders can't do this only because its code was hand-formatted first; see its L-012.)
+
+## D-015 (2026-12-14) URL import reads the page's schema.org Recipe data
+**Decision:** Pasting or sharing a recipe link fetches the page and reads its JSON-LD `Recipe` block (name, image, `recipeIngredient`, `recipeInstructions` as `HowToStep`/`HowToSection`, ISO-8601 times, `recipeYield`, `recipeCuisine`, nutrition). The result fills the recipe form for review; the image is downloaded locally. If a page has no JSON-LD or blocks the fetch, the form gets whatever was found (title, page text) for the owner to finish.
+**Why:** Almost every major recipe site publishes this block for Google's search results, so it's reliable, free and needs no AI.
+
+## D-016 (2026-12-14) Shelf life and nutrition from bundled USDA data, shown as estimates
+**Decision:** Shelf life (Phase 2) comes from the USDA FoodKeeper dataset, and nutrition (Phase 4) from a bundled subset of USDA FoodData Central (macros per 100 g plus portion weights). Both are public domain and ship inside the app. They're labelled as estimates, and the owner can override them per item or recipe. Recipe cost is entered by hand in Phase 1 and estimated from scanned receipt prices from Phase 2.
+**Why:** Works offline and costs nothing; good enough for "best effort".

@@ -1,0 +1,104 @@
+# Lessons
+
+Mistakes we made and the rule that stops them happening again. Add an entry
+whenever a bug's root cause is found, or something cost real time to figure out.
+Read this before starting work.
+
+L-001 to L-013 were carried over on 2026-12-14 from the owner's Reminders app
+(`B:\Personal\Reminder_Repo\docs\LESSONS.md`), which uses the same PC, phone,
+Flutter SDK and stack. Each one names its original number. Lessons that only
+applied to Reminders' own code were left out.
+
+Entry format:
+
+```
+## L-0NN (YYYY-MM-DD) Short title
+**Symptom:** what we saw
+**Root cause:** why it happened
+**Fix:** what we changed
+**Rule:** what to always / never do from now on
+```
+
+---
+
+## L-001 (2026-12-14) `flutter doctor` warnings that don't block builds (from Reminders L-001)
+**Symptom:** `flutter doctor` reports "cmdline-tools component is missing" and "Android license status unknown".
+**Root cause:** The SDK was installed through Android Studio, which accepted the license (`<sdk>/licenses/android-sdk-license` exists) but didn't install cmdline-tools. Doctor needs cmdline-tools to *check* licenses, not to build.
+**Fix:** None needed; builds work.
+**Rule:** Don't chase these two warnings unless a Gradle build actually fails on a license or missing component. If it does, install "Android SDK Command-line Tools" from Android Studio's SDK Manager, then run `flutter doctor --android-licenses`.
+
+## L-002 (2026-12-14) Gradle "Could not read workspace metadata … transforms\…\metadata.bin" (from Reminders L-002)
+**Symptom:** `flutter build apk` fails within seconds: `Failed to transform …` / `Could not read workspace metadata from C:\Users\bcdav\.gradle\caches\8.14\transforms\<hash>\metadata.bin`.
+**Root cause:** A half-written Gradle transform cache entry from an interrupted build. A running Gradle daemon kept re-using it, so deleting the folder alone didn't help.
+**Fix:** `android\gradlew.bat --stop`, then delete that one `transforms\<hash>` folder, then rebuild.
+**Rule:** For Gradle cache corruption, always **stop the daemons first**, then delete only the named cache folder. Don't wipe all of `~/.gradle` (Reminders shares it).
+
+## L-003 (2026-12-14) Multi-line git commit messages fail from PowerShell (from Reminders L-003)
+**Symptom:** `git commit -F - @'…'@` in the PowerShell tool fails with `error: pathspec '<message>' did not match any file(s)`.
+**Root cause:** Windows PowerShell 5.1 passes the here-string as an argument, not on stdin, so git reads the message as file paths.
+**Fix:** Run the commit from the **Bash** tool with a heredoc: `git commit -F - <<'EOF' … EOF`.
+**Rule:** Make multi-line commits from Bash (heredoc), never PowerShell.
+
+## L-004 (2026-12-14) `flutter create` leaves a counter-app test behind (from Reminders L-004)
+**Symptom:** `test/widget_test.dart` from the template tests the demo counter app and fails as soon as `lib/main.dart` is replaced.
+**Fix:** Delete it, and add a smoke test for the real app shell instead.
+**Rule:** When replacing the template's `lib/main.dart`, replace its test in the same commit.
+
+## L-005 (2026-12-14) A SnackBar with an action never goes away on its own (from Reminders L-006)
+**Symptom:** In Flutter 3.29+, `SnackBar(action: …)` defaults to `persist: true`, so an "Undo" bar stays until it's dismissed.
+**Root cause:** The `persist` parameter defaults to `action != null` (see `snack_bar.dart` in the SDK).
+**Fix:** Pass `persist: false`, ideally through one shared `showSnack` helper.
+**Rule:** Always pass `persist: false` to a SnackBar that has an action, unless it really should stay up.
+
+## L-006 (2026-12-14) dynamic_color breaks widget tests (from Reminders L-007)
+**Symptom:** `DynamicColorBuilder` calls a platform channel. In widget tests that throws `MissingPluginException`, which dynamic_color doesn't catch (it only catches `PlatformException`).
+**Fix:** The root app widget takes a `dynamicColor` flag; when false it skips `DynamicColorBuilder`. Widget tests pass `dynamicColor: false`.
+**Rule:** Widget tests always pump the app with `dynamicColor: false`. Before relying on any plugin's error handling, read its source in `%LOCALAPPDATA%/Pub/Cache/hosted/pub.dev/`.
+
+## L-007 (2026-12-14) Check Flutter APIs against the local SDK, not memory (from Reminders L-008)
+**Symptom:** Several common APIs are deprecated in Flutter 3.38 and break "analyze must be clean": `Radio(groupValue/onChanged)` (use `RadioGroup`, or chips), `DropdownButtonFormField(value:)` (now `initialValue`), `Color.withOpacity` (now `withValues(alpha:)`), `surfaceVariant` (now `surfaceContainerHighest`).
+**Fix:** Grep the SDK source at `B:/MoreApps/Flutter/flutter/packages/flutter/lib/src/material/` for `@Deprecated` before using a widget you aren't sure about. Prefer SegmentedButton, ChoiceChip and FilterChip to radios and dropdowns.
+**Rule:** When unsure whether an API is current, check the local SDK source first. The same goes for package APIs: read the version in the pub cache, not memory.
+
+## L-008 (2026-12-14) dynamic_color 1.9.0 breaks the Android build (from Reminders L-009)
+**Symptom:** `flutter build apk --release` failed in `dynamic_color-1.9.0/android/build.gradle.kts`: `Unresolved reference … compilerOptions / jvmTarget`. The package had been added without building for Android, so nobody noticed at first. Also, `flutter build … | tail` printed exit code 0 even though the build failed: the exit code was the pipe's.
+**Root cause:** 1.9.0 targets **Android Gradle Plugin 9**; Flutter 3.38's template uses AGP 8.x.
+**Fix:** Pin `dynamic_color: 1.8.1` (exact). Its wallpaper schemes lack the newer surface roles, so use only the wallpaper's primary color as a seed: `ColorScheme.fromSeed(seedColor: light?.primary ?? <fallback>)`.
+**Rule:**
+- After adding any package with native (Android) code, run `flutter build apk --release` in the same session.
+- Judge a build by flutter's own exit code or its "√ Built" line, never through `| tail`.
+- Don't move to dynamic_color ≥ 1.9 until the project is on AGP 9.
+
+## L-009 (2026-12-14) Harmless Kotlin "different roots" stack trace during builds (from Reminders L-010)
+**Symptom:** A successful build log contains `Could not close incremental caches … this and base files have different roots: C:\…\Pub\Cache\… and B:\Personal\…\android`.
+**Root cause:** The pub cache is on C: and the project on B:. Kotlin's incremental compiler can't relate the two paths, so it falls back to a full compile of the plugin.
+**Rule:** Ignore it if the build ends with "√ Built". It only costs a little build time.
+
+## L-010 (2026-12-14) The keyboard came back after closing a sheet (from Reminders L-011)
+**Symptom:** Type in a text box, press back to hide the keyboard, open a sheet from the content, close it: the keyboard pops up again. Widget tests never showed it, because tests have no keyboard.
+**Root cause:** Android's back button hides the keyboard but leaves the text box focused. When a sheet, dialog or page closes, Flutter gives focus back to whatever had it before, so the box regains focus and the keyboard reopens.
+**Fix (in Reminders):** a `KeyboardFocusGuard` wrapped around every route via `MaterialApp.builder` watches the keyboard inset and unfocuses the box when the keyboard closes while it still has focus. Sheets opened by tapping content unfocus first.
+**Rule:** Add the same guard here when the first text-entry screen is built. Any sheet or route opened by tapping content should unfocus first. Check keyboard behaviour on the emulator or phone, not only in widget tests.
+
+## L-011 (2026-12-14) Driving the emulator with adb: keyboard quirks (from Reminders L-013)
+**Symptom:** `adb shell input text …` into a text box opened Gboard's "Try out your stylus" screen, which then ate the typing. Two back presses meant to close the keyboard and a sheet closed the whole app instead.
+**Root cause:** The emulator image has Gboard stylus handwriting turned on, and `input` events trigger it. Back presses are counted one per layer (keyboard, then sheet, then the app).
+**Fix:** `adb shell settings put secure stylus_handwriting_enabled 0` once per emulator. Type with `input text "word%sword"` (`%s` is a space).
+**Rule:** Before scripting taps, take a screenshot to confirm the screen is in the expected state, and send one back press at a time.
+
+## L-012 (2026-12-14) Sheets hid their buttons behind the phone's navigation bar (from Reminders L-014)
+**Symptom:** On the owner's phone, bottom sheets' Done buttons sat behind the back/home/recent buttons, and a 4-segment `SegmentedButton` cut off "Month". None of this showed on the emulator or in tests.
+**Root cause:**
+- `showModalBottomSheet(useSafeArea: true)` only keeps a sheet clear of the status bar. Flutter leaves the **bottom** inset (the navigation bar) to the sheet's content.
+- The default emulator doesn't look like the phone. The phone uses **3-button navigation** at density **450**, so the screen is **384×832 dp** (1080×2340 px).
+**Fix (in Reminders):** one `showAppSheet()` helper wraps every sheet's content in `SafeArea(top: false)`; wrapping chips replace crowded segmented buttons; the emulator was set to match the phone (commands in `docs/PROGRESS.md`); widget tests run at 1080×2340 px with devicePixelRatio 2.8125 and fake a 48 dp navigation bar.
+**Rule:**
+- Open every bottom sheet through the app's sheet helper, never `showModalBottomSheet` directly.
+- Check layouts at the phone's real size (384×832 dp, 3-button navigation), on the emulator and in tests.
+- Don't put more than 3 short labels in a `SegmentedButton` inside a dialog. Use wrapping chips instead.
+
+## L-013 (2026-12-14) Samsung Auto Blocker blocks USB debugging and installs (from Reminders PROGRESS)
+**Symptom:** With Auto Blocker on, the phone refuses USB debugging ("blocked by Auto Blocker") and app installs over USB.
+**Root cause:** Samsung's Auto Blocker (Settings → Security and privacy → Auto Blocker) blocks installs from outside the Galaxy Store / Play Store, including adb.
+**Fix:** The owner turns Auto Blocker off before an install and can turn it back on afterwards.
+**Rule:** Before installing on the phone, ask the owner to plug it in **with Auto Blocker off**. If `adb devices` shows nothing or "unauthorized", check that first, then the USB mode (File transfer) and the "Allow USB debugging" prompt.
