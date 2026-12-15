@@ -74,7 +74,13 @@ class PlanRepository {
     )..orderBy([(v) => OrderingTerm(expression: v.position)])).get()) {
       variants
           .putIfAbsent(v.recipeId, () => [])
-          .add(PlannerVariant(id: v.id, totalMinutes: v.totalMinutes));
+          .add(
+            PlannerVariant(
+              id: v.id,
+              name: v.name,
+              totalMinutes: v.totalMinutes,
+            ),
+          );
     }
 
     return [
@@ -113,7 +119,13 @@ class PlanRepository {
   Future<List<KeptMeal>> keptMeals(PlanPeriod period) async => [
     for (final m in await _liveIn(period.start, period.end))
       if (_kept(m))
-        KeptMeal(day: m.day, slot: m.slot, mode: m.mode, recipeId: m.recipeId),
+        KeptMeal(
+          day: m.day,
+          slot: m.slot,
+          mode: m.mode,
+          recipeId: m.recipeId,
+          title: m.title,
+        ),
   ];
 
   bool _kept(PlannedMeal m) =>
@@ -144,7 +156,9 @@ class PlanRepository {
 
   /// Saves a generated plan: the meals it would replace go (soft delete),
   /// [meals] are added, leftovers point at the meal they come from, and
-  /// [settings] become the "Last used" preset. Returns the plan's id.
+  /// [settings] become the "Last used" preset. Meals at [locked] (the
+  /// owner locked or picked them before saving) are saved locked, so
+  /// planning the week again keeps them. Returns the plan's id.
   Future<String> savePlan({
     required PlanPeriod period,
     required Day shoppingDay,
@@ -152,6 +166,7 @@ class PlanRepository {
     required int seed,
     String? presetId,
     required List<PlannedMealDraft> meals,
+    Set<MealKey> locked = const {},
   }) => _db.transaction(() async {
     final now = DateTime.now();
     final replaced = [
@@ -187,6 +202,7 @@ class PlanRepository {
             variantId: Value(m.variantId),
             servings: m.servings,
             people: m.people,
+            locked: Value(locked.contains(m.key)),
             leftoverOfId: Value(
               m.leftoverOf == null ? null : ids[m.leftoverOf!],
             ),
@@ -312,18 +328,54 @@ class PlanRepository {
   );
 
   /// Another recipe for a meal (and for its leftovers). Locked, as above.
+  /// Leftovers given another recipe become a meal of their own, cooked for
+  /// the people eating them, and the meal they came from is made for fewer.
   Future<void> changeRecipe(String id, String recipeId, {String? variantId}) =>
       _db.transaction(() async {
+        final meal = await _meal(id);
         final change = PlannedMealsCompanion(
           recipeId: Value(recipeId),
           variantId: Value(variantId),
           title: const Value(null),
         );
+        if (meal.mode == MealMode.leftovers) {
+          await _shareServings(meal, -meal.people);
+          await _write(
+            id,
+            change.copyWith(
+              mode: const Value(MealMode.cook),
+              servings: Value(meal.people),
+              leftoverOfId: const Value(null),
+              locked: const Value(true),
+            ),
+          );
+          return;
+        }
         await _write(id, change.copyWith(locked: const Value(true)));
         await (_db.update(_db.plannedMeals)
               ..where((m) => m.leftoverOfId.equals(id) & m.deletedAt.isNull()))
             .write(change.copyWith(updatedAt: Value(DateTime.now())));
       });
+
+  /// Changes the servings of the meal [leftovers] come from by [by] (its
+  /// extra servings were for them), never below the people it feeds.
+  Future<void> _shareServings(PlannedMeal leftovers, int by) async {
+    final sourceId = leftovers.leftoverOfId;
+    if (sourceId == null) return;
+    final source = await (_db.select(
+      _db.plannedMeals,
+    )..where((m) => m.id.equals(sourceId))).getSingleOrNull();
+    if (source == null || source.deletedAt != null) return;
+    await _write(
+      sourceId,
+      PlannedMealsCompanion(
+        servings: Value(max(source.people, source.servings + by)),
+      ),
+    );
+  }
+
+  Future<PlannedMeal> _meal(String id) =>
+      (_db.select(_db.plannedMeals)..where((m) => m.id.equals(id))).getSingle();
 
   Future<void> setServings(String id, int servings, {int? people}) => _write(
     id,
@@ -332,6 +384,17 @@ class PlanRepository {
       people: people == null ? const Value.absent() : Value(people),
     ),
   );
+
+  /// How many people eat a meal. Its servings change by as many, so a
+  /// cooked meal still makes its leftovers.
+  Future<void> setPeople(String id, int people) => _db.transaction(() async {
+    final meal = await _meal(id);
+    await setServings(
+      id,
+      max(1, meal.servings + people - meal.people),
+      people: people,
+    );
+  });
 
   Future<void> setLocked(String id, bool locked) =>
       _write(id, PlannedMealsCompanion(locked: Value(locked)));
@@ -348,9 +411,7 @@ class PlanRepository {
   /// the count back.
   Future<void> setStatus(String id, MealStatus status) =>
       _db.transaction(() async {
-        final meal = await (_db.select(
-          _db.plannedMeals,
-        )..where((m) => m.id.equals(id))).getSingle();
+        final meal = await _meal(id);
         if (meal.status == status) return;
         await _write(id, PlannedMealsCompanion(status: Value(status)));
         final recipeId = meal.recipeId;
@@ -376,23 +437,39 @@ class PlanRepository {
       });
 
   /// Deletes a meal and the leftovers made from it. Returns every id
-  /// deleted, for Undo ([restoreMeals]).
+  /// deleted, for Undo ([restoreMeals]). Deleting leftovers alone makes
+  /// the meal they came from for fewer.
   Future<List<String>> deleteMeal(String id) => _db.transaction(() async {
+    final meal = await _meal(id);
     final leftovers = await (_db.select(
       _db.plannedMeals,
     )..where((m) => m.leftoverOfId.equals(id) & m.deletedAt.isNull())).get();
     final ids = [id, for (final m in leftovers) m.id];
+    if (meal.mode == MealMode.leftovers) {
+      await _shareServings(meal, -meal.people);
+    }
     await _softDelete(ids, DateTime.now());
     return ids;
   });
 
-  Future<void> restoreMeals(List<String> ids) =>
-      (_db.update(_db.plannedMeals)..where((m) => m.id.isIn(ids))).write(
-        PlannedMealsCompanion(
-          deletedAt: const Value(null),
-          updatedAt: Value(DateTime.now()),
-        ),
-      );
+  /// Undoes [deleteMeal]: leftovers that come back alone make the meal
+  /// they come from for more again.
+  Future<void> restoreMeals(List<String> ids) => _db.transaction(() async {
+    final meals = await (_db.select(
+      _db.plannedMeals,
+    )..where((m) => m.id.isIn(ids) & m.deletedAt.isNotNull())).get();
+    await (_db.update(_db.plannedMeals)..where((m) => m.id.isIn(ids))).write(
+      PlannedMealsCompanion(
+        deletedAt: const Value(null),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+    for (final m in meals) {
+      if (m.mode == MealMode.leftovers && !ids.contains(m.leftoverOfId)) {
+        await _shareServings(m, m.people);
+      }
+    }
+  });
 
   Future<void> _softDelete(List<String> ids, DateTime now) async {
     if (ids.isEmpty) return;

@@ -58,10 +58,24 @@ class PlannerRecipe {
 }
 
 class PlannerVariant {
-  const PlannerVariant({required this.id, this.totalMinutes});
+  const PlannerVariant({required this.id, this.name, this.totalMinutes});
 
   final String id;
+
+  /// "Air fryer", for showing a proposed meal.
+  final String? name;
   final int? totalMinutes;
+}
+
+/// How to cook [r] within [limitMinutes] (null: no limit): its own way
+/// (`fits` and no variant), a quicker variant, or not at all. A recipe
+/// with no known time fits any limit.
+({bool fits, String? variantId}) wayToCook(PlannerRecipe r, int? limitMinutes) {
+  bool within(int? minutes) =>
+      limitMinutes == null || minutes == null || minutes <= limitMinutes;
+  if (within(r.totalMinutes)) return (fits: true, variantId: null);
+  final variant = r.variants.where((v) => within(v.totalMinutes)).firstOrNull;
+  return (fits: variant != null, variantId: variant?.id);
 }
 
 /// A meal already in the calendar that a new plan keeps (locked, or made).
@@ -72,13 +86,20 @@ class KeptMeal {
     required this.slot,
     this.mode = MealMode.cook,
     this.recipeId,
+    this.title,
   });
 
   final Day day;
   final MealSlot slot;
   final MealMode mode;
   final String? recipeId;
+
+  /// The name of a meal without a recipe ("Pizza with friends").
+  final String? title;
 }
+
+/// A meal's place in the calendar: its day and which meal of the day.
+typedef MealKey = (Day, MealSlot);
 
 /// A meal the planner proposes. Nothing is saved until the owner keeps
 /// the plan.
@@ -110,7 +131,27 @@ class PlannedMealDraft {
   final int people;
 
   /// For leftovers: the day and slot of the meal they come from.
-  final (Day, MealSlot)? leftoverOf;
+  final MealKey? leftoverOf;
+
+  MealKey get key => (day, slot);
+
+  PlannedMealDraft copyWith({
+    String? recipeId,
+    String? Function()? variantId,
+    MealMode? mode,
+    int? servings,
+    int? people,
+    MealKey? Function()? leftoverOf,
+  }) => PlannedMealDraft(
+    day: day,
+    slot: slot,
+    mode: mode ?? this.mode,
+    recipeId: recipeId ?? this.recipeId,
+    variantId: variantId == null ? this.variantId : variantId(),
+    servings: servings ?? this.servings,
+    people: people ?? this.people,
+    leftoverOf: leftoverOf == null ? this.leftoverOf : leftoverOf(),
+  );
 
   @override
   String toString() =>
@@ -179,7 +220,7 @@ PlanResult generatePlan({
   final leftoverSlot = settings.leftovers.targetFor(settings.meals);
 
   // Leftovers waiting for a slot: target → the cooked meal.
-  final claimed = <(Day, MealSlot), PlannedMealDraft>{};
+  final claimed = <MealKey, PlannedMealDraft>{};
 
   // When each recipe was last planned, for repeats.
   final used = <String, List<Day>>{};
@@ -336,18 +377,9 @@ List<(PlannerRecipe, String?)> _candidates(
       continue;
     }
 
-    String? variantId;
-    if (limitMinutes != null) {
-      bool fits(int? minutes) => minutes == null || minutes <= limitMinutes;
-      if (!fits(r.totalMinutes)) {
-        final variant = r.variants
-            .where((v) => fits(v.totalMinutes))
-            .firstOrNull;
-        if (variant == null) continue;
-        variantId = variant.id;
-      }
-    }
-    out.add((r, variantId));
+    final way = wayToCook(r, limitMinutes);
+    if (!way.fits) continue;
+    out.add((r, way.variantId));
   }
   // A fixed order, so the same seed always gives the same pick.
   out.sort((a, b) => a.$1.id.compareTo(b.$1.id));

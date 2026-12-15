@@ -256,6 +256,88 @@ void main() {
     },
   );
 
+  test('leftovers: given another recipe they become a meal of their own; '
+      'deleted alone, the meal they came from is made for fewer, and Undo '
+      'puts that back; people change the servings with them', () async {
+    await recipe('Chili');
+    await planWeek(settings: const PlanSettings(weekdays: {1, 2, 3, 4}));
+    final soup = await recipe('Soup');
+    Future<List<String>> now() async => lines(await meals());
+    expect(await now(), [
+      '2026-12-21 dinner cook Chili ×2',
+      '2026-12-22 dinner leftovers Chili ×1',
+      '2026-12-23 dinner cook Chili ×2',
+      '2026-12-24 dinner leftovers Chili ×1',
+    ]);
+    var views = await meals();
+
+    await plans.changeRecipe(views[1].meal.id, soup);
+    expect((await now()).take(2), [
+      '2026-12-21 dinner cook Chili ×1',
+      '2026-12-22 dinner cook Soup ×1',
+    ]);
+    views = await meals();
+    expect(views[1].meal.leftoverOfId, isNull);
+    expect(views[1].meal.locked, isTrue);
+
+    final gone = await plans.deleteMeal(views[3].meal.id);
+    expect(gone, [views[3].meal.id]);
+    expect((await now()).last, '2026-12-23 dinner cook Chili ×1');
+    await plans.restoreMeals(gone);
+    expect((await now()).skip(2), [
+      '2026-12-23 dinner cook Chili ×2',
+      '2026-12-24 dinner leftovers Chili ×1',
+    ]);
+
+    // Deleting the cooked meal with its leftovers, then Undo: unchanged.
+    final both = await plans.deleteMeal(views[2].meal.id);
+    expect(both, hasLength(2));
+    await plans.restoreMeals(both);
+    expect((await now()).skip(2).first, '2026-12-23 dinner cook Chili ×2');
+
+    await plans.setPeople(views[2].meal.id, 3);
+    final wednesday = (await meals())[2].meal;
+    expect((wednesday.people, wednesday.servings), (3, 4));
+    await plans.setPeople(views[2].meal.id, 1);
+    expect((await meals())[2].meal.servings, 2);
+  });
+
+  test('meals locked before saving are saved locked; kept meals carry '
+      'their titles', () async {
+    await recipe('Chili');
+    const settings = PlanSettings(weekdays: {1, 2, 3});
+    final result = generatePlan(
+      settings: settings,
+      period: week,
+      recipes: await plans.plannerRecipes(),
+      seed: 1,
+    );
+    await plans.savePlan(
+      period: week,
+      shoppingDay: shopping,
+      settings: settings,
+      seed: 1,
+      meals: result.meals,
+      locked: {
+        (week.start, MealSlot.dinner),
+        (week.start.add(1), MealSlot.dinner),
+      },
+    );
+    final views = await meals();
+    expect(views.map((v) => v.meal.locked), [true, true, false]);
+
+    await plans.addMeal(
+      day: week.end,
+      slot: MealSlot.dinner,
+      mode: MealMode.eatOut,
+      title: 'Pizza with friends',
+      servings: 1,
+      people: 2,
+    );
+    final kept = await plans.keptMeals(week);
+    expect(kept.map((k) => k.title), [null, null, 'Pizza with friends']);
+  });
+
   test('marking a cooked meal made counts as cooking the recipe; undoing it '
       'takes the count back; leftovers don\'t count', () async {
     final a = await recipe('Chili');
