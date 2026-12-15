@@ -258,3 +258,16 @@ Entry format:
 **Rule:**
 - When a table uses a new enum (`textEnum<X>`) or type converter type, import it in `database.dart` too.
 - Drift's generated migration helpers (`test/generated_migrations/schema_vN.dart`) have no data classes. Migration tests write the old version's rows with `customStatement` SQL; see `test/data/migration_test.dart`.
+
+## L-036 (2026-12-15) Two widget-test traps met again in 1c: a stream's `.first`, and `.first` on a finder
+**Symptom:**
+- A new widget test sat for 5 minutes until `timeout` killed `flutter test`; the tests after it were reported "did not complete".
+- `scrollTo(tester, find.text('Monday').first)` failed at once with "Bad state: No element" although the row exists further down the screen.
+**Root cause:**
+- The test awaited `PlanRepository(db).watchPresets().first` to check the result. A drift stream's `.first` never completes under the widget-test clock (L-028 already said so for screens). The same call is fine in plain `test()` data tests.
+- `.first` on a finder throws when nothing matches. `scrollUntilVisible` evaluates its finder before each scroll, and the lazily built list hadn't built that row yet.
+**Fix:** The tests read the database with one-off queries (`db.select(db.planPresets).get()`, `startingSettings()`, which now uses `get()`). The scroll helper gets the plain finder (`find.text('Monday')`); `.first` is only used for taps on what's already on screen.
+**Rule:**
+- In `testWidgets`, read the database with `get()` queries, never a stream's `.first`. Repository methods that screens await use `get()` too.
+- Give `scrollTo`/`scrollUntilVisible` a finder without `.first`; make it match one widget.
+- When a widget test hangs, run it alone with `--plain-name` and `timeout 120` (L-019, L-020), and look for an awaited stream first.
