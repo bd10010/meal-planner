@@ -1,0 +1,185 @@
+import '../../domain/recipes/recipe_draft.dart';
+import '../../domain/recipes/recipe_enums.dart';
+import '../db/database.dart';
+
+/// What the library grid shows, and how it's filtered.
+class LibraryFilter {
+  const LibraryFilter({
+    this.search = '',
+    this.tags = const {},
+    this.maxMinutes,
+    this.favoritesOnly = false,
+  });
+
+  final String search;
+
+  /// Selected tags by kind. A recipe matches if it has at least one of the
+  /// selected tags of every kind (OR within a kind, AND across kinds).
+  final Map<TagKind, Set<String>> tags;
+
+  /// Only recipes whose total time is known and at most this.
+  final int? maxMinutes;
+  final bool favoritesOnly;
+
+  bool get isEmpty =>
+      search.trim().isEmpty &&
+      tags.values.every((s) => s.isEmpty) &&
+      maxMinutes == null &&
+      !favoritesOnly;
+
+  LibraryFilter copyWith({
+    String? search,
+    Map<TagKind, Set<String>>? tags,
+    int? Function()? maxMinutes,
+    bool? favoritesOnly,
+  }) => LibraryFilter(
+    search: search ?? this.search,
+    tags: tags ?? this.tags,
+    maxMinutes: maxMinutes == null ? this.maxMinutes : maxMinutes(),
+    favoritesOnly: favoritesOnly ?? this.favoritesOnly,
+  );
+
+  /// Turns one tag on or off.
+  LibraryFilter toggleTag(Tag tag) {
+    final next = {
+      for (final e in tags.entries) e.key: {...e.value},
+    };
+    final set = next.putIfAbsent(tag.kind, () => {});
+    if (!set.remove(tag.id)) set.add(tag.id);
+    return copyWith(tags: next);
+  }
+
+  bool hasTag(Tag tag) => tags[tag.kind]?.contains(tag.id) ?? false;
+}
+
+/// One tile of the library grid.
+class RecipeCard {
+  const RecipeCard({
+    required this.id,
+    required this.title,
+    required this.isFavorite,
+    this.coverPhoto,
+    this.totalMinutes,
+    this.cuisine,
+    this.rating,
+  });
+
+  final String id;
+  final String title;
+  final bool isFavorite;
+  final String? coverPhoto;
+  final int? totalMinutes;
+
+  /// The first cuisine tag (alphabetically), for the placeholder tile.
+  final String? cuisine;
+  final int? rating;
+}
+
+/// A whole recipe with everything that belongs to it.
+class RecipeDetail {
+  const RecipeDetail({
+    required this.recipe,
+    required this.tags,
+    required this.variants,
+    required this.steps,
+    required this.ingredients,
+    required this.tools,
+    required this.comments,
+  });
+
+  final Recipe recipe;
+
+  /// Sorted by kind, then name.
+  final List<Tag> tags;
+  final List<RecipeVariant> variants;
+  final List<RecipeStep> steps;
+  final List<RecipeIngredient> ingredients;
+  final List<RecipeTool> tools;
+
+  /// Oldest first.
+  final List<Comment> comments;
+
+  int? get totalMinutes => effectiveTotalMinutes(
+    recipe.totalMinutes,
+    recipe.prepMinutes,
+    recipe.cookMinutes,
+  );
+
+  List<Tag> tagsOf(TagKind kind) => [
+    for (final t in tags)
+      if (t.kind == kind) t,
+  ];
+
+  /// The steps for one variant: shared steps plus that variant's own, in
+  /// order. With no variant chosen, the shared steps plus the first
+  /// variant's.
+  List<RecipeStep> stepsFor(String? variantId) {
+    final chosen = variantId ?? (variants.isEmpty ? null : variants.first.id);
+    return [
+      for (final s in steps)
+        if (s.variantId == null || s.variantId == chosen) s,
+    ];
+  }
+
+  /// For the editor.
+  RecipeDraft toDraft() => RecipeDraft(
+    id: recipe.id,
+    title: recipe.title,
+    description: recipe.description,
+    coverPhoto: recipe.coverPhoto,
+    servings: recipe.servings,
+    prepMinutes: recipe.prepMinutes,
+    cookMinutes: recipe.cookMinutes,
+    totalMinutes: recipe.totalMinutes,
+    effort: recipe.effort,
+    leadTimeMinutes: recipe.leadTimeMinutes,
+    advancePrepNotes: recipe.advancePrepNotes,
+    fridgeDays: recipe.fridgeDays,
+    freezerDays: recipe.freezerDays,
+    freezeInstructions: recipe.freezeInstructions,
+    reheatInstructions: recipe.reheatInstructions,
+    costPerServingCents: recipe.costPerServingCents,
+    autoPlan: recipe.autoPlan,
+    sourceType: recipe.sourceType,
+    sourceUrl: recipe.sourceUrl,
+    notes: recipe.notes,
+    tagIds: {for (final t in tags) t.id},
+    variants: [
+      for (final v in variants)
+        VariantDraft(
+          id: v.id,
+          name: v.name,
+          methodTagId: v.methodTagId,
+          prepMinutes: v.prepMinutes,
+          cookMinutes: v.cookMinutes,
+          totalMinutes: v.totalMinutes,
+        ),
+    ],
+    steps: [
+      for (final s in steps)
+        StepDraft(
+          id: s.id,
+          text: s.body,
+          groupName: s.groupName,
+          photo: s.photo,
+          timerSeconds: s.timerSeconds,
+          variantId: s.variantId,
+        ),
+    ],
+    ingredients: [
+      for (final i in ingredients)
+        IngredientDraft(
+          id: i.id,
+          rawText: i.rawText,
+          name: i.name,
+          groupName: i.groupName,
+          quantity: i.quantity,
+          quantityMax: i.quantityMax,
+          unit: i.unit,
+          note: i.note,
+          optional: i.optional,
+        ),
+    ],
+    tools: [for (final t in tools) t.name],
+  );
+}

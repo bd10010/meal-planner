@@ -14,21 +14,22 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - **A decision gets made** (by the owner or agreed with them): add a `D-0NN` entry to `docs/DECISIONS.md`. Reversing one means a new entry plus marking the old one "Superseded by".
 - **A bug's root cause is found**, or something cost real time to figure out: add an `L-0NN` entry to `docs/LESSONS.md` with the **Rule** that prevents a repeat.
 - Don't contradict a recorded decision without asking the owner first.
-- **At the end of a session or sub-phase** (or when the owner asks for a handoff): update `docs/PROGRESS.md` (status, what's done, exact next steps, PR text for the current branch), make sure decisions and lessons are logged, update "Current phase" below, then commit.
+- **At the end of a session or sub-phase** (or when the owner asks for a handoff): update `docs/PROGRESS.md` (status, what's done, exact next steps, the merge message for the current branch), make sure decisions and lessons are logged, update "Current phase" below, then commit.
 - The docs are written mainly for Claude; the owner only glances at them. They must be enough on their own: a new session should never need an old transcript. If you had to look something up that isn't written down, write it into the docs.
 
-## Git and GitHub (D-011, D-012)
-- Private repo `bd10010/meal-planner`, remote `origin`, over HTTPS. **Claude commits; the owner pushes** (VS Code's Sync / Publish Branch button). Pushing uses the GitHub sign-in already saved in Git Credential Manager. There's no SSH key and no `gh` CLI; don't install one.
-- Phase 0 commits go straight to `main`. **From Phase 1a, every sub-phase gets its own branch** (`phase-1a-recipe-library`, `phase-1b-url-import`, …), created from an up-to-date `main`. When the sub-phase is done, put a ready-to-paste PR title and description in `docs/PROGRESS.md` and in your message. The owner opens the PR on GitHub, tests on the phone, merges, and syncs `main`.
-- Never commit straight to `main` after Phase 0. Before starting a branch, check that local `main` has the owner's last merge (`git log origin/main` after the owner syncs).
-- Make multi-line commits from **Bash with a heredoc**, not PowerShell (L-003). End commit messages with the Co-Authored-By line; end PR descriptions with the "Generated with Claude Code" line.
+## Git and GitHub (D-011, D-012, D-023)
+- Private repo `bd10010/meal-planner`, remote `origin`, over HTTPS. **Claude commits, pushes and merges; the owner does nothing on GitHub** (D-023). `git push` uses the GitHub sign-in already saved in Git Credential Manager. There's no SSH key and no `gh` CLI, and reading the saved sign-in to call GitHub's API is blocked, so there are no pull requests.
+- **Every sub-phase gets its own branch** (`phase-1a-recipe-library`, `phase-1b-url-import`, …), created from an up-to-date `main`. When it's done: push the branch, install on the phone, and let the owner try it. Once the owner says it works, `git checkout main && git merge --no-ff <branch>` with the would-be PR description as the merge message, then `git push origin main`.
+- Never commit straight to `main` after Phase 0, except that merge.
+- Other Claude sessions (the Reminders app) share this PC, the emulator and the phone. Check `git log` before committing, and message a busy session before driving the emulator or the phone.
+- Make multi-line commits from **Bash with a heredoc**, not PowerShell (L-003). End commit messages with the Co-Authored-By line.
 
 ## Commands (Windows; `flutter` is on PATH)
 - `flutter pub get`: fetch packages
 - `flutter analyze`: static checks (must be clean)
 - `flutter test`: unit and widget tests
 - `dart format lib test`: format (D-014: all code is formatted, always)
-- `dart run build_runner build --delete-conflicting-outputs`: regenerate Drift code
+- `dart run build_runner build --force-jit`: regenerate Drift code after changing `lib/data/db/tables.dart` or `database.dart`. **`--force-jit` is required** (L-016). Commit the generated `database.g.dart`.
 - `flutter run --release`: build and install on the connected phone
 - `flutter build apk --release`: build without a phone (`build/app/outputs/flutter-apk/app-release.apk`)
 - adb isn't on PATH: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"`. The phone's serial is `R5GL40DL5CR`.
@@ -39,7 +40,9 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - `lib/domain/` is pure Dart with no Flutter imports, and fully unit-tested: the planner, ingredient-line parsing, units and scaling, shopping-list aggregation, timer math.
 - Importers (`lib/importers/`) turn HTML or text into a `RecipeDraft` behind the `RecipeParser` interface. They never save anything; the user always reviews the draft first (D-004).
 - Notifications (prep reminders and timers) are scheduled **only** by a notification service, never from screens.
-- Every table uses UUID keys, `createdAt`/`updatedAt` and soft delete (`deletedAt`). Recipes also have `ownerId` and `visibility` (D-005).
+- Tables that are things of their own (recipes, tags, ingredients, comments, likes, profiles) use the `SyncedRow` mixin: UUID key, `createdAt`/`updatedAt`, soft delete (`deletedAt`). Queries must filter `deletedAt.isNull()`. Recipes also have `ownerId` and `visibility` (D-005).
+- A recipe's parts (steps, ingredients, variants, tools, tag links) use `RecipeChild` and are replaced on every save (D-018). Save through `RecipeRepository.saveRecipe(RecipeDraft)`; never write part rows directly.
+- Database conventions (ISO-text dates, enums by name, permanent unit keys, photos as relative paths): D-020.
 - Open every bottom sheet through one helper that adds `SafeArea(top: false)` (L-012). Design for the phone's real size: 384×832 dp, 3-button navigation.
 - Navigation is go_router (`lib/app/router.dart`). Each tab is a `StatefulShellBranch`. `HomeShell`'s `NavigationNotification` listener is what makes back go to Plan on Android 16; keep it (D-017, L-014).
 
@@ -50,5 +53,6 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - Don't run `flutter upgrade`: the Reminders project shares this Flutter SDK and has pinned packages.
 
 ## Current phase
-Phase 0 is done: docs, signing, and a 5-tab app shell, checked on the emulator. Next: install on the owner's phone, then **Phase 1a (recipe library)** on branch `phase-1a-recipe-library`. See `docs/PROGRESS.md` for the step-by-step.
-- Widget tests pump `MealPlannerApp(dynamicColor: false)` at 384×832 dp (L-006, L-012). Test custom back behaviour by recording `setFrameworkHandlesBack`, not only with `handlePopRoute()` (L-014).
+**Phase 1a (recipe library) is done and merged into `main`** (session 3), and it's on the owner's phone. No sub-phase branch is open. **First ask the owner whether timers (1f) come before link import (1b)**; see `docs/PROGRESS.md` → "Next steps (start here in a new session)".
+- Widget tests use `pumpApp` from `test/helpers.dart`: the real app with `dynamicColor: false` at 384×832 dp and an in-memory database (L-006, L-012, L-021). Test custom back behaviour by recording `setFrameworkHandlesBack`, not only with `handlePopRoute()` (L-014).
+- Run `flutter test` without `| tail`; if it hangs, run the first failing test alone with `--plain-name` (L-019, L-020).

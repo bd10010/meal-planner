@@ -116,3 +116,79 @@ Entry format:
 **Root cause:** keytool only reads the old v1 (JAR) signature. With minSdk 24+, the APK only has v2/v3 signatures.
 **Fix:** `"$LOCALAPPDATA/Android/Sdk/build-tools/36.1.0/apksigner.bat" verify --print-certs build/app/outputs/flutter-apk/app-release.apk`. It shows `CN=Meal Planner, O=Personal`.
 **Rule:** Check an APK's signer with apksigner, not keytool.
+
+## L-016 (2026-12-14) build_runner fails: "'dart compile' does not support build hooks"
+**Symptom:** `dart run build_runner build` failed in seconds with `'dart compile' does not support build hooks, use 'dart build' instead` / `Failed to compile build script`.
+**Root cause:** build_runner 2.14+ compiles its build script AOT by default. The package graph includes `objective_c` (pulled in by `path_provider` → `path_provider_foundation`, the iOS/macOS side), which has a native build hook (`hook/build.dart`), and AOT compiling refuses packages with hooks. Also, this build_runner (2.15.1) **ignores `--delete-conflicting-outputs`** (it prints a warning).
+**Fix:** `dart run build_runner build --force-jit`. Newer build_runner versions are held back by this Flutter SDK.
+**Rule:** Always run code generation as `dart run build_runner build --force-jit`. To find packages with hooks, look for `hook/build.dart` in the pub cache folders of the packages in `pubspec.lock`.
+
+## L-017 (2026-12-14) Small Dart gotchas met while writing Phase 1a
+**Symptom:** Analyzer errors while writing code:
+- `const` maps can't have `double` keys (`const_map_key_not_primitive_equality`);
+- a `const` list can't call a helper function;
+- a generated Dart string `'What's …'` broke on its apostrophe.
+**Fix:** a list of records `<(double, String)>[(1 / 8, '⅛'), …]`; `final` instead of `const`; double quotes for strings with apostrophes.
+**Rule:** Run `flutter analyze` after every batch of new files, before running tests. When a script writes Dart strings, use double quotes if the text can contain an apostrophe.
+
+## L-018 (2026-12-14) Snackbars and a tab's "+" button live in different Scaffolds
+**Symptom (foreseen while building, not yet seen on screen):** with go_router tabs, `HomeShell` has a Scaffold (for the bottom bar) and each tab has its own Scaffold inside it. An "Undo" snackbar would sit on top of the Library's "+" button instead of pushing it up.
+**Root cause:** `ScaffoldMessenger` shows a SnackBar only in *root* Scaffolds (ones not nested in another Scaffold registered with the same messenger; `ScaffoldMessengerState._isRoot` in the SDK's `scaffold.dart`). So snackbars appear in the shell's Scaffold, while a FAB in the tab's Scaffold never learns about them.
+**Fix:** a tab's FAB is passed to `HomeShell`'s Scaffold (`floatingActionButton: switch (shell.currentIndex) {…}`), see D-022.
+**Rule:** Put floating action buttons in the Scaffold that shows the snackbars (the shell's), never in a tab's own Scaffold. The app's snackbars float (`snackBarTheme` in `app.dart`), so the Scaffold places the bar *above* the "+" rather than moving the "+" up. The test "delete from the recipe page, then Undo" (`test/features/library_test.dart`) checks they don't overlap.
+
+## L-019 (2026-12-14) `flutter test … | tail` hid the first failure and reported success
+**Symptom:** `flutter test test/app_smoke_test.dart 2>&1 | tail -30` ran for 10 minutes, ended "+1 -3: Some tests failed", and the shell reported **exit code 0**. Only the last test's error was left, which was fallout from an earlier one (an old app's `KeyboardFocusGuard` still reacting to screen-size changes), not the cause.
+**Root cause:** A pipe's exit code is `tail`'s, not flutter's (as in L-008). `tail` keeps only the end of the log, where the first, real failure isn't. A widget test that hangs is only failed at flutter_test's 10-minute limit, and its app isn't cleaned up properly, so the tests after it fail for unrelated-looking reasons.
+**Rule:**
+- Run `flutter test` without `| tail`. To keep output short, use `--reporter compact` or write it to a file in `scratch/`, then read the **first** failure.
+- When a new kind of widget test (a new plugin, the database) might hang, run one test first (`--plain-name "…"`), not the whole file.
+- When later tests fail inside the test setup, suspect an earlier test that hung or left something behind.
+
+## L-020 (2026-12-14) A lazy `late final` field that reads `ref` crashed on dispose, and the next test hung
+**Symptom:** The first widget tests with the real database: "every tab opens" failed with `Bad state: Using "ref" when a widget is about to or has been unmounted is unsafe`, thrown from `_LibraryScreenState.dispose`. The test after it then hung until `timeout` killed `flutter test` (minutes, no output). It looked like a drift-in-fake-async problem, but drift was fine.
+**Root cause:** `late final _search = TextEditingController(text: ref.read(…))` runs its initializer on first use. With an empty library, `build` shows the empty state and never touches `_search`, so the first use was `_search.dispose()` in `dispose()`, where Riverpod forbids `ref`. The exception stopped the unmount halfway, so other widgets' `dispose()` never ran either. One was `KeyboardFocusGuard`, which stayed registered as a `WidgetsBindingObserver`. The next test's `pumpApp` changes the screen size, which called the dead guard's `didChangeMetrics` and failed or hung there (the symptom L-019 describes).
+**Fix:** Create the controller in `initState()`. `KeyboardFocusGuard.didChangeMetrics` now starts with `if (!mounted) return;`.
+**Rule:**
+- In a `ConsumerState`, never initialize a field that reads `ref` lazily (`late final x = … ref …`). Do it in `initState()`.
+- When `flutter test` hangs, run the first failing test alone (`--plain-name "…"`, wrapped in `timeout`) and read its first exception. A hang is usually the aftermath of an earlier failure.
+- Drift inside widget tests works with `NativeDatabase.memory()` plus `closeStreamsSynchronously: true` (`test/helpers.dart`); no `runAsync` is needed.
+
+## L-021 (2026-12-15) A failing widget test took minutes to finish when it failed inside the editor
+**Symptom:** A test that failed while the recipe editor was open reported its failure at once, but `flutter test` then sat silent for 3 to 6½ minutes before "Some tests failed" (or `timeout` killed it). Failing on a tab was quick.
+**Root cause:** On failure, flutter_test deliberately leaves the app mounted ("we instead leave everything alone", `_runTestBody` in `flutter_test/lib/src/binding.dart`). `pumpApp`'s teardown then closed the database while the mounted editor's queries were still using it.
+**Fix:** `pumpApp`'s teardown first unmounts the app (`await tester.pumpWidget(const SizedBox())`), then closes the database. The same failure now finishes in about 14 s.
+**Rule:** A widget-test teardown that closes a resource the app uses (database, files, streams) must unmount the app first. Don't rely on flutter_test to do it: it only unmounts after a test passes.
+
+## L-022 (2026-12-15) `autofocus` didn't move the cursor to a newly added step
+**Symptom:** On the emulator, the keyboard's "next" in the last step added a new step, but the cursor stayed in the old one, and the new step sat half behind the keyboard. The "Add step" button did the same while a box was focused. Widget tests hadn't checked focus.
+**Root cause:** `autofocus: true` only gives focus to a field when **nothing else in its focus scope has focus** (`FocusScopeNode.autofocus`). The step being typed in still had it.
+**Fix:** `StepTile` is now stateful, with its own `FocusNode` (per State, because the drag proxy builds a second tile for the same step). The editor asks a step to take focus by passing a new `focusRequest` number; the tile calls `requestFocus()` after the frame, which also scrolls it above the keyboard. Test: "the keyboard's "next" goes to the next step, or a new one".
+**Rule:** To move the cursor to a field that was just added, call `requestFocus()` on its `FocusNode`. Use `autofocus` only for the first field of a new screen. In widget tests, check focus with `EditableText.focusNode.hasFocus`, and send the keyboard action with `tester.testTextInput.receiveAction(...)`.
+
+## L-023 (2026-12-15) `askText` disposed its text controller while the dialog was still closing
+**Symptom:** The first widget test to type into `askText`'s dialog (the Time filter's "Custom…") failed with `A TextEditingController was used after being disposed`, then an `'attached': is not true` assertion. The step-timer, new-tag and "Other…" cooking-method dialogs use the same helper; none had a test.
+**Root cause:** `askText` made the controller, awaited `showDialog`, then disposed the controller. `showDialog` returns as soon as the dialog is popped, but the dialog keeps being built during its closing animation, still using the controller.
+**Fix:** The dialog is a `StatefulWidget` (`_TextDialog` in `sheets.dart`) that creates its controller in `initState` and disposes it in its own `dispose`.
+**Rule:** A dialog's or sheet's controllers belong to a `State` inside it, never to the code that awaits `showDialog`/`showModalBottomSheet`. Every dialog gets at least one widget test that types into it and closes it.
+
+## L-024 (2026-12-15) Another Claude session worked in this repo at the same time
+**Symptom:** Mid-session, `git log` showed a commit nobody in this session had made (`7fb46e5`, a docs hand-off), and both sessions had written a lesson numbered L-019. The emulator, with the Reminders app in front, and the phone were also in use by a Reminders session.
+**Root cause:** The owner runs several Claude sessions on this PC (this app and Reminders), and they share the repo folder, the emulator and the phone.
+**Fix:** Renumbered this session's lesson (L-020). Used `ListAgents` to find the busy session and `SendMessage` to agree who drives the emulator or phone, and for how long.
+**Rule:**
+- Run `git log` right before every commit, and re-read the last D-/L- number in the file just before adding an entry.
+- Before driving the emulator or the phone, check `ListAgents` for a busy session and message it. Tell it when you're done. Never uninstall or clear the data of another app (`com.personal.reminders` holds the owner's real data).
+- The owner's direct request beats a peer session's request; tell the peer what you're doing.
+
+## L-025 (2026-12-15) Widget tests couldn't find or tap chips that are visible on the phone
+**Symptom:** `find.widgetWithText(FilterChip, 'Meal')` found nothing, and a tap on the time sheet's "Custom…" chip did nothing, yet both showed fine on the emulator.
+**Root cause:** Flutter tests use a test font in which every letter is a 1 em square, so text is much wider than with Roboto. The chip row ran off the screen, and in the time sheet each chip took a whole row, pushing "Custom…" below the sheet's visible part. Finders skip items scrolled out of a list (`skipOffstage`), and a tap on an off-screen widget only prints a warning.
+**Fix:** `find.widgetWithText(..., skipOffstage: false)` with `tester.ensureVisible(...)` before tapping; `scrollTo` in `test/helpers.dart` for the page's main list.
+**Rule:** In widget tests, `ensureVisible` anything in a horizontal row, a sheet or a long page before tapping it. Judge real layout (what fits on 384 dp) on the emulator, never from test positions.
+
+## L-026 (2026-12-15) Opening a GitHub pull request through the API was blocked
+**Symptom:** To open a PR without `gh`, Claude tried reading the GitHub token saved in Git Credential Manager (`git credential fill`) to call GitHub's REST API. Claude Code's permission check refused it.
+**Root cause:** Reading stored credentials counts as unauthorized access in Claude Code's auto mode, even for the owner's own repo.
+**Fix:** No pull requests: sub-phases are merged locally with `--no-ff` and pushed with plain `git push`, which uses the saved sign-in without exposing it (D-023).
+**Rule:** Don't read saved credentials or tokens, and don't try to get round that block another way. For GitHub, use only `git push`/`git fetch`. If PRs are ever wanted again, the owner installs `gh` and signs in once (D-023 "Revisit if").

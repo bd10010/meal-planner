@@ -2,6 +2,7 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'keyboard_focus_guard.dart';
 import 'router.dart';
 
 /// Fallback seed color when the wallpaper colors aren't available.
@@ -51,6 +52,7 @@ class _MealPlannerAppState extends State<MealPlannerApp> {
       ),
     ),
     routerConfig: _router,
+    builder: (context, child) => KeyboardFocusGuard(child: child!),
   );
 }
 

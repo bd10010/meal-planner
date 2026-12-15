@@ -1,0 +1,451 @@
+import 'package:drift/drift.dart';
+
+import '../../domain/recipes/recipe_draft.dart';
+import '../../domain/recipes/recipe_enums.dart';
+import '../db/database.dart';
+import 'recipe_models.dart';
+
+export 'recipe_models.dart';
+
+class RecipeRepository {
+  RecipeRepository(this._db);
+
+  final AppDatabase _db;
+  String? _meId;
+
+  /// The owner's profile id (created with the database).
+  Future<String> meId() async => _meId ??= (await (_db.select(
+    _db.profiles,
+  )..where((p) => p.isMe.equals(true))).getSingle()).id;
+
+  // ---------------------------------------------------------------------------
+  // Library
+
+  /// Recipes matching [filter], newest first. Updates live.
+  Stream<List<RecipeCard>> watchLibrary(LibraryFilter filter) {
+    final r = _db.recipes;
+    final q = _db.select(r)
+      ..where((r) => r.deletedAt.isNull())
+      ..orderBy([(r) => OrderingTerm.desc(r.createdAt)]);
+
+    if (filter.favoritesOnly) q.where((r) => r.isFavorite.equals(true));
+
+    final term = filter.search.trim().replaceAll(RegExp(r'[%_\\]'), '');
+    if (term.isNotEmpty) {
+      final pattern = '%$term%';
+      q.where(
+        (r) =>
+            r.title.like(pattern) |
+            existsQuery(
+              _db.select(_db.recipeIngredients)..where(
+                (i) => i.recipeId.equalsExp(r.id) & i.name.like(pattern),
+              ),
+            ),
+      );
+    }
+
+    for (final ids in filter.tags.values) {
+      if (ids.isEmpty) continue;
+      q.where(
+        (r) => existsQuery(
+          _db.select(_db.recipeTags)
+            ..where((t) => t.recipeId.equalsExp(r.id) & t.tagId.isIn(ids)),
+        ),
+      );
+    }
+
+    if (filter.maxMinutes case final max?) {
+      q.where(
+        (r) => coalesce([
+          r.totalMinutes,
+          r.prepMinutes + r.cookMinutes,
+          r.prepMinutes,
+          r.cookMinutes,
+        ]).isSmallerOrEqualValue(max),
+      );
+    }
+
+    return q.watch().asyncMap(_toCards);
+  }
+
+  Future<List<RecipeCard>> _toCards(List<Recipe> rows) async {
+    final ids = [for (final r in rows) r.id];
+    final cuisine = <String, String>{};
+    if (ids.isNotEmpty) {
+      final join =
+          _db.select(_db.recipeTags).join([
+              innerJoin(_db.tags, _db.tags.id.equalsExp(_db.recipeTags.tagId)),
+            ])
+            ..where(
+              _db.recipeTags.recipeId.isIn(ids) &
+                  _db.tags.kind.equalsValue(TagKind.cuisine) &
+                  _db.tags.deletedAt.isNull(),
+            )
+            ..orderBy([OrderingTerm.asc(_db.tags.name)]);
+      for (final row in await join.get()) {
+        cuisine.putIfAbsent(
+          row.readTable(_db.recipeTags).recipeId,
+          () => row.readTable(_db.tags).name,
+        );
+      }
+    }
+    return [
+      for (final r in rows)
+        RecipeCard(
+          id: r.id,
+          title: r.title,
+          isFavorite: r.isFavorite,
+          coverPhoto: r.coverPhoto,
+          totalMinutes: effectiveTotalMinutes(
+            r.totalMinutes,
+            r.prepMinutes,
+            r.cookMinutes,
+          ),
+          cuisine: cuisine[r.id],
+          rating: r.rating,
+        ),
+    ];
+  }
+
+  /// How many recipes exist (not deleted). Updates live.
+  Stream<int> watchCount() {
+    final count = _db.recipes.id.count();
+    final q = _db.selectOnly(_db.recipes)
+      ..addColumns([count])
+      ..where(_db.recipes.deletedAt.isNull());
+    return q.watchSingle().map((row) => row.read(count) ?? 0);
+  }
+
+  // ---------------------------------------------------------------------------
+  // One recipe
+
+  /// A recipe with everything in it, or null once it's deleted. Updates
+  /// live, including comments.
+  Stream<RecipeDetail?> watchRecipe(String id) => _db
+      .customSelect(
+        'SELECT 1',
+        readsFrom: {
+          _db.recipes,
+          _db.recipeTags,
+          _db.tags,
+          _db.recipeVariants,
+          _db.recipeSteps,
+          _db.recipeIngredients,
+          _db.recipeTools,
+          _db.comments,
+        },
+      )
+      .watch()
+      .asyncMap((_) => loadRecipe(id));
+
+  Future<RecipeDetail?> loadRecipe(String id) async {
+    final recipe = await (_db.select(
+      _db.recipes,
+    )..where((r) => r.id.equals(id) & r.deletedAt.isNull())).getSingleOrNull();
+    if (recipe == null) return null;
+
+    final tagRows =
+        await (_db.select(_db.recipeTags).join([
+              innerJoin(_db.tags, _db.tags.id.equalsExp(_db.recipeTags.tagId)),
+            ])..where(
+              _db.recipeTags.recipeId.equals(id) & _db.tags.deletedAt.isNull(),
+            ))
+            .get();
+    final tags = [for (final row in tagRows) row.readTable(_db.tags)]
+      ..sort(
+        (a, b) => a.kind.index != b.kind.index
+            ? a.kind.index - b.kind.index
+            : a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
+
+    return RecipeDetail(
+      recipe: recipe,
+      tags: tags,
+      variants:
+          await (_db.select(_db.recipeVariants)
+                ..where((t) => t.recipeId.equals(id))
+                ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+              .get(),
+      steps:
+          await (_db.select(_db.recipeSteps)
+                ..where((t) => t.recipeId.equals(id))
+                ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+              .get(),
+      ingredients:
+          await (_db.select(_db.recipeIngredients)
+                ..where((t) => t.recipeId.equals(id))
+                ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+              .get(),
+      tools:
+          await (_db.select(_db.recipeTools)
+                ..where((t) => t.recipeId.equals(id))
+                ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+              .get(),
+      comments:
+          await (_db.select(_db.comments)
+                ..where((c) => c.recipeId.equals(id) & c.deletedAt.isNull())
+                ..orderBy([(c) => OrderingTerm.asc(c.createdAt)]))
+              .get(),
+    );
+  }
+
+  /// Saves a new or edited recipe and returns its id. All its parts (steps,
+  /// ingredients, variants, tags, tools) are replaced in one transaction
+  /// (D-018). Favorite, rating and cooking history are kept.
+  Future<String> saveRecipe(RecipeDraft d) => _db.transaction(() async {
+    final now = DateTime.now();
+    final id = d.id ?? newId();
+    final fields = RecipesCompanion(
+      title: Value(d.title.trim()),
+      description: Value(_blankToNull(d.description)),
+      coverPhoto: Value(d.coverPhoto),
+      servings: Value(d.servings < 1 ? 1 : d.servings),
+      prepMinutes: Value(d.prepMinutes),
+      cookMinutes: Value(d.cookMinutes),
+      totalMinutes: Value(d.totalMinutes),
+      effort: Value(d.effort),
+      leadTimeMinutes: Value(d.leadTimeMinutes),
+      advancePrepNotes: Value(_blankToNull(d.advancePrepNotes)),
+      fridgeDays: Value(d.fridgeDays),
+      freezerDays: Value(d.freezerDays),
+      freezeInstructions: Value(_blankToNull(d.freezeInstructions)),
+      reheatInstructions: Value(_blankToNull(d.reheatInstructions)),
+      costPerServingCents: Value(d.costPerServingCents),
+      autoPlan: Value(d.autoPlan),
+      sourceType: Value(d.sourceType),
+      sourceUrl: Value(_blankToNull(d.sourceUrl)),
+      notes: Value(_blankToNull(d.notes)),
+      updatedAt: Value(now),
+    );
+
+    if (d.id == null) {
+      await _db
+          .into(_db.recipes)
+          .insert(
+            fields.copyWith(
+              id: Value(id),
+              ownerId: Value(await meId()),
+              createdAt: Value(now),
+            ),
+          );
+    } else {
+      await (_db.update(
+        _db.recipes,
+      )..where((r) => r.id.equals(id))).write(fields);
+      await _deleteParts(id);
+    }
+
+    await _db.batch((b) {
+      b.insertAll(_db.recipeTags, [
+        for (final tagId in d.tagIds)
+          RecipeTagsCompanion.insert(recipeId: id, tagId: tagId),
+      ]);
+      b.insertAll(_db.recipeVariants, [
+        for (final (i, v) in d.variants.indexed)
+          RecipeVariantsCompanion.insert(
+            id: Value(v.id),
+            recipeId: id,
+            position: i,
+            name: v.name,
+            methodTagId: Value(v.methodTagId),
+            prepMinutes: Value(v.prepMinutes),
+            cookMinutes: Value(v.cookMinutes),
+            totalMinutes: Value(v.totalMinutes),
+          ),
+      ]);
+      final variantIds = {for (final v in d.variants) v.id};
+      b.insertAll(_db.recipeSteps, [
+        for (final (i, s) in d.steps.indexed)
+          RecipeStepsCompanion.insert(
+            id: Value(s.id),
+            recipeId: id,
+            position: i,
+            body: s.text,
+            groupName: Value(s.groupName),
+            photo: Value(s.photo),
+            timerSeconds: Value(s.timerSeconds),
+            // A step can't point at a variant that was removed.
+            variantId: Value(
+              variantIds.contains(s.variantId) ? s.variantId : null,
+            ),
+          ),
+      ]);
+      b.insertAll(_db.recipeTools, [
+        for (final (i, name) in d.tools.indexed)
+          RecipeToolsCompanion.insert(recipeId: id, position: i, name: name),
+      ]);
+    });
+
+    final ingredientIds = await _canonicalIngredients(d.ingredients);
+    await _db.batch((b) {
+      b.insertAll(_db.recipeIngredients, [
+        for (final (i, ing) in d.ingredients.indexed)
+          RecipeIngredientsCompanion.insert(
+            id: Value(ing.id),
+            recipeId: id,
+            position: i,
+            groupName: Value(ing.groupName),
+            quantity: Value(ing.quantity),
+            quantityMax: Value(ing.quantityMax),
+            unit: Value(ing.unit),
+            ingredientId: Value(ingredientIds[_key(ing.name)]),
+            name: ing.name,
+            rawText: ing.rawText,
+            note: Value(ing.note),
+            optional: Value(ing.optional),
+          ),
+      ]);
+    });
+    return id;
+  });
+
+  Future<void> _deleteParts(String recipeId) async {
+    // Steps first: they point at variants.
+    await (_db.delete(
+      _db.recipeSteps,
+    )..where((t) => t.recipeId.equals(recipeId))).go();
+    await (_db.delete(
+      _db.recipeVariants,
+    )..where((t) => t.recipeId.equals(recipeId))).go();
+    await (_db.delete(
+      _db.recipeIngredients,
+    )..where((t) => t.recipeId.equals(recipeId))).go();
+    await (_db.delete(
+      _db.recipeTools,
+    )..where((t) => t.recipeId.equals(recipeId))).go();
+    await (_db.delete(
+      _db.recipeTags,
+    )..where((t) => t.recipeId.equals(recipeId))).go();
+  }
+
+  static String _key(String name) => name.trim().toLowerCase();
+
+  /// Finds or creates the canonical ingredient for each name; returns
+  /// lower-case name → id.
+  Future<Map<String, String>> _canonicalIngredients(
+    List<IngredientDraft> list,
+  ) async {
+    final names = {for (final i in list) _key(i.name)}..remove('');
+    if (names.isEmpty) return {};
+    final existing = await (_db.select(
+      _db.ingredients,
+    )..where((i) => i.name.isIn(names))).get();
+    final result = {for (final i in existing) i.name: i.id};
+    for (final name in names.difference(result.keys.toSet())) {
+      final id = newId();
+      await _db
+          .into(_db.ingredients)
+          .insert(IngredientsCompanion.insert(id: Value(id), name: name));
+      result[name] = id;
+    }
+    return result;
+  }
+
+  static String? _blankToNull(String? s) =>
+      (s == null || s.trim().isEmpty) ? null : s.trim();
+
+  // ---------------------------------------------------------------------------
+  // Quick actions
+
+  Future<void> setFavorite(String id, bool favorite) =>
+      _update(id, RecipesCompanion(isFavorite: Value(favorite)));
+
+  Future<void> setRating(String id, int? rating) =>
+      _update(id, RecipesCompanion(rating: Value(rating)));
+
+  /// Soft delete; [restore] undoes it.
+  Future<void> delete(String id) =>
+      _update(id, RecipesCompanion(deletedAt: Value(DateTime.now())));
+
+  Future<void> restore(String id) =>
+      _update(id, const RecipesCompanion(deletedAt: Value(null)));
+
+  /// Soft-deletes several recipes at once (the library's selection);
+  /// [restoreAll] undoes it.
+  Future<void> deleteAll(List<String> ids) {
+    final now = DateTime.now();
+    return (_db.update(_db.recipes)..where((r) => r.id.isIn(ids))).write(
+      RecipesCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Sample recipes (D-021)
+
+  /// Titles of the sample recipes in the library (not deleted).
+  Future<Set<String>> sampleTitles() async {
+    final rows =
+        await (_db.select(_db.recipes)..where(
+              (r) =>
+                  r.sourceType.equalsValue(RecipeSource.sample) &
+                  r.deletedAt.isNull(),
+            ))
+            .get();
+    return {for (final r in rows) r.title};
+  }
+
+  /// Soft-deletes every sample recipe; returns their ids for
+  /// [restoreAll].
+  Future<List<String>> deleteSamples() => _db.transaction(() async {
+    final rows =
+        await (_db.select(_db.recipes)..where(
+              (r) =>
+                  r.sourceType.equalsValue(RecipeSource.sample) &
+                  r.deletedAt.isNull(),
+            ))
+            .get();
+    final ids = [for (final r in rows) r.id];
+    final now = DateTime.now();
+    await (_db.update(_db.recipes)..where((r) => r.id.isIn(ids))).write(
+      RecipesCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+    );
+    return ids;
+  });
+
+  Future<void> restoreAll(List<String> ids) =>
+      (_db.update(_db.recipes)..where((r) => r.id.isIn(ids))).write(
+        RecipesCompanion(
+          deletedAt: const Value(null),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  Future<void> _update(String id, RecipesCompanion c) =>
+      (_db.update(_db.recipes)..where((r) => r.id.equals(id))).write(
+        c.copyWith(updatedAt: Value(DateTime.now())),
+      );
+
+  // ---------------------------------------------------------------------------
+  // Comments
+
+  Future<void> addComment(String recipeId, String body) async {
+    final text = body.trim();
+    if (text.isEmpty) return;
+    await _db
+        .into(_db.comments)
+        .insert(
+          CommentsCompanion.insert(
+            recipeId: recipeId,
+            authorId: await meId(),
+            body: text,
+          ),
+        );
+  }
+
+  Future<void> deleteComment(String id) =>
+      (_db.update(_db.comments)..where((c) => c.id.equals(id))).write(
+        CommentsCompanion(
+          deletedAt: Value(DateTime.now()),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  /// Undoes [deleteComment].
+  Future<void> restoreComment(String id) =>
+      (_db.update(_db.comments)..where((c) => c.id.equals(id))).write(
+        CommentsCompanion(
+          deletedAt: const Value(null),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+}

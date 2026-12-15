@@ -1,0 +1,152 @@
+import 'recipe_enums.dart';
+
+/// A complete recipe as the editor (and, from Phase 1b, the importers)
+/// produce it, before it's saved. The repository turns it into rows.
+///
+/// Child items carry ids so that steps can point at a variant. Saving a
+/// recipe replaces all its child rows (D-018), keeping these ids.
+class RecipeDraft {
+  const RecipeDraft({
+    this.id,
+    required this.title,
+    this.description,
+    this.coverPhoto,
+    this.servings = 4,
+    this.prepMinutes,
+    this.cookMinutes,
+    this.totalMinutes,
+    this.effort,
+    this.leadTimeMinutes,
+    this.advancePrepNotes,
+    this.fridgeDays,
+    this.freezerDays,
+    this.freezeInstructions,
+    this.reheatInstructions,
+    this.costPerServingCents,
+    this.autoPlan = true,
+    this.sourceType = RecipeSource.manual,
+    this.sourceUrl,
+    this.notes,
+    this.tagIds = const {},
+    this.variants = const [],
+    this.steps = const [],
+    this.ingredients = const [],
+    this.tools = const [],
+  });
+
+  /// Null for a recipe that hasn't been saved yet.
+  final String? id;
+  final String title;
+  final String? description;
+
+  /// Path relative to the app's documents folder, e.g. `photos/<uuid>.jpg`.
+  final String? coverPhoto;
+  final int servings;
+  final int? prepMinutes;
+  final int? cookMinutes;
+
+  /// Only when it differs from prep + cook (e.g. includes resting time).
+  final int? totalMinutes;
+  final Effort? effort;
+
+  /// How long before the meal the advance prep has to start (marinate,
+  /// thaw, soak). Null when there's no advance prep.
+  final int? leadTimeMinutes;
+  final String? advancePrepNotes;
+  final int? fridgeDays;
+  final int? freezerDays;
+  final String? freezeInstructions;
+  final String? reheatInstructions;
+  final int? costPerServingCents;
+
+  /// False = "don't auto-plan": kept in the library, never picked by the
+  /// planner (D-009).
+  final bool autoPlan;
+  final RecipeSource sourceType;
+  final String? sourceUrl;
+  final String? notes;
+  final Set<String> tagIds;
+  final List<VariantDraft> variants;
+  final List<StepDraft> steps;
+  final List<IngredientDraft> ingredients;
+  final List<String> tools;
+}
+
+/// Another way to cook the same recipe, e.g. "Air fryer" instead of "Oven".
+class VariantDraft {
+  const VariantDraft({
+    required this.id,
+    required this.name,
+    this.methodTagId,
+    this.prepMinutes,
+    this.cookMinutes,
+    this.totalMinutes,
+  });
+
+  final String id;
+  final String name;
+  final String? methodTagId;
+  final int? prepMinutes;
+  final int? cookMinutes;
+  final int? totalMinutes;
+}
+
+class StepDraft {
+  const StepDraft({
+    required this.id,
+    required this.text,
+    this.groupName,
+    this.photo,
+    this.timerSeconds,
+    this.variantId,
+  });
+
+  final String id;
+  final String text;
+
+  /// Section heading, e.g. "For the sauce".
+  final String? groupName;
+  final String? photo;
+  final int? timerSeconds;
+
+  /// Null = the step applies to every variant.
+  final String? variantId;
+}
+
+class IngredientDraft {
+  const IngredientDraft({
+    required this.id,
+    required this.rawText,
+    required this.name,
+    this.groupName,
+    this.quantity,
+    this.quantityMax,
+    this.unit,
+    this.note,
+    this.optional = false,
+  });
+
+  final String id;
+
+  /// The line as typed; the editor shows these lines again.
+  final String rawText;
+  final String name;
+  final String? groupName;
+  final double? quantity;
+
+  /// Upper end of a range ("2-3 cloves"), else null.
+  final double? quantityMax;
+
+  /// A unit key from `units.dart` (e.g. `cup`), or null for plain counts.
+  final String? unit;
+  final String? note;
+  final bool optional;
+}
+
+/// Total time for display and filters: the explicit total, else prep + cook,
+/// else whichever is known.
+int? effectiveTotalMinutes(int? total, int? prep, int? cook) {
+  if (total != null) return total;
+  if (prep != null && cook != null) return prep + cook;
+  return prep ?? cook;
+}

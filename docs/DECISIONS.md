@@ -48,7 +48,7 @@ Entry format:
 
 ## D-006 (2026-12-14) Stack: Drift, Riverpod, go_router, Material 3
 **Decision:**
-- Database: `drift` + `drift_flutter` (reactive queries, migrations, FTS5 full-text search for the library).
+- Database: `drift` + `drift_flutter` (reactive queries, migrations). *(The FTS5 full-text search first planned here is superseded by D-019.)*
 - State: `flutter_riverpod`. Navigation: `go_router`, with bottom tabs Plan · Library · Shopping · Pantry · More.
 - UI: Material 3 with the wallpaper colors through `dynamic_color`, **pinned to 1.8.1** (L-008), and `table_calendar`.
 **Why:** The app has many related tables and live-updating screens (plan, shopping list, pantry), which Drift's reactive queries and Riverpod handle well.
@@ -82,12 +82,14 @@ Entry format:
 **Rejected:** a foreground service per timer (more battery and complexity; scheduled notifications plus stored end times do the job).
 
 ## D-011 (2026-12-14) GitHub: private repo, Claude commits and the owner pushes
+**Superseded in part by D-023:** Claude now pushes too.
 **Decision:** The code is on GitHub at `https://github.com/bd10010/meal-planner` (**private**, remote `origin`). Claude commits locally; the owner pushes (VS Code's Sync / Publish Branch button). Pushing uses the GitHub sign-in already saved in Git Credential Manager (account `bd10010`), so there's no SSH key and no `gh` CLI.
 **Why:** It's how the owner already works in Reminders (D-022 there). No extra tool or sign-in.
 **Rejected:** installing `gh` so Claude can push and open PRs (one more tool and login); a public repo (personal app; the docs say where the signing key lives).
 **Revisit if:** opening PRs by hand gets tedious; then install `gh` and let Claude open them.
 
 ## D-012 (2026-12-14) One branch and one pull request per sub-phase
+**Superseded in part by D-023:** still one branch per sub-phase, but no pull requests; Claude merges.
 **Decision:** Phase 0 commits go straight to `main`. From Phase 1a, each sub-phase (1a, 1b, …) is built on its own branch from `main`. At the end, Claude writes a PR title and description (in `docs/PROGRESS.md` and in chat). The owner publishes the branch, opens the PR on GitHub, tests on the phone (fixes go on the same branch), merges, and syncs `main`. Claude starts the next branch from the updated `main`.
 **Why:** The owner chose it: `main` always holds a working app, and each PR records what changed.
 **Rejected:** committing straight to `main` (simpler, but `main` could be half-finished).
@@ -113,3 +115,60 @@ Entry format:
 **Decision:** Plan is the home tab. Android's back button on any other tab (at that tab's first page) switches to Plan; back on Plan leaves the app. Tapping the tab you're already on goes back to that tab's first page.
 **Why:** It's what the owner's Reminders app does (D-026 there), and leaving the app from a side tab by accident is annoying.
 **How:** `PopScope` plus a `NavigationNotification` listener in `lib/app/home_shell.dart`; the listener is required on Android 16 (L-014).
+
+## D-018 (2026-12-14) A recipe's parts are replaced on every save
+**Decision:** A recipe's steps, ingredients, variants, tools and tag links are "parts". `RecipeRepository.saveRecipe` deletes all of a recipe's parts and inserts them again in one transaction, keeping the ids the editor passes in (`RecipeDraft`). Parts have a UUID key, `recipeId` and `position`, but **no** `createdAt`/`updatedAt`/`deletedAt` (mixin `RecipeChild` in `tables.dart`). `recipe_tags` has a composite key. Tables that are things of their own (recipes, tags, canonical ingredients, comments, likes, profiles) keep the full D-005 columns (mixin `SyncedRow`).
+**Why:** Diffing each list on save is a lot of code for no benefit. For sync later, the recipe (its `updatedAt`) is the unit that changes. This refines D-005, which said "every table".
+**Rejected:** per-row timestamps and soft delete on parts (bookkeeping nobody reads).
+**Revisit if:** two people ever need to edit the same recipe at once (merging edits would need per-part tracking).
+
+## D-019 (2026-12-14) Library search uses LIKE, not FTS5
+**Decision:** The library search box matches recipe titles and ingredient names with SQL `LIKE '%term%'` (case-insensitive for ASCII; `%`, `_` and `\` are stripped from the term). Tag filters are OR within a kind and AND across kinds (Italian or Mexican, and Dinner). The max-time filter leaves out recipes with no known time. The library sorts newest first.
+**Why:** A personal library holds hundreds of recipes, not millions; LIKE is instant at that size. FTS5 would need trigger-maintained index tables, and the SQLite used in Windows tests (`winsqlite3.dll`) may not include FTS5.
+**Rejected:** FTS5 (D-006's first plan).
+**Revisit if:** search gets slow, or ranked or fuzzy matching is wanted.
+
+## D-020 (2026-12-14) Database conventions
+**Decision:**
+- Dates are stored as ISO-8601 text (`store_date_time_values_as_text: true` in `build.yaml`), as drift advises for new projects.
+- Enums are stored by name (`textEnum`), so adding a value needs no migration, but renaming one does.
+- Unit keys in `recipe_ingredients.unit` come from `lib/domain/ingredients/units.dart` and are never renamed.
+- Generated code (`*.g.dart`) is committed, so the app builds without running build_runner first.
+- Photos are files in `<app documents>/photos/`; the database stores only `photos/<uuid>.jpg` (`PhotoStore`), so a restored backup still works.
+**Why:** Each one keeps stored data valid across app updates and backups.
+
+## D-021 (2026-12-14) Sample recipes are real recipes, marked `sample`, removable in one go
+**Decision:** About 25 built-in recipes (`lib/data/seed/sample_recipes.dart`) can be loaded from the Library's empty state or its ⋮ menu. They're saved through `saveRecipe` like any recipe, with `sourceType: RecipeSource.sample` (a new enum value; enums are stored by name, so no migration, D-020). The ⋮ menu's "Remove sample recipes" soft-deletes all of them at once, with Undo. Loading again only adds the samples whose titles aren't already there.
+**Why:** The planner (1c) needs a varied library to be tried before the owner has typed in many recipes. A student will want the samples gone, or kept, without deleting 25 recipes one by one. A sample the owner edits stays a sample (the editor passes `sourceType` through), so "remove" still removes it.
+**Rejected:** a dev-only button (PLAN.md's first idea): the owner is the only user and would want this too; marking samples with a hidden tag (it would show in tag pickers).
+**Revisit if:** sharing arrives (samples shouldn't be shared as the owner's own recipes).
+
+## D-022 (2026-12-14) Recipe UI choices made while building Phase 1a
+**Decision:**
+- Recipe pages (`/recipe/:id`, `/recipe/:id/edit`, `/recipe/:id/cook`, `/recipe/new`) are **top-level go_router routes**, so they open on the root navigator above the tabs. No root `navigatorKey` / `parentNavigatorKey` is needed for that.
+- The Library's "+" button lives in `HomeShell`'s Scaffold (shown on tab 1), not in the tab's own Scaffold: snackbars show in the outer Scaffold, and only a button in the same Scaffold moves up out of their way.
+- Delete (recipe, comment, step) happens at once with Undo; no "are you sure?" (CLAUDE.md: removing must take no effort).
+- Library filters: a horizontal chip row (Favorites, Time, Cuisine, Method, Meal). The "Clear filters" button sits in a results line under the chips ("3 recipes · Clear filters"), not as a chip, so chips never shift under a finger.
+- Advance prep is shown as a card near the top of the recipe page, not folded away: missing it means not cooking that meal.
+- A variant's own times win on the recipe page; fields it leaves blank come from the recipe. For recipes with variants, the recipe-level times should be the first (default) variant's, so the library card and time filter show a real total.
+- Editor: tag kinds with ≤ 8 tags show all their chips inline; longer ones (cuisines) show only the chosen ones plus "More…" (a sheet). Adding a cooking method (variant) from a method tag also adds that tag to the recipe, so the Method filter finds it. Step text boxes wrap like paragraphs but the keyboard's Enter goes to the next step (or adds one after the last).
+**Why:** Speed and low effort (CLAUDE.md), and the phone's 384 dp width.
+
+## D-023 (2026-12-15) Claude does all the GitHub work; no pull requests
+**Decision:**
+- Claude pushes (`git push origin <branch>`; the GitHub sign-in saved in Git Credential Manager is used automatically).
+- Each sub-phase still gets its own branch from an up-to-date `main` (D-012).
+- When a sub-phase is done, Claude installs it on the phone and the owner tries it. Once the owner says it works, Claude merges it into `main` with `git merge --no-ff <branch>`, puts what would have been the PR description in the merge commit's message, and pushes `main`. The branch stays on GitHub as the record.
+- No GitHub pull requests: opening one needs the `gh` CLI or GitHub's API, and reading the saved sign-in to call the API is blocked by Claude Code's permission checks.
+**Why:** The owner doesn't want to type anything on GitHub ("on previous projects, you were able to do all yourself").
+**Rejected:** installing `gh` (CLAUDE.md said not to, and it needs a one-time browser login by the owner); calling the API with the saved token (blocked).
+**Revisit if:** the owner wants pull requests on GitHub again. Then install `gh` (`winget install GitHub.cli`) and have the owner run `gh auth login` once.
+
+## D-024 (2026-12-15) Changes after the owner's first try on the phone
+**Decision:**
+- **No Cook button on the recipe page.** The owner found cook mode (one step per full screen) pointless and prefers to cook from the normal scrolling page. Cook mode stays reachable from the recipe page's ⋮ menu. The recipe page itself now **keeps the screen on while it's open** (`ScreenAwake`, counted, so closing cook mode doesn't undo it). "Add to plan" (1c) stays where the buttons were. The owner suggested a **timer button** there instead; it comes with timers (1f, D-010).
+- **Time filter says "Less than …" and takes any number.** The sheet ("Ready in") offers Any time, Less than 15 min / 30 min / 45 min / 1 h / 1 h 30 min, a "Custom…" chip that asks for minutes, and the custom value as a chosen chip when set. The filter chip reads "Less than 25 min". A limit still **includes** recipes that take exactly that long (recipe times are estimates; "less than 30 min" should show the 30-minute meals).
+- **Select several recipes and delete them at once.** Long-press a tile to start selecting; while selecting, a tap picks or unpicks (the photo shrinks and gets a tick), the app bar shows "N selected" with ✕, Select all and Delete, and the "+" hides. Delete is immediate with Undo (D-022). Back, ✕, or a new search or filter ends selecting. The selection lives in `librarySelectionProvider`, which `HomeShell` reads for back and the "+".
+- The filter chip order (Favorites, Time, Cuisine, Method, Meal) stays as it is: the owner was asked about moving Meal forward and said the rest is fine for now.
+**Why:** The owner's feedback after trying Phase 1a on the phone (2026-12-15).
+**Revisit if:** the owner misses the screen sleeping on the recipe page (battery), or asks for more bulk actions (favorite, tag) on the selection.
