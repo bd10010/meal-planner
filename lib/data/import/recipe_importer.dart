@@ -15,9 +15,14 @@ import '../photos/photo_store.dart';
 
 /// Why an import failed, worded for the owner.
 class ImportFailure implements Exception {
-  const ImportFailure(this.message);
+  const ImportFailure(this.message, {this.browsable = false});
 
   final String message;
+
+  /// Opening the page in the in-app browser might still get the recipe
+  /// (D-028): the site refused the app, or its recipe wasn't in the page
+  /// as sent. False when the page is missing or the phone is offline.
+  final bool browsable;
 
   @override
   String toString() => message;
@@ -81,8 +86,33 @@ class RecipeImporter {
     final page = await _fetchPage(url);
     final found = _parser.parse(page, pageUrl: url);
     if (found == null) {
-      throw const ImportFailure("Couldn't find a recipe on that page.");
+      throw const ImportFailure(
+        "Couldn't find a recipe on that page.",
+        browsable: true,
+      );
     }
+    return _finish(found, url, tags);
+  }
+
+  /// Imports from a page the owner opened in the in-app browser (D-028):
+  /// [html] is the page as the browser shows it, and [url] its address.
+  /// Only a whole recipe counts here (ingredients or steps): null when the
+  /// page has none, so the owner can go to the recipe and try again.
+  Future<ImportResult?> importFromPage(
+    String html,
+    Uri url, {
+    required List<Tag> tags,
+  }) async {
+    final found = _parser.parse(html, pageUrl: url);
+    if (found == null || !found.complete) return null;
+    return _finish(found, url, tags);
+  }
+
+  Future<ImportResult> _finish(
+    ImportedRecipe found,
+    Uri url,
+    List<Tag> tags,
+  ) async {
     final imageUrl = found.imageUrl;
     final photo = imageUrl == null
         ? null
@@ -105,7 +135,7 @@ class RecipeImporter {
           .get(_secure(url), headers: _headers)
           .timeout(_pageTimeout);
     } on TimeoutException {
-      throw ImportFailure('$site took too long to answer.');
+      throw ImportFailure('$site took too long to answer.', browsable: true);
     } on IOException {
       throw ImportFailure(
         "Couldn't reach $site. Check the internet connection and the link.",
@@ -123,13 +153,16 @@ class RecipeImporter {
     }
     if (code == 401 || code == 403 || code == 429 || code == 503) {
       throw ImportFailure(
-        "$site doesn't let apps read its pages (error $code). Type the "
-        'recipe in instead: you can paste the ingredients and steps from '
-        'the page.',
+        "$site doesn't let apps read its pages (error $code). Open the page "
+        'here instead, then tap Get recipe.',
+        browsable: true,
       );
     }
     if (code < 200 || code >= 300) {
-      throw ImportFailure('$site answered with an error ($code).');
+      throw ImportFailure(
+        '$site answered with an error ($code).',
+        browsable: true,
+      );
     }
     return decodeBody(res);
   }

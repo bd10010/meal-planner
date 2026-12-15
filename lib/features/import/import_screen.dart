@@ -15,6 +15,7 @@ import '../../importers/tag_matching.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../recipe_edit/recipe_editor_screen.dart';
+import 'recipe_browser.dart';
 
 /// The "+" sheet's "From a link": asks for the link, filled in from the
 /// clipboard when it holds one, then opens [ImportScreen].
@@ -98,7 +99,9 @@ Future<List<Tag>> _loadTags(WidgetRef ref) async {
 
 /// `/recipe/import?url=…`: gets the recipe from a link, then turns into the
 /// editor, filled in for the owner to check and save (D-004, D-015).
-/// Opened from the "+" sheet and by sharing a link to the app.
+/// Opened from the "+" sheet and by sharing a link to the app. When the
+/// site refuses the app, "Open the page" turns it into the in-app browser
+/// (D-028), whose "Get recipe" leads to the same editor.
 class ImportScreen extends ConsumerStatefulWidget {
   const ImportScreen({super.key, required this.url});
 
@@ -115,6 +118,12 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   /// "Type it in instead": an empty recipe that keeps the link.
   RecipeDraft? _manual;
   String? _error;
+
+  /// The in-app browser might still get the recipe (`ImportFailure`).
+  bool _browsable = false;
+
+  /// "Open the page": the in-app browser is showing.
+  bool _browsing = false;
 
   @override
   void initState() {
@@ -139,11 +148,40 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       }
       setState(() => _result = result);
     } on ImportFailure catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _browsable = e.browsable;
+        });
+      }
     } catch (e) {
       // A page shaped in a way the parser didn't expect.
-      if (mounted) setState(() => _error = "Couldn't read that page ($e).");
+      if (mounted) {
+        setState(() {
+          _error = "Couldn't read that page ($e).";
+          _browsable = true;
+        });
+      }
     }
+  }
+
+  /// The in-app browser's "Get recipe": false when the page has no recipe.
+  Future<bool> _readPage(String html, Uri address) async {
+    final importer = ref.read(recipeImporterProvider);
+    final photos = ref.read(photoStoreProvider);
+    final tags = await _loadTags(ref);
+    final result = await importer.importFromPage(html, address, tags: tags);
+    if (result == null) return false;
+    if (!mounted) {
+      // Closed while reading: don't leave the photo behind.
+      if (result.draft.coverPhoto case final photo?) photos.delete(photo);
+      return true;
+    }
+    setState(() {
+      _browsing = false;
+      _result = result;
+    });
+    return true;
   }
 
   void _retry() {
@@ -152,7 +190,9 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   }
 
   String _notice(ImportResult r) {
-    final site = siteName(_url!);
+    // The browser may have followed links to another page.
+    final source = r.draft.sourceUrl;
+    final site = siteName(source == null ? _url! : Uri.parse(source));
     final missedPhoto = r.photoMissed
         ? " The photo couldn't be downloaded."
         : '';
@@ -170,6 +210,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       return RecipeEditorScreen(draft: r.draft, notice: _notice(r));
     }
     if (_manual case final d?) return RecipeEditorScreen(draft: d);
+    if (_browsing) return RecipeBrowser(url: _url!, read: _readPage);
     final theme = Theme.of(context);
     final error = _error;
     return Scaffold(
@@ -208,8 +249,16 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                       style: theme.textTheme.bodyLarge,
                     ),
                     const SizedBox(height: 24),
-                    if (_url != null) ...[
+                    if (_url != null && _browsable) ...[
                       FilledButton.icon(
+                        onPressed: () => setState(() => _browsing = true),
+                        icon: const Icon(Icons.open_in_browser),
+                        label: const Text('Open the page'),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (_url != null) ...[
+                      (_browsable ? OutlinedButton.icon : FilledButton.icon)(
                         onPressed: _retry,
                         icon: const Icon(Icons.refresh),
                         label: const Text('Try again'),

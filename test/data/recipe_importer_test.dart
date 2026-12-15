@@ -173,6 +173,63 @@ void main() {
     );
   });
 
+  test('importFromPage reads HTML from the in-app browser, photo and tags '
+      'included; a page without ingredients or steps gives null', () async {
+    final asked = <Uri>[];
+    final reader = importer((req) async {
+      asked.add(req.url);
+      return http.Response.bytes(jpeg, 200);
+    });
+    final result = await reader.importFromPage(recipePage(), link, tags: tags);
+    expect(result!.draft.title, 'Weeknight Chili');
+    expect(result.draft.sourceUrl, '$link');
+    expect(result.draft.tagIds, hasLength(2));
+    expect(result.draft.coverPhoto, isNotNull);
+    // Only the photo was fetched: the page came from the browser.
+    expect(asked, [Uri.parse('https://site.example/photo.jpg')]);
+
+    const titleOnly =
+        '<html><head><meta property="og:title" content="Chili ideas">'
+        '</head><body></body></html>';
+    expect(await reader.importFromPage(titleOnly, link, tags: tags), isNull);
+    expect(
+      await reader.importFromPage('<p>Hello</p>', link, tags: tags),
+      isNull,
+    );
+    expect(asked, hasLength(1));
+  });
+
+  test('failures say whether the in-app browser might help', () async {
+    Future<bool> browsable(MockClientHandler handler) async {
+      try {
+        await importer(handler).importFrom(link, tags: tags);
+      } on ImportFailure catch (e) {
+        return e.browsable;
+      }
+      fail('no failure');
+    }
+
+    expect(
+      await browsable((req) async => htmlResponse('', status: 403)),
+      isTrue,
+    );
+    expect(
+      await browsable((req) async => htmlResponse('', status: 500)),
+      isTrue,
+    );
+    expect(await browsable((req) async => htmlResponse('<p>Hi</p>')), isTrue);
+    expect(
+      await browsable((req) async => htmlResponse('', status: 404)),
+      isFalse,
+    );
+    expect(
+      await browsable(
+        (req) async => throw http.ClientException('Failed host lookup'),
+      ),
+      isFalse,
+    );
+  });
+
   test('imageExtension knows the formats the app can show', () {
     expect(imageExtension(jpeg), '.jpg');
     expect(imageExtension([0x89, 0x50, 0x4E, 0x47, 0x0D]), '.png');
