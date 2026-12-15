@@ -6,27 +6,56 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-14 (end of session 2)
+## Status as of 2026-12-15 (end of session 3)
 
 | Phase | State |
 |---|---|
 | 0a. Git repo + project docs | ✅ Done, pushed (commit `48de9c6`) |
-| 0b. Flutter project, signing, app shell | ✅ Done on `main` (commit `3613868`). **Not pushed yet, not on the phone yet.** |
-| 1a. Recipe library | 🟡 **All the code is written; it isn't verified yet.** Part 1 (commit `2842c72`): database, repositories, parsing. Part 2 (session 2, the "Phase 1a part 2" commit): every screen, plus the sample recipes. `flutter analyze` is clean. **Still to do:** widget tests, the APK build, the emulator check, the PR (see "Next steps"). |
+| 0b. Flutter project, signing, app shell | ✅ Done on `main` (commit `3613868`). **Not pushed yet.** |
+| 1a. Recipe library | ✅ **Done on branch `phase-1a-recipe-library`; waiting for the owner** to push, open the PR, test on the phone and merge. 76 tests pass, the release APK builds, and the screens were checked on the emulator (session 3). Not on the phone yet. |
 | 1b–1g, 2–5 | Not started |
 
 **Git state:**
-- Local `main` = `3613868`, 1 commit ahead of `origin/main`: the owner hasn't pushed Phase 0b.
-- Branch `phase-1a-recipe-library` (current) tracks `origin/phase-1a-recipe-library`, so the owner has published it at some point. Session 2's commits are local only.
+- Local `main` = `3613868`, 1 commit ahead of `origin/main` (`48de9c6`): the owner hasn't pushed Phase 0b.
+- Branch `phase-1a-recipe-library` (current): `origin` has it up to `b41cd22`. Session 3's commits (`7fb46e5`, `4a5039a`, `de646bf`, `8962b69` and the hand-off commit) are local only.
 - Claude never pushes (D-011). **Push `main` before opening the PR**, or the PR will also show Phase 0b.
+- Other Claude sessions sometimes run at the same time (one committed `7fb46e5` in this repo during session 3, and the Reminders sessions share the emulator). Run `git log` right before committing, and ask a busy session over SendMessage before driving the emulator.
 
-**Health (on the branch, end of session 2):**
+**Health (end of session 3):**
 - `flutter analyze`: clean.
-- `flutter test test/app_smoke_test.dart`: **1 passed, 3 failed, in 10 minutes.** These are the first tests to run drift inside widget tests. The domain and repository tests (52) didn't change. Only the last 30 lines of output were kept (L-019). They show the last test failing in `pumpApp` (`tester.view.physicalSize = …`): `KeyboardFocusGuard.didChangeMetrics` of an **earlier test's app, already torn down**, calls `View.maybeOf(context)` on a deactivated element. Since the run took 10 minutes, one test probably hung until flutter_test's 10-minute limit, and its app was never cleaned up, so later tests tripped over it. Step 2a below starts here.
-- The new widget tests (library, editor, samples) are **not written yet**.
-- No APK built since part 1, and nothing checked on the emulator yet.
+- `flutter test`: **76 pass** in about 15 s.
+- `flutter build apk --release`: √ Built (57 MB). Installed on the emulator.
 
 ---
+
+### Done in session 3 (Phase 1a: tests, emulator check, fixes)
+**Bugs found and fixed:**
+- The Library crashed when it closed with an empty library: a lazy `late final` field read `ref` for the first time in `dispose()` (**L-020**). This is also what made the smoke tests hang at the end of session 2. `KeyboardFocusGuard.didChangeMetrics` now returns early once unmounted.
+- Found on the emulator: the keyboard's "next" in the last step added a step but left the cursor in the old one, and "Add step" did the same while a box had focus. `autofocus` does nothing while another box has focus (**L-022**). `StepTile` is now stateful with its own `FocusNode`, and the editor passes `focusRequest: <number>` to move the cursor.
+- Test infrastructure: a test failing inside the editor stalled `flutter test` for minutes, because flutter_test leaves the app mounted after a failure. `pumpApp`'s teardown now unmounts the app before closing the database (**L-021**).
+
+**New tests** (all through `pumpApp` at 384×832 dp):
+| File | Covers |
+|---|---|
+| `test/data/sample_recipes_test.dart` | Loads 25, a second load adds 0, listed order, meal tags, `sourceType` sample, every ingredient line parses, each variant has its own steps and method tag, remove plus undo keeps the owner's recipes. |
+| `test/features/library_test.dart` | Empty state → Load samples; ⋮ load/remove samples with Undo; servings stepper rescaling ("1½ cups flour") and "Back to 2"; search (debounced, matches ingredients), Favorites, Meal sheet tag filter, results line, no-matches state, Clear filters; delete from the recipe page with Undo, and the Undo bar not covering the "+" (L-018); back from a recipe to the Library tab, with `setFrameworkHandlesBack` true. |
+| `test/features/editor_test.dart` | New recipe with the "Read as" preview → saved → recipe page → library tile; name required; back with no changes closes; back with changes asks (Keep editing / Discard, also via ✕); editing keeps the parts; the keyboard's "next" moves to the next or a new step, and "Add step" focuses the new step. |
+| `test/features/cook_mode_test.dart` | Ingredients at the chosen servings, Start/Next/Back/Done, servings kept afterwards; the chosen cooking method's steps only. Runs without the wakelock plugin. |
+| `test/helpers.dart` | New: `tagId(db, name)`, `openLibrary`, `scrollTo(tester, finder)` (scrolls the page's main list), `richText(text)` (finds text inside `Text.rich`). |
+
+Test tips learned along the way:
+- In tests every letter is 1 em wide, so rows of chips are far wider than on the phone, and items scrolled out of a list aren't found. Use `find.widgetWithText(…, skipOffstage: false)` with `tester.ensureVisible`, or `scrollTo`.
+- `fieldWithHint('What to do')` matches every step box. Pick one with `find.descendant(of: find.byType(StepTile).at(i), matching: find.byType(TextField))`.
+- The app's snackbars float (`snackBarTheme`), so the Scaffold lifts the bar above the "+" rather than moving the "+".
+
+**Checked on the phone-matched emulator** (1080×2340, density 450, 3-button nav), light and dark: the empty library; loading the samples (the bar floats above the "+"); the grid; the filter chip row (it scrolls sideways); the Meal sheet (clears the nav bar); search plus filter with "1 recipe · Clear filters" and "Meal · 1"; the recipe page without a photo (title moves into the bar when scrolled; bold amounts with ½ and ¼); advance prep card and cooking-method chips (Honey garlic salmon); cook mode (buttons clear the nav bar); the "+" sheet; the editor (name box focused on open, the "Read as" preview, Gboard shows "next" on step boxes, an empty extra step is dropped on save); save opens the new recipe; back returns to the Library.
+
+**Not checked on the emulator** (do these on the phone): picking a photo (camera, gallery), the recipe page with a photo (white icons over it), dragging steps, the keyboard staying closed after a sheet closes (L-010), the screen staying on in cook mode, and the step "next" fix (covered by a widget test).
+
+**Seen but left alone:**
+- **On the phone, only Favorites, Time and Cuisine fit; Method and Meal need a sideways swipe.** Question for the owner: move Meal next to Time? (D-022 lists the current order, so don't change it without asking.)
+- While a page scrolls, text shows faintly through the 3-button bar. That's Android 15+'s standard edge-to-edge scrim; the pages have bottom padding, so their last line clears the bar.
+- Sample step text says "1/2 cup" while ingredients show "½". Cosmetic.
 
 ### Done in session 2 (Phase 1a part 2: screens)
 All code is formatted and analyze-clean. Decisions made along the way: **D-021** (sample recipes) and **D-022** (UI choices). New lesson: **L-018** (snackbar vs "+" button).
@@ -58,52 +87,27 @@ All code is formatted and analyze-clean. Decisions made along the way: **D-021**
 
 ## Next steps
 
-### 1. Owner (whenever convenient; doesn't block Claude)
-- **Push `main`:** in VS Code's terminal, `git push origin main`. Do this before opening the Phase 1a PR, so it only shows Phase 1a.
-- **Install on the phone:** plug it in with **Auto Blocker off** (L-013) and tell Claude.
-- **Back up `B:\Personal\MealPlanner_Keys\`**.
+### 1. Owner: get Phase 1a merged
+1. **Push `main`:** VS Code terminal, `git push origin main` (Phase 0b).
+2. **Push the branch:** VS Code's Sync button on `phase-1a-recipe-library`.
+3. **Open the PR** on GitHub (base `main`) with the title and description below.
+4. **Install on the phone:** plug it in with **Auto Blocker off** (L-013) and ask Claude, or run `flutter run --release -d R5GL40DL5CR`. It installs over the Phase 0b build without losing anything (same key, D-003).
+5. **Test on the phone** (the list in the PR text). Tell Claude about anything odd; fixes go on the same branch.
+6. **Merge** the PR, then sync `main` in VS Code.
+- Also: back up `B:\Personal\MealPlanner_Keys\`.
 
-### 2. Claude: finish Phase 1a on branch `phase-1a-recipe-library`
-After each step: `dart format lib test`, analyze clean, tests pass, commit.
+### 2. Claude: after the owner merges
+- Fix anything the phone test turns up, on `phase-1a-recipe-library` (before the merge) or on the next branch.
+- Start **Phase 1b (URL import)**: check `git log origin/main` has the merge, `git checkout main && git pull`, then `git checkout -b phase-1b-url-import`. Scope: PLAN.md 1b and D-015 (paste a link or Chrome's Share → Meal Planner; fetch the page; parse its JSON-LD `Recipe` into a `RecipeDraft` behind the `RecipeParser` interface in `lib/importers/`; open the editor pre-filled for review, D-004; download the image through `PhotoStore`). The "From a link" item in `LibraryFab`'s sheet is the entry point (disabled now).
+- New packages (an HTTP client, an HTML parser, `receive_sharing_intent` or similar for Share) have native or Android parts: build the APK in the same session (L-008).
 
-**a. Get the existing tests green.** Run the 4 smoke tests **one at a time and without `| tail`** (L-019), e.g. `flutter test test/app_smoke_test.dart --plain-name "opens on the Plan tab"`, to see which one hangs and why. Also make `KeyboardFocusGuard.didChangeMetrics` start with `if (!mounted) return;` (a guard must never touch a dead context), but that only hides the fallout, not the hang. Session 2 ended right after rewriting `test/app_smoke_test.dart` to use `pumpApp` with a real (in-memory) database, so drift now runs inside widget tests for the first time. If something hangs or fails, the suspects, most likely first:
-- drift futures not completing under the test's fake async. Try `await tester.runAsync(...)` around the DB work, or see drift's testing docs in `%LOCALAPPDATA%/Pub/Cache/hosted/pub.dev/drift-2.31.0/`;
-- `addTearDown(database.close)` in `pumpApp` running while the widget tree still listens. Try `await tester.pumpWidget(const SizedBox())` before closing;
-- Riverpod 3 retrying a failed provider on a timer ("A Timer is still pending"). Find the provider's error first.
-Write down whatever turns out to be needed as a lesson (L-019).
-
-**b. Write the widget tests** (all through `pumpApp`, at the phone's size):
-- `test/data/sample_recipes_test.dart` (plain `test`, in-memory DB): loads 25; a second load adds 0; every sample has a meal-type tag; every ingredient line has a name, and lines starting with a digit have a quantity; every recipe with variants has steps for each; `deleteSamples` then `restoreAll` round-trips.
-- `test/features/library_test.dart`:
-  - empty library → "Add your first recipe" → **Load sample recipes** → tiles appear, plus the snackbar "Added 25 sample recipes";
-  - `addRecipe(db, 'Test', ingredients: '1 cup flour\n2 eggs', servings: 2)` → open it → tap "More servings" → `find.text('2 cups flour', findRichText: true)`;
-  - search "tomato" (then `pump(300 ms)` for the debounce) narrows the grid; the Favorites chip; a Meal sheet → Breakfast; "Clear filters";
-  - delete from the recipe page's ⋮ menu → back on the library → "Undo" restores it;
-  - back from the recipe page returns to the Library tab, and `recordBackHandling` reports `true` while the recipe page is open.
-- `test/features/editor_test.dart`:
-  - "+" → New recipe → type a name (`fieldLabelled('Recipe name')`), ingredients (`fieldWithHint('One per line')`; the "Read as" preview appears) and a step (`fieldWithHint('What to do')`) → Save → the recipe page shows them → back → the tile is in the grid;
-  - Save with no name shows "Give the recipe a name";
-  - back with changes → "Discard changes?" → Keep editing / Discard; back with no changes closes at once;
-  - edit an existing recipe's name → Save → the page shows the new name.
-
-**c. Release APK and emulator check.** `flutter build apk --release` (judge it by "√ Built", L-008). On the phone-matched emulator ("How to check screens" below), in light and dark mode, check:
-- the library grid, chip sheets and empty states;
-- the recipe page with and without a photo (the white icons over the photo, the title appearing once collapsed);
-- the editor: the keyboard, Enter in a step going to the next step, dragging steps, sheets clearing the 3-button bar, and the keyboard not popping back up after a sheet closes (L-010);
-- cook mode;
-- the Undo snackbar pushing the "+" up (L-018).
-Camera and gallery picking can only really be tested on the phone.
-
-**d. Docs and hand-off.** Update PROGRESS (fill in `<N>` tests in the PR text below), CLAUDE.md "Current phase", and any new lessons. Commit, then give the owner the PR text and ask them to push `main`, sync the branch, open the PR, test on the phone and merge.
-
-### Unverified spots to watch (written without running the UI)
-- `SliverReorderableList` with TextFields inside: the steps deliberately have no FocusNodes (the drag proxy rebuilds the tile). A new step is focused through `autofocus`, which a post-frame callback clears.
-- Step boxes use `keyboardType: text` with `maxLines: null` and `textInputAction: next`, so they wrap but Enter moves on. Check that Gboard really shows "next".
+### Unverified spots to watch
 - `image_picker`: Android can kill the app while the camera is open (`retrieveLostData` isn't handled). Fine for now; note it if it happens on the phone.
 - `formatCents` uses `NumberFormat.simpleCurrency()` with the default locale (en_US → "$").
 - Photos left behind if the app is killed mid-edit aren't cleaned up. A sweep could come with backup (1g).
+- Dragging a step while its box has focus: each tile now owns a `FocusNode`, and the drag proxy is a separate tile with its own. Check on the phone that dragging keeps the text and the keyboard behaves.
 
-### Draft PR text for Phase 1a (finish when 1a is done)
+### PR text for Phase 1a
 **Title:** Phase 1a: recipe library (database, library grid, recipe page, editor)
 
 **Description:**
@@ -119,13 +123,19 @@ Adds the recipe library: the first part of the core loop.
 - Recipe page: servings scaling, cooking-method variants, advance prep,
   storage, comments, rating, favorite, cook mode (screen stays on)
 - Recipe editor with photos (camera or gallery), reorderable steps with
-  timers, paste-in steps
+  timers, paste-in steps; the keyboard's "next" moves through the steps
 - 25 sample recipes to try it out, removable in one go
-- <N> tests
+- 76 tests; checked on an emulator set up like the phone
 
-Test on the phone: load the sample recipes, open a few, change servings,
-try cook mode, add a recipe of your own with a photo, search and filter,
-delete one and undo.
+Test on the phone:
+- Library → Load sample recipes; open a few; change servings; try cook
+  mode (the screen should stay on)
+- Add a recipe of your own with a photo from the camera and one from the
+  gallery; type steps using the keyboard's "next" key; drag a step
+- Open a filter sheet with the keyboard open: it shouldn't pop back up
+  after the sheet closes
+- Search and filter; delete a recipe and Undo
+- Back from any tab returns to Plan; back on Plan leaves the app
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
@@ -133,9 +143,10 @@ delete one and undo.
 ---
 
 ## Owner to-dos
-- `git push origin main` (Phase 0b isn't on GitHub yet).
-- Plug in the phone with Auto Blocker off so Claude can install the app.
+- `git push origin main`, then sync the branch and open the Phase 1a PR (above).
+- Plug in the phone with Auto Blocker off so the app can be installed.
 - Back up `B:\Personal\MealPlanner_Keys\`.
+- Decide: should the Meal filter chip come right after Time, so it shows without swiping?
 
 ---
 
@@ -179,7 +190,7 @@ delete one and undo.
 8. Which app is in front: `adb shell dumpsys activity activities | grep -m1 topResumedActivity`.
 9. When the phone and the emulator are both connected, pass `-s R5GL40DL5CR` (phone) or `-s emulator-5554` to adb, and `-d` with the same ID to `flutter run`.
 
-The emulator currently has the Phase 0b build (the Reminders app is installed there too, so leaving this app shows Reminders).
+The emulator has the Phase 1a build from session 3, from just before the step-focus fix (`de646bf`), with the samples loaded plus a "Cheese toast" recipe. The Reminders app is installed there too, and its sessions use the emulator as well: don't uninstall it or clear its data, and ask a busy session before driving the emulator.
 
 ## Environment notes
 - Windows 11. Flutter 3.38.7 at `B:\MoreApps\Flutter\flutter` (on PATH), Dart 3.10.7, Java 17 (Eclipse Adoptium), Android SDK at `%LOCALAPPDATA%\Android\Sdk` (platforms 34 and 36, build-tools 36.1.0). **Shared with Reminders: don't `flutter upgrade`.** The app targets SDK 36 (Android 16), so predictive back applies (L-014).
