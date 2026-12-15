@@ -82,12 +82,14 @@ Entry format:
 **Rejected:** a foreground service per timer (more battery and complexity; scheduled notifications plus stored end times do the job).
 
 ## D-011 (2026-12-14) GitHub: private repo, Claude commits and the owner pushes
+**Superseded in part by D-023:** Claude now pushes too.
 **Decision:** The code is on GitHub at `https://github.com/bd10010/meal-planner` (**private**, remote `origin`). Claude commits locally; the owner pushes (VS Code's Sync / Publish Branch button). Pushing uses the GitHub sign-in already saved in Git Credential Manager (account `bd10010`), so there's no SSH key and no `gh` CLI.
 **Why:** It's how the owner already works in Reminders (D-022 there). No extra tool or sign-in.
 **Rejected:** installing `gh` so Claude can push and open PRs (one more tool and login); a public repo (personal app; the docs say where the signing key lives).
 **Revisit if:** opening PRs by hand gets tedious; then install `gh` and let Claude open them.
 
 ## D-012 (2026-12-14) One branch and one pull request per sub-phase
+**Superseded in part by D-023:** still one branch per sub-phase, but no pull requests; Claude merges.
 **Decision:** Phase 0 commits go straight to `main`. From Phase 1a, each sub-phase (1a, 1b, …) is built on its own branch from `main`. At the end, Claude writes a PR title and description (in `docs/PROGRESS.md` and in chat). The owner publishes the branch, opens the PR on GitHub, tests on the phone (fixes go on the same branch), merges, and syncs `main`. Claude starts the next branch from the updated `main`.
 **Why:** The owner chose it: `main` always holds a working app, and each PR records what changed.
 **Rejected:** committing straight to `main` (simpler, but `main` could be half-finished).
@@ -151,3 +153,13 @@ Entry format:
 - A variant's own times win on the recipe page; fields it leaves blank come from the recipe. For recipes with variants, the recipe-level times should be the first (default) variant's, so the library card and time filter show a real total.
 - Editor: tag kinds with ≤ 8 tags show all their chips inline; longer ones (cuisines) show only the chosen ones plus "More…" (a sheet). Adding a cooking method (variant) from a method tag also adds that tag to the recipe, so the Method filter finds it. Step text boxes wrap like paragraphs but the keyboard's Enter goes to the next step (or adds one after the last).
 **Why:** Speed and low effort (CLAUDE.md), and the phone's 384 dp width.
+
+## D-023 (2026-12-15) Claude does all the GitHub work; no pull requests
+**Decision:**
+- Claude pushes (`git push origin <branch>`; the GitHub sign-in saved in Git Credential Manager is used automatically).
+- Each sub-phase still gets its own branch from an up-to-date `main` (D-012).
+- When a sub-phase is done, Claude installs it on the phone and the owner tries it. Once the owner says it works, Claude merges it into `main` with `git merge --no-ff <branch>`, puts what would have been the PR description in the merge commit's message, and pushes `main`. The branch stays on GitHub as the record.
+- No GitHub pull requests: opening one needs the `gh` CLI or GitHub's API, and reading the saved sign-in to call the API is blocked by Claude Code's permission checks.
+**Why:** The owner doesn't want to type anything on GitHub ("on previous projects, you were able to do all yourself").
+**Rejected:** installing `gh` (CLAUDE.md said not to, and it needs a one-time browser login by the owner); calling the API with the saved token (blocked).
+**Revisit if:** the owner wants pull requests on GitHub again. Then install `gh` (`winget install GitHub.cli`) and have the owner run `gh auth login` once.

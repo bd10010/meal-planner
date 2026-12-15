@@ -11,20 +11,20 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | Phase | State |
 |---|---|
 | 0a. Git repo + project docs | ✅ Done, pushed (commit `48de9c6`) |
-| 0b. Flutter project, signing, app shell | ✅ Done on `main` (commit `3613868`). **Not pushed yet.** |
-| 1a. Recipe library | ✅ **Done on branch `phase-1a-recipe-library`; waiting for the owner** to push, open the PR, test on the phone and merge. 76 tests pass, the release APK builds, and the screens were checked on the emulator (session 3). Not on the phone yet. |
+| 0b. Flutter project, signing, app shell | ✅ Done, pushed (commit `3613868`) |
+| 1a. Recipe library | ✅ **Done on branch `phase-1a-recipe-library` (pushed), installed on the phone; waiting for the owner to try it.** 76 tests pass, and the screens were checked on the emulator (session 3). Then Claude merges it into `main` (D-023). |
 | 1b–1g, 2–5 | Not started |
 
 **Git state:**
-- Local `main` = `3613868`, 1 commit ahead of `origin/main` (`48de9c6`): the owner hasn't pushed Phase 0b.
-- Branch `phase-1a-recipe-library` (current): `origin` has it up to `b41cd22`. Session 3's commits (`7fb46e5`, `4a5039a`, `de646bf`, `8962b69` and the hand-off commit) are local only.
-- Claude never pushes (D-011). **Push `main` before opening the PR**, or the PR will also show Phase 0b.
-- Other Claude sessions sometimes run at the same time (one committed `7fb46e5` in this repo during session 3, and the Reminders sessions share the emulator). Run `git log` right before committing, and ask a busy session over SendMessage before driving the emulator.
+- `main` = `3613868` (Phase 0b), pushed by Claude in session 3.
+- Branch `phase-1a-recipe-library` (current), pushed. Nothing is waiting to be pushed after the session-3 hand-off commit.
+- Claude pushes and merges; there are no pull requests (D-023, which replaces D-011/D-012's owner steps).
+- Other Claude sessions sometimes run at the same time (one committed `7fb46e5` in this repo during session 3, and the Reminders sessions share the emulator and the phone). Run `git log` right before committing, and message a busy session over SendMessage before using the emulator or the phone.
 
 **Health (end of session 3):**
 - `flutter analyze`: clean.
 - `flutter test`: **76 pass** in about 15 s.
-- `flutter build apk --release`: √ Built (57 MB). Installed on the emulator.
+- `flutter build apk --release`: √ Built (57 MB), from `8962b69`. Installed on the phone (first install there) and, an older build, on the emulator. Signer `CN=Meal Planner, O=Personal`, SHA-256 `fc952658719ebd17f32a3de89b599feff05f29653f793a3e654e90bef71577de`. Every later build must show this same digest (D-003).
 
 ---
 
@@ -87,18 +87,13 @@ All code is formatted and analyze-clean. Decisions made along the way: **D-021**
 
 ## Next steps
 
-### 1. Owner: get Phase 1a merged
-1. **Push `main`:** VS Code terminal, `git push origin main` (Phase 0b).
-2. **Push the branch:** VS Code's Sync button on `phase-1a-recipe-library`.
-3. **Open the PR** on GitHub (base `main`) with the title and description below.
-4. **Install on the phone:** plug it in with **Auto Blocker off** (L-013) and ask Claude, or run `flutter run --release -d R5GL40DL5CR`. It installs over the Phase 0b build without losing anything (same key, D-003).
-5. **Test on the phone** (the list in the PR text). Tell Claude about anything odd; fixes go on the same branch.
-6. **Merge** the PR, then sync `main` in VS Code.
-- Also: back up `B:\Personal\MealPlanner_Keys\`.
+### 1. Owner: try Phase 1a on the phone
+The app is installed (session 3, 2026-12-15 00:26). Nothing to do on GitHub (D-023). Try the list under "Merge message" below and tell Claude what works and what doesn't. Auto Blocker can go back on.
 
-### 2. Claude: after the owner merges
-- Fix anything the phone test turns up, on `phase-1a-recipe-library` (before the merge) or on the next branch.
-- Start **Phase 1b (URL import)**: check `git log origin/main` has the merge, `git checkout main && git pull`, then `git checkout -b phase-1b-url-import`. Scope: PLAN.md 1b and D-015 (paste a link or Chrome's Share → Meal Planner; fetch the page; parse its JSON-LD `Recipe` into a `RecipeDraft` behind the `RecipeParser` interface in `lib/importers/`; open the editor pre-filled for review, D-004; download the image through `PhotoStore`). The "From a link" item in `LibraryFab`'s sheet is the entry point (disabled now).
+### 2. Claude: when the owner has tried it
+- Fix anything they report, on `phase-1a-recipe-library`. Push, then reinstall on the phone (Auto Blocker off, L-013): `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-release.apk`.
+- When they say it works: check `git log` for surprises, then `git checkout main && git merge --no-ff phase-1a-recipe-library` with the merge message below (Bash heredoc, L-003), and `git push origin main` (D-023).
+- Then start **Phase 1b (URL import)**: `git checkout -b phase-1b-url-import` from the updated `main`. Scope: PLAN.md 1b and D-015 (paste a link or Chrome's Share → Meal Planner; fetch the page; parse its JSON-LD `Recipe` into a `RecipeDraft` behind the `RecipeParser` interface in `lib/importers/`; open the editor pre-filled for review, D-004; download the image through `PhotoStore`). The "From a link" item in `LibraryFab`'s sheet is the entry point (disabled now).
 - New packages (an HTTP client, an HTML parser, `receive_sharing_intent` or similar for Share) have native or Android parts: build the APK in the same session (L-008).
 
 ### Unverified spots to watch
@@ -107,11 +102,12 @@ All code is formatted and analyze-clean. Decisions made along the way: **D-021**
 - Photos left behind if the app is killed mid-edit aren't cleaned up. A sweep could come with backup (1g).
 - Dragging a step while its box has focus: each tile now owns a `FocusNode`, and the drag proxy is a separate tile with its own. Check on the phone that dragging keeps the text and the keyboard behaves.
 
-### PR text for Phase 1a
-**Title:** Phase 1a: recipe library (database, library grid, recipe page, editor)
+### Merge message for Phase 1a
+No pull request (D-023). Use this as the message of the `--no-ff` merge into `main`. Its first line is the title.
 
-**Description:**
 ```
+Phase 1a: recipe library (database, library grid, recipe page, editor)
+
 Adds the recipe library: the first part of the core loop.
 
 - Local database (Drift, schema v1) ready for sharing later: recipes, tags,
@@ -137,14 +133,13 @@ Test on the phone:
 - Search and filter; delete a recipe and Undo
 - Back from any tab returns to Plan; back on Plan leaves the app
 
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
 
 ---
 
 ## Owner to-dos
-- `git push origin main`, then sync the branch and open the Phase 1a PR (above).
-- Plug in the phone with Auto Blocker off so the app can be installed.
+- Try Phase 1a on the phone (it's installed) and tell Claude how it went.
 - Back up `B:\Personal\MealPlanner_Keys\`.
 - Decide: should the Meal filter chip come right after Time, so it shows without swiping?
 
