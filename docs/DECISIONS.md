@@ -212,3 +212,13 @@ Entry format:
 **Why:** Keeps the library free of double imports (the same link shared twice) and of names the planner and shopping list couldn't tell apart.
 **Rejected:** a unique index in the database (soft-deleted rows and, later, other people's shared recipes would need exceptions; the rule lives in the repository instead). Offering "Open the other one" from the message (not asked for; easy to add).
 **Revisit if:** recipes from other people arrive (D-005): the rule is for the owner's own recipes only; or Undo after deleting restores a recipe whose name was reused meanwhile (allowed for now; rare).
+
+## D-028 (2026-12-15) After 1b: an in-app browser next, then the planner
+**Decision (the owner's answers at the start of session 5):**
+- **Phase 1b was merged as it stood** (`dbb1931`): link import, text import and no duplicate names.
+- **An in-app browser comes next, as its own small sub-phase** (branch `phase-1b2-in-app-browser`): for sites that refuse apps (Food Network), the owner opens the page inside Meal Planner and taps "Get recipe"; the page's HTML goes through the same `WebRecipeParser`. This settles D-025's and D-026's "Revisit if" about an in-app browser. The owner had said Food Network pages are hard to copy whole, so text import alone doesn't cover them.
+- **Then the meal planner and calendar (1c)**, before timers (1f).
+- **"Add recipe" in the text selection menu stays for now**: the owner finds it "not terrible" and will decide later (D-026 "Revisit if" still open).
+- The "title slightly longer than it should be" report is dropped: the owner doesn't remember which recipe. If it comes back, ask for the link.
+**Why:** The owner's choices; finishing 1b first keeps each branch small (D-012/D-023).
+**Revisit if:** the owner asks to remove "Add recipe" from the selection menu (drop the `PROCESS_TEXT` filter in `AndroidManifest.xml`).

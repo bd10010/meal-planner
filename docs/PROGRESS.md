@@ -6,18 +6,22 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-15 (end of session 4: stopped at the owner's request, for a new session)
+## Status as of 2026-12-15 (start of session 5)
 
 | Phase | State |
 |---|---|
 | 0a. Git repo + project docs | ✅ Done, pushed (commit `48de9c6`) |
 | 0b. Flutter project, signing, app shell | ✅ Done, pushed (commit `3613868`) |
 | 1a. Recipe library | ✅ Done, on the phone, merged into `main` (`429d204`, session 3). |
-| 1b. Link import | 🟡 **Built on branch `phase-1b-url-import`, pushed, on the phone (`aae097a`).** Includes recipes from **shared or copied text** (D-026) and **no duplicate names** (D-027). The owner tried it: link import and the refusal work; three reports are open and one question (in-app browser?) is waiting for the owner. See "Next steps" §1. Not merged. |
-| 1c–1g, 2–5 | Not started. The owner chose link import before timers (D-025), so the plan order stands. |
+| 1b. Link import | ✅ **Merged into `main` as `dbb1931`** (session 5, at the owner's say-so). On the phone since `aae097a`. Includes recipes from shared or copied text (D-026) and no duplicate names (D-027). |
+| 1b2. In-app browser | 🟡 **Next** (D-028): for sites that refuse apps. Branch `phase-1b2-in-app-browser`. See "Next steps" §1. |
+| 1c. Planner + calendar | After 1b2 (D-028). |
+| 1d–1g, 2–5 | Not started. |
 
-**Git state:**
-- `main` = `e776ac6` (unchanged this session).
+**The owner's answers at the start of session 5** (D-028): merge 1b; build the in-app browser next as its own step; then the planner (1c) before timers; keep "Add recipe" in the selection menu for now (they'll decide later); drop the long-name report (they don't remember the recipe). Still open from the first try, for when they happen again: the library looking "cut off" and "Paste a recipe" not working (ask for a screenshot and which message showed, L-031).
+
+**Git state at the end of session 4** (kept for history; `main` is now `dbb1931` plus docs):
+- `main` = `e776ac6` (unchanged in session 4).
 - `phase-1b-url-import`: `e59fcdf` (link import), `8aa50a0` (docs), `05dfec9` (text import, D-026), `a421795` (docs), `aae097a` (duplicate names, D-027; paste messages), then a docs commit. Pushed to `origin`.
 - No pull requests; Claude merges (D-023).
 - Other Claude sessions run on this PC too (L-024). In session 4 they were idle; a "Continue with app (fork)" session existed but made no commits.
@@ -152,55 +156,21 @@ All code is formatted and analyze-clean. Decisions made along the way: **D-021**
 
 ## Next steps (start here in a new session)
 
-### 1. Follow up the owner's first try of 1b (it's on the phone: `aae097a`)
-The owner tried the build from `05dfec9` on the phone (session 4) and reported:
-- ✅ **Link import works.** ✅ **The refusal message works** (Food Network).
-- ✅ **Asked for: no two recipes with the same name.** Done (D-027, `aae097a`, installed on the phone). Have the owner check it: import the same link twice → the second shows "You already have a recipe with this name".
-- ❓ **"The library is showing weird, some things cut off"**, and it looked normal again after adding a new recipe. Cause unknown: the release build logged nothing (L-031); the tile layout itself handles long names (2 lines, then "…"). Suspects, none confirmed: a keyboard inset left over after the "From a link" dialog or after switching to Chrome and back (the editor's typing would reset it), or something on the first launch after the install. **Ask the owner** what they had just done and for a screenshot the next time it happens (L-031 says how to fetch it).
-- ❓ **"Paste a recipe button not working."** The phone's log shows the app did read the clipboard then, so it most likely showed the "nothing to read" snack: the copied text was too little to count as a recipe (under 3 lines and 120 characters, or fewer than 2 ingredients / 2 steps). The messages now differ ("Nothing's copied…" vs "The copied text isn't a recipe…"). **Ask the owner** which message they get and what they had copied.
-- ❓ **"For the recipe I added from a link, its title is slightly longer than it should be."** Not identified yet. Link import uses the JSON-LD `name` as is (falling back to `og:title` minus the site name). **Ask the owner** which recipe (site/link), and what the name should have been; then fetch that page with a `scratch/` script (L-027 headers) and see where the extra words come from. Candidates: a site whose `name` includes "Recipe" or a "(…)" tagline, or an `og:title` with a separator `withoutSiteName` doesn't know ("•", "·", ":").
-- 💡 **"Food Network pages don't let me copy the whole page at once (or it's very hard), so how could paste work?"** Proposed answer (not yet put to the owner): an **in-app browser** for sites that refuse. The refusal screen gets "Open the page"; the page opens inside the app (a WebView, which is a real browser the owner is looking at, so it's the honest route D-025 and L-027 point to); a "Get recipe" button reads the page's HTML from the WebView (`runJavaScript('document.documentElement.outerHTML')`) and runs it through the same `WebRecipeParser`, so the photo, groups and tags come too, with no copying. Needs `webview_flutter` (a native plugin: build the APK in the same session, L-008). The photo download still uses the app's own client and may be refused by the site's image server; then the notice says the photo couldn't be downloaded. **Ask the owner: build it now on this branch before merging, or merge 1b and make it its own small sub-phase?** Record the answer as a D- entry (it settles D-025/D-026's "Revisit if").
-- Still to ask: is "Add recipe" in every app's text-selection menu welcome or clutter (D-026 "Revisit if")?
+### 1. Build the in-app browser (1b2, D-028)
+Branch `phase-1b2-in-app-browser` from `main` (`dbb1931`). What the owner agreed to:
+- The refusal screen (`ImportScreen`'s failure view) gets **"Open the page"**. The page opens inside the app in a WebView (a real browser the owner is looking at, so it's the honest route D-025 and L-027 point to; the WebView keeps its own User-Agent, never a changed one).
+- A **"Get recipe"** button reads the page's HTML from the WebView and runs it through the same `WebRecipeParser`, so the photo, groups and tags come too. The photo is downloaded with the app's own client; if the image server refuses, the editor's notice says the photo couldn't be downloaded.
+- Then the same editor review as a link import (D-004).
+- `webview_flutter` is a native plugin: build the APK in the same session (L-008), and check on the emulator with a Food Network link.
 
-To install a new build: the owner plugs in the phone with **Auto Blocker off** (L-013); `adb devices` shows `R5GL40DL5CR`; check the signer digest (Health above); `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-release.apk`.
+The session-5 build notes go under "Done in session 5" once written.
 
-### 2. Merge when the owner says it works
-Write this to `scratch/merge_msg.txt` (update the test count if it changed), then `git checkout main && git pull --ff-only origin main && git merge --no-ff phase-1b-url-import -F scratch/merge_msg.txt && git push origin main`:
+### 2. Then the meal planner and calendar (1c)
+Ask nothing first: the owner chose it (D-028). The routine (D-023): `git checkout main && git pull`, branch `phase-1c-planner`, build with widget tests through `pumpApp`, `dart format lib test`, `flutter analyze` clean, `flutter test` green, commit as you go (Bash heredoc, L-003), build the APK, check on the emulator (ask a busy session first), push, install on the phone, the owner tries it, merge.
 
-```
-Phase 1b: import recipes from a link or from text
+**Planner notes:** PLAN.md "Meal plan generator" and 1c, D-008 (filters then weighted random picks, seeded), D-009 (presets and exclusions). New tables mean a schema version bump with a migration and its test (CLAUDE.md hazards). The planner itself is pure Dart in `lib/domain/planner/` with unit tests. "Add to plan" on the recipe page is the disabled button waiting for it.
 
-- Library "+" → From a link: paste a link (a copied one is filled in),
-  and the recipe opens in the editor, filled in, to check and save.
-- Share → Meal Planner from Chrome does the same, whether the app is
-  open or not.
-- Reads the page's schema.org Recipe (JSON-LD or microdata): name,
-  description, photo (downloaded), servings, times, ingredients, steps
-  with section headings, tools; cuisine, meal, course and diet are
-  matched to existing tags. Pages without recipe data give their title,
-  description and photo.
-- Sites that refuse apps (Food Network) say so, with Try again and
-  Type it in instead. The app identifies itself honestly (D-025, L-027).
-- No two recipes with the same name (D-027): the editor says so, and
-  an import of a recipe already in the library says so at once.
-- Recipes from text, for sites that refuse apps or pages without
-  recipe data (D-026): select the recipe's text, then "Add recipe" in
-  the selection menu or Share → Meal Planner; or copy it and use
-  "+" → Paste a recipe. Sorted by rules into name, servings, times,
-  ingredients (with groups), steps, notes, equipment and tags; recipe-
-  card buttons and sign-up forms are dropped. Text it can't sort opens
-  with everything in Notes.
-- Release builds now have the INTERNET permission; launchMode
-  singleTask so shares reach the running app.
-
-Tests: 155 (75 new). Checked on the emulator and on the phone.
-
-### 3. Then the next sub-phase
-Ask the owner in one line: "Next: the meal planner and calendar (1c), or cooking timers (1f)?" (1c is next in the plan; the owner had suggested timers in session 3, D-024.) Then the routine (D-023): `git checkout main && git pull`, a new branch (`phase-1c-planner` or `phase-1f-timers`), build with widget tests through `pumpApp`, `dart format lib test`, `flutter analyze` clean, `flutter test` green, commit as you go (Bash heredoc, L-003), build the APK, check on the emulator (ask a busy session first), push, install on the phone, the owner tries it, merge.
-
-**If planner (1c):** PLAN.md "Meal plan generator" and 1c, D-008 (filters then weighted random picks, seeded), D-009 (presets and exclusions). New tables mean a schema version bump with a migration and its test (CLAUDE.md hazards). The planner itself is pure Dart in `lib/domain/planner/` with unit tests. "Add to plan" on the recipe page is the disabled button waiting for it.
-
-**If timers (1f):** D-010 has the full spec: several named timers at once; each stores its **end time**; pause, resume, +1 min, reset, cancel; a timer bar above the bottom nav (and in cook mode) showing the next to finish; a live countdown notification, and an alarm-style one with sound, vibration, Stop and +1 min when it ends; ask once for the exact-alarm permission ("Alarms & reminders"). The owner's entry points: a **Timer** button on the recipe page where Cook was (next to the disabled "Add to plan"), and tapping a step's "⏱ 9 min" label (`TimerLabel` in `recipe_parts.dart`) to start that step's timer. Per CLAUDE.md, only a notification service schedules notifications, never a screen. 1e's prep reminders will use the same service, so design it for both. The timer math (time left, formatting) goes in `lib/domain/` with unit tests. Notification packages have native Android parts: build the APK in the same session (L-008), and check the manifest permissions (notifications, exact alarms) and Samsung's battery settings on the phone.
+**Timers (1f, after 1c or later; the owner had asked for them in session 3, D-024):** D-010 has the full spec: several named timers at once; each stores its **end time**; pause, resume, +1 min, reset, cancel; a timer bar above the bottom nav (and in cook mode) showing the next to finish; a live countdown notification, and an alarm-style one with sound, vibration, Stop and +1 min when it ends; ask once for the exact-alarm permission ("Alarms & reminders"). The owner's entry points: a **Timer** button on the recipe page where Cook was (next to the disabled "Add to plan"), and tapping a step's "⏱ 9 min" label (`TimerLabel` in `recipe_parts.dart`) to start that step's timer. Per CLAUDE.md, only a notification service schedules notifications, never a screen. 1e's prep reminders will use the same service, so design it for both. The timer math (time left, formatting) goes in `lib/domain/` with unit tests. Notification packages have native Android parts: build the APK in the same session (L-008), and check the manifest permissions (notifications, exact alarms) and Samsung's battery settings on the phone.
 Timers could also suggest a step's time from its text ("bake for 25 minutes"), for imported recipes, which never come with step timers.
 
 ### Unverified spots to watch
@@ -218,7 +188,7 @@ Each sub-phase's merge into `main` carries what a PR description would have (D-0
 ---
 
 ## Owner to-dos
-- Answer the open questions in "Next steps" §1: the library glitch (what was done before it; a screenshot next time), which message "Paste a recipe" showed and what was copied, which recipe got the too-long name, and whether to build the in-app browser now or after merging.
+- If the library looks "cut off" again, or "Paste a recipe" seems to do nothing: take a screenshot right then (power + volume down) and say which message showed (L-031).
 - Back up `B:\Personal\MealPlanner_Keys\` (the signing key: without it, updates can't install over the app, and uninstalling wipes its recipes, D-003).
 
 ---
