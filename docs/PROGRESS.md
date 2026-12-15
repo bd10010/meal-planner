@@ -6,27 +6,27 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-15 (end of session 4)
+## Status as of 2026-12-15 (end of session 4: stopped at the owner's request, for a new session)
 
 | Phase | State |
 |---|---|
 | 0a. Git repo + project docs | ✅ Done, pushed (commit `48de9c6`) |
 | 0b. Flutter project, signing, app shell | ✅ Done, pushed (commit `3613868`) |
 | 1a. Recipe library | ✅ Done, on the phone, merged into `main` (`429d204`, session 3). |
-| 1b. Link import | 🟡 **Built on branch `phase-1b-url-import`, tested, checked on the emulator, pushed. Not on the phone yet: next, the owner tries it there**, then merge (see "Next steps"). Includes recipes from **shared or copied text** (D-026), added at the owner's request after link import was done. |
+| 1b. Link import | 🟡 **Built on branch `phase-1b-url-import`, pushed, on the phone (`aae097a`).** Includes recipes from **shared or copied text** (D-026) and **no duplicate names** (D-027). The owner tried it: link import and the refusal work; three reports are open and one question (in-app browser?) is waiting for the owner. See "Next steps" §1. Not merged. |
 | 1c–1g, 2–5 | Not started. The owner chose link import before timers (D-025), so the plan order stands. |
 
 **Git state:**
 - `main` = `e776ac6` (unchanged this session).
-- `phase-1b-url-import`: `e59fcdf` (link import), `8aa50a0` (docs), `05dfec9` (text import, D-026), then a docs commit. Pushed to `origin`.
+- `phase-1b-url-import`: `e59fcdf` (link import), `8aa50a0` (docs), `05dfec9` (text import, D-026), `a421795` (docs), `aae097a` (duplicate names, D-027; paste messages), then a docs commit. Pushed to `origin`.
 - No pull requests; Claude merges (D-023).
 - Other Claude sessions run on this PC too (L-024). In session 4 they were idle; a "Continue with app (fork)" session existed but made no commits.
 
 **Health (end of session 4, on `phase-1b-url-import`):**
 - `flutter analyze`: clean.
-- `flutter test`: **150 pass** (80 before + 46 for link import + 24 for text import) in about 20 s.
-- `flutter build apk --release`: √ Built (59.8 MB) from `05dfec9`. Signer digest `fc952658…77de`, the same as before (D-003). The packaged manifest has INTERNET, `launchMode` singleTask, the SEND filter and the PROCESS_TEXT filter labelled "Add recipe" (checked with `aapt2 dump xmltree`).
-- Installed on the **emulator** (over the old build, data kept). **Not on the phone yet.**
+- `flutter test`: **155 pass** (80 before + 46 for link import + 24 for text import + 5 for duplicate names and paste messages) in about 20 s.
+- `flutter build apk --release`: √ Built (59.8 MB) from `aae097a`. Signer digest `fc952658…77de`, the same as before (D-003). The packaged manifest has INTERNET, `launchMode` singleTask, the SEND filter and the PROCESS_TEXT filter labelled "Add recipe" (checked with `aapt2 dump xmltree`).
+- Installed on the **phone** (`aae097a`, over 1a, data kept) and on the **emulator** (`05dfec9`).
 
 ---
 
@@ -58,6 +58,12 @@ The owner picked link import over timers at the start. Decisions: **D-025**. Les
 **Checked on the emulator** (release build): a share while the app is open goes to the running app (Love & Lemons: photo, 8 servings, Snack + Appetizer, ingredients and steps), Save shows the recipe page with the photo; a share with the app closed opens straight into the import (BBC: Dinner + Main); back asks "Discard changes?"; Allrecipes imports (Italian + Dinner, 195 min total kept); Food Network shows the refusal screen; `cmd package query-activities -a android.intent.action.SEND -t text/plain` lists Meal Planner next to Chrome and Messages.
 
 **Not checked:** Chrome's actual share sheet tapped by hand (Android lists the app as a target, and the SEND intent works); the "+" sheet's clipboard pre-fill on a device (Android 12+ shows a "pasted from your clipboard" toast); the phone itself.
+
+### Done in session 4, part 3 (after the owner's first try on the phone)
+- **D-027, no duplicate names:** `domain/recipes/recipe_names.dart` (`recipeNameKey`, `DuplicateRecipeName`); `RecipeRepository.sameNameAs` and the check in `saveRecipe`; the editor's message (`_titleError`, `_showTitleError` scrolls `_scroll` to the top, L-030; `_checkName` for imports); `loadSampleRecipes` skips taken names (`sampleTitles` removed).
+- **Paste messages:** "Nothing's copied. Copy the recipe's text, or its link, first." / "The copied text isn't a recipe. Copy its ingredients and steps, or its link."
+- Tests: 5 new (name key, repository rule, samples skip, editor refusal, import shows it at once) plus the paste message case.
+- Lessons: L-029 (noise rules vs real lines), L-030 (lazy slivers and `ensureVisible`), L-031 (phone bugs leave no trace in release; screenshots and privacy).
 
 ### Done in session 4, part 2 (1b: recipes from shared or copied text)
 After link import was built, the owner asked how to handle "every type of website" (they suggested saving pages as PDF, and asked whether AI would be needed). Agreed: text first, by rules; an in-app browser later if needed; screenshots, photos and PDFs with Phase 2's OCR; AI optional later. Decision: **D-026**.
@@ -146,17 +152,17 @@ All code is formatted and analyze-clean. Decisions made along the way: **D-021**
 
 ## Next steps (start here in a new session)
 
-### 1. Put 1b on the phone and let the owner try it
-1. Ask the owner to plug in the phone **with Auto Blocker off** (L-013). Check `adb devices` shows `R5GL40DL5CR`.
-2. Check the signer (Health above), then `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-release.apk` (rebuild first if the code changed since `e59fcdf`).
-3. What the owner should try:
-   - In Chrome, open a recipe (e.g. on Allrecipes or Budget Bytes) → Share → Meal Planner. The app opens on the recipe, filled in: check it, Save.
-   - Copy a recipe link, then Library → "+" → From a link → Get recipe.
-   - A site that refuses (Food Network) shows why, with "Type it in instead".
-   - **Text:** on Food Network (or any page), select the recipe from its name to the end of the steps, then either tap **"Add recipe"** in the selection menu (may sit under ⋮) or Share → Meal Planner. Also: copy the text, then "+" → **Paste a recipe**. Check what got sorted wrongly; ask for the copied text if something's badly off, and turn it into a test.
-   - Back from an imported recipe without saving asks first.
-   - Ask whether "Add recipe" in every app's selection menu is welcome or clutter (D-026 "Revisit if").
-4. Fix what they report on the same branch, reinstall.
+### 1. Follow up the owner's first try of 1b (it's on the phone: `aae097a`)
+The owner tried the build from `05dfec9` on the phone (session 4) and reported:
+- ✅ **Link import works.** ✅ **The refusal message works** (Food Network).
+- ✅ **Asked for: no two recipes with the same name.** Done (D-027, `aae097a`, installed on the phone). Have the owner check it: import the same link twice → the second shows "You already have a recipe with this name".
+- ❓ **"The library is showing weird, some things cut off"**, and it looked normal again after adding a new recipe. Cause unknown: the release build logged nothing (L-031); the tile layout itself handles long names (2 lines, then "…"). Suspects, none confirmed: a keyboard inset left over after the "From a link" dialog or after switching to Chrome and back (the editor's typing would reset it), or something on the first launch after the install. **Ask the owner** what they had just done and for a screenshot the next time it happens (L-031 says how to fetch it).
+- ❓ **"Paste a recipe button not working."** The phone's log shows the app did read the clipboard then, so it most likely showed the "nothing to read" snack: the copied text was too little to count as a recipe (under 3 lines and 120 characters, or fewer than 2 ingredients / 2 steps). The messages now differ ("Nothing's copied…" vs "The copied text isn't a recipe…"). **Ask the owner** which message they get and what they had copied.
+- ❓ **"For the recipe I added from a link, its title is slightly longer than it should be."** Not identified yet. Link import uses the JSON-LD `name` as is (falling back to `og:title` minus the site name). **Ask the owner** which recipe (site/link), and what the name should have been; then fetch that page with a `scratch/` script (L-027 headers) and see where the extra words come from. Candidates: a site whose `name` includes "Recipe" or a "(…)" tagline, or an `og:title` with a separator `withoutSiteName` doesn't know ("•", "·", ":").
+- 💡 **"Food Network pages don't let me copy the whole page at once (or it's very hard), so how could paste work?"** Proposed answer (not yet put to the owner): an **in-app browser** for sites that refuse. The refusal screen gets "Open the page"; the page opens inside the app (a WebView, which is a real browser the owner is looking at, so it's the honest route D-025 and L-027 point to); a "Get recipe" button reads the page's HTML from the WebView (`runJavaScript('document.documentElement.outerHTML')`) and runs it through the same `WebRecipeParser`, so the photo, groups and tags come too, with no copying. Needs `webview_flutter` (a native plugin: build the APK in the same session, L-008). The photo download still uses the app's own client and may be refused by the site's image server; then the notice says the photo couldn't be downloaded. **Ask the owner: build it now on this branch before merging, or merge 1b and make it its own small sub-phase?** Record the answer as a D- entry (it settles D-025/D-026's "Revisit if").
+- Still to ask: is "Add recipe" in every app's text-selection menu welcome or clutter (D-026 "Revisit if")?
+
+To install a new build: the owner plugs in the phone with **Auto Blocker off** (L-013); `adb devices` shows `R5GL40DL5CR`; check the signer digest (Health above); `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-release.apk`.
 
 ### 2. Merge when the owner says it works
 Write this to `scratch/merge_msg.txt` (update the test count if it changed), then `git checkout main && git pull --ff-only origin main && git merge --no-ff phase-1b-url-import -F scratch/merge_msg.txt && git push origin main`:
@@ -175,6 +181,8 @@ Phase 1b: import recipes from a link or from text
   description and photo.
 - Sites that refuse apps (Food Network) say so, with Try again and
   Type it in instead. The app identifies itself honestly (D-025, L-027).
+- No two recipes with the same name (D-027): the editor says so, and
+  an import of a recipe already in the library says so at once.
 - Recipes from text, for sites that refuse apps or pages without
   recipe data (D-026): select the recipe's text, then "Add recipe" in
   the selection menu or Share → Meal Planner; or copy it and use
@@ -185,7 +193,7 @@ Phase 1b: import recipes from a link or from text
 - Release builds now have the INTERNET permission; launchMode
   singleTask so shares reach the running app.
 
-Tests: 150 (70 new). Checked on the emulator and on the phone.
+Tests: 155 (75 new). Checked on the emulator and on the phone.
 
 ### 3. Then the next sub-phase
 Ask the owner in one line: "Next: the meal planner and calendar (1c), or cooking timers (1f)?" (1c is next in the plan; the owner had suggested timers in session 3, D-024.) Then the routine (D-023): `git checkout main && git pull`, a new branch (`phase-1c-planner` or `phase-1f-timers`), build with widget tests through `pumpApp`, `dart format lib test`, `flutter analyze` clean, `flutter test` green, commit as you go (Bash heredoc, L-003), build the APK, check on the emulator (ask a busy session first), push, install on the phone, the owner tries it, merge.
@@ -210,7 +218,7 @@ Each sub-phase's merge into `main` carries what a PR description would have (D-0
 ---
 
 ## Owner to-dos
-- Try link import and text import on the phone (plug it in with Auto Blocker off), and say whether they work.
+- Answer the open questions in "Next steps" §1: the library glitch (what was done before it; a screenshot next time), which message "Paste a recipe" showed and what was copied, which recipe got the too-long name, and whether to build the in-app browser now or after merging.
 - Back up `B:\Personal\MealPlanner_Keys\` (the signing key: without it, updates can't install over the app, and uninstalling wipes its recipes, D-003).
 
 ---

@@ -201,3 +201,14 @@ Entry format:
 **Why:** Recipe text is on every page, including the sites that refuse apps, and copied recipe cards are regular enough for rules. Calibrated on copied cards from Budget Bytes, Pinch of Yum, Sally's Baking Addiction and RecipeTin Eats in session 4.
 **Rejected:** PDF upload (above); AI now (needs a paid service or a big on-device model, and rules handle recipe cards); a paste box in the "+" sheet (one more step; the editor already shows the result for checking).
 **Revisit if:** the owner finds the "Add recipe" item in every app's selection menu annoying (drop the `PROCESS_TEXT` filter); shared texts come out badly sorted often (look at the actual text, add rules, or consider OCR-era AI help).
+
+## D-027 (2026-12-15) No two recipes with the same name
+**Decision:**
+- The owner asked for it after trying 1b on the phone ("name duplication of recipes should not be allowed").
+- Names compare by `recipeNameKey` (`lib/domain/recipes/recipe_names.dart`): case, extra spaces and the kind of apostrophe don't count ("Mum’s  Chili" = "mum's chili"). Only the owner's recipes that aren't deleted count.
+- `RecipeRepository.saveRecipe` refuses a taken name (throws `DuplicateRecipeName`); `sameNameAs(title, exceptId:)` answers the question. Saving a recipe under its own name is fine.
+- The editor shows "You already have a recipe with this name" under the name and scrolls up to it. An import (link or text) whose name is taken shows the message as soon as the editor opens, so the owner can rename it or discard it before checking the rest. Typing in the name clears the message.
+- Loading the sample recipes skips any whose name is already in the library.
+**Why:** Keeps the library free of double imports (the same link shared twice) and of names the planner and shopping list couldn't tell apart.
+**Rejected:** a unique index in the database (soft-deleted rows and, later, other people's shared recipes would need exceptions; the rule lives in the repository instead). Offering "Open the other one" from the message (not asked for; easy to add).
+**Revisit if:** recipes from other people arrive (D-005): the rule is for the owner's own recipes only; or Undo after deleting restores a recipe whose name was reused meanwhile (allowed for now; rare).

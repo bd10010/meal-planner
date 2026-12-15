@@ -207,3 +207,24 @@ Entry format:
 **Root cause:** Since Riverpod 3, a `StreamProvider` **pauses its stream subscription when nobody listens** (`StreamProvider`'s `onCancel` → `pause`, riverpod 3.3.2 `lib/src/core/element.dart`; CHANGELOG "StreamProvider now pauses its StreamSubscription"). `ref.read` doesn't listen, and with an empty library no widget was watching the tags, so the provider's future never got a value.
 **Fix:** Keep it listened while waiting: `final sub = ref.listenManual(tagsProvider, (_, _) {}); try { tags = await ref.read(tagsProvider.future); } finally { sub.close(); }` (`ImportScreen._run`).
 **Rule:** Never `await ref.read(someStreamProvider.future)` unless something is sure to be watching that provider. Hold a `listenManual` subscription while awaiting, or read the repository directly. (Awaiting a drift stream's `.first` directly from a widget test also didn't finish under the fake clock, so prefer the provider route in screens.)
+
+## L-029 (2026-12-15) A noise rule matched the start of a line and ate a real ingredient
+**Symptom:** While writing the text-recipe reader (D-026), the rule for star-rating widgets ("5 Stars 4 Stars …", "4.8 stars (361 reviews)") was `^[\d.]+\s*stars?\b`. It would also have dropped "2 star anise" as noise; likewise "Diet Coke Chicken" would have been read as a "Diet:" label and lost as the recipe's name, and "5-Minute Mug Cake" counted as an ingredient (it starts with a number).
+**Root cause:** Rules written from the clutter seen on real cards, matching only the start of a line, without asking which real recipe lines start the same way.
+**Fix:** Whole-line patterns for widgets (`^(?:[\d.]+\s*stars?\s*)+$`, plus a separate "stars (N reviews)" one); labels that also start ordinary names (diet, keywords) need a colon; a number followed by "-Word" isn't a quantity. Each case has a test in `test/importers/text_recipe_parser_test.dart`.
+**Rule:** When adding a rule that **drops or relabels** lines in a recipe reader, anchor it to the whole line where possible, and add a test with a real ingredient, step or name that looks like it (a "near miss"). Dropping real content is worse than leaving clutter for the owner to delete.
+
+## L-030 (2026-12-15) The editor couldn't scroll back to its name box: the list had dropped it
+**Symptom:** The duplicate-name message (D-027) is set on Save, but when Save was tapped far down the editor, `Scrollable.ensureVisible` on a `GlobalKey` on the name box did nothing, and the widget test saw no visible message.
+**Root cause:** The editor is a `CustomScrollView` with `SliverList`s, which build lazily: scrolled far enough down, the name box is disposed, so the key has no context to scroll to.
+**Fix:** The editor has a `ScrollController` and animates to offset 0 (the name box is at the top) when showing a name error.
+**Rule:** To bring a widget near the top of a long sliver list into view, scroll the list's controller to a known offset. `GlobalKey` + `ensureVisible` only works for widgets that are still built.
+
+## L-031 (2026-12-15) Bugs the owner sees on the phone leave no trace in a release build
+**Symptom:** The owner reported "the library looks weird, some things cut off" (gone again after adding a recipe) and "Paste a recipe isn't working". `adb logcat` showed no Flutter errors at all, only that the app had read the clipboard. A screenshot taken over adb to look at the library showed a different app the owner had opened (their own notes), not Meal Planner.
+**Root cause:** Release builds don't print layout overflow or other debug warnings, so `logcat` can't explain visual glitches. And the phone is the owner's personal phone: whatever is on screen is theirs.
+**Fix:** None yet for the glitches (see PROGRESS "Open reports"). The paste messages now say whether nothing was copied or the copied text wasn't a recipe, so the owner's report says which case it was.
+**Rule:**
+- For a visual glitch on the phone, ask the owner to take a screenshot when it happens (power + volume down) and say so; pull **that one file** with their OK (`adb -s R5GL40DL5CR shell ls -t /sdcard/DCIM/Screenshots | head -1`, then `adb pull`).
+- Before taking a screenshot over adb, check `dumpsys activity activities | grep -m1 topResumedActivity` **on its own first**, and capture only if Meal Planner is in front. Never look at the owner's other apps.
+- Give every "it didn't work" path a distinct message, so a report names the branch it took.
