@@ -235,7 +235,16 @@ class PlanRepository {
 
   /// The meals of [from]…[to] in day, meal and position order. Meals of
   /// a deleted recipe don't show (they come back if it's restored).
-  Stream<List<MealView>> watchDays(Day from, Day to) {
+  Stream<List<MealView>> watchDays(Day from, Day to) => _watchViews(
+    _db.plannedMeals.day.isBetweenValues(from.iso, to.iso),
+  ).map((views) => views..sort(_byTime));
+
+  /// One meal, for its sheet; null once it's deleted.
+  Stream<MealView?> watchMeal(String id) => _watchViews(
+    _db.plannedMeals.id.equals(id),
+  ).map((views) => views.firstOrNull);
+
+  Stream<List<MealView>> _watchViews(Expression<bool> which) {
     final q =
         _db.select(_db.plannedMeals).join([
           leftOuterJoin(
@@ -248,21 +257,20 @@ class PlanRepository {
           ),
         ])..where(
           _db.plannedMeals.deletedAt.isNull() &
-              _db.plannedMeals.day.isBetweenValues(from.iso, to.iso) &
+              which &
               (_db.plannedMeals.recipeId.isNull() |
                   _db.recipes.deletedAt.isNull()),
         );
-    return q.watch().map((rows) {
-      final views = [
+    return q.watch().map(
+      (rows) => [
         for (final row in rows)
           MealView(
             row.readTable(_db.plannedMeals),
             recipe: row.readTableOrNull(_db.recipes),
             variantName: row.readTableOrNull(_db.recipeVariants)?.name,
           ),
-      ];
-      return views..sort(_byTime);
-    });
+      ],
+    );
   }
 
   static int _byTime(MealView a, MealView b) {
@@ -490,9 +498,10 @@ class PlanRepository {
   Stream<List<PlanPreset>> watchPresets() =>
       (_db.select(_db.planPresets)..where((p) => p.deletedAt.isNull()))
           .watch()
-          .map((all) => all..sort(_presetOrder));
+          .map((all) => all..sort(presetOrder));
 
-  static int _presetOrder(PlanPreset a, PlanPreset b) {
+  /// [watchPresets]' order.
+  static int presetOrder(PlanPreset a, PlanPreset b) {
     int rank(PlanPreset p) => p.isDefault ? 0 : (p.isLastUsed ? 1 : 2);
     final byRank = rank(a) - rank(b);
     return byRank != 0
@@ -511,10 +520,18 @@ class PlanRepository {
   }
 
   /// The settings a new plan starts from: the default preset's, else the
-  /// last used, else the app's defaults (D-030).
-  Future<PlanSettings> startingSettings() async {
-    final presets = await watchPresets().first;
-    return presets.isEmpty ? const PlanSettings() : settingsOf(presets.first);
+  /// last used, else the app's defaults (D-030). A one-off query, not a
+  /// stream's first value, which never came in widget tests (L-028).
+  Future<PlanSettings> startingSettings() async => startingSettingsOf(
+    await (_db.select(
+      _db.planPresets,
+    )..where((p) => p.deletedAt.isNull())).get(),
+  );
+
+  /// The same, from the presets as [watchPresets] gives them.
+  static PlanSettings startingSettingsOf(List<PlanPreset> presets) {
+    final first = ([...presets]..sort(presetOrder)).firstOrNull;
+    return first == null ? const PlanSettings() : settingsOf(first);
   }
 
   /// Saves [settings] as a new preset. Null if another preset already has
