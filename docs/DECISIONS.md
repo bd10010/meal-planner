@@ -235,3 +235,23 @@ Entry format:
 **Why:** The owner's request (D-028), with the fewest taps that still leave the owner in charge of what is viewed.
 **Rejected:** opening the browser by itself on a refusal (saves a tap, but the app would be using a browser to get round a refusal on its own); a JavaScript channel to send the HTML (any page could call it), `runJavaScriptReturningResult` instead; reading the whole page's visible text with the text reader when there's no recipe data (whole pages are mostly clutter; selecting the recipe's text works better); a "Browse" item in the "+" sheet (not asked for).
 **Revisit if:** the owner wants to start from the browser (a "Browse for a recipe" item), or photos are often refused.
+
+## D-030 (2026-12-15) Planner defaults (1c), from the owner
+**Decision (asked at the start of 1c, session 5):** the default settings of the plan wizard and its default preset (D-009). Every one can be changed when generating a plan, and saved into presets.
+- **Meals:** dinner only by default. Breakfast, lunch and snacks can be turned on when generating.
+- **Shopping day:** Sunday by default, so a plan runs Monday to Sunday. Changeable.
+- **Leftovers ("cook once, eat twice"):** on by default, and where they go follows the meals planned: with **only dinners** planned, a recipe's extra servings become **the next day's dinner**; with **lunch and dinner** planned, they become **the next day's lunch**. Can be changed, including **no leftovers at all** ("some people may not want to eat the leftovers, period").
+- **People:** 1 by default (the owner cooks for themselves); changeable for anyone cooking for more.
+**Why:** The owner's own week, while keeping every choice open for other habits (they said "customization" for each).
+**Revisit if:** the owner finds themselves changing a default most weeks.
+
+## D-031 (2026-12-15) Tags can be renamed and deleted (long press)
+**Decision:**
+- The owner reported (in a note in their Reminders app): "I added a tag but now I can't delete it."
+- **Press and hold any tag chip** (in the editor and in the Library's filter sheets) → a dialog with the tag's name and how many recipes have it, and **Cancel / Rename / Delete**. A line under the tags says "Press and hold a tag to rename or delete it."
+- **Delete** is a soft delete (`TagRepository.deleteTag`): the tag leaves every list, recipe page and filter at once (the queries already skip deleted tags); its recipe links stay, so adding a tag with the same name again brings it back with its recipes. Starter tags can be deleted too. A selected tag that's deleted is dropped from the filter or the editor's selection.
+- **Rename** refuses a name another live tag of the kind has ("There's already a tag called …"). A deleted tag with exactly that name is given a name of its own first, because the database allows one tag per kind and exact name, deleted or not.
+- No Undo bar: the tag lists live in sheets, and a snack bar would show behind them. The dialog is the confirmation.
+**Why:** The owner's report; deleting is rare, so a dialog with the count is clearer than an Undo bar.
+**Rejected:** a "Manage tags" screen (more to build, and the tags are already on screen where they're used); an ✕ on each chip (FilterChips toggle on tap; an ✕ next to every tag invites mistakes).
+**Revisit if:** the owner doesn't find the long press, or wants to merge two tags.

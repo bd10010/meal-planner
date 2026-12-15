@@ -325,6 +325,46 @@ void main() {
     expect(b.name, 'Date night');
   });
 
+  test(
+    'a deleted tag leaves every list and recipe; restoring it, or '
+    'adding its name again, brings it back with its recipes (D-031)',
+    () async {
+      final date = await tagRepo.addTag(TagKind.custom, 'Date night');
+      final pasta = await repo.saveRecipe(draft('Pasta', tagIds: {date.id}));
+      final gone = await repo.saveRecipe(draft('Gone', tagIds: {date.id}));
+      await repo.delete(gone);
+      expect(await tagRepo.recipeCount(date.id), 1);
+
+      await tagRepo.deleteTag(date.id);
+      expect(
+        (await tagRepo.watchTags().first).map((t) => t.name),
+        isNot(contains('Date night')),
+      );
+      expect((await repo.loadRecipe(pasta))!.tags, isEmpty);
+
+      await tagRepo.restoreTag(date.id);
+      expect((await repo.loadRecipe(pasta))!.tags.single.name, 'Date night');
+
+      await tagRepo.deleteTag(date.id);
+      final again = await tagRepo.addTag(TagKind.custom, 'date night');
+      expect(again.id, date.id);
+      expect((await repo.loadRecipe(pasta))!.tags.single.id, date.id);
+    },
+  );
+
+  test('renameTag refuses a name another live tag of the kind has', () async {
+    final a = await tagRepo.addTag(TagKind.custom, 'Weeknight');
+    final b = await tagRepo.addTag(TagKind.custom, 'Party');
+    expect(await tagRepo.renameTag(b, 'weeknight'), isFalse);
+    expect(await tagRepo.renameTag(b, '  Game  day '), isTrue);
+    expect((await tag('Game day')).id, b.id);
+    // Only another kind's tag, or a deleted one, has the name: fine.
+    expect(await tagRepo.renameTag(a, 'Italian'), isTrue);
+    await tagRepo.deleteTag(a.id);
+    expect(await tagRepo.renameTag(b, 'Italian'), isTrue);
+    expect((await tagRepo.addTag(TagKind.custom, 'italian')).id, b.id);
+  });
+
   test('foreign keys are on', () async {
     final rows = await db.customSelect('PRAGMA foreign_keys').get();
     expect(rows.single.data.values.single, 1);

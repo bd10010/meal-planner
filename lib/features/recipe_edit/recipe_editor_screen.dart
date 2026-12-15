@@ -905,6 +905,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
         TagKind.custom,
       ])
         _tagSection(kind, tags),
+      const Padding(padding: EdgeInsets.only(top: 8), child: TagHint()),
     ];
   }
 
@@ -941,10 +942,11 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
             runSpacing: 4,
             children: [
               for (final t in shown)
-                FilterChip(
-                  label: Text(t.name),
+                TagChip(
+                  tag: t,
                   selected: _tagIds.contains(t.id),
-                  onSelected: (_) => toggle(t),
+                  onToggle: () => toggle(t),
+                  onDeleted: () => setState(() => _tagIds.remove(t.id)),
                 ),
               ActionChip(
                 avatar: Icon(inline ? Icons.add : Icons.expand_more),
