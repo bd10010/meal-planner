@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../importers/links.dart';
+
 /// What the page in the in-app browser tells the screen as it loads.
 /// [onProgress] goes from 0 to 100; [onAddress] says where the page is
 /// after a link was followed or back was pressed.
@@ -53,22 +55,31 @@ class WebBrowserPage implements BrowserPage {
               events.onAddress(address);
             }
           },
-          // Links to other apps (intent:, market:, mailto:) go nowhere:
-          // the browser is only for reading the recipe.
-          onNavigationRequest: (request) => isWebAddress(request.url)
-              ? NavigationDecision.navigate
-              : NavigationDecision.prevent,
+          onNavigationRequest: _allow,
         ),
       );
   }
 
   final _controller = WebViewController();
 
+  /// Links to other apps (intent:, market:, mailto:) go nowhere: the
+  /// browser is only for reading the recipe. An http page the owner goes
+  /// to loads over https instead (frames inside a page are left alone).
+  NavigationDecision _allow(NavigationRequest request) {
+    if (!isWebAddress(request.url)) return NavigationDecision.prevent;
+    final url = Uri.parse(request.url);
+    if (url.scheme == 'https' || !request.isMainFrame) {
+      return NavigationDecision.navigate;
+    }
+    _controller.loadRequest(withHttps(url));
+    return NavigationDecision.prevent;
+  }
+
   @override
   Widget get view => WebViewWidget(controller: _controller);
 
   @override
-  Future<void> open(Uri url) => _controller.loadRequest(url);
+  Future<void> open(Uri url) => _controller.loadRequest(withHttps(url));
 
   @override
   Future<String> html() async => javaScriptString(

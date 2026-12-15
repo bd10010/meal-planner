@@ -132,7 +132,7 @@ class RecipeImporter {
     final http.Response res;
     try {
       res = await _client
-          .get(_secure(url), headers: _headers)
+          .get(withHttps(url), headers: _headers)
           .timeout(_pageTimeout);
     } on TimeoutException {
       throw ImportFailure('$site took too long to answer.', browsable: true);
@@ -172,7 +172,7 @@ class RecipeImporter {
     try {
       final res = await _client
           .get(
-            _secure(url),
+            withHttps(url),
             headers: {
               ..._headers,
               // No AVIF: Flutter can't show it on every Android version.
@@ -191,11 +191,6 @@ class RecipeImporter {
     }
   }
 }
-
-/// Android (target SDK 28+) refuses plain-http connections, and almost
-/// every site serves https too, so http links are fetched over https.
-Uri _secure(Uri url) =>
-    url.scheme == 'http' ? url.replace(scheme: 'https') : url;
 
 /// The page's text. `http` reads a page without a declared charset as
 /// Latin-1, which garbles "½" and "–" on the many UTF-8 pages that only
