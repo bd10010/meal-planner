@@ -12,7 +12,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 |---|---|
 | 0a. Git repo + project docs | ✅ Done, pushed (commit `48de9c6`) |
 | 0b. Flutter project, signing, app shell | ✅ Done, pushed (commit `3613868`) |
-| 1a. Recipe library | ✅ **Done on branch `phase-1a-recipe-library` (pushed), installed on the phone; waiting for the owner to try it.** 76 tests pass, and the screens were checked on the emulator (session 3). Then Claude merges it into `main` (D-023). |
+| 1a. Recipe library | ✅ **Done on branch `phase-1a-recipe-library` (pushed), installed on the phone.** The owner tried it and asked for changes (D-024: no Cook button, screen stays on, "Less than" time filter with a custom value, multi-select delete). Those are done, 80 tests pass, and the update is on the phone (00:42). **Waiting for the owner's OK**, then Claude merges it into `main` (D-023). |
 | 1b–1g, 2–5 | Not started |
 
 **Git state:**
@@ -23,7 +23,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 **Health (end of session 3):**
 - `flutter analyze`: clean.
-- `flutter test`: **76 pass** in about 15 s.
+- `flutter test`: **80 pass** in about 15 s.
 - `flutter build apk --release`: √ Built (57 MB), from `8962b69`. Installed on the phone (first install there) and, an older build, on the emulator. Signer `CN=Meal Planner, O=Personal`, SHA-256 `fc952658719ebd17f32a3de89b599feff05f29653f793a3e654e90bef71577de`. Every later build must show this same digest (D-003).
 
 ---
@@ -87,8 +87,10 @@ All code is formatted and analyze-clean. Decisions made along the way: **D-021**
 
 ## Next steps
 
-### 1. Owner: try Phase 1a on the phone
-The app is installed (session 3, 2026-12-15 00:26). Nothing to do on GitHub (D-023). Try the list under "Merge message" below and tell Claude what works and what doesn't. Auto Blocker can go back on.
+### 1. Owner: try the D-024 changes on the phone
+First install 2026-12-15 00:26. The owner tried it and gave feedback (D-024); the changes were installed at 00:42. Nothing to do on GitHub (D-023). Waiting for them to say it's fine (or more feedback). Auto Blocker can go back on.
+
+Open question for the owner: the timer button they suggested for where Cook was. Timers are Phase 1f (D-010); ask whether to build them **next, before 1b** (link import), or keep the order.
 
 ### 2. Claude: when the owner has tried it
 - Fix anything they report, on `phase-1a-recipe-library`. Push, then reinstall on the phone (Auto Blocker off, L-013): `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-release.apk`.
@@ -120,17 +122,22 @@ Adds the recipe library: the first part of the core loop.
   storage, comments, rating, favorite, cook mode (screen stays on)
 - Recipe editor with photos (camera or gallery), reorderable steps with
   timers, paste-in steps; the keyboard's "next" moves through the steps
+- After the first try on the phone (D-024): no Cook button (the recipe
+  page keeps the screen on; cook mode is in the menu), a "Less than"
+  time filter with a custom value, and long-press multi-select to delete
+  several recipes at once
 - 25 sample recipes to try it out, removable in one go
-- 76 tests; checked on an emulator set up like the phone
+- 80 tests; checked on an emulator set up like the phone
 
 Test on the phone:
-- Library → Load sample recipes; open a few; change servings; try cook
-  mode (the screen should stay on)
+- Library → Load sample recipes; open a few; change servings; the screen
+  should stay on while a recipe is open
 - Add a recipe of your own with a photo from the camera and one from the
   gallery; type steps using the keyboard's "next" key; drag a step
 - Open a filter sheet with the keyboard open: it shouldn't pop back up
   after the sheet closes
-- Search and filter; delete a recipe and Undo
+- Search and filter, including a custom time; long-press to select a
+  few recipes, delete them, then Undo
 - Back from any tab returns to Plan; back on Plan leaves the app
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -139,9 +146,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
 
 ## Owner to-dos
-- Try Phase 1a on the phone (it's installed) and tell Claude how it went.
+- Try the changes on the phone (installed 00:42) and tell Claude if it's good to merge.
 - Back up `B:\Personal\MealPlanner_Keys\`.
-- Decide: should the Meal filter chip come right after Time, so it shows without swiping?
+- Decide: build timers (1f) next, before link import (1b)?
 
 ---
 
