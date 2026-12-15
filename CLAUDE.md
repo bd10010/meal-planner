@@ -28,7 +28,7 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - `flutter analyze`: static checks (must be clean)
 - `flutter test`: unit and widget tests
 - `dart format lib test`: format (D-014: all code is formatted, always)
-- `dart run build_runner build --delete-conflicting-outputs`: regenerate Drift code
+- `dart run build_runner build --force-jit`: regenerate Drift code after changing `lib/data/db/tables.dart` or `database.dart`. **`--force-jit` is required** (L-016). Commit the generated `database.g.dart`.
 - `flutter run --release`: build and install on the connected phone
 - `flutter build apk --release`: build without a phone (`build/app/outputs/flutter-apk/app-release.apk`)
 - adb isn't on PATH: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"`. The phone's serial is `R5GL40DL5CR`.
@@ -39,7 +39,9 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - `lib/domain/` is pure Dart with no Flutter imports, and fully unit-tested: the planner, ingredient-line parsing, units and scaling, shopping-list aggregation, timer math.
 - Importers (`lib/importers/`) turn HTML or text into a `RecipeDraft` behind the `RecipeParser` interface. They never save anything; the user always reviews the draft first (D-004).
 - Notifications (prep reminders and timers) are scheduled **only** by a notification service, never from screens.
-- Every table uses UUID keys, `createdAt`/`updatedAt` and soft delete (`deletedAt`). Recipes also have `ownerId` and `visibility` (D-005).
+- Tables that are things of their own (recipes, tags, ingredients, comments, likes, profiles) use the `SyncedRow` mixin: UUID key, `createdAt`/`updatedAt`, soft delete (`deletedAt`). Queries must filter `deletedAt.isNull()`. Recipes also have `ownerId` and `visibility` (D-005).
+- A recipe's parts (steps, ingredients, variants, tools, tag links) use `RecipeChild` and are replaced on every save (D-018). Save through `RecipeRepository.saveRecipe(RecipeDraft)`; never write part rows directly.
+- Database conventions (ISO-text dates, enums by name, permanent unit keys, photos as relative paths): D-020.
 - Open every bottom sheet through one helper that adds `SafeArea(top: false)` (L-012). Design for the phone's real size: 384×832 dp, 3-button navigation.
 - Navigation is go_router (`lib/app/router.dart`). Each tab is a `StatefulShellBranch`. `HomeShell`'s `NavigationNotification` listener is what makes back go to Plan on Android 16; keep it (D-017, L-014).
 
@@ -50,5 +52,5 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - Don't run `flutter upgrade`: the Reminders project shares this Flutter SDK and has pinned packages.
 
 ## Current phase
-Phase 0 is done: docs, signing, and a 5-tab app shell, checked on the emulator. Next: install on the owner's phone, then **Phase 1a (recipe library)** on branch `phase-1a-recipe-library`. See `docs/PROGRESS.md` for the step-by-step.
+**Phase 1a (recipe library), halfway**, on branch `phase-1a-recipe-library`. Done: database, repositories, providers, ingredient parsing (commit `2842c72`). Next: the screens (library grid, recipe page, editor, sample recipes). See `docs/PROGRESS.md` for the step-by-step. Phase 0 is on `main` but the owner hasn't pushed it yet, and the app isn't installed on the phone yet.
 - Widget tests pump `MealPlannerApp(dynamicColor: false)` at 384×832 dp (L-006, L-012). Test custom back behaviour by recording `setFrameworkHandlesBack`, not only with `handlePopRoute()` (L-014).

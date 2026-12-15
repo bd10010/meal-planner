@@ -116,3 +116,17 @@ Entry format:
 **Root cause:** keytool only reads the old v1 (JAR) signature. With minSdk 24+, the APK only has v2/v3 signatures.
 **Fix:** `"$LOCALAPPDATA/Android/Sdk/build-tools/36.1.0/apksigner.bat" verify --print-certs build/app/outputs/flutter-apk/app-release.apk`. It shows `CN=Meal Planner, O=Personal`.
 **Rule:** Check an APK's signer with apksigner, not keytool.
+
+## L-016 (2026-12-14) build_runner fails: "'dart compile' does not support build hooks"
+**Symptom:** `dart run build_runner build` failed in seconds with `'dart compile' does not support build hooks, use 'dart build' instead` / `Failed to compile build script`.
+**Root cause:** build_runner 2.14+ compiles its build script AOT by default. The package graph includes `objective_c` (pulled in by `path_provider` → `path_provider_foundation`, the iOS/macOS side), which has a native build hook (`hook/build.dart`), and AOT compiling refuses packages with hooks. Also, this build_runner (2.15.1) **ignores `--delete-conflicting-outputs`** (it prints a warning).
+**Fix:** `dart run build_runner build --force-jit`. Newer build_runner versions are held back by this Flutter SDK.
+**Rule:** Always run code generation as `dart run build_runner build --force-jit`. To find packages with hooks, look for `hook/build.dart` in the pub cache folders of the packages in `pubspec.lock`.
+
+## L-017 (2026-12-14) Small Dart gotchas met while writing Phase 1a
+**Symptom:** Analyzer errors while writing code:
+- `const` maps can't have `double` keys (`const_map_key_not_primitive_equality`);
+- a `const` list can't call a helper function;
+- a generated Dart string `'What's …'` broke on its apostrophe.
+**Fix:** a list of records `<(double, String)>[(1 / 8, '⅛'), …]`; `final` instead of `const`; double quotes for strings with apostrophes.
+**Rule:** Run `flutter analyze` after every batch of new files, before running tests. When a script writes Dart strings, use double quotes if the text can contain an apostrophe.

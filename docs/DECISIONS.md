@@ -48,7 +48,7 @@ Entry format:
 
 ## D-006 (2026-12-14) Stack: Drift, Riverpod, go_router, Material 3
 **Decision:**
-- Database: `drift` + `drift_flutter` (reactive queries, migrations, FTS5 full-text search for the library).
+- Database: `drift` + `drift_flutter` (reactive queries, migrations). *(The FTS5 full-text search first planned here is superseded by D-019.)*
 - State: `flutter_riverpod`. Navigation: `go_router`, with bottom tabs Plan · Library · Shopping · Pantry · More.
 - UI: Material 3 with the wallpaper colors through `dynamic_color`, **pinned to 1.8.1** (L-008), and `table_calendar`.
 **Why:** The app has many related tables and live-updating screens (plan, shopping list, pantry), which Drift's reactive queries and Riverpod handle well.
@@ -113,3 +113,24 @@ Entry format:
 **Decision:** Plan is the home tab. Android's back button on any other tab (at that tab's first page) switches to Plan; back on Plan leaves the app. Tapping the tab you're already on goes back to that tab's first page.
 **Why:** It's what the owner's Reminders app does (D-026 there), and leaving the app from a side tab by accident is annoying.
 **How:** `PopScope` plus a `NavigationNotification` listener in `lib/app/home_shell.dart`; the listener is required on Android 16 (L-014).
+
+## D-018 (2026-12-14) A recipe's parts are replaced on every save
+**Decision:** A recipe's steps, ingredients, variants, tools and tag links are "parts". `RecipeRepository.saveRecipe` deletes all of a recipe's parts and inserts them again in one transaction, keeping the ids the editor passes in (`RecipeDraft`). Parts have a UUID key, `recipeId` and `position`, but **no** `createdAt`/`updatedAt`/`deletedAt` (mixin `RecipeChild` in `tables.dart`). `recipe_tags` has a composite key. Tables that are things of their own (recipes, tags, canonical ingredients, comments, likes, profiles) keep the full D-005 columns (mixin `SyncedRow`).
+**Why:** Diffing each list on save is a lot of code for no benefit. For sync later, the recipe (its `updatedAt`) is the unit that changes. This refines D-005, which said "every table".
+**Rejected:** per-row timestamps and soft delete on parts (bookkeeping nobody reads).
+**Revisit if:** two people ever need to edit the same recipe at once (merging edits would need per-part tracking).
+
+## D-019 (2026-12-14) Library search uses LIKE, not FTS5
+**Decision:** The library search box matches recipe titles and ingredient names with SQL `LIKE '%term%'` (case-insensitive for ASCII; `%`, `_` and `\` are stripped from the term). Tag filters are OR within a kind and AND across kinds (Italian or Mexican, and Dinner). The max-time filter leaves out recipes with no known time. The library sorts newest first.
+**Why:** A personal library holds hundreds of recipes, not millions; LIKE is instant at that size. FTS5 would need trigger-maintained index tables, and the SQLite used in Windows tests (`winsqlite3.dll`) may not include FTS5.
+**Rejected:** FTS5 (D-006's first plan).
+**Revisit if:** search gets slow, or ranked or fuzzy matching is wanted.
+
+## D-020 (2026-12-14) Database conventions
+**Decision:**
+- Dates are stored as ISO-8601 text (`store_date_time_values_as_text: true` in `build.yaml`), as drift advises for new projects.
+- Enums are stored by name (`textEnum`), so adding a value needs no migration, but renaming one does.
+- Unit keys in `recipe_ingredients.unit` come from `lib/domain/ingredients/units.dart` and are never renamed.
+- Generated code (`*.g.dart`) is committed, so the app builds without running build_runner first.
+- Photos are files in `<app documents>/photos/`; the database stores only `photos/<uuid>.jpg` (`PhotoStore`), so a restored backup still works.
+**Why:** Each one keeps stored data valid across app updates and backups.
