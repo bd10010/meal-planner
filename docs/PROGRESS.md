@@ -34,6 +34,21 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+### Done in session 5 (1b2: the in-app browser, D-028, D-029)
+Branch `phase-1b2-in-app-browser` from `main` `e99f36b`.
+
+| File | What it is |
+|---|---|
+| `features/import/browser_page.dart` | `BrowserPage` interface (`view`, `open`, `html`, `address`, `back`); `WebBrowserPage` (a `WebViewController`: JavaScript on, its own User-Agent, only http/https navigation); `browserPageProvider` (a factory taking `BrowserEvents` = `(onProgress, onAddress)`; widget tests override it); `isWebAddress`; `javaScriptString` (Android returns `runJavaScriptReturningResult` strings JSON-quoted). |
+| `features/import/recipe_browser.dart` | `RecipeBrowser(url, read)`: app bar with ✕ (tooltip "Close"), the site name and a loading bar; the page; a "Get recipe" bar at the bottom. `PopScope(canPop: false)`: back goes back in the page, then `context.pop()`. Snacks for "still loading" and "No recipe on this page…". |
+| `features/import/import_screen.dart` | `_browsable` (from `ImportFailure.browsable`) shows "Open the page"; `_browsing` shows `RecipeBrowser`; `_readPage` → `importFromPage` → `_result` → the editor. The notice names the site of the draft's source link. |
+| `data/import/recipe_importer.dart` | `ImportFailure.browsable`; `importFromPage(html, url, tags:)` (null without ingredients or steps); `_finish` (photo + tags) shared with `importFrom`. The refusal message now says "Open the page here instead, then tap Get recipe." |
+| `pubspec.yaml` | `webview_flutter: ^4.14.1` (android 4.12.0). |
+
+**Tests (8 new, 163 in all):** `test/features/browser_test.dart` (`FakeBrowserPage` with a history; refused link → Open the page → Get recipe → editor → Save, back goes to the Library; "still loading" and "No recipe" snacks, a followed link is what's read, back in the page then out, Discard; back on the first page and ✕ close; a 404 offers no browser; `javaScriptString`, `isWebAddress`) and 2 in `test/data/recipe_importer_test.dart` (`importFromPage`; which failures are browsable).
+
+**Build:** `flutter build apk --release` from `68c0b95`: 60.5 MB, signer digest `fc952658…77de` (unchanged).
+
 ### Done in session 4 (Phase 1b: import a recipe from a link)
 The owner picked link import over timers at the start. Decisions: **D-025**. Lessons: **L-027** (honest User-Agent), **L-028** (Riverpod 3 pauses unlistened StreamProviders).
 

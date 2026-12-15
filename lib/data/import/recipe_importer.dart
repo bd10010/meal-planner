@@ -55,6 +55,7 @@ class RecipeImporter {
     required http.Client client,
     required PhotoStore photos,
     RecipeParser? parser,
+    this.photoAnswerTimeout = const Duration(seconds: 10),
   }) : _client = client,
        _photos = photos,
        _parser = parser ?? WebRecipeParser(newId: newId);
@@ -62,6 +63,10 @@ class RecipeImporter {
   final http.Client _client;
   final PhotoStore _photos;
   final RecipeParser _parser;
+
+  /// How long a photo server gets to start answering. One that hasn't by
+  /// then usually never will, and the owner is waiting (L-032).
+  final Duration photoAnswerTimeout;
 
   /// The app says honestly what it is. Sites that refuse apps (Allrecipes,
   /// Food Network, Cloudflare checks) get a clear message and the "Type it
@@ -75,6 +80,8 @@ class RecipeImporter {
   };
 
   static const _pageTimeout = Duration(seconds: 20);
+
+  /// For downloading the photo once the server has answered.
   static const _photoTimeout = Duration(seconds: 30);
 
   /// Bigger photos are skipped rather than filling the phone.
@@ -170,20 +177,21 @@ class RecipeImporter {
   /// Null when the photo can't be had; the recipe imports without it.
   Future<String?> _downloadPhoto(Uri url, {required Uri page}) async {
     try {
-      final res = await _client
-          .get(
-            withHttps(url),
-            headers: {
-              ..._headers,
-              // No AVIF: Flutter can't show it on every Android version.
-              'Accept': 'image/webp,image/png,image/jpeg,*/*;q=0.5',
-              // Some photo servers only serve their own site's pages.
-              'Referer': page.toString(),
-            },
-          )
-          .timeout(_photoTimeout);
-      final bytes = res.bodyBytes;
-      if (res.statusCode != 200 || bytes.length > _maxPhotoBytes) return null;
+      final request = http.Request('GET', withHttps(url))
+        ..headers.addAll({
+          ..._headers,
+          // No AVIF: Flutter can't show it on every Android version.
+          'Accept': 'image/webp,image/png,image/jpeg,*/*;q=0.5',
+          // Some photo servers only serve their own site's pages.
+          'Referer': page.toString(),
+        });
+      final res = await _client.send(request).timeout(photoAnswerTimeout);
+      if (res.statusCode != 200 || (res.contentLength ?? 0) > _maxPhotoBytes) {
+        res.stream.listen(null).cancel();
+        return null;
+      }
+      final bytes = await res.stream.toBytes().timeout(_photoTimeout);
+      if (bytes.length > _maxPhotoBytes) return null;
       final ext = imageExtension(bytes);
       return ext == null ? null : _photos.saveBytes(bytes, ext);
     } on Exception {

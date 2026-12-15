@@ -228,3 +228,11 @@ Entry format:
 - For a visual glitch on the phone, ask the owner to take a screenshot when it happens (power + volume down) and say so; pull **that one file** with their OK (`adb -s R5GL40DL5CR shell ls -t /sdcard/DCIM/Screenshots | head -1`, then `adb pull`).
 - Before taking a screenshot over adb, check `dumpsys activity activities | grep -m1 topResumedActivity` **on its own first**, and capture only if Meal Planner is in front. Never look at the owner's other apps.
 - Give every "it didn't work" path a distinct message, so a report names the branch it took.
+
+## L-032 (2026-12-15) "Get recipe" sat for 30 seconds: a photo server that never answered
+**Symptom:** On the emulator, the first "Get recipe" on a Food Network page (in-app browser, D-029) showed "Getting the recipe…" for about 30 seconds, then opened the editor with "The photo couldn't be downloaded." The same steps again took under a second.
+**Root cause:** Timed with temporary `print`s (a release build still logs `print` to logcat under the `flutter` tag): reading the page's HTML from the WebView took 0.4 s (783 KB), parsing it 0.1 s, and Food Network's image server refused the app's photo request with 403 in 0.36 s. So on the first try the photo request got no answer at all until the single 30-second timeout ran out (most likely a first connection that hung; it didn't happen again).
+**Fix:** `RecipeImporter._downloadPhoto` uses `send()` with `photoAnswerTimeout` (10 s) for the server to start answering, then 30 s for the download itself. Food Network's image server refuses the app either way, so its recipes come without a photo (the owner can add one).
+**Rule:**
+- A request the owner waits on gets a short timeout for the first answer, separate from the time allowed to download the body.
+- To see where time goes in a release build, add temporary `print`s, read `adb logcat -d -s flutter`, and remove them before committing.

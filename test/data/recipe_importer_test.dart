@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -228,6 +229,23 @@ void main() {
       ),
       isFalse,
     );
+  });
+
+  test("a photo server that doesn't answer is given up on soon, and the "
+      'recipe comes without the photo', () async {
+    final never = Completer<http.Response>();
+    final result = await RecipeImporter(
+      client: MockClient(
+        (req) => req.url.path == '/photo.jpg'
+            ? never.future
+            : Future.value(htmlResponse(recipePage())),
+      ),
+      photos: PhotoStore(docs),
+      photoAnswerTimeout: const Duration(milliseconds: 50),
+    ).importFrom(link, tags: tags);
+    expect(result.draft.title, 'Weeknight Chili');
+    expect(result.draft.coverPhoto, isNull);
+    expect(result.photoMissed, isTrue);
   });
 
   test('imageExtension knows the formats the app can show', () {

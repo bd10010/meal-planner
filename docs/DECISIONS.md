@@ -222,3 +222,16 @@ Entry format:
 - The "title slightly longer than it should be" report is dropped: the owner doesn't remember which recipe. If it comes back, ask for the link.
 **Why:** The owner's choices; finishing 1b first keeps each branch small (D-012/D-023).
 **Revisit if:** the owner asks to remove "Add recipe" from the selection menu (drop the `PROCESS_TEXT` filter in `AndroidManifest.xml`).
+
+## D-029 (2026-12-15) The in-app browser (1b2): when it opens, what it reads
+**Decision:**
+- **Where:** the link import's failure screen shows **"Open the page"** (the first, filled button) when a browser might succeed where the app's own request didn't: the site refuses apps (401/403/429/503), the page as sent had no recipe, a timeout, or another server error (`ImportFailure.browsable`). Not for a missing page (404/410) or no connection. "Try again" and "Type it in instead" stay.
+- **The owner opens it and taps "Get recipe".** Nothing opens or reads by itself: the owner is the one viewing the page, which is what makes this the honest route (D-025, L-027).
+- **The page:** a WebView (`webview_flutter` 4.14.1) with JavaScript on and **its own User-Agent, never changed**. Only http/https pages open; links to other apps (intent:, market:, mailto:) are ignored. The app bar shows the site and a loading bar; ✕ closes at once; back goes back in the page's history, then closes.
+- **"Get recipe"** reads `document.documentElement.outerHTML` (the page as it is now, including recipe data its scripts added) and passes it to `RecipeImporter.importFromPage`, i.e. the same `WebRecipeParser`, photo download and tag matching as a link import. Only a whole recipe counts (ingredients or steps). Without one, the browser stays open with a snack: "The page is still loading…" or "No recipe on this page. Open the recipe itself, or select its text and tap Add recipe."
+- **The photo** is downloaded by the app's own client (honest User-Agent, the page as Referer). If the image server refuses, the editor's notice says the photo couldn't be downloaded.
+- **The source link** is the page's address when "Get recipe" was tapped (the owner may have followed links).
+- **After "Get recipe"** the editor replaces the browser in the same route, as for a link import: Save opens the recipe page, Discard leaves the import.
+**Why:** The owner's request (D-028), with the fewest taps that still leave the owner in charge of what is viewed.
+**Rejected:** opening the browser by itself on a refusal (saves a tap, but the app would be using a browser to get round a refusal on its own); a JavaScript channel to send the HTML (any page could call it), `runJavaScriptReturningResult` instead; reading the whole page's visible text with the text reader when there's no recipe data (whole pages are mostly clutter; selecting the recipe's text works better); a "Browse" item in the "+" sheet (not asked for).
+**Revisit if:** the owner wants to start from the browser (a "Browse for a recipe" item), or photos are often refused.
