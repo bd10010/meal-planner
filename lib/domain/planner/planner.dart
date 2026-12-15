@@ -90,6 +90,7 @@ class PlannedMealDraft {
     this.recipeId,
     this.variantId,
     required this.servings,
+    required this.people,
     this.leftoverOf,
   });
 
@@ -101,7 +102,12 @@ class PlannedMealDraft {
   /// The way to cook it that fits the day's time limit; null for the
   /// recipe's own.
   final String? variantId;
+
+  /// Servings to cook (twice [people] when it makes leftovers) or to eat.
   final int servings;
+
+  /// How many people eat this meal.
+  final int people;
 
   /// For leftovers: the day and slot of the meal they come from.
   final (Day, MealSlot)? leftoverOf;
@@ -204,6 +210,7 @@ PlanResult generatePlan({
           recipeId: source.recipeId,
           variantId: source.variantId,
           servings: settings.people,
+          people: settings.people,
           leftoverOf: (source.day, source.slot),
         ),
       );
@@ -278,6 +285,7 @@ PlanResult generatePlan({
       recipeId: recipe.id,
       variantId: variantId,
       servings: settings.people * (makesLeftovers ? 2 : 1),
+      people: settings.people,
     );
     meals.add(cooked);
     if (makesLeftovers) claimed[(target.$1, target.$2!)] = cooked;

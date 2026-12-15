@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../../domain/planner/day.dart';
+import '../../domain/planner/plan_enums.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../seed/tags.dart';
 import 'tables.dart';
@@ -22,6 +24,9 @@ part 'database.g.dart';
     RecipeTools,
     Comments,
     Likes,
+    PlanPresets,
+    MealPlans,
+    PlannedMeals,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -32,13 +37,22 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
       await _seed();
+    },
+    onUpgrade: (m, from, to) async {
+      // v2 (1c): meal plans.
+      if (from < 2) {
+        await m.createTable(planPresets);
+        await m.createTable(mealPlans);
+        await m.createTable(plannedMeals);
+        await m.createIndex(plannedMealsDay);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

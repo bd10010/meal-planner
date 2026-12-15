@@ -255,3 +255,34 @@ Entry format:
 **Why:** The owner's report; deleting is rare, so a dialog with the count is clearer than an Undo bar.
 **Rejected:** a "Manage tags" screen (more to build, and the tags are already on screen where they're used); an ✕ on each chip (FilterChips toggle on tap; an ✕ next to every tag invites mistakes).
 **Revisit if:** the owner doesn't find the long press, or wants to merge two tags.
+
+## D-032 (2026-12-15) Meal plan data (1c, schema v2)
+**Decision:** Schema v2 adds three tables (`lib/data/db/tables.dart`). The upgrade step creates them, and `test/data/migration_test.dart` checks it against the snapshots in `drift_schemas/` (CLAUDE.md "Commands" has the steps for the next schema change). All three use `SyncedRow`; nothing is hard-deleted, so sync stays possible (D-005).
+- **Days** are ISO date text (`2026-12-21`) through `DayConverter` and the pure-Dart `Day` (`lib/domain/planner/day.dart`): a meal's day has no time and no time zone, so it can never shift by a day.
+- **`planned_meals`**: one row per dish, several per meal allowed (`position`).
+  - `mode` (cook / leftovers / from the freezer / eat out / skip) and `recipeId`, a foreign key, which is safe because recipes are only soft-deleted.
+  - `variantId` has **no foreign key**: `saveRecipe` deletes and re-inserts variants (D-018), and a foreign key would fail that. Variant ids survive a save; an id that's gone means "cook it the recipe's own way".
+  - `title` names a meal without a recipe ("Pizza with friends").
+  - `servings` is how much to cook (twice `people` when making leftovers). `people` is how many eat it, so the calendar can show people fed each day (D-033).
+  - Also `locked`, `status` (planned / made / skipped), `leftoverOfId` (the cooked meal the leftovers come from), `planId` (null: added by hand) and `note`.
+- **`meal_plans`**: the period, **the shopping day** (marked on the calendar, D-033), and the settings JSON and seed, so a plan can be made again.
+- **`plan_presets`**: name, settings JSON, `isDefault` and `lastUsedAt`. "Last used" is one row with `isLastUsed`, overwritten by every saved plan; renaming it makes it an ordinary preset. Names must differ in more than letter case among presets that aren't deleted. The repository enforces that rather than a database constraint, because a UNIQUE constraint counts deleted rows too (the tag trouble in D-031). A new plan starts from the default preset, else "Last used", else the D-030 defaults.
+- **Planning a week again** (`PlanRepository.savePlan`) keeps meals that are locked, made or skipped, or added by hand. It replaces the rest (generated meals that are unlocked and still planned) with a soft delete. Moving a meal or giving it another recipe locks it, because the owner chose it.
+- **Edits that carry over to leftovers:** another recipe for a cooked meal also goes to its leftovers. Deleting a cooked meal deletes its leftovers too, and Undo (`restoreMeals`) brings both back.
+- **Made:** marking a cooked meal "made" counts as cooking the recipe (times cooked +1, last cooked = now), which feeds the planner's "not cooked recently" weight. Undoing it takes the count back; leftovers never count.
+- Meals of a deleted recipe disappear from the calendar and come back if the recipe is restored.
+**Why:** Regenerating must never throw away what the owner chose or already ate, and the calendar needs people per day and shopping days (D-033).
+**Rejected:**
+- Hard-deleting replaced meals (it breaks sync later, D-005).
+- A foreign key on `variantId` (see above).
+- One fixed slot per meal (a main and a side are two dishes).
+**Revisit if:** a plan needs per-day people counts ("Friends over Saturday"). `PlanSettings` would get them; the meals already store `people`.
+
+## D-033 (2026-12-15) The owner's notes on the calendar and sharing
+**Context:** Two notes on the "Meal plan app" page of the owner's Reminders app, passed on by the Reminders session (Claude can't read that app itself):
+1. "What is suggested calendar functionality? Want to see meals each day and when grocery shopping..."
+2. "Ability to share meal plans or create collaboratively. Maybe have like a collaborative library people can add meals to when we add social feature? Or maybe a collaborate calendar for like family events. This calendar should show number of people being fed each day..."
+**Decision:**
+- **The calendar (1c)** shows each day's meals and **marks the shopping day**: the plan's own shopping day, or the default preset's shopping weekday for weeks without a plan. It also shows **how many people each day feeds** (from `planned_meals.people`, D-032).
+- **Sharing and collaboration** go with accounts and sync (Phase 5, PLAN.md): shared or jointly made meal plans, a shared library others can add to, and a shared calendar with family events. Nothing is built for it now. Plans and meals are `SyncedRow`s, so adding an owner or household column later is a small migration.
+**Why:** The owner's notes. The people count is cheap now and useful even alone (cooking for guests).

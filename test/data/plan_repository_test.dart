@@ -1,0 +1,339 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:meal_planner/data/providers.dart';
+import 'package:meal_planner/domain/planner/day.dart';
+import 'package:meal_planner/domain/planner/plan_enums.dart';
+import 'package:meal_planner/domain/planner/plan_settings.dart';
+import 'package:meal_planner/domain/planner/planner.dart';
+import 'package:meal_planner/domain/recipes/ingredient_text.dart';
+import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+
+late AppDatabase db;
+late RecipeRepository recipes;
+late PlanRepository plans;
+
+/// Monday 21 to Sunday 27 December 2026; shopping on Sunday the 20th.
+final week = PlanPeriod(Day(2026, 12, 21), Day(2026, 12, 27));
+final shopping = Day(2026, 12, 20);
+
+Future<String> tagId(String name) async => (await (db.select(
+  db.tags,
+)..where((t) => t.name.equals(name))).getSingle()).id;
+
+Future<String> recipe(
+  String title, {
+  String ingredients = '',
+  Set<String> tagIds = const {},
+  List<VariantDraft> variants = const [],
+}) => recipes.saveRecipe(
+  RecipeDraft(
+    title: title,
+    tagIds: tagIds,
+    variants: variants,
+    ingredients: ingredientDraftsFromText(ingredients, newId: newId),
+  ),
+);
+
+/// Plans [week] from the library and saves it.
+Future<PlanResult> planWeek({
+  PlanSettings settings = const PlanSettings(),
+  int seed = 1,
+  String? presetId,
+}) async {
+  final result = generatePlan(
+    settings: settings,
+    period: week,
+    recipes: await plans.plannerRecipes(),
+    kept: await plans.keptMeals(week),
+    recentMeals: await plans.recentMeals(week.start, settings.noRepeatDays),
+    seed: seed,
+  );
+  await plans.savePlan(
+    period: week,
+    shoppingDay: shopping,
+    settings: settings,
+    seed: seed,
+    presetId: presetId,
+    meals: result.meals,
+  );
+  return result;
+}
+
+Future<List<MealView>> meals([Day? from, Day? to]) =>
+    plans.watchDays(from ?? week.start, to ?? week.end).first;
+
+List<String> lines(List<MealView> views) => [
+  for (final v in views)
+    '${v.meal.day.iso} ${v.meal.slot.name} ${v.meal.mode.name} '
+        '${v.title} ×${v.meal.servings}',
+];
+
+void main() {
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    recipes = RecipeRepository(db);
+    plans = PlanRepository(db);
+  });
+  tearDown(() => db.close());
+
+  test('the planner sees recipes with their meal tags, cuisines, '
+      'ingredients and ways to cook; deleted recipes not at all', () async {
+    final dinner = await tagId('Dinner');
+    final italian = await tagId('Italian');
+    final id = await recipe(
+      'Lasagna',
+      ingredients: '2 cups flour\n1 lb Cremini mushrooms, sliced',
+      tagIds: {dinner, italian},
+      variants: [
+        VariantDraft(id: newId(), name: 'Oven', totalMinutes: 90),
+        VariantDraft(id: newId(), name: 'Slow cooker', totalMinutes: 300),
+      ],
+    );
+    await recipes.delete(await recipe('Gone'));
+
+    final seen = await plans.plannerRecipes();
+    final r = seen.single;
+    expect(r.id, id);
+    expect(r.mealSlots, {MealSlot.dinner});
+    expect(r.cuisineIds, {italian});
+    expect(r.tagIds, {dinner, italian});
+    expect(r.ingredientNames, contains('flour'));
+    expect(r.ingredientNames.any((n) => n.contains('mushroom')), isTrue);
+    expect(r.variants.map((v) => v.totalMinutes), [90, 300]);
+  });
+
+  test('a saved plan is on the calendar, leftovers point at the meal they '
+      'come from, the shopping day is kept, and the settings become '
+      '"Last used"', () async {
+    for (var i = 0; i < 6; i++) {
+      await recipe('Recipe $i');
+    }
+    await planWeek();
+
+    final views = await meals();
+    expect(views.map((v) => '${v.meal.day.weekday} ${v.meal.mode.name}'), [
+      '1 cook',
+      '2 leftovers',
+      '3 cook',
+      '4 leftovers',
+      '5 cook',
+      '6 leftovers',
+      '7 cook',
+    ]);
+    expect(views[1].meal.leftoverOfId, views[0].meal.id);
+    expect(views[1].title, views[0].title);
+    expect(views[0].meal.servings, 2);
+    expect(views[0].meal.people, 1);
+
+    final plan = (await plans.watchPlans(week.start, week.start).first).single;
+    expect(plan.shoppingDay, shopping);
+    expect(plan.startDay, week.start);
+
+    final presets = await plans.watchPresets().first;
+    expect(presets.single.name, PlanRepository.lastUsedName);
+    expect(presets.single.isLastUsed, isTrue);
+  });
+
+  test('planning the week again replaces generated meals but keeps locked, '
+      'made and hand-added ones', () async {
+    final ids = [for (var i = 0; i < 12; i++) await recipe('Recipe $i')];
+    const settings = PlanSettings(leftovers: LeftoverRule.off);
+    await planWeek(settings: settings, seed: 1);
+    var views = await meals();
+    await plans.setLocked(views[0].meal.id, true);
+    await plans.setStatus(views[1].meal.id, MealStatus.made);
+    final added = await plans.addMeal(
+      day: week.start.add(2),
+      slot: MealSlot.dinner,
+      recipeId: ids.last,
+      servings: 1,
+      people: 1,
+    );
+    final keptIds = {views[0].meal.id, views[1].meal.id, added};
+
+    expect(
+      (await plans.keptMeals(week)).map((k) => k.day.weekday),
+      unorderedEquals([1, 2, 3]),
+    );
+    await planWeek(settings: settings, seed: 2);
+    views = await meals();
+    // Wednesday had a generated dinner and the added one; the generated
+    // one went, and the new plan left Wednesday alone.
+    expect(views, hasLength(7));
+    expect(views.where((v) => keptIds.contains(v.meal.id)), hasLength(3));
+    expect(await plans.watchPlans(week.start, week.end).first, hasLength(2));
+    expect(await plans.watchPresets().first, hasLength(1));
+  });
+
+  test('recent meals: those in the window before the plan, not skipped '
+      'ones', () async {
+    final a = await recipe('A');
+    final b = await recipe('B');
+    for (final (day, id) in [(-1, a), (-3, b), (-9, a)]) {
+      await plans.addMeal(
+        day: week.start.add(day),
+        slot: MealSlot.dinner,
+        recipeId: id,
+        servings: 1,
+        people: 1,
+      );
+    }
+    final skipped = await plans.addMeal(
+      day: week.start.add(-2),
+      slot: MealSlot.lunch,
+      recipeId: b,
+      servings: 1,
+      people: 1,
+    );
+    await plans.setStatus(skipped, MealStatus.skipped);
+
+    expect(await plans.recentMeals(week.start, 7), [
+      (week.start.add(-3), b),
+      (week.start.add(-1), a),
+    ]);
+    expect(await plans.recentMeals(week.start, 0), isEmpty);
+  });
+
+  test('hand edits: added meals go after the slot\'s others; moving or '
+      'changing a meal locks it; a new recipe reaches its leftovers', () async {
+    final a = await recipe('Chili');
+    await planWeek(settings: const PlanSettings(weekdays: {1, 2}));
+    final b = await recipe('Soup');
+    var views = await meals();
+    expect(
+      lines(views),
+      [
+        '2026-12-21 dinner cook Chili ×2',
+        '2026-12-22 dinner leftovers Chili ×1',
+      ]..sort(),
+    );
+    final cooked = views.first.meal;
+    expect(cooked.recipeId, a);
+
+    await plans.changeRecipe(cooked.id, b);
+    views = await meals();
+    expect(views.map((v) => v.title), ['Soup', 'Soup']);
+    expect(views.first.meal.locked, isTrue);
+
+    await plans.addMeal(
+      day: week.start,
+      slot: MealSlot.dinner,
+      mode: MealMode.eatOut,
+      title: 'Pizza with friends',
+      servings: 1,
+      people: 3,
+    );
+    views = await meals(week.start, week.start);
+    expect(views.map((v) => (v.title, v.meal.position)), [
+      ('Soup', 0),
+      ('Pizza with friends', 1),
+    ]);
+
+    await plans.moveMeal(views[1].meal.id, week.end, MealSlot.lunch);
+    final moved = (await meals(week.end, week.end)).single.meal;
+    expect((moved.slot, moved.locked, moved.people), (MealSlot.lunch, true, 3));
+  });
+
+  test(
+    'deleting a cooked meal takes its leftovers too, and Undo brings '
+    'both back; a deleted recipe\'s meals hide until it\'s restored',
+    () async {
+      final a = await recipe('Chili');
+      await planWeek(settings: const PlanSettings(weekdays: {1, 2}));
+      final cooked = (await meals()).first.meal;
+
+      final gone = await plans.deleteMeal(cooked.id);
+      expect(gone, hasLength(2));
+      expect(await meals(), isEmpty);
+      await plans.restoreMeals(gone);
+      expect(await meals(), hasLength(2));
+
+      await recipes.delete(a);
+      expect(await meals(), isEmpty);
+      await recipes.restore(a);
+      expect(await meals(), hasLength(2));
+    },
+  );
+
+  test('marking a cooked meal made counts as cooking the recipe; undoing it '
+      'takes the count back; leftovers don\'t count', () async {
+    final a = await recipe('Chili');
+    await planWeek(settings: const PlanSettings(weekdays: {1, 2}));
+    final [cooked, leftovers] = [for (final v in await meals()) v.meal];
+
+    Future<Recipe> chili() =>
+        (db.select(db.recipes)..where((r) => r.id.equals(a))).getSingle();
+
+    await plans.setStatus(cooked.id, MealStatus.made);
+    await plans.setStatus(cooked.id, MealStatus.made);
+    await plans.setStatus(leftovers.id, MealStatus.made);
+    expect((await chili()).timesCooked, 1);
+    expect((await chili()).lastCookedAt, isNotNull);
+    expect(
+      (await plans.plannerRecipes()).single.lastCooked,
+      Day.of(DateTime.now()),
+    );
+
+    await plans.setStatus(cooked.id, MealStatus.planned);
+    expect((await chili()).timesCooked, 0);
+    await plans.setStatus(cooked.id, MealStatus.skipped);
+    expect((await chili()).timesCooked, 0);
+  });
+
+  test('presets: names are unique, one default, and a new plan starts from '
+      'the default, else the last used, else the app\'s defaults', () async {
+    expect(
+      (await plans.startingSettings()).toJson(),
+      const PlanSettings().toJson(),
+    );
+
+    await recipe('Chili');
+    const lunches = PlanSettings(meals: {MealSlot.lunch, MealSlot.dinner});
+    await planWeek(settings: lunches);
+    expect((await plans.startingSettings()).meals, lunches.meals);
+
+    final exam = await plans.addPreset(
+      'Exam week',
+      const PlanSettings(people: 2),
+    );
+    expect(exam, isNotNull);
+    expect(await plans.addPreset(' exam WEEK ', const PlanSettings()), isNull);
+    final school = (await plans.addPreset('School', const PlanSettings()))!;
+    expect(await plans.renamePreset(school.id, 'Exam week'), isFalse);
+    expect(await plans.renamePreset(school.id, 'School week'), isTrue);
+
+    await plans.setDefaultPreset(school.id);
+    await plans.setDefaultPreset(exam!.id);
+    var presets = await plans.watchPresets().first;
+    expect(presets.map((p) => p.name), [
+      'Exam week',
+      PlanRepository.lastUsedName,
+      'School week',
+    ]);
+    expect(presets.where((p) => p.isDefault), hasLength(1));
+    expect((await plans.startingSettings()).people, 2);
+
+    await plans.updatePreset(exam.id, const PlanSettings(people: 3));
+    expect((await plans.startingSettings()).people, 3);
+
+    await plans.deletePreset(exam.id);
+    expect((await plans.startingSettings()).meals, lunches.meals);
+    await plans.restorePreset(exam.id);
+    presets = await plans.watchPresets().first;
+    expect(presets, hasLength(3));
+    expect(presets.where((p) => p.isDefault), isEmpty);
+
+    // A broken settings text falls back to the defaults.
+    await (db.update(db.planPresets)..where((p) => p.id.equals(exam.id))).write(
+      const PlanPresetsCompanion(settings: Value('{not json')),
+    );
+    final broken = (await plans.watchPresets().first).firstWhere(
+      (p) => p.id == exam.id,
+    );
+    expect(
+      PlanRepository.settingsOf(broken).toJson(),
+      const PlanSettings().toJson(),
+    );
+  });
+}
