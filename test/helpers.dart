@@ -1,0 +1,117 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:meal_planner/app/app.dart';
+import 'package:meal_planner/data/providers.dart';
+import 'package:meal_planner/domain/recipes/ingredient_text.dart';
+import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+
+/// An in-memory database. Its query streams close at once when nobody
+/// listens, instead of on a timer, so widget tests don't end with "A Timer
+/// is still pending".
+AppDatabase testDatabase() => AppDatabase(
+  DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true),
+);
+
+/// Pumps the real app on the owner's phone screen: 1080×2340 px at
+/// devicePixelRatio 2.8125 = 384×832 dp, with a status bar and the 48 dp
+/// 3-button navigation bar (L-012). Wallpaper colors off (L-006).
+Future<AppDatabase> pumpApp(WidgetTester tester, {AppDatabase? db}) async {
+  const dpr = 2.8125;
+  tester.view.physicalSize = const Size(1080, 2340);
+  tester.view.devicePixelRatio = dpr;
+  const insets = FakeViewPadding(top: 24 * dpr, bottom: 48 * dpr);
+  tester.view.padding = insets;
+  tester.view.viewPadding = insets;
+  addTearDown(tester.view.reset);
+
+  final database = db ?? testDatabase();
+  addTearDown(database.close);
+  final docs = Directory.systemTemp.createTempSync('meal_planner_test_');
+  addTearDown(() => docs.deleteSync(recursive: true));
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(database),
+        documentsDirProvider.overrideWithValue(docs),
+      ],
+      child: const MealPlannerApp(dynamicColor: false),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return database;
+}
+
+/// Saves a recipe straight through the repository.
+Future<String> addRecipe(
+  AppDatabase db,
+  String title, {
+  String ingredients = '',
+  List<String> steps = const [],
+  int servings = 4,
+  Set<String> tagIds = const {},
+}) => RecipeRepository(db).saveRecipe(
+  RecipeDraft(
+    title: title,
+    servings: servings,
+    tagIds: tagIds,
+    ingredients: ingredientDraftsFromText(ingredients, newId: newId),
+    steps: [for (final s in steps) StepDraft(id: newId(), text: s)],
+  ),
+);
+
+Finder navTab(String label) =>
+    find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+
+/// The visible tab's app bar title. Tabs left in the background stay in the
+/// tree (IndexedStack) but aren't hit-testable.
+Finder visibleTitle(String title) => find
+    .descendant(of: find.byType(AppBar), matching: find.text(title))
+    .hitTestable();
+
+/// A text box by its hint.
+Finder fieldWithHint(String hintStart) => find.byWidgetPredicate(
+  (w) =>
+      w is TextField && (w.decoration?.hintText?.startsWith(hintStart) ?? false),
+);
+
+/// A text box by its label.
+Finder fieldLabelled(String label) => find.byWidgetPredicate(
+  (w) => w is TextField && w.decoration?.labelText == label,
+);
+
+/// Records what the app tells Android about handling back (L-014). Call
+/// before [pumpApp].
+List<bool> recordBackHandling(WidgetTester tester) {
+  final reported = <bool>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.platform,
+    (call) async {
+      if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+        reported.add(call.arguments as bool);
+      }
+      return null;
+    },
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      null,
+    ),
+  );
+  // The app only reports this once it knows it's running.
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  return reported;
+}
+
+/// Presses Android's back button.
+Future<void> pressBack(WidgetTester tester) async {
+  await tester.binding.handlePopRoute();
+  await tester.pumpAndSettle();
+}

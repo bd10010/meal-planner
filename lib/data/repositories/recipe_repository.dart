@@ -360,6 +360,47 @@ class RecipeRepository {
   Future<void> restore(String id) =>
       _update(id, const RecipesCompanion(deletedAt: Value(null)));
 
+  // ---------------------------------------------------------------------------
+  // Sample recipes (D-021)
+
+  /// Titles of the sample recipes in the library (not deleted).
+  Future<Set<String>> sampleTitles() async {
+    final rows =
+        await (_db.select(_db.recipes)..where(
+              (r) =>
+                  r.sourceType.equalsValue(RecipeSource.sample) &
+                  r.deletedAt.isNull(),
+            ))
+            .get();
+    return {for (final r in rows) r.title};
+  }
+
+  /// Soft-deletes every sample recipe; returns their ids for
+  /// [restoreAll].
+  Future<List<String>> deleteSamples() => _db.transaction(() async {
+    final rows =
+        await (_db.select(_db.recipes)..where(
+              (r) =>
+                  r.sourceType.equalsValue(RecipeSource.sample) &
+                  r.deletedAt.isNull(),
+            ))
+            .get();
+    final ids = [for (final r in rows) r.id];
+    final now = DateTime.now();
+    await (_db.update(_db.recipes)..where((r) => r.id.isIn(ids))).write(
+      RecipesCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+    );
+    return ids;
+  });
+
+  Future<void> restoreAll(List<String> ids) =>
+      (_db.update(_db.recipes)..where((r) => r.id.isIn(ids))).write(
+        RecipesCompanion(
+          deletedAt: const Value(null),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
   Future<void> _update(String id, RecipesCompanion c) =>
       (_db.update(_db.recipes)..where((r) => r.id.equals(id))).write(
         c.copyWith(updatedAt: Value(DateTime.now())),
@@ -386,6 +427,15 @@ class RecipeRepository {
       (_db.update(_db.comments)..where((c) => c.id.equals(id))).write(
         CommentsCompanion(
           deletedAt: Value(DateTime.now()),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  /// Undoes [deleteComment].
+  Future<void> restoreComment(String id) =>
+      (_db.update(_db.comments)..where((c) => c.id.equals(id))).write(
+        CommentsCompanion(
+          deletedAt: const Value(null),
           updatedAt: Value(DateTime.now()),
         ),
       );

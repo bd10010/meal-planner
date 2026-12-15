@@ -130,3 +130,9 @@ Entry format:
 - a generated Dart string `'What's …'` broke on its apostrophe.
 **Fix:** a list of records `<(double, String)>[(1 / 8, '⅛'), …]`; `final` instead of `const`; double quotes for strings with apostrophes.
 **Rule:** Run `flutter analyze` after every batch of new files, before running tests. When a script writes Dart strings, use double quotes if the text can contain an apostrophe.
+
+## L-018 (2026-12-14) Snackbars and a tab's "+" button live in different Scaffolds
+**Symptom (foreseen while building, not yet seen on screen):** with go_router tabs, `HomeShell` has a Scaffold (for the bottom bar) and each tab has its own Scaffold inside it. An "Undo" snackbar would sit on top of the Library's "+" button instead of pushing it up.
+**Root cause:** `ScaffoldMessenger` shows a SnackBar only in *root* Scaffolds (ones not nested in another Scaffold registered with the same messenger; `ScaffoldMessengerState._isRoot` in the SDK's `scaffold.dart`). So snackbars appear in the shell's Scaffold, while a FAB in the tab's Scaffold never learns about them.
+**Fix:** a tab's FAB is passed to `HomeShell`'s Scaffold (`floatingActionButton: switch (shell.currentIndex) {…}`), see D-022.
+**Rule:** Put floating action buttons in the Scaffold that shows the snackbars (the shell's), never in a tab's own Scaffold. Check on the emulator that an Undo snackbar pushes the "+" button up.

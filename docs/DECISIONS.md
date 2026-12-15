@@ -134,3 +134,20 @@ Entry format:
 - Generated code (`*.g.dart`) is committed, so the app builds without running build_runner first.
 - Photos are files in `<app documents>/photos/`; the database stores only `photos/<uuid>.jpg` (`PhotoStore`), so a restored backup still works.
 **Why:** Each one keeps stored data valid across app updates and backups.
+
+## D-021 (2026-12-14) Sample recipes are real recipes, marked `sample`, removable in one go
+**Decision:** About 25 built-in recipes (`lib/data/seed/sample_recipes.dart`) can be loaded from the Library's empty state or its ⋮ menu. They're saved through `saveRecipe` like any recipe, with `sourceType: RecipeSource.sample` (a new enum value; enums are stored by name, so no migration, D-020). The ⋮ menu's "Remove sample recipes" soft-deletes all of them at once, with Undo. Loading again only adds the samples whose titles aren't already there.
+**Why:** The planner (1c) needs a varied library to be tried before the owner has typed in many recipes. A student will want the samples gone, or kept, without deleting 25 recipes one by one. A sample the owner edits stays a sample (the editor passes `sourceType` through), so "remove" still removes it.
+**Rejected:** a dev-only button (PLAN.md's first idea): the owner is the only user and would want this too; marking samples with a hidden tag (it would show in tag pickers).
+**Revisit if:** sharing arrives (samples shouldn't be shared as the owner's own recipes).
+
+## D-022 (2026-12-14) Recipe UI choices made while building Phase 1a
+**Decision:**
+- Recipe pages (`/recipe/:id`, `/recipe/:id/edit`, `/recipe/:id/cook`, `/recipe/new`) are **top-level go_router routes**, so they open on the root navigator above the tabs. No root `navigatorKey` / `parentNavigatorKey` is needed for that.
+- The Library's "+" button lives in `HomeShell`'s Scaffold (shown on tab 1), not in the tab's own Scaffold: snackbars show in the outer Scaffold, and only a button in the same Scaffold moves up out of their way.
+- Delete (recipe, comment, step) happens at once with Undo; no "are you sure?" (CLAUDE.md: removing must take no effort).
+- Library filters: a horizontal chip row (Favorites, Time, Cuisine, Method, Meal). The "Clear filters" button sits in a results line under the chips ("3 recipes · Clear filters"), not as a chip, so chips never shift under a finger.
+- Advance prep is shown as a card near the top of the recipe page, not folded away: missing it means not cooking that meal.
+- A variant's own times win on the recipe page; fields it leaves blank come from the recipe. For recipes with variants, the recipe-level times should be the first (default) variant's, so the library card and time filter show a real total.
+- Editor: tag kinds with ≤ 8 tags show all their chips inline; longer ones (cuisines) show only the chosen ones plus "More…" (a sheet). Adding a cooking method (variant) from a method tag also adds that tag to the recipe, so the Method filter finds it. Step text boxes wrap like paragraphs but the keyboard's Enter goes to the next step (or adds one after the last).
+**Why:** Speed and low effort (CLAUDE.md), and the phone's 384 dp width.

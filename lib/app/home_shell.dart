@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/library/library_screen.dart';
+
 /// Bottom navigation around the five tabs (D-006). The Plan tab is home:
 /// back on any other tab returns to Plan instead of closing the app (D-017).
 class HomeShell extends StatelessWidget {
@@ -56,6 +58,13 @@ class HomeShell extends StatelessWidget {
           },
           child: shell,
         ),
+        // A tab's "+" button lives here, not in the tab's own Scaffold:
+        // snackbars show in this outer Scaffold, and only a button in the
+        // same Scaffold moves up out of their way.
+        floatingActionButton: switch (shell.currentIndex) {
+          1 => const LibraryFab(),
+          _ => null,
+        },
         bottomNavigationBar: NavigationBar(
           selectedIndex: shell.currentIndex,
           // Tapping the current tab again goes back to that tab's first page.

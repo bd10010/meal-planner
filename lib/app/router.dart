@@ -5,20 +5,38 @@ import '../features/library/library_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/pantry/pantry_screen.dart';
 import '../features/plan/plan_screen.dart';
+import '../features/recipe/cook_mode_screen.dart';
+import '../features/recipe/recipe_screen.dart';
+import '../features/recipe_edit/recipe_editor_screen.dart';
 import '../features/shopping/shopping_screen.dart';
 import 'home_shell.dart';
 
-/// Top-level paths of the five tabs, in bottom-nav order.
+/// The app's paths. The five tabs are in bottom-nav order.
 abstract final class Paths {
   static const plan = '/plan';
   static const library = '/library';
   static const shopping = '/shopping';
   static const pantry = '/pantry';
   static const more = '/more';
+
+  static const newRecipe = '/recipe/new';
+  static String recipe(String id) => '/recipe/$id';
+  static String editRecipe(String id) => '/recipe/$id/edit';
+  static String cook(String id, {String? variantId, int? servings}) => Uri(
+    path: '/recipe/$id/cook',
+    queryParameters: {
+      'variant': ?variantId,
+      if (servings != null) 'servings': '$servings',
+    },
+  ).toString();
 }
 
 /// One router per app instance (see `MealPlannerApp`). Each tab is a branch
 /// with its own navigator, so a tab keeps its pages when you switch away.
+///
+/// The recipe pages are top-level routes, so they open on the root
+/// navigator: they cover the bottom tabs, and any tab (Library now, Plan
+/// from 1c) can open them. Back pops them and returns to the tab.
 GoRouter buildRouter() => GoRouter(
   initialLocation: Paths.plan,
   routes: [
@@ -31,6 +49,29 @@ GoRouter buildRouter() => GoRouter(
         _branch(Paths.pantry, const PantryScreen()),
         _branch(Paths.more, const MoreScreen()),
       ],
+    ),
+    // Before '/recipe/:id', or "new" would be taken for an id.
+    GoRoute(
+      path: Paths.newRecipe,
+      builder: (context, state) => const RecipeEditorScreen(),
+    ),
+    GoRoute(
+      path: '/recipe/:id',
+      builder: (context, state) =>
+          RecipeScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/recipe/:id/edit',
+      builder: (context, state) =>
+          RecipeEditorScreen(recipeId: state.pathParameters['id']),
+    ),
+    GoRoute(
+      path: '/recipe/:id/cook',
+      builder: (context, state) => CookModeScreen(
+        id: state.pathParameters['id']!,
+        variantId: state.uri.queryParameters['variant'],
+        servings: int.tryParse(state.uri.queryParameters['servings'] ?? ''),
+      ),
     ),
   ],
 );

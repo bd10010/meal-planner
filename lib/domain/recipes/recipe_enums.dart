@@ -16,8 +16,9 @@ enum Effort {
   final String label;
 }
 
-/// Where a recipe came from.
-enum RecipeSource { manual, url, photo }
+/// Where a recipe came from. `sample`: one of the built-in sample recipes,
+/// which can be removed all at once (D-021).
+enum RecipeSource { manual, url, photo, sample }
 
 /// The kinds of tags. A recipe can have any number of each (several
 /// cuisines, for example).

@@ -52,5 +52,5 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - Don't run `flutter upgrade`: the Reminders project shares this Flutter SDK and has pinned packages.
 
 ## Current phase
-**Phase 1a (recipe library), halfway**, on branch `phase-1a-recipe-library`. Done: database, repositories, providers, ingredient parsing (commit `2842c72`). Next: the screens (library grid, recipe page, editor, sample recipes). See `docs/PROGRESS.md` for the step-by-step. Phase 0 is on `main` but the owner hasn't pushed it yet, and the app isn't installed on the phone yet.
+**Phase 1a (recipe library), code written, not yet verified**, on branch `phase-1a-recipe-library`. Part 1 (database, repositories, parsing) is commit `2842c72`. Part 2 (session 2) wrote all the screens: library, recipe page, cook mode, editor, 25 sample recipes. It's analyze-clean, but the new widget tests, the APK build and the emulator check are still to do. See `docs/PROGRESS.md` → "Next steps" for exactly where to pick up. The owner hasn't pushed `main` (Phase 0b) yet, and the app isn't on the phone yet.
 - Widget tests pump `MealPlannerApp(dynamicColor: false)` at 384×832 dp (L-006, L-012). Test custom back behaviour by recording `setFrameworkHandlesBack`, not only with `handlePopRoute()` (L-014).
