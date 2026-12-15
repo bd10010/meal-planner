@@ -5,15 +5,15 @@ import '../db/tables.dart' show newId;
 import '../repositories/recipe_repository.dart';
 import '../repositories/tag_repository.dart';
 
-/// Adds the sample recipes that aren't in the library yet (by title) and
-/// returns how many were added. Tags are looked up by name, and created if
+/// Adds the sample recipes whose names aren't in the library yet (D-027:
+/// not as samples, nor as the owner's own recipes) and returns how many
+/// were added. Tags are looked up by name, and created if
 /// missing. Samples are saved as [RecipeSource.sample], so they can be
 /// removed all at once (D-021).
 Future<int> loadSampleRecipes(
   RecipeRepository recipes,
   TagRepository tags,
 ) async {
-  final existing = await recipes.sampleTitles();
   final ids = <String, String>{};
   Future<String> tagId(TagKind kind, String name) async =>
       ids['${kind.name}/$name'] ??= (await tags.addTag(kind, name)).id;
@@ -22,7 +22,7 @@ Future<int> loadSampleRecipes(
   // The library shows the newest first, so save the list backwards to show
   // it in this order.
   for (final s in sampleRecipes.reversed) {
-    if (existing.contains(s.title)) continue;
+    if (await recipes.sameNameAs(s.title) != null) continue;
     final variants = [
       for (final v in s.variants)
         VariantDraft(

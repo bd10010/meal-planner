@@ -4,6 +4,7 @@ import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
+import 'package:meal_planner/domain/recipes/recipe_names.dart';
 
 late AppDatabase db;
 late RecipeRepository repo;
@@ -255,6 +256,33 @@ void main() {
       final stew = cards.firstWhere((c) => c.title == 'Mystery stew');
       expect((stew.totalMinutes, stew.cuisine), (null, null));
     });
+  });
+
+  test('recipeNameKey ignores case, spacing and apostrophe kinds', () {
+    expect(recipeNameKey('  Mum’s   Chili '), recipeNameKey("mum's chili"));
+    expect(recipeNameKey('Chili'), isNot(recipeNameKey('Chili 2')));
+  });
+
+  test('no two recipes share a name (D-027)', () async {
+    final id = await repo.saveRecipe(draft('Mum’s Chili'));
+    await expectLater(
+      repo.saveRecipe(draft("  mum's   chili")),
+      throwsA(
+        isA<DuplicateRecipeName>().having(
+          (e) => e.existingTitle,
+          'existingTitle',
+          'Mum’s Chili',
+        ),
+      ),
+    );
+    expect(await titles(), ['Mum’s Chili']);
+    // Saving a recipe under its own name is fine, in any case.
+    await repo.saveRecipe(draft('MUM’S CHILI', id: id));
+    expect(await repo.sameNameAs('Mum’s chili', exceptId: id), isNull);
+    // A deleted recipe's name is free again.
+    await repo.delete(id);
+    expect(await repo.sameNameAs('Mum’s chili'), isNull);
+    await repo.saveRecipe(draft('Mum’s chili'));
   });
 
   test('delete hides a recipe and restore brings it back', () async {

@@ -1,8 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 
 import 'db/database.dart';
+import 'import/recipe_importer.dart';
 import 'photos/photo_store.dart';
 import 'repositories/recipe_repository.dart';
 import 'repositories/tag_repository.dart';
@@ -25,6 +27,20 @@ final documentsDirProvider = Provider<Directory>(
 
 final photoStoreProvider = Provider<PhotoStore>(
   (ref) => PhotoStore(ref.watch(documentsDirProvider)),
+);
+
+/// For fetching recipe pages (1b). Tests override it with a `MockClient`.
+final httpClientProvider = Provider<http.Client>((ref) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return client;
+});
+
+final recipeImporterProvider = Provider<RecipeImporter>(
+  (ref) => RecipeImporter(
+    client: ref.watch(httpClientProvider),
+    photos: ref.watch(photoStoreProvider),
+  ),
 );
 
 final recipeRepositoryProvider = Provider<RecipeRepository>(

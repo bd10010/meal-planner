@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/import/import_screen.dart';
 import '../features/library/library_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/pantry/pantry_screen.dart';
@@ -9,6 +10,7 @@ import '../features/recipe/cook_mode_screen.dart';
 import '../features/recipe/recipe_screen.dart';
 import '../features/recipe_edit/recipe_editor_screen.dart';
 import '../features/shopping/shopping_screen.dart';
+import '../importers/recipe_parser.dart';
 import 'home_shell.dart';
 
 /// The app's paths. The five tabs are in bottom-nav order.
@@ -20,6 +22,11 @@ abstract final class Paths {
   static const more = '/more';
 
   static const newRecipe = '/recipe/new';
+  static String importRecipe(String url) =>
+      Uri(path: '/recipe/import', queryParameters: {'url': url}).toString();
+
+  /// Push with the `ImportedRecipe` as `extra`.
+  static const pasteRecipe = '/recipe/paste';
   static String recipe(String id) => '/recipe/$id';
   static String editRecipe(String id) => '/recipe/$id/edit';
   static String cook(String id, {String? variantId, int? servings}) => Uri(
@@ -50,10 +57,21 @@ GoRouter buildRouter() => GoRouter(
         _branch(Paths.more, const MoreScreen()),
       ],
     ),
-    // Before '/recipe/:id', or "new" would be taken for an id.
+    // Before '/recipe/:id', or "new", "import" and "paste" would be taken
+    // for ids.
     GoRoute(
       path: Paths.newRecipe,
       builder: (context, state) => const RecipeEditorScreen(),
+    ),
+    GoRoute(
+      path: '/recipe/import',
+      builder: (context, state) =>
+          ImportScreen(url: state.uri.queryParameters['url'] ?? ''),
+    ),
+    GoRoute(
+      path: Paths.pasteRecipe,
+      builder: (context, state) =>
+          PastedRecipeScreen(recipe: state.extra as ImportedRecipe?),
     ),
     GoRoute(
       path: '/recipe/:id',

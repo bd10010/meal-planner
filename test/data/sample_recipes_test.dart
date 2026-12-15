@@ -30,6 +30,14 @@ void main() {
     expect(await recipes.watchCount().first, 25);
   });
 
+  test("a sample whose name the owner's own recipe has is skipped "
+      '(D-027)', () async {
+    final first = sampleRecipes.first.title;
+    await addRecipe(db, first.toUpperCase());
+    expect(await loadSampleRecipes(recipes, tags), sampleRecipes.length - 1);
+    expect(await recipes.watchCount().first, sampleRecipes.length);
+  });
+
   test('the library shows them in the listed order', () async {
     await loadSampleRecipes(recipes, tags);
     final cards = await recipes.watchLibrary(const LibraryFilter()).first;

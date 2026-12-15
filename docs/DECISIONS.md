@@ -172,3 +172,43 @@ Entry format:
 - The filter chip order (Favorites, Time, Cuisine, Method, Meal) stays as it is: the owner was asked about moving Meal forward and said the rest is fine for now.
 **Why:** The owner's feedback after trying Phase 1a on the phone (2026-12-15).
 **Revisit if:** the owner misses the screen sleeping on the recipe page (battery), or asks for more bulk actions (favorite, tag) on the selection.
+
+## D-025 (2026-12-15) Link import (Phase 1b): how it fetches, what it fills in, how sharing works
+**Decision:**
+- **Order:** the owner chose link import (1b) before timers (1f), so the plan's order stands (asked at the start of session 4).
+- **Honest requests, no workarounds.** The app fetches a page as `MealPlanner/1.0 (personal recipe app; imports one page when its owner asks)`, with ordinary `Accept` headers. A site that refuses (Food Network: 403) gets a plain message ("… doesn't let apps read its pages") with **Try again** and **Type it in instead** (an empty editor that keeps the link). Never imitate a browser or work around a refusal (L-027).
+- **What is read:** the page's schema.org `Recipe` from JSON-LD (including `@graph` pages and `@id` references), else microdata. With neither, only a page that has its own `og:title` counts: its title, description and photo, marked incomplete. Block pages ("Just a moment…", "Access Denied") have no `og:title`, so they fail instead of becoming a "recipe".
+- **Tags:** the recipe's cuisine, category, keywords and diets are matched to the owner's **existing** tags only (case, hyphens, plurals and a few synonyms such as "Main Course" = Main). Importing never creates tags.
+- **Photo:** downloaded into `PhotoStore` (JPEG, PNG, WebP or GIF, at most 15 MB; anything else is skipped and the notice says so). Among several sizes, the smallest at least 1000 px wide wins, then one of unknown size, then the largest. The page's `og:image` competes too. Photos aren't resized.
+- **http links** are fetched over https (Android blocks plain http, and nearly every site has https).
+- **Review first (D-004):** the import opens the normal editor, pre-filled, with a notice card ("From site.com. Check it over, then Save."). It counts as unsaved: back asks "Discard changes?", and discarding deletes the downloaded photo.
+- **Share → Meal Planner** uses the app's own small method channel (`meal_planner/share`, `MainActivity.kt` + `lib/app/share_receiver.dart`) rather than the `receive_sharing_intent` plugin PLAN.md listed: about 40 lines, no extra native dependency (L-008). The activity's `launchMode` is now `singleTask`, so a share reaches the running app (`onNewIntent`) instead of starting a second copy inside Chrome's task.
+- **Release manifest** gets `android.permission.INTERNET`: Flutter's template only puts it in the debug and profile manifests.
+**Why:** Speed with little effort (CLAUDE.md), and the owner sees and fixes everything before it's saved. Checked against 17 real recipe sites in session 4 (16 import fully; Food Network refuses); the honest User-Agent is what made Allrecipes, Serious Eats, Simply Recipes and Budget Bytes work.
+**Rejected:** an in-app browser (a WebView the owner taps "Import" in) for sites that refuse apps. It's a bigger feature with a native plugin, and with the honest User-Agent only Food Network refused among the sites tried. Nutrition from the JSON-LD (no field for it until Phase 4).
+**Revisit if:** sites the owner uses keep refusing; then an in-app browser is the honest way to get them (the owner is the one viewing the page).
+
+## D-026 (2026-12-15) Recipes from shared or copied text, by rules (part of 1b)
+**Decision:**
+- **The owner asked** how to get recipes from "every type of website", suggesting saving pages as PDF and asking whether AI would be needed. Agreed (session 4): first **text**, sorted by rules with no AI; an **in-app browser** later, as its own sub-phase, if sites the owner uses refuse apps (D-025); **screenshots, photos and PDFs** with Phase 2's on-device OCR (they become text and go through the same text reader); AI only as an optional extra later (D-004 still holds: the owner reviews everything). A PDF of a web page was rejected: it loses the page's hidden recipe data and keeps the clutter.
+- **Three ways in, one reader** (`lib/importers/text_recipe_parser.dart`, `shared_text.dart`):
+  - select text in Chrome (or any app) → **Share → Meal Planner**;
+  - select text → **"Add recipe"** in the text selection menu (Android's `PROCESS_TEXT`, labelled on the intent filter);
+  - copy it, then "+" → **Paste a recipe** (reads the clipboard at once; no text box to paste into).
+- **Text or link?** (`readShared`): text that reads as a recipe wins over a link in it (Chrome shares a selection as `"text"` + a `#:~:text=` link, and the owner chose the text). Next to a link, the text must have ingredients (two, or one and a step), because apps share links with a message ("Check out this recipe!"). Otherwise the link is imported as before. Longer text (3+ lines or 120+ characters) with no recipe in it still opens the editor, with all the text in **Notes** and a notice saying so. One short line with no link gets a snack.
+- **How the text is read:** headings ("Ingredients", "Instructions", "Notes", "Equipment", "Nutrition"…) split it into sections; labelled facts anywhere ("Servings 4", "Prep Time: 10 mins", "Yield: 2 dozen", "Cuisine: American", "Course Main Course") fill the times, servings and tags; recipe-card buttons ("Print Recipe", "1x 2x 3x", "Cook Mode", ratings) and sign-up forms are dropped; ingredient groups ("For the sauce", "Cajun Seasoning" above a list) become groups; price notes ("($0.18*)") go. Without headings, each line is judged alone: a quantity first means an ingredient, a numbered line or a sentence (8+ words) means a step, and the first short line is the name. A missing name comes from the share's subject, else the link's address ("worlds-best-lasagna" → "Worlds best lasagna").
+- **Same review as link import:** the editor opens pre-filled with a notice ("Filled in from the text from site.com. Check the ingredients and steps, then Save."), cuisine and category matched to existing tags, and back asks before discarding.
+**Why:** Recipe text is on every page, including the sites that refuse apps, and copied recipe cards are regular enough for rules. Calibrated on copied cards from Budget Bytes, Pinch of Yum, Sally's Baking Addiction and RecipeTin Eats in session 4.
+**Rejected:** PDF upload (above); AI now (needs a paid service or a big on-device model, and rules handle recipe cards); a paste box in the "+" sheet (one more step; the editor already shows the result for checking).
+**Revisit if:** the owner finds the "Add recipe" item in every app's selection menu annoying (drop the `PROCESS_TEXT` filter); shared texts come out badly sorted often (look at the actual text, add rules, or consider OCR-era AI help).
+
+## D-027 (2026-12-15) No two recipes with the same name
+**Decision:**
+- The owner asked for it after trying 1b on the phone ("name duplication of recipes should not be allowed").
+- Names compare by `recipeNameKey` (`lib/domain/recipes/recipe_names.dart`): case, extra spaces and the kind of apostrophe don't count ("Mum’s  Chili" = "mum's chili"). Only the owner's recipes that aren't deleted count.
+- `RecipeRepository.saveRecipe` refuses a taken name (throws `DuplicateRecipeName`); `sameNameAs(title, exceptId:)` answers the question. Saving a recipe under its own name is fine.
+- The editor shows "You already have a recipe with this name" under the name and scrolls up to it. An import (link or text) whose name is taken shows the message as soon as the editor opens, so the owner can rename it or discard it before checking the rest. Typing in the name clears the message.
+- Loading the sample recipes skips any whose name is already in the library.
+**Why:** Keeps the library free of double imports (the same link shared twice) and of names the planner and shopping list couldn't tell apart.
+**Rejected:** a unique index in the database (soft-deleted rows and, later, other people's shared recipes would need exceptions; the rule lives in the repository instead). Offering "Open the other one" from the message (not asked for; easy to add).
+**Revisit if:** recipes from other people arrive (D-005): the rule is for the owner's own recipes only; or Undo after deleting restores a recipe whose name was reused meanwhile (allowed for now; rare).

@@ -89,6 +89,31 @@ void main() {
     expect(find.text('New recipe'), findsOneWidget); // still editing
   });
 
+  testWidgets('a name already in the library is refused (D-027)', (
+    tester,
+  ) async {
+    final db = await pumpApp(tester);
+    await addRecipe(db, 'Pancakes');
+    await openNewRecipe(tester);
+    await tester.enterText(nameField, ' pancakes ');
+    // Save from far down the page: the name scrolls back into view.
+    await scrollTo(tester, find.text('Add step'));
+    await save(tester);
+    expect(
+      find.text('You already have a recipe with this name').hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.text('New recipe'), findsOneWidget); // still editing
+    expect(await db.select(db.recipes).get(), hasLength(1));
+
+    // Typing clears the message; a new name saves.
+    await tester.enterText(nameField, 'Pancakes for two');
+    await tester.pump();
+    expect(find.text('You already have a recipe with this name'), findsNothing);
+    await save(tester);
+    expect(await db.select(db.recipes).get(), hasLength(2));
+  });
+
   testWidgets('back with no changes closes at once', (tester) async {
     await pumpApp(tester);
     await openNewRecipe(tester);

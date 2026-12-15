@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Fetching recipe pages (1b). Flutter's template only grants this to
+         debug and profile builds (their own manifests), not release. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Meal Planner"
         android:name="${applicationName}"
@@ -6,7 +9,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
@@ -23,6 +26,23 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Share → Meal Planner from Chrome and other apps (1b). With
+                 launchMode singleTask a share reaches the running app
+                 (onNewIntent) instead of starting a second copy of it
+                 inside the sharing app's task. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+            <!-- "Add recipe" in the menu over selected text, in Chrome and
+                 other apps: the selection goes to the app like a share
+                 (D-026). -->
+            <intent-filter android:label="Add recipe">
+                <action android:name="android.intent.action.PROCESS_TEXT"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
