@@ -91,6 +91,26 @@ void main() {
     expect(isWebAddress('mailto:a@b.example'), isFalse);
   });
 
+  test('samePage ignores query, fragment, www and a trailing slash', () {
+    final a = Uri.parse('https://www.site.example/recipes/chili/');
+    expect(
+      samePage(a, Uri.parse('https://site.example/recipes/chili')),
+      isTrue,
+    );
+    expect(
+      samePage(a, Uri.parse('https://site.example/recipes/chili?x=1#c')),
+      isTrue,
+    );
+    expect(
+      samePage(a, Uri.parse('https://site.example/recipes/chili-2')),
+      isFalse,
+    );
+    expect(
+      samePage(a, Uri.parse('https://other.example/recipes/chili')),
+      isFalse,
+    );
+  });
+
   testWidgets('a site that refuses apps: "Open the page", then "Get recipe" '
       'fills in the editor; Save keeps it with its photo', (tester) async {
     fakeClipboard(tester, chiliLink);
@@ -195,8 +215,8 @@ void main() {
     expect(photoFiles(tester), isEmpty);
   });
 
-  testWidgets('back on the first page closes the browser; so does ✕, at '
-      'once', (tester) async {
+  testWidgets('back on the first page closes the browser, even after the '
+      'page added history of its own; ✕ closes at once', (tester) async {
     final share = fakeShares(tester);
     await pumpApp(
       tester,
@@ -208,6 +228,16 @@ void main() {
     share(listLink);
     await sendShareWaiting(tester);
     await openThePage(tester);
+    await pressBack(tester);
+    expect(find.text('Get recipe'), findsNothing);
+    expect(visibleTitle('Meal plan'), findsOneWidget);
+
+    // The first page adds a history entry of its own: back still leaves.
+    share(listLink);
+    await sendShareWaiting(tester);
+    await openThePage(tester);
+    await page!.open(Uri.parse('$listLink?sort=new#top'));
+    await tester.pumpAndSettle();
     await pressBack(tester);
     expect(find.text('Get recipe'), findsNothing);
     expect(visibleTitle('Meal plan'), findsOneWidget);

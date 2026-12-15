@@ -12,6 +12,8 @@ import 'browser_page.dart';
 /// page as it is now.
 ///
 /// Back goes back in the page's history, then closes; ✕ closes at once.
+/// Back on the first page closes even when that page added history entries
+/// of its own (Food Network does).
 class RecipeBrowser extends ConsumerStatefulWidget {
   const RecipeBrowser({super.key, required this.url, required this.read});
 
@@ -32,6 +34,9 @@ class _RecipeBrowserState extends ConsumerState<RecipeBrowser> {
     onAddress: _onAddress,
   ));
   late Uri _address = widget.url;
+
+  /// Where the browser landed first.
+  Uri? _start;
   int _percent = 0;
   bool _getting = false;
 
@@ -46,6 +51,7 @@ class _RecipeBrowserState extends ConsumerState<RecipeBrowser> {
   }
 
   void _onAddress(Uri address) {
+    _start ??= address;
     if (mounted) setState(() => _address = address);
   }
 
@@ -72,7 +78,9 @@ class _RecipeBrowserState extends ConsumerState<RecipeBrowser> {
   }
 
   Future<void> _back() async {
-    if (await _page.back()) return;
+    final start = _start;
+    final onFirstPage = start != null && samePage(_address, start);
+    if (!onFirstPage && await _page.back()) return;
     if (mounted) context.pop();
   }
 

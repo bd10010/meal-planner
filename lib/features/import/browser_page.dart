@@ -106,6 +106,14 @@ bool isWebAddress(String url) {
   return scheme == 'https' || scheme == 'http';
 }
 
+/// Whether two addresses are the same page, whatever their query, fragment,
+/// "www." or trailing slash.
+bool samePage(Uri a, Uri b) {
+  String path(Uri u) =>
+      u.path.endsWith('/') ? u.path.substring(0, u.path.length - 1) : u.path;
+  return siteName(a) == siteName(b) && path(a) == path(b);
+}
+
 /// A string returned by `runJavaScriptReturningResult`. Android hands it
 /// back JSON-encoded (in quotes, with escapes); iOS as it is.
 String javaScriptString(Object result) {
