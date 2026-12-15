@@ -144,3 +144,12 @@ Entry format:
 - Run `flutter test` without `| tail`. To keep output short, use `--reporter compact` or write it to a file in `scratch/`, then read the **first** failure.
 - When a new kind of widget test (a new plugin, the database) might hang, run one test first (`--plain-name "…"`), not the whole file.
 - When later tests fail inside the test setup, suspect an earlier test that hung or left something behind.
+
+## L-019 (2026-12-14) A lazy `late final` field that reads `ref` crashed on dispose, and the next test hung
+**Symptom:** The first widget tests with the real database: "every tab opens" failed with `Bad state: Using "ref" when a widget is about to or has been unmounted is unsafe`, thrown from `_LibraryScreenState.dispose`. The test after it then hung until `timeout` killed `flutter test` (minutes, no output). It looked like a drift-in-fake-async problem, but drift was fine.
+**Root cause:** `late final _search = TextEditingController(text: ref.read(…))` runs its initializer on first use. With an empty library, `build` shows the empty state and never touches `_search`, so the first use was `_search.dispose()` in `dispose()`, where Riverpod forbids `ref`. The exception during unmount left the test's teardown half done, and the next test waited forever.
+**Fix:** Create the controller in `initState()`.
+**Rule:**
+- In a `ConsumerState`, never initialize a field that reads `ref` lazily (`late final x = … ref …`). Do it in `initState()`.
+- When `flutter test` hangs, run the first failing test alone (`--plain-name "…"`, wrapped in `timeout`) and read its first exception. A hang is usually the aftermath of an earlier failure.
+- Drift inside widget tests works with `NativeDatabase.memory()` plus `closeStreamsSynchronously: true` (`test/helpers.dart`); no `runAsync` is needed.

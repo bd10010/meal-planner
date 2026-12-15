@@ -78,7 +78,8 @@ Finder visibleTitle(String title) => find
 /// A text box by its hint.
 Finder fieldWithHint(String hintStart) => find.byWidgetPredicate(
   (w) =>
-      w is TextField && (w.decoration?.hintText?.startsWith(hintStart) ?? false),
+      w is TextField &&
+      (w.decoration?.hintText?.startsWith(hintStart) ?? false),
 );
 
 /// A text box by its label.
