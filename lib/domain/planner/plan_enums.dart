@@ -1,0 +1,69 @@
+/// Enums of the meal plan. Stored by name (D-020): add values freely, never
+/// rename one.
+library;
+
+/// The meals of a day, in the order they're eaten.
+enum MealSlot {
+  breakfast('Breakfast'),
+  lunch('Lunch'),
+  dinner('Dinner'),
+  snack('Snack');
+
+  const MealSlot(this.label);
+  final String label;
+
+  /// The slot a meal-type tag stands for ("Dinner" → dinner), if any.
+  static MealSlot? fromTagName(String name) {
+    final n = name.trim().toLowerCase();
+    for (final s in values) {
+      if (n == s.name || n == '${s.name}s') return s;
+    }
+    return null;
+  }
+}
+
+/// What happens at a planned meal.
+enum MealMode {
+  /// Cook [recipe].
+  cook('Cook'),
+
+  /// Eat the extra servings of another planned meal ("cook once, eat
+  /// twice").
+  leftovers('Leftovers'),
+
+  /// Something from the freezer (Phase 3 links it to what's there).
+  frozen('From the freezer'),
+  eatOut('Eat out'),
+
+  /// Nothing planned on purpose.
+  skip('Skip');
+
+  const MealMode(this.label);
+  final String label;
+}
+
+/// Whether a planned meal happened.
+enum MealStatus { planned, made, skipped }
+
+/// Where a dinner's extra servings go (D-030). [auto]: the next day's lunch
+/// when lunches are planned, else the next day's dinner.
+enum LeftoverRule {
+  auto('Automatic'),
+  nextDayLunch("Next day's lunch"),
+  nextDayDinner("Next day's dinner"),
+  off('No leftovers');
+
+  const LeftoverRule(this.label);
+  final String label;
+
+  /// The slot leftovers go to when [meals] are planned; null for none.
+  MealSlot? targetFor(Set<MealSlot> meals) {
+    final slot = switch (this) {
+      auto => meals.contains(MealSlot.lunch) ? MealSlot.lunch : MealSlot.dinner,
+      nextDayLunch => MealSlot.lunch,
+      nextDayDinner => MealSlot.dinner,
+      off => null,
+    };
+    return slot != null && meals.contains(slot) ? slot : null;
+  }
+}
