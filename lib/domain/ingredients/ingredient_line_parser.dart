@@ -1,0 +1,244 @@
+/// Turns typed or pasted ingredient lines into structured parts:
+/// "1½ cups flour, sifted" → 1.5 · cup · flour · note "sifted".
+///
+/// The parser is forgiving: anything it can't understand becomes the name,
+/// so no line is ever lost. The original text is always kept.
+library;
+
+import 'units.dart';
+
+sealed class ParsedLine {
+  const ParsedLine();
+}
+
+/// A section heading such as "For the sauce:" → "Sauce".
+class HeadingLine extends ParsedLine {
+  const HeadingLine(this.name);
+  final String name;
+
+  @override
+  String toString() => 'HeadingLine($name)';
+}
+
+class IngredientLine extends ParsedLine {
+  const IngredientLine({
+    required this.raw,
+    required this.name,
+    this.quantity,
+    this.quantityMax,
+    this.unit,
+    this.note,
+    this.optional = false,
+  });
+
+  /// The line as typed, trimmed.
+  final String raw;
+  final String name;
+  final double? quantity;
+
+  /// Upper end of a range ("2-3"), else null.
+  final double? quantityMax;
+
+  /// A unit key (see `units.dart`), or null.
+  final String? unit;
+  final String? note;
+  final bool optional;
+
+  @override
+  String toString() =>
+      'IngredientLine($quantity${quantityMax == null ? '' : '-$quantityMax'} '
+      '$unit | $name | $note${optional ? ' | optional' : ''})';
+}
+
+/// Parses each non-blank line of [text].
+List<ParsedLine> parseIngredientLines(String text) => [
+  for (final line in text.split('\n')) ?parseIngredientLine(line),
+];
+
+/// Parses one line, or returns null for a blank line.
+ParsedLine? parseIngredientLine(String line) {
+  final raw = line.trim();
+  var s = raw.replaceFirst(_bullet, '').trim();
+  if (s.isEmpty) return null;
+
+  if (s.endsWith(':') && !_startsWithNumber.hasMatch(s)) {
+    return HeadingLine(_headingName(s));
+  }
+
+  s = _normalize(s);
+
+  var optional = false;
+  final notes = <String>[];
+
+  // "(optional)", ", optional", "optional:" anywhere.
+  if (_optional.hasMatch(s)) {
+    optional = true;
+    s = s.replaceAll(_optional, ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    s = s
+        .replaceAll(RegExp(r'\s*,\s*$'), '')
+        .replaceFirst(RegExp(r'^,\s*'), '');
+  }
+
+  // Quantity (or a range) at the start.
+  double? quantity, quantityMax;
+  final q = _quantity.firstMatch(s);
+  if (q != null) {
+    quantity = _number(q.group(1)!);
+    if (q.group(2) != null) quantityMax = _number(q.group(2)!);
+    s = s.substring(q.end).trim();
+  }
+
+  // A package size right after the quantity: "1 (14 oz) can tomatoes".
+  if (quantity != null) {
+    final size = RegExp(r'^\(([^)]*)\)\s*').firstMatch(s);
+    if (size != null) {
+      notes.add(size.group(1)!.trim());
+      s = s.substring(size.end);
+    }
+  }
+
+  // Unit: only after a quantity, or after "a"/"an" ("a pinch of salt").
+  String? unit;
+  if (quantity == null) {
+    final article = RegExp(
+      r'^(a|an)\s+(\S+)',
+      caseSensitive: false,
+    ).firstMatch(s);
+    if (article != null && unitFromWord(article.group(2)!) != null) {
+      quantity = 1;
+      s = s.substring(article.group(1)!.length).trim();
+    }
+  }
+  if (quantity != null) {
+    final match = _unitAtStart(s);
+    if (match != null) {
+      unit = match.unit.key;
+      s = s.substring(match.length).trim();
+      s = s.replaceFirst(RegExp(r'^of\s+', caseSensitive: false), '');
+    }
+  }
+
+  // The rest is the name, with notes in parentheses or after a comma.
+  for (final p in RegExp(r'\(([^)]*)\)').allMatches(s)) {
+    final inner = p.group(1)!.trim();
+    if (inner.isNotEmpty) notes.add(inner);
+  }
+  s = s.replaceAll(RegExp(r'\s*\([^)]*\)'), '').trim();
+
+  var name = s;
+  final comma = s.indexOf(',');
+  if (comma >= 0) {
+    name = s.substring(0, comma).trim();
+    final after = s.substring(comma + 1).trim();
+    if (after.isNotEmpty) notes.add(after);
+  } else {
+    final toTaste = RegExp(r'\s+to taste$', caseSensitive: false);
+    if (toTaste.hasMatch(s)) {
+      name = s.replaceFirst(toTaste, '').trim();
+      notes.add('to taste');
+    }
+  }
+
+  if (name.isEmpty) name = notes.isEmpty ? raw : notes.removeAt(0);
+
+  return IngredientLine(
+    raw: raw,
+    name: name,
+    quantity: quantity,
+    quantityMax: quantityMax,
+    unit: unit,
+    note: notes.isEmpty ? null : notes.join(', '),
+    optional: optional,
+  );
+}
+
+final _bullet = RegExp(r'^[-*•·▢□☐◦‣⁃▪●○]+\s*');
+final _startsWithNumber = RegExp(r'^[\d½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]');
+final _optional = RegExp(
+  r'\(\s*optional\s*\)|,\s*optional\b|^optional:?\s+',
+  caseSensitive: false,
+);
+
+const _num = r'(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?)';
+final _quantity = RegExp('^($_num)(?:\\s*(?:-|–|—|to)\\s*($_num))?');
+
+const _fractions = {
+  '½': '1/2',
+  '⅓': '1/3',
+  '⅔': '2/3',
+  '¼': '1/4',
+  '¾': '3/4',
+  '⅕': '1/5',
+  '⅖': '2/5',
+  '⅗': '3/5',
+  '⅘': '4/5',
+  '⅙': '1/6',
+  '⅚': '5/6',
+  '⅛': '1/8',
+  '⅜': '3/8',
+  '⅝': '5/8',
+  '⅞': '7/8',
+};
+
+/// Unicode fractions become "n/d" ("1½" → "1 1/2"), the fraction slash
+/// becomes "/", and runs of spaces collapse.
+String _normalize(String s) {
+  var out = s.replaceAll('⁄', '/');
+  _fractions.forEach((glyph, text) {
+    out = out.replaceAllMapped(
+      RegExp('(\\d?)$glyph'),
+      (m) => m.group(1)!.isEmpty ? ' $text ' : '${m.group(1)} $text ',
+    );
+  });
+  return out.replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
+double _number(String text) {
+  final t = text.trim().replaceAll(',', '.');
+  final mixed = RegExp(r'^(\d+)\s+(\d+)/(\d+)$').firstMatch(t);
+  if (mixed != null) {
+    return int.parse(mixed.group(1)!) +
+        _fraction(mixed.group(2)!, mixed.group(3)!);
+  }
+  final frac = RegExp(r'^(\d+)/(\d+)$').firstMatch(t);
+  if (frac != null) return _fraction(frac.group(1)!, frac.group(2)!);
+  return double.parse(t);
+}
+
+double _fraction(String n, String d) {
+  final den = int.parse(d);
+  return den == 0 ? 0 : int.parse(n) / den;
+}
+
+/// "For the sauce:" → "Sauce", "MARINADE:" → "Marinade".
+String _headingName(String s) {
+  var h = s.substring(0, s.length - 1).trim();
+  h = h.replaceFirst(RegExp(r'^for( the)?\s+', caseSensitive: false), '');
+  if (h.isEmpty) return s;
+  if (h == h.toUpperCase()) h = h.toLowerCase();
+  return h[0].toUpperCase() + h.substring(1);
+}
+
+class _UnitMatch {
+  const _UnitMatch(this.unit, this.length);
+  final Unit unit;
+  final int length;
+}
+
+/// The unit at the start of [s] (two-word units first, e.g. "fl oz"), with
+/// how many characters it used.
+_UnitMatch? _unitAtStart(String s) {
+  final words = RegExp(r'^(\S+)(?:\s+(\S+))?').firstMatch(s);
+  if (words == null) return null;
+  final first = words.group(1)!;
+  final second = words.group(2);
+  if (second != null) {
+    final two = '$first ${second.replaceAll(RegExp(r'[,.]$'), '')}';
+    final unit = unitFromWord(two);
+    if (unit != null) return _UnitMatch(unit, words.group(0)!.length);
+  }
+  final one = first.replaceAll(RegExp(r',$'), '');
+  final unit = unitFromWord(one);
+  if (unit != null) return _UnitMatch(unit, first.length);
+  return null;
+}

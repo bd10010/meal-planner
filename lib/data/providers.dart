@@ -1,0 +1,68 @@
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'db/database.dart';
+import 'photos/photo_store.dart';
+import 'repositories/recipe_repository.dart';
+import 'repositories/tag_repository.dart';
+
+export 'db/database.dart';
+export 'repositories/recipe_repository.dart';
+export 'repositories/tag_repository.dart';
+
+/// The app's database. Tests override this with an in-memory one.
+final databaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase();
+  ref.onDispose(db.close);
+  return db;
+});
+
+/// The app's documents folder, resolved in `main()` before the app starts.
+final documentsDirProvider = Provider<Directory>(
+  (ref) => throw UnimplementedError('Overridden in main() and in tests'),
+);
+
+final photoStoreProvider = Provider<PhotoStore>(
+  (ref) => PhotoStore(ref.watch(documentsDirProvider)),
+);
+
+final recipeRepositoryProvider = Provider<RecipeRepository>(
+  (ref) => RecipeRepository(ref.watch(databaseProvider)),
+);
+
+final tagRepositoryProvider = Provider<TagRepository>(
+  (ref) => TagRepository(ref.watch(databaseProvider)),
+);
+
+final tagsProvider = StreamProvider<List<Tag>>(
+  (ref) => ref.watch(tagRepositoryProvider).watchTags(),
+);
+
+/// The library's search and filter chips.
+final libraryFilterProvider =
+    NotifierProvider<LibraryFilterNotifier, LibraryFilter>(
+      LibraryFilterNotifier.new,
+    );
+
+class LibraryFilterNotifier extends Notifier<LibraryFilter> {
+  @override
+  LibraryFilter build() => const LibraryFilter();
+
+  void set(LibraryFilter filter) => state = filter;
+  void clear() => state = const LibraryFilter();
+}
+
+final libraryProvider = StreamProvider<List<RecipeCard>>(
+  (ref) => ref
+      .watch(recipeRepositoryProvider)
+      .watchLibrary(ref.watch(libraryFilterProvider)),
+);
+
+final recipeCountProvider = StreamProvider<int>(
+  (ref) => ref.watch(recipeRepositoryProvider).watchCount(),
+);
+
+final recipeProvider = StreamProvider.autoDispose.family<RecipeDetail?, String>(
+  (ref, id) => ref.watch(recipeRepositoryProvider).watchRecipe(id),
+);

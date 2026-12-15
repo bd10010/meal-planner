@@ -1,0 +1,318 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:meal_planner/data/providers.dart';
+import 'package:meal_planner/domain/recipes/ingredient_text.dart';
+import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+import 'package:meal_planner/domain/recipes/recipe_enums.dart';
+
+late AppDatabase db;
+late RecipeRepository repo;
+late TagRepository tagRepo;
+
+Future<Tag> tag(String name) =>
+    (db.select(db.tags)..where((t) => t.name.equals(name))).getSingle();
+
+RecipeDraft draft(
+  String title, {
+  String? id,
+  String ingredients = '',
+  Set<String> tagIds = const {},
+  int? prep,
+  int? cook,
+  int? total,
+  List<VariantDraft> variants = const [],
+  List<StepDraft> steps = const [],
+}) => RecipeDraft(
+  id: id,
+  title: title,
+  prepMinutes: prep,
+  cookMinutes: cook,
+  totalMinutes: total,
+  tagIds: tagIds,
+  variants: variants,
+  steps: steps,
+  ingredients: ingredientDraftsFromText(ingredients, newId: newId),
+);
+
+Future<List<String>> titles([LibraryFilter f = const LibraryFilter()]) async =>
+    [for (final c in await repo.watchLibrary(f).first) c.title];
+
+void main() {
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    repo = RecipeRepository(db);
+    tagRepo = TagRepository(db);
+  });
+  tearDown(() => db.close());
+
+  test('a new database has the owner profile and starter tags', () async {
+    expect(await repo.meId(), isNotEmpty);
+    final tags = await tagRepo.watchTags().first;
+    expect(
+      tags.where((t) => t.kind == TagKind.cuisine).length,
+      greaterThan(30),
+    );
+    expect(
+      tags.map((t) => t.name),
+      containsAll(['Air fryer', 'Italian', 'Dinner']),
+    );
+    // Sorted by kind (enum order), then name.
+    expect(tags.first.kind, TagKind.cuisine);
+    expect(tags.first.name, 'American');
+  });
+
+  test('save and load a whole recipe', () async {
+    final italian = await tag('Italian'), dinner = await tag('Dinner');
+    final oven = await tag('Oven'), airFryer = await tag('Air fryer');
+    final id = await repo.saveRecipe(
+      draft(
+        'Chicken parm',
+        ingredients:
+            '2 chicken breasts\n1 cup breadcrumbs\n\nSauce:\n1 can tomatoes',
+        tagIds: {italian.id, dinner.id},
+        prep: 15,
+        cook: 25,
+        variants: [
+          VariantDraft(
+            id: 'v-oven',
+            name: 'Oven',
+            methodTagId: oven.id,
+            cookMinutes: 25,
+          ),
+          VariantDraft(
+            id: 'v-air',
+            name: 'Air fryer',
+            methodTagId: airFryer.id,
+            cookMinutes: 12,
+          ),
+        ],
+        steps: const [
+          StepDraft(id: 's1', text: 'Bread the chicken.'),
+          StepDraft(
+            id: 's2',
+            text: 'Bake at 220°C.',
+            variantId: 'v-oven',
+            timerSeconds: 1500,
+          ),
+          StepDraft(
+            id: 's3',
+            text: 'Air fry at 200°C.',
+            variantId: 'v-air',
+            timerSeconds: 720,
+          ),
+          StepDraft(id: 's4', text: 'Top with sauce and cheese.'),
+        ],
+      ),
+    );
+
+    final d = (await repo.loadRecipe(id))!;
+    expect(d.recipe.title, 'Chicken parm');
+    expect(d.totalMinutes, 40);
+    expect(d.tags.map((t) => t.name), ['Italian', 'Dinner']);
+    expect(d.ingredients.map((i) => i.name), [
+      'chicken breasts',
+      'breadcrumbs',
+      'tomatoes',
+    ]);
+    expect(d.ingredients.last.groupName, 'Sauce');
+    expect(d.ingredients.every((i) => i.ingredientId != null), isTrue);
+    expect(d.variants.map((v) => v.name), ['Oven', 'Air fryer']);
+    expect(d.stepsFor('v-air').map((s) => s.id), ['s1', 's3', 's4']);
+    // No variant chosen: the first one.
+    expect(d.stepsFor(null).map((s) => s.id), ['s1', 's2', 's4']);
+    expect(d.recipe.ownerId, await repo.meId());
+  });
+
+  test(
+    'editing replaces the parts but keeps favorite, rating and createdAt',
+    () async {
+      final id = await repo.saveRecipe(
+        draft('Soup', ingredients: '1 onion\n2 carrots'),
+      );
+      await repo.setFavorite(id, true);
+      await repo.setRating(id, 4);
+      final before = (await repo.loadRecipe(id))!;
+
+      final edit = before.toDraft();
+      await repo.saveRecipe(
+        RecipeDraft(
+          id: edit.id,
+          title: 'Carrot soup',
+          ingredients: ingredientDraftsFromText('3 carrots', newId: newId),
+        ),
+      );
+
+      final after = (await repo.loadRecipe(id))!;
+      expect(after.recipe.title, 'Carrot soup');
+      expect(after.ingredients.map((i) => i.name), ['carrots']);
+      expect(after.recipe.isFavorite, isTrue);
+      expect(after.recipe.rating, 4);
+      expect(after.recipe.createdAt, before.recipe.createdAt);
+      expect(await titles(), ['Carrot soup']);
+    },
+  );
+
+  test('the same ingredient name shares one canonical ingredient', () async {
+    await repo.saveRecipe(draft('A', ingredients: '1 Onion'));
+    await repo.saveRecipe(draft('B', ingredients: '2 onion, sliced'));
+    final all = await db.select(db.ingredients).get();
+    expect(all.map((i) => i.name), ['onion']);
+  });
+
+  test('a step for a removed variant becomes a shared step', () async {
+    final id = await repo.saveRecipe(
+      draft(
+        'X',
+        steps: const [StepDraft(id: 's', text: 'Go', variantId: 'gone')],
+      ),
+    );
+    expect((await repo.loadRecipe(id))!.steps.single.variantId, isNull);
+  });
+
+  group('library filters', () {
+    late Tag italian, mexican, dinner, lunch;
+
+    setUp(() async {
+      italian = await tag('Italian');
+      mexican = await tag('Mexican');
+      dinner = await tag('Dinner');
+      lunch = await tag('Lunch');
+      await repo.saveRecipe(
+        draft(
+          'Lasagna',
+          ingredients: '1 lb ground beef\n9 lasagna noodles',
+          tagIds: {italian.id, dinner.id},
+          prep: 30,
+          cook: 60,
+        ),
+      );
+      await repo.saveRecipe(
+        draft(
+          'Tacos',
+          ingredients: '1 lb ground beef\n8 tortillas',
+          tagIds: {mexican.id, dinner.id},
+          total: 20,
+        ),
+      );
+      await repo.saveRecipe(
+        draft(
+          'Caprese sandwich',
+          ingredients: '1 tomato\n1 ball mozzarella',
+          tagIds: {italian.id, lunch.id},
+          prep: 5,
+        ),
+      );
+      await repo.saveRecipe(draft('Mystery stew'));
+    });
+
+    test('newest first', () async {
+      expect(await titles(), [
+        'Mystery stew',
+        'Caprese sandwich',
+        'Tacos',
+        'Lasagna',
+      ]);
+    });
+
+    test('search finds titles and ingredient names, any case', () async {
+      expect(await titles(const LibraryFilter(search: 'TACO')), ['Tacos']);
+      expect(await titles(const LibraryFilter(search: 'ground beef')), [
+        'Tacos',
+        'Lasagna',
+      ]);
+      expect(await titles(const LibraryFilter(search: '100%')), isEmpty);
+    });
+
+    test('tags: OR within a kind, AND across kinds', () async {
+      var f = const LibraryFilter().toggleTag(italian).toggleTag(mexican);
+      expect(await titles(f), ['Caprese sandwich', 'Tacos', 'Lasagna']);
+      f = f.toggleTag(dinner);
+      expect(await titles(f), ['Tacos', 'Lasagna']);
+      f = f.toggleTag(mexican);
+      expect(await titles(f), ['Lasagna']);
+      expect(f.hasTag(mexican), isFalse);
+    });
+
+    test('max time excludes recipes with no known time', () async {
+      expect(await titles(const LibraryFilter(maxMinutes: 30)), [
+        'Caprese sandwich',
+        'Tacos',
+      ]);
+    });
+
+    test('favorites only', () async {
+      final tacos =
+          (await repo.watchLibrary(const LibraryFilter(search: 'Tacos')).first)
+              .single;
+      await repo.setFavorite(tacos.id, true);
+      expect(await titles(const LibraryFilter(favoritesOnly: true)), ['Tacos']);
+    });
+
+    test('cards carry the time and first cuisine', () async {
+      final cards = await repo.watchLibrary(const LibraryFilter()).first;
+      final lasagna = cards.firstWhere((c) => c.title == 'Lasagna');
+      expect((lasagna.totalMinutes, lasagna.cuisine), (90, 'Italian'));
+      final stew = cards.firstWhere((c) => c.title == 'Mystery stew');
+      expect((stew.totalMinutes, stew.cuisine), (null, null));
+    });
+  });
+
+  test('delete hides a recipe and restore brings it back', () async {
+    final id = await repo.saveRecipe(draft('Toast'));
+    expect(await repo.watchCount().first, 1);
+    await repo.delete(id);
+    expect(await titles(), isEmpty);
+    expect(await repo.loadRecipe(id), isNull);
+    expect(await repo.watchCount().first, 0);
+    await repo.restore(id);
+    expect(await titles(), ['Toast']);
+  });
+
+  test('watchRecipe updates live, including comments', () async {
+    final id = await repo.saveRecipe(draft('Pancakes'));
+    final seen = <int>[];
+    final sub = repo
+        .watchRecipe(id)
+        .listen((d) => seen.add(d!.comments.length));
+    await pumpEventQueue();
+    await repo.addComment(id, 'Use buttermilk next time');
+    await repo.addComment(id, '   ');
+    await pumpEventQueue();
+    final comment = (await repo.loadRecipe(id))!.comments.single;
+    expect(comment.body, 'Use buttermilk next time');
+    await repo.deleteComment(comment.id);
+    await pumpEventQueue();
+    await sub.cancel();
+    expect(seen.first, 0);
+    expect(seen, contains(1));
+    expect(seen.last, 0);
+  });
+
+  test('addTag reuses a tag with the same name in any case', () async {
+    final a = await tagRepo.addTag(TagKind.cuisine, '  italian ');
+    expect(a.id, (await tag('Italian')).id);
+    final b = await tagRepo.addTag(TagKind.custom, 'Date night');
+    final c = await tagRepo.addTag(TagKind.custom, 'date  night');
+    expect(c.id, b.id);
+    expect(b.name, 'Date night');
+  });
+
+  test('foreign keys are on', () async {
+    final rows = await db.customSelect('PRAGMA foreign_keys').get();
+    expect(rows.single.data.values.single, 1);
+    expect(
+      () => db
+          .into(db.recipeTags)
+          .insert(RecipeTagsCompanion.insert(recipeId: 'nope', tagId: 'nope')),
+      throwsA(isA<SqliteException>()),
+    );
+  });
+
+  test('the date-time option stores text', () async {
+    await repo.saveRecipe(draft('Toast'));
+    final raw = await db
+        .customSelect('SELECT created_at FROM recipes')
+        .getSingle();
+    expect(raw.data['created_at'], isA<String>());
+  });
+}
