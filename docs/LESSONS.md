@@ -271,3 +271,16 @@ Entry format:
 - In `testWidgets`, read the database with `get()` queries, never a stream's `.first`. Repository methods that screens await use `get()` too.
 - Give `scrollTo`/`scrollUntilVisible` a finder without `.first`; make it match one widget.
 - When a widget test hangs, run it alone with `--plain-name` and `timeout 120` (L-019, L-020), and look for an awaited stream first.
+
+## L-037 (2026-12-15) The planner's tests passed, but the first real plan made roast potatoes a dinner
+**Symptom:** On the emulator, "Plan a week" → Generate planned "Crispy roast potatoes" as a whole dinner. All 215 tests passed.
+**Root cause:** The planner only looked at meal-type tags (the sample is tagged Dinner, and also course Side). The engine tests use plain made-up recipes with meal tags only, so nothing in them is a side dish; what the tags mean together only showed with the real sample library.
+**Fix:** D-035: a recipe whose course tags are all side-ish isn't planned as a lunch or dinner by itself; a test with a side and a dessert.
+**Rule:**
+- Before calling planner work done, generate a plan or two from the sample library on the emulator and read it as the owner would: is every meal a meal?
+- When the planner starts using a recipe field, think through every tag kind (meal, course, diet, method) for what it implies, and test with a recipe that has several.
+
+## L-038 (2026-12-15) Driving the emulator: a tap went to the wrong place after the sheet changed
+**Symptom:** Session 6's walkthrough tapped the recipe picker's search box at coordinates read off an earlier screenshot, and picked the first recipe instead. Later, choosing a chip in the busy-day sheet moved its Done button, and the next tap missed.
+**Root cause:** Sheets size to their content: the picker sheet opened taller than the one before it, and a selected `FilterChip`/`ChoiceChip` grows by its check mark, so the chips re-wrap and the sheet's height and buttons move.
+**Rule:** Take a screenshot after each step that opens a sheet or selects a chip, and read the next tap's coordinates from it. Don't chain several taps on a sheet in one command unless its layout can't change.

@@ -303,3 +303,12 @@ Entry format:
 **Why:** Fewest taps for what the owner does most (mark made, swap a meal, lock what they like), nothing lost by accident, and every choice visible before saving.
 **Rejected:** a dialog for servings (the earlier plan; two taps more); "Use for this plan" returning to the sheet (opening a page from a sheet and coming back is fragile with go_router, and Generate is what comes next anyway); recipe photos on the proposed plan (the planner's recipes don't carry them; may come later).
 **Revisit if:** the owner wants a month view (D-033 says later), past days on the calendar, eat-out or "skip" meals added by hand (the data model has them; there's no button yet), or cuisine weights (kept in the settings JSON, no screen yet).
+
+## D-035 (2026-12-15) Side dishes aren't planned as a meal; adding a recipe starts on its meal
+**Decision:** Made by Claude after the emulator check in session 6 (L-037); the owner hasn't seen it yet and can overrule it.
+- **A recipe whose course tags are all Side, Sauce, Drink, Dessert or Appetizer is never planned as a lunch or dinner by itself.** It can still be breakfast or a snack if tagged so (banana bread), and the owner can still add it to any meal by hand (the "+", "Add to plan", "Pick a recipe"). A recipe with no course tag, with Main/Soup/Salad/Sandwich, or with a course of the owner's own can be a meal. `isSideOnly(courseNames)` and `sideCourses` in `domain/planner/planner.dart`; `PlannerRecipe.sideOnly`, filled by `PlanRepository.plannerRecipes()`; the filter is in `_candidates`.
+- **"Add to plan" on a recipe page starts on the recipe's meal:** dinner, unless the recipe's meal tags are only others (then breakfast, lunch, snack, in that order). `MealSlot.usual(tagged)`. One tap less for a breakfast recipe.
+- **A meal's placeholder tile on the calendar is tinted by the recipe's cuisine**, as in the Library, so a recipe has the same colour everywhere (`MealView.cuisine`, a subquery in `PlanRepository._watchViews`).
+**Why:** The first generated plan on the emulator put "Crispy roast potatoes" (the sample tagged Dinner + Side) down as a whole dinner. Matching course names is simple and covers the starter tags; the owner rarely renames them.
+**Rejected:** a "not a main" flag on each recipe (one more thing to fill in); planning sides next to mains (a later feature, if wanted).
+**Revisit if:** the owner renames the starter course tags (renamed ones no longer match), or wants sides suggested with a main.
