@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meal_planner/features/recipe_edit/editor_parts.dart';
 
 import '../helpers.dart';
 
@@ -29,6 +30,17 @@ Future<void> openEditor(WidgetTester tester, String title) async {
   await tester.pumpAndSettle();
   expect(find.text('Edit recipe'), findsOneWidget);
 }
+
+/// Whether step [index]'s text box has the keyboard focus.
+bool stepFocused(WidgetTester tester, int index) => tester
+    .widget<EditableText>(
+      find.descendant(
+        of: find.byType(StepTile).at(index),
+        matching: find.byType(EditableText),
+      ),
+    )
+    .focusNode
+    .hasFocus;
 
 Future<void> save(WidgetTester tester) async {
   await tester.tap(find.widgetWithText(FilledButton, 'Save'));
@@ -127,5 +139,46 @@ void main() {
     expect(find.text('New name'), findsOneWidget);
     expect(richText('1 cup rice'), findsOneWidget);
     expect(find.text('Cook the rice.'), findsOneWidget);
+  });
+
+  // Found on the emulator: the new step appeared, but the cursor stayed in
+  // the old one, because `autofocus` does nothing while another box has
+  // focus.
+  testWidgets('the keyboard\'s "next" goes to the next step, or a new one', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await openNewRecipe(tester);
+    final first = fieldWithHint('What to do');
+    await scrollTo(tester, first);
+    await tester.tap(first);
+    await tester.enterText(first, 'Boil the water.');
+
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    expect(find.byType(StepTile), findsNWidgets(2));
+    expect(stepFocused(tester, 1), isTrue, reason: 'the new step');
+
+    // Back up to step 1, then "next" goes to the existing step 2.
+    await tester.tap(find.text('Boil the water.'));
+    await tester.pumpAndSettle();
+    expect(stepFocused(tester, 0), isTrue);
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    expect(find.byType(StepTile), findsNWidgets(2));
+    expect(stepFocused(tester, 1), isTrue, reason: 'the existing step');
+
+    // "Add step" while a step is being typed in.
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(StepTile).at(1),
+        matching: find.byType(TextField),
+      ),
+      'Add the pasta.',
+    );
+    await tester.tap(find.text('Add step'));
+    await tester.pumpAndSettle();
+    expect(find.byType(StepTile), findsNWidgets(3));
+    expect(stepFocused(tester, 2), isTrue, reason: 'the added step');
   });
 }

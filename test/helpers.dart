@@ -31,7 +31,13 @@ Future<AppDatabase> pumpApp(WidgetTester tester, {AppDatabase? db}) async {
   addTearDown(tester.view.reset);
 
   final database = db ?? testDatabase();
-  addTearDown(database.close);
+  addTearDown(() async {
+    // When a test fails, flutter_test leaves the app mounted, still reading
+    // the database. Closing it under the app then stalled `flutter test` for
+    // minutes (L-021), so unmount the app first.
+    await tester.pumpWidget(const SizedBox());
+    await database.close();
+  });
   final docs = Directory.systemTemp.createTempSync('meal_planner_test_');
   addTearDown(() => docs.deleteSync(recursive: true));
 

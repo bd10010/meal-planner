@@ -93,8 +93,10 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
   String? _titleError;
   bool _saving = false;
 
-  /// The step to focus when it first appears (one just added).
+  /// The step to move the keyboard focus to, and a number that changes
+  /// with each request (see `StepTile.focusRequest`).
   String? _focusStepId;
+  int _focusRequest = 0;
 
   @override
   void initState() {
@@ -410,15 +412,21 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     final s = _track(StepEdit(text: text));
     setState(() {
       _steps.add(s);
-      if (focus) _focusStepId = s.id;
+      if (focus) _focusStep(s);
     });
+  }
+
+  /// Moves the keyboard focus to [s] on the next build. Call in setState.
+  void _focusStep(StepEdit s) {
+    _focusStepId = s.id;
+    _focusRequest++;
   }
 
   /// The keyboard's "next" in a step: on to the next step, or a new one
   /// after the last.
   void _stepDone(int index) {
     if (index < _steps.length - 1) {
-      FocusScope.of(context).nextFocus();
+      setState(() => _focusStep(_steps[index + 1]));
     } else if (_steps[index].text.text.trim().isNotEmpty) {
       _addStep();
     } else {
@@ -666,6 +674,8 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
                         final s = _steps[i];
                         final focus = s.id == _focusStepId;
                         if (focus) {
+                          // Once only: not again when the tile is rebuilt
+                          // after scrolling away and back.
                           WidgetsBinding.instance.addPostFrameCallback(
                             (_) => _focusStepId = null,
                           );
@@ -675,7 +685,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
                           index: i,
                           step: s,
                           variantName: _variantName(s.variantId),
-                          autofocus: focus,
+                          focusRequest: focus ? _focusRequest : null,
                           onDone: () => _stepDone(i),
                           onMenu: () => _stepMenu(s),
                           onEditTimer: () => _editTimer(s),

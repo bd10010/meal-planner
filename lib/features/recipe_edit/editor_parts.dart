@@ -293,13 +293,13 @@ class _IngredientPreview extends StatelessWidget {
 
 /// One step: drag handle, number, text, ⋮ menu, and chips for its photo,
 /// timer and cooking method.
-class StepTile extends StatelessWidget {
+class StepTile extends StatefulWidget {
   const StepTile({
     super.key,
     required this.index,
     required this.step,
     required this.variantName,
-    required this.autofocus,
+    required this.focusRequest,
     required this.onDone,
     required this.onMenu,
     required this.onEditTimer,
@@ -312,7 +312,11 @@ class StepTile extends StatelessWidget {
   final int index;
   final StepEdit step;
   final String? variantName;
-  final bool autofocus;
+
+  /// Set to a new number to move the keyboard focus to this step's text.
+  /// (`autofocus` isn't enough: it does nothing while another box, such as
+  /// the step before, still has focus.)
+  final int? focusRequest;
   final VoidCallback onDone;
   final VoidCallback onMenu;
   final VoidCallback onEditTimer;
@@ -322,7 +326,54 @@ class StepTile extends StatelessWidget {
   final VoidCallback onClearVariant;
 
   @override
+  State<StepTile> createState() => _StepTileState();
+}
+
+class _StepTileState extends State<StepTile> {
+  // Owned by this State, not by [StepEdit]: while a step is dragged, the
+  // list builds a second tile for it (the drag proxy), and a FocusNode can
+  // only belong to one text box.
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.focusRequest != null) _focusSoon();
+  }
+
+  @override
+  void didUpdateWidget(StepTile old) {
+    super.didUpdateWidget(old);
+    final request = widget.focusRequest;
+    if (request != null && request != old.focusRequest) _focusSoon();
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  /// After this frame, once the text box is laid out; focusing it also
+  /// scrolls it into view above the keyboard.
+  void _focusSoon() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) _focus.requestFocus();
+  });
+
+  @override
   Widget build(BuildContext context) {
+    final StepTile(
+      :index,
+      :step,
+      :variantName,
+      :onDone,
+      :onMenu,
+      :onEditTimer,
+      :onRemoveTimer,
+      :onEditPhoto,
+      :onPickVariant,
+      :onClearVariant,
+    ) = widget;
     final theme = Theme.of(context);
     final photo = step.photo;
     final timer = step.timerSeconds;
@@ -355,7 +406,7 @@ class StepTile extends StatelessWidget {
                 Expanded(
                   child: TextField(
                     controller: step.text,
-                    autofocus: autofocus,
+                    focusNode: _focus,
                     // Wraps like a paragraph, but the keyboard's Enter moves
                     // on to the next step instead of starting a new line.
                     keyboardType: TextInputType.text,

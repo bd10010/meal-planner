@@ -153,3 +153,15 @@ Entry format:
 - In a `ConsumerState`, never initialize a field that reads `ref` lazily (`late final x = … ref …`). Do it in `initState()`.
 - When `flutter test` hangs, run the first failing test alone (`--plain-name "…"`, wrapped in `timeout`) and read its first exception. A hang is usually the aftermath of an earlier failure.
 - Drift inside widget tests works with `NativeDatabase.memory()` plus `closeStreamsSynchronously: true` (`test/helpers.dart`); no `runAsync` is needed.
+
+## L-021 (2026-12-15) A failing widget test took minutes to finish when it failed inside the editor
+**Symptom:** A test that failed while the recipe editor was open reported its failure at once, but `flutter test` then sat silent for 3 to 6½ minutes before "Some tests failed" (or `timeout` killed it). Failing on a tab was quick.
+**Root cause:** On failure, flutter_test deliberately leaves the app mounted ("we instead leave everything alone", `_runTestBody` in `flutter_test/lib/src/binding.dart`). `pumpApp`'s teardown then closed the database while the mounted editor's queries were still using it.
+**Fix:** `pumpApp`'s teardown first unmounts the app (`await tester.pumpWidget(const SizedBox())`), then closes the database. The same failure now finishes in about 14 s.
+**Rule:** A widget-test teardown that closes a resource the app uses (database, files, streams) must unmount the app first. Don't rely on flutter_test to do it: it only unmounts after a test passes.
+
+## L-022 (2026-12-15) `autofocus` didn't move the cursor to a newly added step
+**Symptom:** On the emulator, the keyboard's "next" in the last step added a new step, but the cursor stayed in the old one, and the new step sat half behind the keyboard. The "Add step" button did the same while a box was focused. Widget tests hadn't checked focus.
+**Root cause:** `autofocus: true` only gives focus to a field when **nothing else in its focus scope has focus** (`FocusScopeNode.autofocus`). The step being typed in still had it.
+**Fix:** `StepTile` is now stateful, with its own `FocusNode` (per State, because the drag proxy builds a second tile for the same step). The editor asks a step to take focus by passing a new `focusRequest` number; the tile calls `requestFocus()` after the frame, which also scrolls it above the keyboard. Test: "the keyboard's "next" goes to the next step, or a new one".
+**Rule:** To move the cursor to a field that was just added, call `requestFocus()` on its `FocusNode`. Use `autofocus` only for the first field of a new screen. In widget tests, check focus with `EditableText.focusNode.hasFocus`, and send the keyboard action with `tester.testTextInput.receiveAction(...)`.
