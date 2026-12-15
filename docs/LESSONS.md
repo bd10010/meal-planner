@@ -136,3 +136,11 @@ Entry format:
 **Root cause:** `ScaffoldMessenger` shows a SnackBar only in *root* Scaffolds (ones not nested in another Scaffold registered with the same messenger; `ScaffoldMessengerState._isRoot` in the SDK's `scaffold.dart`). So snackbars appear in the shell's Scaffold, while a FAB in the tab's Scaffold never learns about them.
 **Fix:** a tab's FAB is passed to `HomeShell`'s Scaffold (`floatingActionButton: switch (shell.currentIndex) {…}`), see D-022.
 **Rule:** Put floating action buttons in the Scaffold that shows the snackbars (the shell's), never in a tab's own Scaffold. Check on the emulator that an Undo snackbar pushes the "+" button up.
+
+## L-019 (2026-12-14) `flutter test … | tail` hid the first failure and reported success
+**Symptom:** `flutter test test/app_smoke_test.dart 2>&1 | tail -30` ran for 10 minutes, ended "+1 -3: Some tests failed", and the shell reported **exit code 0**. Only the last test's error was left, which was fallout from an earlier one (an old app's `KeyboardFocusGuard` still reacting to screen-size changes), not the cause.
+**Root cause:** A pipe's exit code is `tail`'s, not flutter's (as in L-008). `tail` keeps only the end of the log, where the first, real failure isn't. A widget test that hangs is only failed at flutter_test's 10-minute limit, and its app isn't cleaned up properly, so the tests after it fail for unrelated-looking reasons.
+**Rule:**
+- Run `flutter test` without `| tail`. To keep output short, use `--reporter compact` or write it to a file in `scratch/`, then read the **first** failure.
+- When a new kind of widget test (a new plugin, the database) might hang, run one test first (`--plain-name "…"`), not the whole file.
+- When later tests fail inside the test setup, suspect an earlier test that hung or left something behind.

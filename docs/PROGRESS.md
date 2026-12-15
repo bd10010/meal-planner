@@ -22,7 +22,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 **Health (on the branch, end of session 2):**
 - `flutter analyze`: clean.
-- `flutter test`: **not confirmed.** The rewritten smoke tests (the first to run drift inside widget tests) were still running when session 2 ended. The domain and repository tests (52) didn't change. Step 2a below starts here.
+- `flutter test test/app_smoke_test.dart`: **1 passed, 3 failed, in 10 minutes.** These are the first tests to run drift inside widget tests. The domain and repository tests (52) didn't change. Only the last 30 lines of output were kept (L-019). They show the last test failing in `pumpApp` (`tester.view.physicalSize = …`): `KeyboardFocusGuard.didChangeMetrics` of an **earlier test's app, already torn down**, calls `View.maybeOf(context)` on a deactivated element. Since the run took 10 minutes, one test probably hung until flutter_test's 10-minute limit, and its app was never cleaned up, so later tests tripped over it. Step 2a below starts here.
 - The new widget tests (library, editor, samples) are **not written yet**.
 - No APK built since part 1, and nothing checked on the emulator yet.
 
@@ -66,7 +66,7 @@ All code is formatted and analyze-clean. Decisions made along the way: **D-021**
 ### 2. Claude: finish Phase 1a on branch `phase-1a-recipe-library`
 After each step: `dart format lib test`, analyze clean, tests pass, commit.
 
-**a. Get the existing tests green.** Run `flutter test`. Session 2 ended right after rewriting `test/app_smoke_test.dart` to use `pumpApp` with a real (in-memory) database, so drift now runs inside widget tests for the first time. If something hangs or fails, the suspects, most likely first:
+**a. Get the existing tests green.** Run the 4 smoke tests **one at a time and without `| tail`** (L-019), e.g. `flutter test test/app_smoke_test.dart --plain-name "opens on the Plan tab"`, to see which one hangs and why. Also make `KeyboardFocusGuard.didChangeMetrics` start with `if (!mounted) return;` (a guard must never touch a dead context), but that only hides the fallout, not the hang. Session 2 ended right after rewriting `test/app_smoke_test.dart` to use `pumpApp` with a real (in-memory) database, so drift now runs inside widget tests for the first time. If something hangs or fails, the suspects, most likely first:
 - drift futures not completing under the test's fake async. Try `await tester.runAsync(...)` around the DB work, or see drift's testing docs in `%LOCALAPPDATA%/Pub/Cache/hosted/pub.dev/drift-2.31.0/`;
 - `addTearDown(database.close)` in `pumpApp` running while the widget tree still listens. Try `await tester.pumpWidget(const SizedBox())` before closing;
 - Riverpod 3 retrying a failed provider on a timer ("A Timer is still pending"). Find the provider's error first.
