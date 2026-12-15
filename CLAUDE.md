@@ -53,6 +53,8 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - Don't run `flutter upgrade`: the Reminders project shares this Flutter SDK and has pinned packages.
 
 ## Current phase
-**Phase 1a (recipe library) is done and merged into `main`** (session 3), and it's on the owner's phone. No sub-phase branch is open. **First ask the owner whether timers (1f) come before link import (1b)**; see `docs/PROGRESS.md` → "Next steps (start here in a new session)".
+**Phase 1b (import a recipe from a link) is built on branch `phase-1b-url-import`** (session 4): tested, checked on the emulator, pushed, **not yet on the owner's phone**. Next: install it on the phone, let the owner try it, then merge; see `docs/PROGRESS.md` → "Next steps (start here in a new session)".
+- The importer identifies itself honestly and never works around a site that refuses (D-025, L-027).
+- Riverpod 3 pauses a StreamProvider nobody listens to: never `await ref.read(x.future)` without a listener (L-028).
 - Widget tests use `pumpApp` from `test/helpers.dart`: the real app with `dynamicColor: false` at 384×832 dp and an in-memory database (L-006, L-012, L-021). Test custom back behaviour by recording `setFrameworkHandlesBack`, not only with `handlePopRoute()` (L-014).
 - Run `flutter test` without `| tail`; if it hangs, run the first failing test alone with `--plain-name` (L-019, L-020).

@@ -172,3 +172,18 @@ Entry format:
 - The filter chip order (Favorites, Time, Cuisine, Method, Meal) stays as it is: the owner was asked about moving Meal forward and said the rest is fine for now.
 **Why:** The owner's feedback after trying Phase 1a on the phone (2026-12-15).
 **Revisit if:** the owner misses the screen sleeping on the recipe page (battery), or asks for more bulk actions (favorite, tag) on the selection.
+
+## D-025 (2026-12-15) Link import (Phase 1b): how it fetches, what it fills in, how sharing works
+**Decision:**
+- **Order:** the owner chose link import (1b) before timers (1f), so the plan's order stands (asked at the start of session 4).
+- **Honest requests, no workarounds.** The app fetches a page as `MealPlanner/1.0 (personal recipe app; imports one page when its owner asks)`, with ordinary `Accept` headers. A site that refuses (Food Network: 403) gets a plain message ("… doesn't let apps read its pages") with **Try again** and **Type it in instead** (an empty editor that keeps the link). Never imitate a browser or work around a refusal (L-027).
+- **What is read:** the page's schema.org `Recipe` from JSON-LD (including `@graph` pages and `@id` references), else microdata. With neither, only a page that has its own `og:title` counts: its title, description and photo, marked incomplete. Block pages ("Just a moment…", "Access Denied") have no `og:title`, so they fail instead of becoming a "recipe".
+- **Tags:** the recipe's cuisine, category, keywords and diets are matched to the owner's **existing** tags only (case, hyphens, plurals and a few synonyms such as "Main Course" = Main). Importing never creates tags.
+- **Photo:** downloaded into `PhotoStore` (JPEG, PNG, WebP or GIF, at most 15 MB; anything else is skipped and the notice says so). Among several sizes, the smallest at least 1000 px wide wins, then one of unknown size, then the largest. The page's `og:image` competes too. Photos aren't resized.
+- **http links** are fetched over https (Android blocks plain http, and nearly every site has https).
+- **Review first (D-004):** the import opens the normal editor, pre-filled, with a notice card ("From site.com. Check it over, then Save."). It counts as unsaved: back asks "Discard changes?", and discarding deletes the downloaded photo.
+- **Share → Meal Planner** uses the app's own small method channel (`meal_planner/share`, `MainActivity.kt` + `lib/app/share_receiver.dart`) rather than the `receive_sharing_intent` plugin PLAN.md listed: about 40 lines, no extra native dependency (L-008). The activity's `launchMode` is now `singleTask`, so a share reaches the running app (`onNewIntent`) instead of starting a second copy inside Chrome's task.
+- **Release manifest** gets `android.permission.INTERNET`: Flutter's template only puts it in the debug and profile manifests.
+**Why:** Speed with little effort (CLAUDE.md), and the owner sees and fixes everything before it's saved. Checked against 17 real recipe sites in session 4 (16 import fully; Food Network refuses); the honest User-Agent is what made Allrecipes, Serious Eats, Simply Recipes and Budget Bytes work.
+**Rejected:** an in-app browser (a WebView the owner taps "Import" in) for sites that refuse apps. It's a bigger feature with a native plugin, and with the honest User-Agent only Food Network refused among the sites tried. Nutrition from the JSON-LD (no field for it until Phase 4).
+**Revisit if:** sites the owner uses keep refusing; then an in-app browser is the honest way to get them (the owner is the one viewing the page).
