@@ -37,7 +37,7 @@ Entry format:
 **Symptom:** `git commit -F - @'…'@` in the PowerShell tool fails with `error: pathspec '<message>' did not match any file(s)`.
 **Root cause:** Windows PowerShell 5.1 passes the here-string as an argument, not on stdin, so git reads the message as file paths.
 **Fix:** Run the commit from the **Bash** tool with a heredoc: `git commit -F - <<'EOF' … EOF`.
-**Rule:** Make multi-line commits from Bash (heredoc), never PowerShell.
+**Rule:** Make multi-line commits from Bash (heredoc), never PowerShell. `git merge` can't take its message from stdin (`-F -` fails with "could not read file '-'"): write it to `scratch/merge_msg.txt` and pass `-F scratch/merge_msg.txt` (found 2026-12-15).
 
 ## L-004 (2026-12-14) `flutter create` leaves a counter-app test behind (from Reminders L-004)
 **Symptom:** `test/widget_test.dart` from the template tests the demo counter app and fails as soon as `lib/main.dart` is replaced.

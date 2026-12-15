@@ -16,7 +16,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | 1b–1g, 2–5 | Not started. **Next: ask the owner whether timers (1f) come before link import (1b)** (see "Next steps"). |
 
 **Git state:**
-- `main` = the `--no-ff` merge of `phase-1a-recipe-library` (message "Phase 1a: recipe library …"), pushed. Everything is pushed; the working tree is clean.
+- `main` = `429d204`, the `--no-ff` merge of `phase-1a-recipe-library`, plus a docs-only note after it. Pushed; the working tree is clean.
 - No sub-phase branch is open. The next one starts from `main`.
 - Claude pushes and merges; there are no pull requests (D-023, which replaces D-011/D-012's owner steps).
 - Other Claude sessions sometimes run at the same time (one committed `7fb46e5` in this repo during session 3, and the Reminders sessions share the emulator and the phone). Run `git log` right before committing, and message a busy session over SendMessage before using the emulator or the phone.
@@ -104,7 +104,7 @@ On the phone the owner suggested a **timer button** on the recipe page where the
 3. `flutter build apk --release`, and check it on the emulator (ask a busy Reminders session first; see "How to check screens").
 4. Push the branch. Ask the owner to plug in the phone with Auto Blocker off (L-013) and install: `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-release.apk`. Check the signer digest first (Health above).
 5. The owner tries it. Fix what they report, reinstall.
-6. When they say it works: write the merge message in this file, `git checkout main && git merge --no-ff <branch>`, `git push origin main`.
+6. When they say it works: write the merge message to `scratch/merge_msg.txt` (git-ignored), then `git checkout main && git pull --ff-only origin main && git merge --no-ff <branch> -F scratch/merge_msg.txt && git push origin main`. (`git merge -F -` doesn't read stdin, unlike `git commit`; L-003.)
 
 **If timers (1f):** D-010 has the full spec: several named timers at once; each stores its **end time**; pause, resume, +1 min, reset, cancel; a timer bar above the bottom nav (and in cook mode) showing the next to finish; a live countdown notification, and an alarm-style one with sound, vibration, Stop and +1 min when it ends; ask once for the exact-alarm permission ("Alarms & reminders"). The owner's entry points: a **Timer** button on the recipe page where Cook was (next to the disabled "Add to plan"), and tapping a step's "⏱ 9 min" label (`TimerLabel` in `recipe_parts.dart`) to start that step's timer. Per CLAUDE.md, only a notification service schedules notifications, never a screen. 1e's prep reminders will use the same service, so design it for both. The timer math (time left, formatting) goes in `lib/domain/` with unit tests. Notification packages have native Android parts: build the APK in the same session (L-008), and check the manifest permissions (notifications, exact alarms) and Samsung's battery settings on the phone.
 
@@ -117,7 +117,7 @@ On the phone the owner suggested a **timer button** on the recipe page where the
 - Dragging a step while its box has focus: each tile now owns a `FocusNode`, and the drag proxy is a separate tile with its own. Check on the phone that dragging keeps the text and the keyboard behaves.
 
 ### Merge messages
-Each sub-phase's merge into `main` carries what a PR description would have (D-023): a title line, what it adds, the test count, and what to try on the phone. Phase 1a's is in `git log --merges -1 main`. Write the next one here before merging.
+Each sub-phase's merge into `main` carries what a PR description would have (D-023): a title line, what it adds, the test count, and what to try on the phone. Phase 1a's is `429d204` (`git log --merges -1 main`).
 
 ---
 

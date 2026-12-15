@@ -19,8 +19,8 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 
 ## Git and GitHub (D-011, D-012, D-023)
 - Private repo `bd10010/meal-planner`, remote `origin`, over HTTPS. **Claude commits, pushes and merges; the owner does nothing on GitHub** (D-023). `git push` uses the GitHub sign-in already saved in Git Credential Manager. There's no SSH key and no `gh` CLI, and reading the saved sign-in to call GitHub's API is blocked, so there are no pull requests.
-- **Every sub-phase gets its own branch** (`phase-1a-recipe-library`, `phase-1b-url-import`, …), created from an up-to-date `main`. When it's done: push the branch, install on the phone, and let the owner try it. Once the owner says it works, `git checkout main && git merge --no-ff <branch>` with the would-be PR description as the merge message, then `git push origin main`.
-- Never commit straight to `main` after Phase 0, except that merge.
+- **Every sub-phase gets its own branch** (`phase-1a-recipe-library`, `phase-1b-url-import`, …), created from an up-to-date `main`. When it's done: push the branch, install on the phone, and let the owner try it. Once the owner says it works, `git checkout main && git merge --no-ff <branch> -F scratch/merge_msg.txt` with the would-be PR description in that file (`-F -` doesn't work for merges, L-003), then `git push origin main`.
+- Never commit straight to `main` after Phase 0, except that merge and docs-only hand-off notes.
 - Other Claude sessions (the Reminders app) share this PC, the emulator and the phone. Check `git log` before committing, and message a busy session before driving the emulator or the phone.
 - Make multi-line commits from **Bash with a heredoc**, not PowerShell (L-003). End commit messages with the Co-Authored-By line.
 
