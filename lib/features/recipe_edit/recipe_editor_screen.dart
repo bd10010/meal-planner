@@ -12,6 +12,7 @@ import '../../domain/format/durations.dart';
 import '../../domain/recipes/ingredient_text.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
+import '../../domain/recipes/recipe_names.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../common/tag_picker.dart';
@@ -99,6 +100,11 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
   Map<String, String> _keepIds = const {};
 
   String? _titleError;
+
+  /// To scroll back up to the name box when its name can't be used. (A
+  /// key on the box wouldn't do: far down the page, the list has dropped
+  /// it.)
+  final _scroll = ScrollController();
   bool _saving = false;
 
   /// The step to move the keyboard focus to, and a number that changes
@@ -116,6 +122,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
       if (_prefilled) {
         _savedSnapshot = '';
         if (draft!.coverPhoto case final photo?) _newPhotos.add(photo);
+        _checkName();
       }
     } else {
       ref.read(recipeRepositoryProvider).loadRecipe(id).then((d) {
@@ -145,6 +152,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
 
   @override
   void dispose() {
+    _scroll.dispose();
     for (final c in _controllers) {
       c.dispose();
     }
@@ -322,10 +330,34 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
   // ---------------------------------------------------------------------------
   // Save and leave
 
+  /// An import may already be in the library: say so before the owner
+  /// checks the rest (D-027).
+  Future<void> _checkName() async {
+    final taken = await ref
+        .read(recipeRepositoryProvider)
+        .sameNameAs(_title.text);
+    if (taken != null && mounted) setState(() => _titleError = _nameTaken);
+  }
+
+  static const _nameTaken = 'You already have a recipe with this name';
+
+  /// Shows [message] under the name, scrolled into view: Save is often
+  /// tapped far down the page. The name is at the top.
+  void _showTitleError(String message) {
+    setState(() => _titleError = message);
+    if (_scroll.hasClients) {
+      _scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
   Future<void> _save() async {
     if (_saving || _original == null) return;
     if (_title.text.trim().isEmpty) {
-      setState(() => _titleError = 'Give the recipe a name');
+      _showTitleError('Give the recipe a name');
       return;
     }
     unfocus();
@@ -336,6 +368,12 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     final String id;
     try {
       id = await repo.saveRecipe(draft);
+    } on DuplicateRecipeName {
+      if (mounted) {
+        setState(() => _saving = false);
+        _showTitleError(_nameTaken);
+      }
+      return;
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
@@ -670,6 +708,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
             : original == null
             ? const Center(child: CircularProgressIndicator())
             : CustomScrollView(
+                controller: _scroll,
                 slivers: [
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

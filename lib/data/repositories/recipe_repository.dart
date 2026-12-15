@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
+import '../../domain/recipes/recipe_names.dart';
 import '../db/database.dart';
 import 'recipe_models.dart';
 
@@ -189,10 +190,34 @@ class RecipeRepository {
     );
   }
 
+  /// The name of the owner's other recipe that has the same name as
+  /// [title] (by [recipeNameKey]), or null when it's free (D-027). Deleted
+  /// recipes don't count; [exceptId] is the recipe being edited.
+  Future<String?> sameNameAs(String title, {String? exceptId}) async {
+    final key = recipeNameKey(title);
+    final r = _db.recipes;
+    final rows =
+        await (_db.selectOnly(r)
+              ..addColumns([r.id, r.title])
+              ..where(r.deletedAt.isNull() & r.ownerId.equals(await meId())))
+            .get();
+    for (final row in rows) {
+      final name = row.read(r.title)!;
+      if (row.read(r.id) != exceptId && recipeNameKey(name) == key) {
+        return name;
+      }
+    }
+    return null;
+  }
+
   /// Saves a new or edited recipe and returns its id. All its parts (steps,
   /// ingredients, variants, tags, tools) are replaced in one transaction
-  /// (D-018). Favorite, rating and cooking history are kept.
+  /// (D-018). Favorite, rating and cooking history are kept. Throws
+  /// [DuplicateRecipeName] when another recipe has the same name (D-027).
   Future<String> saveRecipe(RecipeDraft d) => _db.transaction(() async {
+    if (await sameNameAs(d.title, exceptId: d.id) case final taken?) {
+      throw DuplicateRecipeName(taken);
+    }
     final now = DateTime.now();
     final id = d.id ?? newId();
     final fields = RecipesCompanion(
@@ -371,18 +396,6 @@ class RecipeRepository {
 
   // ---------------------------------------------------------------------------
   // Sample recipes (D-021)
-
-  /// Titles of the sample recipes in the library (not deleted).
-  Future<Set<String>> sampleTitles() async {
-    final rows =
-        await (_db.select(_db.recipes)..where(
-              (r) =>
-                  r.sourceType.equalsValue(RecipeSource.sample) &
-                  r.deletedAt.isNull(),
-            ))
-            .get();
-    return {for (final r in rows) r.title};
-  }
 
   /// Soft-deletes every sample recipe; returns their ids for
   /// [restoreAll].

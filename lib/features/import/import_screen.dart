@@ -55,7 +55,13 @@ Future<void> pasteRecipe(BuildContext context) async {
   }
   if (!context.mounted) return;
   if (!openShared(GoRouter.of(context), readSharedText(text))) {
-    showSnack(context, 'Copy a recipe first: its text or its link');
+    showSnack(
+      context,
+      text.trim().isEmpty
+          ? "Nothing's copied. Copy the recipe's text, or its link, first."
+          : "The copied text isn't a recipe. Copy its ingredients and steps, "
+                'or its link.',
+    );
   }
 }
 

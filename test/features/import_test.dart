@@ -273,6 +273,21 @@ void main() {
     expect(links.map((l) => names[l.tagId]).toSet(), {'Mexican'});
   });
 
+  testWidgets('an import whose name is taken says so at once (D-027)', (
+    tester,
+  ) async {
+    final share = fakeShares(tester);
+    final db = await pumpApp(tester);
+    await addRecipe(db, 'weeknight tacos');
+    share(sharedCard);
+    await sendShareWaiting(tester);
+    expect(fieldText(tester, fieldLabelled('Recipe name')), 'Weeknight Tacos');
+    expect(
+      find.text('You already have a recipe with this name'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('"Paste a recipe" reads copied text; with nothing copied it '
       'says what to do', (tester) async {
     fakeClipboard(tester, '');
@@ -287,10 +302,22 @@ void main() {
 
     await paste();
     expect(
-      find.text('Copy a recipe first: its text or its link'),
+      find.text(
+        "Nothing's copied. Copy the recipe's text, or its link, first.",
+      ),
       findsOneWidget,
     );
     expect(visibleTitle('Recipes'), findsOneWidget);
+
+    fakeClipboard(tester, 'Pancakes');
+    await paste();
+    expect(
+      find.text(
+        "The copied text isn't a recipe. Copy its ingredients and steps, "
+        'or its link.',
+      ),
+      findsOneWidget,
+    );
 
     fakeClipboard(
       tester,
