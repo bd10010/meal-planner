@@ -36,9 +36,9 @@ ImportedRecipe recipeFromSchema(
     newId: newId,
   );
   final steps = read.steps(r['recipeInstructions'], newId);
-  final prep = _minutes(read.str(r['prepTime']));
-  final cook = _minutes(read.str(r['cookTime']));
-  final total = _minutes(read.str(r['totalTime']));
+  final prep = durationMinutes(read.str(r['prepTime']));
+  final cook = durationMinutes(read.str(r['cookTime']));
+  final total = durationMinutes(read.str(r['totalTime']));
   // The draft only keeps a total that says something prep + cook don't.
   final computed = effectiveTotalMinutes(null, prep, cook);
 
@@ -76,6 +76,22 @@ ImportedRecipe recipeFromSchema(
   );
 }
 
+/// Servings from yield texts ("4 servings", "Serves 4-6", ["4", "4
+/// servings"]): the first whole number, except that dozens count wherever
+/// they are (["2", "2 dozen"] makes 24). Kept within 1 to 100.
+int? servingsFrom(Iterable<String> texts) {
+  final dozenRule = RegExp(r'(\d+)\s*dozen', caseSensitive: false);
+  for (final s in texts) {
+    final dozen = dozenRule.firstMatch(s);
+    if (dozen != null) return (int.parse(dozen[1]!) * 12).clamp(1, 100);
+  }
+  for (final s in texts) {
+    final n = int.tryParse(RegExp(r'\d+').firstMatch(s)?.group(0) ?? '');
+    if (n != null && n > 0) return n.clamp(1, 100);
+  }
+  return null;
+}
+
 /// The `@type`s of a node, without any "http://schema.org/" prefix.
 Set<String> schemaTypes(Map<Object?, Object?> node) => {
   for (final t in switch (node['@type']) {
@@ -104,23 +120,6 @@ String _dietName(String diet) => diet
     .last
     .replaceFirst(RegExp(r'Diet$'), '')
     .replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}');
-
-/// ISO-8601 ("PT1H5M"), or what some pages write instead ("1 hr 5 mins").
-int? _minutes(String? text) {
-  if (text == null) return null;
-  final iso = isoDurationMinutes(text);
-  if (iso != null) return iso;
-  final lower = text.toLowerCase();
-  final h = RegExp(r'([\d.]+)\s*(?:h|hr|hrs|hour|hours)\b').firstMatch(lower);
-  final m = RegExp(
-    r'(\d+)\s*(?:m|min|mins|minute|minutes)\b',
-  ).firstMatch(lower);
-  if (h == null && m == null) return null;
-  final minutes =
-      (double.tryParse(h?.group(1) ?? '') ?? 0) * 60 +
-      (int.tryParse(m?.group(1) ?? '') ?? 0);
-  return minutes > 0 ? minutes.round() : null;
-}
 
 class _Reader {
   _Reader(this.resolve);
@@ -168,22 +167,9 @@ class _Reader {
         if (name.trim().isNotEmpty) name.trim(),
   ];
 
-  /// The first whole number in `recipeYield` ("4 servings", 4, ["4", "4
-  /// servings"], "Serves 4-6"), except that dozens count wherever they are
-  /// (["2", "2 dozen"] makes 24).
-  int? servings(Object? v) {
-    final texts = [for (final item in list(v)) str(item) ?? ''];
-    final dozenRule = RegExp(r'(\d+)\s*dozen', caseSensitive: false);
-    for (final s in texts) {
-      final dozen = dozenRule.firstMatch(s);
-      if (dozen != null) return (int.parse(dozen[1]!) * 12).clamp(1, 100);
-    }
-    for (final s in texts) {
-      final n = int.tryParse(RegExp(r'\d+').firstMatch(s)?.group(0) ?? '');
-      if (n != null && n > 0) return n.clamp(1, 100);
-    }
-    return null;
-  }
+  /// `recipeYield` as servings: see [servingsFrom].
+  int? servings(Object? v) =>
+      servingsFrom([for (final item in list(v)) str(item) ?? '']);
 
   /// `recipeInstructions`: one string (maybe with line breaks or HTML), a
   /// list of strings, `HowToStep`s, or `HowToSection`s holding steps. A

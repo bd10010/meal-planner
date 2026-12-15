@@ -6,6 +6,7 @@ import 'package:html/parser.dart' as html;
 import '../domain/recipes/recipe_draft.dart';
 import '../domain/recipes/recipe_enums.dart';
 import 'html_text.dart';
+import 'links.dart';
 import 'recipe_parser.dart';
 import 'schema_recipe.dart';
 
@@ -187,7 +188,7 @@ class _PageMeta {
     }
 
     String? short(String? title) =>
-        title == null ? null : _withoutSiteName(title, pageUrl);
+        title == null ? null : withoutSiteName(title, pageUrl);
     final shared = meta('og:title') ?? meta('twitter:title');
     final image =
         meta('og:image') ?? meta('og:image:url') ?? meta('twitter:image');
@@ -216,17 +217,3 @@ class _PageMeta {
 }
 
 String? _nonEmpty(String s) => s.isEmpty ? null : s;
-
-/// "Easy Chili | Budget Bytes" → "Easy Chili", when the last part is the
-/// site's own name (it appears in the address).
-String _withoutSiteName(String title, Uri pageUrl) {
-  final parts = title.split(RegExp(r'\s+[|–—-]\s+'));
-  if (parts.length < 2) return title;
-  String squash(String s) =>
-      s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
-  final site = squash(parts.last);
-  if (site.isEmpty || !squash(pageUrl.host).contains(site)) return title;
-  return title
-      .substring(0, title.lastIndexOf(parts.last))
-      .replaceFirst(RegExp(r'\s+[|–—-]\s+$'), '');
-}

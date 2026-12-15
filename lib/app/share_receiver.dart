@@ -1,22 +1,20 @@
 import 'package:flutter/services.dart';
 
-import '../importers/links.dart';
-
-/// Links shared to the app from another app (Chrome: Share → Meal Planner).
+/// Text shared to the app from another app: a link (Chrome: Share → Meal
+/// Planner), or a recipe's text (selected text → Share, or "Add recipe" in
+/// the text selection menu). What it holds is decided by `readShared`.
 ///
-/// The Android side (`MainActivity.kt`) keeps the shared text until Dart
-/// asks for it (`takeSharedText`), so a share that starts the app isn't
-/// lost while Flutter starts. A share while the app is running makes it
-/// call `shareWaiting`, and the text is fetched the same way.
+/// The Android side (`MainActivity.kt`) keeps the text and the share's
+/// subject until Dart asks for them (`takeShared`), so a share that starts
+/// the app isn't lost while Flutter starts. A share while the app is
+/// running makes it call `shareWaiting`, and it's fetched the same way.
 class ShareReceiver {
-  ShareReceiver({required this.onLink, required this.onNotALink});
+  ShareReceiver({required this.onShared});
 
   static const channel = MethodChannel('meal_planner/share');
 
-  final void Function(Uri link) onLink;
-
-  /// Something was shared, but it held no link.
-  final void Function() onNotALink;
+  /// [subject] is usually the shared page's title, when the app sent one.
+  final void Function(String text, String? subject) onShared;
 
   void start() {
     channel.setMethodCallHandler((call) async {
@@ -28,16 +26,16 @@ class ShareReceiver {
   void stop() => channel.setMethodCallHandler(null);
 
   Future<void> _take() async {
-    final String? text;
+    final Map<String, String?>? shared;
     try {
-      text = await channel.invokeMethod<String>('takeSharedText');
+      shared = await channel.invokeMapMethod<String, String?>('takeShared');
     } on MissingPluginException {
       return; // Widget tests, which have no Android side.
     } on PlatformException {
       return;
     }
+    final text = shared?['text'];
     if (text == null || text.trim().isEmpty) return;
-    final link = firstWebLink(text);
-    link == null ? onNotALink() : onLink(link);
+    onShared(text, shared?['subject']);
   }
 }

@@ -768,6 +768,15 @@ class LibraryFab extends StatelessWidget {
                 importFromLink(context);
               },
             ),
+            ListTile(
+              leading: const Icon(Icons.content_paste),
+              title: const Text('Paste a recipe'),
+              subtitle: const Text('Copy its text on any page first'),
+              onTap: () {
+                Navigator.pop(ctx);
+                pasteRecipe(context);
+              },
+            ),
             const ListTile(
               enabled: false,
               leading: Icon(Icons.photo_camera_outlined),

@@ -139,7 +139,8 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
         (d.title.isNotEmpty ||
             d.ingredients.isNotEmpty ||
             d.steps.isNotEmpty ||
-            d.coverPhoto != null);
+            d.coverPhoto != null ||
+            (d.notes?.isNotEmpty ?? false));
   }
 
   @override

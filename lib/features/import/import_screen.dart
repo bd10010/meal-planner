@@ -9,6 +9,9 @@ import '../../data/providers.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../importers/links.dart';
+import '../../importers/recipe_parser.dart';
+import '../../importers/shared_text.dart';
+import '../../importers/tag_matching.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../recipe_edit/recipe_editor_screen.dart';
@@ -39,6 +42,52 @@ Future<void> importFromLink(BuildContext context) async {
     return;
   }
   context.push(Paths.importRecipe(url.toString()));
+}
+
+/// The "+" sheet's "Paste a recipe": reads what was copied, a recipe's text
+/// or a link, and opens it (D-026).
+Future<void> pasteRecipe(BuildContext context) async {
+  var text = '';
+  try {
+    text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+  } on Exception {
+    // No clipboard to read: same as an empty one.
+  }
+  if (!context.mounted) return;
+  if (!openShared(GoRouter.of(context), readSharedText(text))) {
+    showSnack(context, 'Copy a recipe first: its text or its link');
+  }
+}
+
+/// [readShared] with the app's ids.
+Shared readSharedText(String text, {String? subject}) =>
+    readShared(text, subject: subject, newId: newId);
+
+/// Opens what was shared or pasted: a link in [ImportScreen], a recipe's
+/// text in [PastedRecipeScreen]. False when it held neither, for the caller
+/// to say so.
+bool openShared(GoRouter router, Shared shared) {
+  switch (shared) {
+    case SharedLink(:final url):
+      router.push(Paths.importRecipe(url.toString()));
+    case SharedRecipe(:final recipe):
+      router.push(Paths.pasteRecipe, extra: recipe);
+    case SharedNothing():
+      return false;
+  }
+  return true;
+}
+
+/// The owner's tags, for matching an import's cuisine and category.
+Future<List<Tag>> _loadTags(WidgetRef ref) async {
+  // Listened to while waiting: a StreamProvider nobody listens to is
+  // paused, and its future never completes (L-028).
+  final keepAlive = ref.listenManual(tagsProvider, (_, _) {});
+  try {
+    return await ref.read(tagsProvider.future);
+  } finally {
+    keepAlive.close();
+  }
 }
 
 /// `/recipe/import?url=…`: gets the recipe from a link, then turns into the
@@ -75,15 +124,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     final importer = ref.read(recipeImporterProvider);
     final photos = ref.read(photoStoreProvider);
     try {
-      // Listened to while waiting: a StreamProvider nobody listens to is
-      // paused, and its future never completes (L-028).
-      final keepAlive = ref.listenManual(tagsProvider, (_, _) {});
-      final List<Tag> tags;
-      try {
-        tags = await ref.read(tagsProvider.future);
-      } finally {
-        keepAlive.close();
-      }
+      final tags = await _loadTags(ref);
       final result = await importer.importFrom(_url!, tags: tags);
       if (!mounted) {
         // Closed while loading: don't leave the photo behind.
@@ -187,5 +228,65 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
         ),
       ),
     );
+  }
+}
+
+/// `/recipe/paste`: a recipe read from shared or copied text (D-026), its
+/// cuisine and category matched to the owner's tags, in the editor for the
+/// owner to check and save. Without a recipe (a route opened without one),
+/// it's a blank new recipe.
+class PastedRecipeScreen extends ConsumerStatefulWidget {
+  const PastedRecipeScreen({super.key, required this.recipe});
+
+  final ImportedRecipe? recipe;
+
+  @override
+  ConsumerState<PastedRecipeScreen> createState() => _PastedRecipeScreenState();
+}
+
+class _PastedRecipeScreenState extends ConsumerState<PastedRecipeScreen> {
+  RecipeDraft? _draft;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.recipe case final recipe?) _matchTags(recipe);
+  }
+
+  Future<void> _matchTags(ImportedRecipe recipe) async {
+    var draft = recipe.draft;
+    try {
+      final tags = await _loadTags(ref);
+      draft = draft.withPhotoAndTags(
+        tagIds: matchTagIds(recipe, [
+          for (final t in tags) (id: t.id, name: t.name, kind: t.kind),
+        ]),
+      );
+    } catch (_) {
+      // Without tags, the rest is still worth having.
+    }
+    if (mounted) setState(() => _draft = draft);
+  }
+
+  String _notice(ImportedRecipe r) {
+    if (!r.complete) {
+      return "Couldn't tell the ingredients from the steps, so the text is "
+          'in Notes. Move it where it belongs, then Save.';
+    }
+    final link = r.draft.sourceUrl;
+    final on = link == null ? '' : ' on ${siteName(Uri.parse(link))}';
+    return "Filled in from the recipe's text$on. Check the ingredients and "
+        'steps, then Save.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final recipe = widget.recipe;
+    if (recipe == null) return const RecipeEditorScreen();
+    if (_draft case final draft?) {
+      return RecipeEditorScreen(draft: draft, notice: _notice(recipe));
+    }
+    // Only while the tags load, which is quick.
+    return Scaffold(appBar: AppBar(leading: const CloseButton()));
   }
 }

@@ -17,8 +17,56 @@ Uri? firstWebLink(String text) {
   link = link.replaceFirst(RegExp(r'''[.,;:!?'")\]]+$'''), '');
   final uri = Uri.tryParse(link);
   if (uri == null || uri.host.isEmpty || !uri.host.contains('.')) return null;
-  return uri;
+  // Chrome's "link to highlighted text" (#:~:text=…) only marks a passage.
+  return uri.fragment.startsWith(':~:') ? uri.removeFragment() : uri;
 }
+
+/// [text] without its web links, for telling a shared link from shared
+/// recipe text.
+String withoutLinks(String text) =>
+    text.replaceAll(RegExp(r'https?://[^\s<>"]+', caseSensitive: false), '');
 
 /// "www.allrecipes.com" → "allrecipes.com", for messages.
 String siteName(Uri url) => url.host.replaceFirst(RegExp(r'^www\.'), '');
+
+/// "Easy Chili | Budget Bytes" → "Easy Chili", when the last part is the
+/// site's own name (it appears in the address).
+String withoutSiteName(String title, Uri pageUrl) {
+  final parts = title.split(RegExp(r'\s+[|–—-]\s+'));
+  if (parts.length < 2) return title;
+  String squash(String s) =>
+      s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+  final site = squash(parts.last);
+  if (site.isEmpty || !squash(pageUrl.host).contains(site)) return title;
+  return title
+      .substring(0, title.lastIndexOf(parts.last))
+      .replaceFirst(RegExp(r'\s+[|–—-]\s+$'), '');
+}
+
+/// A recipe name guessed from its address, for text shared without one:
+/// ".../recipe/23600/worlds-best-lasagna/" → "Worlds best lasagna". Null
+/// when the address doesn't read as a name.
+String? titleFromLink(Uri url) {
+  final segment = url.pathSegments.lastWhere(
+    (s) => s.isNotEmpty,
+    orElse: () => '',
+  );
+  final words = segment
+      .replaceFirst(RegExp(r'\.(html?|php|aspx?)$'), '')
+      .split(RegExp(r'[-_]+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
+  // "...-recipe-1940592": the id and the word "recipe" aren't the name.
+  while (words.isNotEmpty &&
+      RegExp(r'^(\d+|recipes?)$', caseSensitive: false).hasMatch(words.last)) {
+    words.removeLast();
+  }
+  if (words.length < 2 ||
+      words.any(
+        (w) => !RegExp(r'^[a-z0-9]+$', caseSensitive: false).hasMatch(w),
+      )) {
+    return null;
+  }
+  final name = words.join(' ').toLowerCase();
+  return name[0].toUpperCase() + name.substring(1);
+}

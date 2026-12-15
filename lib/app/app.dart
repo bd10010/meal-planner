@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/common/snack.dart';
+import '../features/import/import_screen.dart';
 import 'keyboard_focus_guard.dart';
 import 'router.dart';
 import 'share_receiver.dart';
@@ -28,12 +29,15 @@ class _MealPlannerAppState extends State<MealPlannerApp> {
 
   final _messenger = GlobalKey<ScaffoldMessengerState>();
 
-  /// A link shared from Chrome opens the import (1b).
+  /// A shared link opens the import (1b); a recipe's shared text opens
+  /// the editor, filled in (D-026).
   late final _share = ShareReceiver(
-    onLink: (url) => _router.push(Paths.importRecipe(url.toString())),
-    onNotALink: () {
-      if (_messenger.currentState case final m?) {
-        showSnackOn(m, 'Share a link to a recipe page');
+    onShared: (text, subject) {
+      final shared = readSharedText(text, subject: subject);
+      if (!openShared(_router, shared)) {
+        if (_messenger.currentState case final m?) {
+          showSnackOn(m, "Share a recipe's link, or select its text first");
+        }
       }
     },
   );

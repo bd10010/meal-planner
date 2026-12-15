@@ -23,3 +23,22 @@ final _iso = RegExp(
   r'^P(?:([\d.]+)Y)?(?:([\d.]+)M)?(?:([\d.]+)W)?(?:([\d.]+)D)?'
   r'(?:T(?:([\d.]+)H)?(?:([\d.]+)M)?(?:([\d.]+)S)?)?$',
 );
+
+/// Minutes in a duration as recipes write it: ISO-8601 ("PT1H5M"), or text
+/// ("1 hr 5 mins", "1 hour, 15 minutes", "10 minutes mins"). Null when
+/// there's none, or it comes to zero.
+int? durationMinutes(String? text) {
+  if (text == null) return null;
+  final iso = isoDurationMinutes(text);
+  if (iso != null) return iso;
+  final lower = text.toLowerCase();
+  final h = RegExp(r'([\d.]+)\s*(?:h|hr|hrs|hour|hours)\b').firstMatch(lower);
+  final m = RegExp(
+    r'(\d+)\s*(?:m|min|mins|minute|minutes)\b',
+  ).firstMatch(lower);
+  if (h == null && m == null) return null;
+  final minutes =
+      (double.tryParse(h?.group(1) ?? '') ?? 0) * 60 +
+      (int.tryParse(m?.group(1) ?? '') ?? 0);
+  return minutes > 0 ? minutes.round() : null;
+}

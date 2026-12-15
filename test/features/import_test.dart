@@ -39,16 +39,17 @@ void fakeClipboard(WidgetTester tester, String text) {
   );
 }
 
-/// Pretends Android holds a shared text until the app asks for it.
-void Function(String) fakeShares(WidgetTester tester) {
-  String? waiting;
+/// Pretends Android holds a shared text (and subject) until the app asks
+/// for it.
+void Function(String text, {String? subject}) fakeShares(WidgetTester tester) {
+  Map<String, String?>? waiting;
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
     ShareReceiver.channel,
     (call) async {
-      if (call.method != 'takeSharedText') return null;
-      final text = waiting;
+      if (call.method != 'takeShared') return null;
+      final shared = waiting;
       waiting = null;
-      return text;
+      return shared;
     },
   );
   addTearDown(
@@ -57,8 +58,25 @@ void Function(String) fakeShares(WidgetTester tester) {
       null,
     ),
   );
-  return (text) => waiting = text;
+  return (text, {subject}) => waiting = {'text': text, 'subject': subject};
 }
+
+/// A recipe as Chrome shares selected text: in quotes, with a link to the
+/// highlighted passage.
+const sharedCard = '''
+"Weeknight Tacos
+Servings 2 servings
+Prep 10 minutes mins
+Save Recipe
+Ingredients
+▢ 1 lb ground beef (\$4.00)
+▢ 8 taco shells
+Instructions
+Brown the beef in a large pan over medium heat for about 8 minutes.
+Spoon the beef into the warmed shells and top them as you like.
+Cuisine Mexican"
+https://tacos.example/weeknight-tacos/#:~:text=Weeknight%20Tacos
+''';
 
 /// Android telling the running app a share is waiting (onNewIntent).
 Future<void> sendShareWaiting(WidgetTester tester) async {
@@ -217,12 +235,110 @@ void main() {
     expect(fieldText(tester, fieldLabelled('Recipe name')), 'Weeknight Chili');
   });
 
-  testWidgets('sharing text without a link says so', (tester) async {
+  testWidgets("a recipe's shared text opens the editor, sorted; Save keeps "
+      'it with the link and the matching tag', (tester) async {
+    final share = fakeShares(tester);
+    final db = await pumpApp(tester);
+    share(sharedCard);
+    await sendShareWaiting(tester);
+
+    expect(find.text('New recipe'), findsOneWidget);
+    expect(
+      find.text(
+        "Filled in from the recipe's text on tacos.example. Check the "
+        'ingredients and steps, then Save.',
+      ),
+      findsOneWidget,
+    );
+    expect(fieldText(tester, fieldLabelled('Recipe name')), 'Weeknight Tacos');
+    await scrollTo(tester, fieldWithHint('One per line'));
+    expect(
+      fieldText(tester, fieldWithHint('One per line')),
+      '1 lb ground beef\n8 taco shells',
+    );
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final saved = await db.select(db.recipes).getSingle();
+    expect(saved.title, 'Weeknight Tacos');
+    expect(saved.servings, 2);
+    expect(saved.prepMinutes, 10);
+    expect(saved.sourceType, RecipeSource.url);
+    expect(saved.sourceUrl, 'https://tacos.example/weeknight-tacos/');
+    expect(await db.select(db.recipeSteps).get(), hasLength(2));
+    final links = await db.select(db.recipeTags).get();
+    final names = {
+      for (final t in await db.select(db.tags).get()) t.id: t.name,
+    };
+    expect(links.map((l) => names[l.tagId]).toSet(), {'Mexican'});
+  });
+
+  testWidgets('"Paste a recipe" reads copied text; with nothing copied it '
+      'says what to do', (tester) async {
+    fakeClipboard(tester, '');
+    await pumpApp(tester);
+    Future<void> paste() async {
+      await openLibrary(tester);
+      await tester.tap(find.byTooltip('Add a recipe'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Paste a recipe'));
+      await tester.pumpAndSettle();
+    }
+
+    await paste();
+    expect(
+      find.text('Copy a recipe first: its text or its link'),
+      findsOneWidget,
+    );
+    expect(visibleTitle('Recipes'), findsOneWidget);
+
+    fakeClipboard(
+      tester,
+      'Pancakes\n2 eggs\n1 cup milk\n1 cup flour\n'
+      'Whisk everything together and fry in a hot pan.',
+    );
+    await paste();
+    expect(fieldText(tester, fieldLabelled('Recipe name')), 'Pancakes');
+    expect(
+      find.textContaining("Filled in from the recipe's text. Check"),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('text that is no recipe lands in Notes, and back asks before '
+      'dropping it', (tester) async {
+    final share = fakeShares(tester);
+    final db = await pumpApp(tester);
+    share("Grandma's stew\nAsk her about it\nSunday lunch");
+    await sendShareWaiting(tester);
+
+    expect(
+      find.textContaining("Couldn't tell the ingredients"),
+      findsOneWidget,
+    );
+    await scrollTo(tester, fieldLabelled('Notes'));
+    expect(
+      fieldText(tester, fieldLabelled('Notes')),
+      "Grandma's stew\nAsk her about it\nSunday lunch",
+    );
+    await pressBack(tester);
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(await db.select(db.recipes).get(), isEmpty);
+  });
+
+  testWidgets('sharing one line without a link says what to share', (
+    tester,
+  ) async {
     final share = fakeShares(tester);
     await pumpApp(tester);
     share('2 cups flour');
     await sendShareWaiting(tester);
-    expect(find.text('Share a link to a recipe page'), findsOneWidget);
+    expect(
+      find.text("Share a recipe's link, or select its text first"),
+      findsOneWidget,
+    );
     expect(visibleTitle('Meal plan'), findsOneWidget);
   });
 }

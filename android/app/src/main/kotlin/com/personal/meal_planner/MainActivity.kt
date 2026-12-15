@@ -7,21 +7,22 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * Receives links shared to the app (Chrome: Share → Meal Planner), for
- * lib/app/share_receiver.dart. The shared text waits here until Dart asks
- * for it ("takeSharedText"), so a share that starts the app isn't lost
- * while Flutter starts up. A share while the app is running arrives in
- * onNewIntent (launchMode singleTask), and Dart is told to fetch it
- * ("shareWaiting").
+ * Receives what's shared to the app, for lib/app/share_receiver.dart: a
+ * link (Chrome: Share → Meal Planner), or a recipe's text (selected text →
+ * Share, or the "Meal Planner" item in the text selection menu). The text
+ * and the share's subject wait here until Dart asks for them
+ * ("takeShared"), so a share that starts the app isn't lost while Flutter
+ * starts up. A share while the app is running arrives in onNewIntent
+ * (launchMode singleTask), and Dart is told to fetch it ("shareWaiting").
  */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
-    private var sharedText: String? = null
+    private var shared: Map<String, String?>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Recreated after Android stopped the app: that share was handled.
-        if (savedInstanceState == null) sharedText = sharedTextOf(intent)
+        if (savedInstanceState == null) shared = sharedOf(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -31,9 +32,9 @@ class MainActivity : FlutterActivity() {
             "meal_planner/share",
         ).apply {
             setMethodCallHandler { call, result ->
-                if (call.method == "takeSharedText") {
-                    result.success(sharedText)
-                    sharedText = null
+                if (call.method == "takeShared") {
+                    result.success(shared)
+                    shared = null
                 } else {
                     result.notImplemented()
                 }
@@ -43,17 +44,25 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val text = sharedTextOf(intent) ?: return
-        sharedText = text
+        shared = sharedOf(intent) ?: return
         channel?.invokeMethod("shareWaiting", null)
     }
 
-    private fun sharedTextOf(intent: Intent?): String? =
-        if (intent?.action == Intent.ACTION_SEND &&
-            intent.type?.startsWith("text/") == true
-        ) {
-            intent.getStringExtra(Intent.EXTRA_TEXT)
-        } else {
-            null
-        }
+    /** The shared text and subject, or null when [intent] isn't a share. */
+    private fun sharedOf(intent: Intent?): Map<String, String?>? {
+        if (intent?.type?.startsWith("text/") != true) return null
+        val text = when (intent.action) {
+            // getCharSequenceExtra: some apps share styled text, which
+            // getStringExtra would miss.
+            Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)
+            Intent.ACTION_PROCESS_TEXT ->
+                intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
+            else -> null
+        }?.toString() ?: return null
+        return mapOf(
+            "text" to text,
+            "subject" to intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)
+                ?.toString(),
+        )
+    }
 }
