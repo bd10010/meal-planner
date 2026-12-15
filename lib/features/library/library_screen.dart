@@ -26,7 +26,7 @@ class LibraryScreen extends ConsumerStatefulWidget {
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   // Made in initState, not as a lazy `late final`: an empty library never
   // reads it in build, so the first read would be in dispose(), where `ref`
-  // is no longer allowed (L-019).
+  // is no longer allowed (L-020).
   late final TextEditingController _search;
   Timer? _debounce;
 

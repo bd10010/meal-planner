@@ -34,6 +34,9 @@ class _KeyboardFocusGuardState extends State<KeyboardFocusGuard>
 
   @override
   void didChangeMetrics() {
+    // If a crash skipped dispose(), this observer outlives its widget
+    // (L-020). Never touch a dead context.
+    if (!mounted) return;
     final inset = View.maybeOf(context)?.viewInsets.bottom ?? 0;
     final keyboardClosed = _inset > 0 && inset == 0;
     _inset = inset;

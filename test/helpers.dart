@@ -66,6 +66,30 @@ Future<String> addRecipe(
   ),
 );
 
+/// A starter tag's id, by name ("Breakfast").
+Future<String> tagId(AppDatabase db, String name) async => (await (db.select(
+  db.tags,
+)..where((t) => t.name.equals(name))).getSingle()).id;
+
+/// Opens the Library tab.
+Future<void> openLibrary(WidgetTester tester) async {
+  await tester.tap(navTab('Library'));
+  await tester.pumpAndSettle();
+}
+
+/// Scrolls the page's main list until [finder] is built and on screen.
+Future<void> scrollTo(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Text anywhere, including inside a `Text.rich` ("2 cups flour").
+Finder richText(String text) => find.text(text, findRichText: true);
+
 Finder navTab(String label) =>
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
 

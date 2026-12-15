@@ -135,7 +135,7 @@ Entry format:
 **Symptom (foreseen while building, not yet seen on screen):** with go_router tabs, `HomeShell` has a Scaffold (for the bottom bar) and each tab has its own Scaffold inside it. An "Undo" snackbar would sit on top of the Library's "+" button instead of pushing it up.
 **Root cause:** `ScaffoldMessenger` shows a SnackBar only in *root* Scaffolds (ones not nested in another Scaffold registered with the same messenger; `ScaffoldMessengerState._isRoot` in the SDK's `scaffold.dart`). So snackbars appear in the shell's Scaffold, while a FAB in the tab's Scaffold never learns about them.
 **Fix:** a tab's FAB is passed to `HomeShell`'s Scaffold (`floatingActionButton: switch (shell.currentIndex) {…}`), see D-022.
-**Rule:** Put floating action buttons in the Scaffold that shows the snackbars (the shell's), never in a tab's own Scaffold. Check on the emulator that an Undo snackbar pushes the "+" button up.
+**Rule:** Put floating action buttons in the Scaffold that shows the snackbars (the shell's), never in a tab's own Scaffold. The app's snackbars float (`snackBarTheme` in `app.dart`), so the Scaffold places the bar *above* the "+" rather than moving the "+" up. The test "delete from the recipe page, then Undo" (`test/features/library_test.dart`) checks they don't overlap.
 
 ## L-019 (2026-12-14) `flutter test … | tail` hid the first failure and reported success
 **Symptom:** `flutter test test/app_smoke_test.dart 2>&1 | tail -30` ran for 10 minutes, ended "+1 -3: Some tests failed", and the shell reported **exit code 0**. Only the last test's error was left, which was fallout from an earlier one (an old app's `KeyboardFocusGuard` still reacting to screen-size changes), not the cause.
@@ -145,10 +145,10 @@ Entry format:
 - When a new kind of widget test (a new plugin, the database) might hang, run one test first (`--plain-name "…"`), not the whole file.
 - When later tests fail inside the test setup, suspect an earlier test that hung or left something behind.
 
-## L-019 (2026-12-14) A lazy `late final` field that reads `ref` crashed on dispose, and the next test hung
+## L-020 (2026-12-14) A lazy `late final` field that reads `ref` crashed on dispose, and the next test hung
 **Symptom:** The first widget tests with the real database: "every tab opens" failed with `Bad state: Using "ref" when a widget is about to or has been unmounted is unsafe`, thrown from `_LibraryScreenState.dispose`. The test after it then hung until `timeout` killed `flutter test` (minutes, no output). It looked like a drift-in-fake-async problem, but drift was fine.
-**Root cause:** `late final _search = TextEditingController(text: ref.read(…))` runs its initializer on first use. With an empty library, `build` shows the empty state and never touches `_search`, so the first use was `_search.dispose()` in `dispose()`, where Riverpod forbids `ref`. The exception during unmount left the test's teardown half done, and the next test waited forever.
-**Fix:** Create the controller in `initState()`.
+**Root cause:** `late final _search = TextEditingController(text: ref.read(…))` runs its initializer on first use. With an empty library, `build` shows the empty state and never touches `_search`, so the first use was `_search.dispose()` in `dispose()`, where Riverpod forbids `ref`. The exception stopped the unmount halfway, so other widgets' `dispose()` never ran either. One was `KeyboardFocusGuard`, which stayed registered as a `WidgetsBindingObserver`. The next test's `pumpApp` changes the screen size, which called the dead guard's `didChangeMetrics` and failed or hung there (the symptom L-019 describes).
+**Fix:** Create the controller in `initState()`. `KeyboardFocusGuard.didChangeMetrics` now starts with `if (!mounted) return;`.
 **Rule:**
 - In a `ConsumerState`, never initialize a field that reads `ref` lazily (`late final x = … ref …`). Do it in `initState()`.
 - When `flutter test` hangs, run the first failing test alone (`--plain-name "…"`, wrapped in `timeout`) and read its first exception. A hang is usually the aftermath of an earlier failure.
