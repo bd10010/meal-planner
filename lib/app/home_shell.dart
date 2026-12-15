@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/library/library_screen.dart';
 
 /// Bottom navigation around the five tabs (D-006). The Plan tab is home:
-/// back on any other tab returns to Plan instead of closing the app (D-017).
-class HomeShell extends StatelessWidget {
+/// back on any other tab returns to Plan instead of closing the app (D-017),
+/// except that back on the Library first ends a selection (D-024).
+class HomeShell extends ConsumerWidget {
   const HomeShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
@@ -35,12 +37,20 @@ class HomeShell extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final onHomeTab = shell.currentIndex == 0;
+    final selecting =
+        shell.currentIndex == 1 &&
+        ref.watch(librarySelectionProvider).isNotEmpty;
     return PopScope(
       canPop: onHomeTab,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) shell.goBranch(0);
+        if (didPop) return;
+        if (selecting) {
+          ref.read(librarySelectionProvider.notifier).clear();
+        } else {
+          shell.goBranch(0);
+        }
       },
       child: Scaffold(
         // On Android 16 (targetSdk 36, predictive back), Android only sends
@@ -62,7 +72,7 @@ class HomeShell extends StatelessWidget {
         // snackbars show in this outer Scaffold, and only a button in the
         // same Scaffold moves up out of their way.
         floatingActionButton: switch (shell.currentIndex) {
-          1 => const LibraryFab(),
+          1 when !selecting => const LibraryFab(),
           _ => null,
         },
         bottomNavigationBar: NavigationBar(

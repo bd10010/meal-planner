@@ -360,6 +360,15 @@ class RecipeRepository {
   Future<void> restore(String id) =>
       _update(id, const RecipesCompanion(deletedAt: Value(null)));
 
+  /// Soft-deletes several recipes at once (the library's selection);
+  /// [restoreAll] undoes it.
+  Future<void> deleteAll(List<String> ids) {
+    final now = DateTime.now();
+    return (_db.update(_db.recipes)..where((r) => r.id.isIn(ids))).write(
+      RecipesCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // Sample recipes (D-021)
 

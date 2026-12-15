@@ -165,3 +165,9 @@ Entry format:
 **Root cause:** `autofocus: true` only gives focus to a field when **nothing else in its focus scope has focus** (`FocusScopeNode.autofocus`). The step being typed in still had it.
 **Fix:** `StepTile` is now stateful, with its own `FocusNode` (per State, because the drag proxy builds a second tile for the same step). The editor asks a step to take focus by passing a new `focusRequest` number; the tile calls `requestFocus()` after the frame, which also scrolls it above the keyboard. Test: "the keyboard's "next" goes to the next step, or a new one".
 **Rule:** To move the cursor to a field that was just added, call `requestFocus()` on its `FocusNode`. Use `autofocus` only for the first field of a new screen. In widget tests, check focus with `EditableText.focusNode.hasFocus`, and send the keyboard action with `tester.testTextInput.receiveAction(...)`.
+
+## L-023 (2026-12-15) `askText` disposed its text controller while the dialog was still closing
+**Symptom:** The first widget test to type into `askText`'s dialog (the Time filter's "Custom…") failed with `A TextEditingController was used after being disposed`, then an `'attached': is not true` assertion. The step-timer, new-tag and "Other…" cooking-method dialogs use the same helper; none had a test.
+**Root cause:** `askText` made the controller, awaited `showDialog`, then disposed the controller. `showDialog` returns as soon as the dialog is popped, but the dialog keeps being built during its closing animation, still using the controller.
+**Fix:** The dialog is a `StatefulWidget` (`_TextDialog` in `sheets.dart`) that creates its controller in `initState` and disposes it in its own `dispose`.
+**Rule:** A dialog's or sheet's controllers belong to a `State` inside it, never to the code that awaits `showDialog`/`showModalBottomSheet`. Every dialog gets at least one widget test that types into it and closes it.

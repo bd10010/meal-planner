@@ -163,3 +163,12 @@ Entry format:
 **Why:** The owner doesn't want to type anything on GitHub ("on previous projects, you were able to do all yourself").
 **Rejected:** installing `gh` (CLAUDE.md said not to, and it needs a one-time browser login by the owner); calling the API with the saved token (blocked).
 **Revisit if:** the owner wants pull requests on GitHub again. Then install `gh` (`winget install GitHub.cli`) and have the owner run `gh auth login` once.
+
+## D-024 (2026-12-15) Changes after the owner's first try on the phone
+**Decision:**
+- **No Cook button on the recipe page.** The owner found cook mode (one step per full screen) pointless and prefers to cook from the normal scrolling page. Cook mode stays reachable from the recipe page's ⋮ menu. The recipe page itself now **keeps the screen on while it's open** (`ScreenAwake`, counted, so closing cook mode doesn't undo it). "Add to plan" (1c) stays where the buttons were. The owner suggested a **timer button** there instead; it comes with timers (1f, D-010).
+- **Time filter says "Less than …" and takes any number.** The sheet ("Ready in") offers Any time, Less than 15 min / 30 min / 45 min / 1 h / 1 h 30 min, a "Custom…" chip that asks for minutes, and the custom value as a chosen chip when set. The filter chip reads "Less than 25 min". A limit still **includes** recipes that take exactly that long (recipe times are estimates; "less than 30 min" should show the 30-minute meals).
+- **Select several recipes and delete them at once.** Long-press a tile to start selecting; while selecting, a tap picks or unpicks (the photo shrinks and gets a tick), the app bar shows "N selected" with ✕, Select all and Delete, and the "+" hides. Delete is immediate with Undo (D-022). Back, ✕, or a new search or filter ends selecting. The selection lives in `librarySelectionProvider`, which `HomeShell` reads for back and the "+".
+- The filter chip order (Favorites, Time, Cuisine, Method, Meal) stays as it is: the owner was asked about moving Meal forward and said the rest is fine for now.
+**Why:** The owner's feedback after trying Phase 1a on the phone (2026-12-15).
+**Revisit if:** the owner misses the screen sleeping on the recipe page (battery), or asks for more bulk actions (favorite, tag) on the selection.

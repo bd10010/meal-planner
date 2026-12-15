@@ -15,6 +15,26 @@ import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../common/tag_picker.dart';
 
+/// The recipes picked for a bulk action. Long-press a tile to start; empty
+/// means not selecting. `HomeShell` reads it too: back clears it, and the
+/// "+" button hides while selecting (D-024).
+final librarySelectionProvider =
+    NotifierProvider<LibrarySelection, Set<String>>(LibrarySelection.new);
+
+class LibrarySelection extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const {};
+
+  void toggle(String id) =>
+      state = state.contains(id) ? ({...state}..remove(id)) : {...state, id};
+
+  void selectAll(Iterable<String> ids) => state = {...ids};
+
+  void clear() {
+    if (state.isNotEmpty) state = const {};
+  }
+}
+
 /// The Library tab: every recipe in a photo grid, with search and filters.
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -65,11 +85,60 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     ref.read(libraryFilterProvider.notifier).clear();
   }
 
+  /// Deletes the selected recipes at once, with Undo (no "are you sure?",
+  /// D-022).
+  Future<void> _deleteSelected(Set<String> selection) async {
+    final ids = selection.toList();
+    final repo = ref.read(recipeRepositoryProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    ref.read(librarySelectionProvider.notifier).clear();
+    await repo.deleteAll(ids);
+    showSnackOn(
+      messenger,
+      ids.length == 1 ? 'Deleted 1 recipe' : 'Deleted ${ids.length} recipes',
+      actionLabel: 'Undo',
+      onAction: () => repo.restoreAll(ids),
+    );
+  }
+
+  AppBar _selectionBar(Set<String> selection, List<RecipeCard> cards) {
+    final notifier = ref.read(librarySelectionProvider.notifier);
+    final allSelected = cards.every((c) => selection.contains(c.id));
+    return AppBar(
+      leading: IconButton(
+        tooltip: 'Cancel selection',
+        icon: const Icon(Icons.close),
+        onPressed: notifier.clear,
+      ),
+      title: Text('${selection.length} selected'),
+      actions: [
+        if (!allSelected)
+          IconButton(
+            tooltip: 'Select all',
+            icon: const Icon(Icons.select_all),
+            onPressed: () => notifier.selectAll(cards.map((c) => c.id)),
+          ),
+        IconButton(
+          tooltip: 'Delete',
+          icon: const Icon(Icons.delete_outline),
+          onPressed: () => _deleteSelected(selection),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final count = ref.watch(recipeCountProvider).value;
     final library = ref.watch(libraryProvider);
     final filter = ref.watch(libraryFilterProvider);
+    final selection = ref.watch(librarySelectionProvider);
+    // A new search or filter drops the selection, so a delete never hits
+    // recipes that are no longer on screen.
+    ref.listen(
+      libraryFilterProvider,
+      (_, _) => ref.read(librarySelectionProvider.notifier).clear(),
+    );
 
     final Widget body;
     if (count == null) {
@@ -93,17 +162,19 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 ? const SizedBox.shrink()
                 : cards.isEmpty
                 ? _NoMatches(onClear: _clearFilters)
-                : _RecipeGrid(cards: cards),
+                : _RecipeGrid(cards: cards, selection: selection),
           ),
         ],
       );
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Recipes'),
-        actions: const [_LibraryMenu()],
-      ),
+      appBar: selection.isEmpty
+          ? AppBar(
+              title: const Text('Recipes'),
+              actions: const [_LibraryMenu()],
+            )
+          : _selectionBar(selection, library.value ?? const []),
       body: body,
     );
   }
@@ -157,7 +228,6 @@ class _FilterChips extends ConsumerWidget {
   final LibraryFilter filter;
 
   static const _tagKinds = [TagKind.cuisine, TagKind.method, TagKind.mealType];
-  static const _times = [15, 30, 45, 60, 90];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -182,29 +252,17 @@ class _FilterChips extends ConsumerWidget {
           ),
           const SizedBox(width: 8),
           _MenuChip(
-            label: filter.maxMinutes == null
-                ? 'Time'
-                : '≤ ${formatMinutes(filter.maxMinutes!)}',
+            label: switch (filter.maxMinutes) {
+              null => 'Time',
+              final m => 'Less than ${formatMinutes(m)}',
+            },
             selected: filter.maxMinutes != null,
             onTap: () => showAppSheet<void>(
               context,
-              builder: (ctx) => SheetScaffold(
-                title: 'Ready in',
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final m in <int?>[null, ..._times])
-                      ChoiceChip(
-                        label: Text(m == null ? 'Any time' : formatMinutes(m)),
-                        selected: current().maxMinutes == m,
-                        onSelected: (_) {
-                          notifier.set(current().copyWith(maxMinutes: () => m));
-                          Navigator.pop(ctx);
-                        },
-                      ),
-                  ],
-                ),
+              builder: (ctx) => _TimeSheet(
+                current: current().maxMinutes,
+                onPick: (m) =>
+                    notifier.set(current().copyWith(maxMinutes: () => m)),
               ),
             ),
           ),
@@ -224,6 +282,68 @@ class _FilterChips extends ConsumerWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "Ready in": a few common limits, any number of minutes ("Custom…"), or
+/// any time. A limit includes recipes that take exactly that long (D-024).
+class _TimeSheet extends StatelessWidget {
+  const _TimeSheet({required this.current, required this.onPick});
+
+  final int? current;
+  final ValueChanged<int?> onPick;
+
+  static const _presets = [15, 30, 45, 60, 90];
+
+  void _pick(BuildContext context, int? minutes) {
+    onPick(minutes);
+    Navigator.pop(context);
+  }
+
+  Future<void> _askCustom(BuildContext context, int? custom) async {
+    final text = await askText(
+      context,
+      title: 'Ready in less than',
+      hint: 'Minutes',
+      initial: custom?.toString() ?? '',
+      action: 'Set',
+      keyboardType: TextInputType.number,
+      suffix: 'min',
+    );
+    final minutes = int.tryParse(text ?? '');
+    if (minutes == null || minutes <= 0 || !context.mounted) return;
+    _pick(context, minutes);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final custom = _presets.contains(current) ? null : current;
+    ChoiceChip limit(int m) => ChoiceChip(
+      label: Text('Less than ${formatMinutes(m)}'),
+      selected: current == m,
+      onSelected: (_) => _pick(context, m),
+    );
+    return SheetScaffold(
+      title: 'Ready in',
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          ChoiceChip(
+            label: const Text('Any time'),
+            selected: current == null,
+            onSelected: (_) => _pick(context, null),
+          ),
+          for (final m in _presets) limit(m),
+          if (custom != null) limit(custom),
+          ActionChip(
+            avatar: const Icon(Icons.edit),
+            label: const Text('Custom…'),
+            onPressed: () => _askCustom(context, custom),
+          ),
         ],
       ),
     );
@@ -287,9 +407,10 @@ class _ResultsLine extends StatelessWidget {
 }
 
 class _RecipeGrid extends StatelessWidget {
-  const _RecipeGrid({required this.cards});
+  const _RecipeGrid({required this.cards, required this.selection});
 
   final List<RecipeCard> cards;
+  final Set<String> selection;
 
   @override
   Widget build(BuildContext context) {
@@ -311,40 +432,76 @@ class _RecipeGrid extends StatelessWidget {
             mainAxisExtent: extent,
           ),
           itemCount: cards.length,
-          itemBuilder: (context, i) => _RecipeTile(card: cards[i]),
+          itemBuilder: (context, i) => _RecipeTile(
+            card: cards[i],
+            selecting: selection.isNotEmpty,
+            selected: selection.contains(cards[i].id),
+          ),
         );
       },
     );
   }
 }
 
+/// A recipe in the grid. Tap opens it; long-press starts selecting, and
+/// while selecting, a tap picks or unpicks it.
 class _RecipeTile extends ConsumerWidget {
-  const _RecipeTile({required this.card});
+  const _RecipeTile({
+    required this.card,
+    required this.selecting,
+    required this.selected,
+  });
 
   final RecipeCard card;
+  final bool selecting;
+  final bool selected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final minutes = card.totalMinutes;
+    void toggle() {
+      unfocus();
+      ref.read(librarySelectionProvider.notifier).toggle(card.id);
+    }
+
     return InkWell(
       borderRadius: BorderRadius.circular(12),
-      onTap: () {
-        unfocus();
-        context.push(Paths.recipe(card.id));
-      },
+      onTap: selecting
+          ? toggle
+          : () {
+              unfocus();
+              context.push(Paths.recipe(card.id));
+            },
+      onLongPress: toggle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AspectRatio(
             aspectRatio: 1,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: RecipePhoto(
-                path: card.coverPhoto,
-                title: card.title,
-                colorKey: card.cuisine,
-              ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // A picked photo shrinks a little, as in a gallery app.
+                AnimatedPadding(
+                  duration: const Duration(milliseconds: 150),
+                  padding: EdgeInsets.all(selected ? 10 : 0),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: RecipePhoto(
+                      path: card.coverPhoto,
+                      title: card.title,
+                      colorKey: card.cuisine,
+                    ),
+                  ),
+                ),
+                if (selecting)
+                  Positioned(
+                    top: 4,
+                    left: 4,
+                    child: _SelectMark(selected: selected),
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 6),
@@ -380,13 +537,40 @@ class _RecipeTile extends ConsumerWidget {
                   card.isFavorite ? Icons.favorite : Icons.favorite_border,
                   color: card.isFavorite ? theme.colorScheme.primary : null,
                 ),
-                onPressed: () => ref
-                    .read(recipeRepositoryProvider)
-                    .setFavorite(card.id, !card.isFavorite),
+                // Off while selecting, so a tap there picks the recipe.
+                onPressed: selecting
+                    ? null
+                    : () => ref
+                          .read(recipeRepositoryProvider)
+                          .setFavorite(card.id, !card.isFavorite),
               ),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The round tick in a tile's corner while selecting.
+class _SelectMark extends StatelessWidget {
+  const _SelectMark({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: selected ? colors.surface : Colors.black26,
+      ),
+      child: Icon(
+        selected ? Icons.check_circle : Icons.circle_outlined,
+        size: 28,
+        color: selected ? colors.primary : Colors.white,
+        semanticLabel: selected ? 'Selected' : 'Not selected',
       ),
     );
   }

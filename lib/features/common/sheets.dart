@@ -87,32 +87,85 @@ Future<String?> askText(
   String? suffix,
 }) async {
   unfocus();
-  final controller = TextEditingController(text: initial);
   final result = await showDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
+    builder: (ctx) => _TextDialog(
+      title: title,
+      hint: hint,
+      initial: initial,
+      action: action,
+      keyboardType: keyboardType,
+      suffix: suffix,
+    ),
+  );
+  final text = result?.trim();
+  return (text == null || text.isEmpty) ? null : text;
+}
+
+/// [askText]'s dialog. It owns its text controller: the dialog is still on
+/// screen during its closing animation, so disposing the controller as soon
+/// as `showDialog` returns broke the box (L-023).
+class _TextDialog extends StatefulWidget {
+  const _TextDialog({
+    required this.title,
+    required this.hint,
+    required this.initial,
+    required this.action,
+    required this.keyboardType,
+    required this.suffix,
+  });
+
+  final String title;
+  final String hint;
+  final String initial;
+  final String action;
+  final TextInputType? keyboardType;
+  final String? suffix;
+
+  @override
+  State<_TextDialog> createState() => _TextDialogState();
+}
+
+class _TextDialogState extends State<_TextDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initial);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
       content: TextField(
-        controller: controller,
+        controller: _controller,
         autofocus: true,
-        keyboardType: keyboardType,
+        keyboardType: widget.keyboardType,
         textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(hintText: hint, suffixText: suffix),
-        onSubmitted: (v) => Navigator.pop(ctx, v),
+        decoration: InputDecoration(
+          hintText: widget.hint,
+          suffixText: widget.suffix,
+        ),
+        onSubmitted: (v) => Navigator.pop(context, v),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(ctx),
+          onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
         TextButton(
-          onPressed: () => Navigator.pop(ctx, controller.text),
-          child: Text(action),
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: Text(widget.action),
         ),
       ],
-    ),
-  );
-  controller.dispose();
-  final text = result?.trim();
-  return (text == null || text.isEmpty) ? null : text;
+    );
+  }
 }

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../data/providers.dart';
 import '../../domain/ingredients/scaler.dart';
 import '../common/recipe_photo.dart';
+import '../common/screen_awake.dart';
 import 'recipe_parts.dart';
 
 /// Cooking from the recipe: the ingredients first, then one step per page
@@ -34,22 +34,14 @@ class _CookModeScreenState extends ConsumerState<CookModeScreen> {
   @override
   void initState() {
     super.initState();
-    _keepScreenOn(true);
+    ScreenAwake.acquire();
   }
 
   @override
   void dispose() {
-    _keepScreenOn(false);
+    ScreenAwake.release();
     _pages.dispose();
     super.dispose();
-  }
-
-  /// Best effort: if it fails (or in widget tests, which have no plugins),
-  /// cooking still works, the screen just dims as usual.
-  static Future<void> _keepScreenOn(bool on) async {
-    try {
-      await WakelockPlus.toggle(enable: on);
-    } catch (_) {}
   }
 
   void _goTo(int page) => _pages.animateToPage(

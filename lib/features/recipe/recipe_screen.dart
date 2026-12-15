@@ -10,11 +10,14 @@ import '../../domain/format/durations.dart';
 import '../../domain/ingredients/scaler.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../common/recipe_photo.dart';
+import '../common/screen_awake.dart';
 import '../common/snack.dart';
 import 'recipe_parts.dart';
 
 /// One recipe: photo, times, variants, ingredients scaled to the chosen
-/// servings, steps, and everything else about it.
+/// servings, steps, and everything else about it. It's also the page to
+/// cook from (the owner prefers it to cook mode, D-024), so the screen stays
+/// on while it's open.
 class RecipeScreen extends ConsumerStatefulWidget {
   const RecipeScreen({super.key, required this.id});
 
@@ -40,6 +43,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
   @override
   void initState() {
     super.initState();
+    ScreenAwake.acquire();
     _scroll.addListener(() {
       final collapsed = _scroll.offset > _collapseAt;
       if (collapsed != _collapsed) setState(() => _collapsed = collapsed);
@@ -48,6 +52,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
 
   @override
   void dispose() {
+    ScreenAwake.release();
     _scroll.dispose();
     super.dispose();
   }
@@ -216,27 +221,13 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     ],
                   ),
                 ],
+                // No big Cook button: the owner cooks from this page, and
+                // cook mode is in the ⋮ menu (D-024). Arrives with the
+                // planner in 1c.
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        onPressed: steps.isEmpty
-                            ? null
-                            : () => _cook(d, variant?.id, servings),
-                        icon: const Icon(Icons.play_arrow),
-                        label: const Text('Cook'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    // Arrives with the planner in 1c.
-                    const Expanded(
-                      child: OutlinedButton(
-                        onPressed: null,
-                        child: Text('Add to plan'),
-                      ),
-                    ),
-                  ],
+                const OutlinedButton(
+                  onPressed: null,
+                  child: Text('Add to plan'),
                 ),
                 const Divider(height: 32),
                 Row(

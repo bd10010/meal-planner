@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+import 'package:meal_planner/features/common/screen_awake.dart';
 
 import '../helpers.dart';
 
@@ -12,6 +13,14 @@ Future<void> openRecipe(WidgetTester tester, String title) async {
     find.descendant(of: find.byType(GridView), matching: find.text(title)),
   );
   await tester.pumpAndSettle();
+}
+
+/// Cook mode is in the recipe page's ⋮ menu; there's no Cook button
+/// (D-024).
+Future<void> openCookMode(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Show menu'));
+  await tester.pumpAndSettle();
+  await tapButton(tester, 'Cook mode');
 }
 
 Future<void> tapButton(WidgetTester tester, String label) async {
@@ -35,7 +44,8 @@ void main() {
     await openRecipe(tester, 'Bread');
     await tester.tap(find.byTooltip('More servings'));
     await tester.pumpAndSettle();
-    await tapButton(tester, 'Cook');
+    expect(find.text('Cook'), findsNothing);
+    await openCookMode(tester);
 
     expect(find.text('Ingredients for 3'), findsOneWidget);
     expect(richText('1½ cups flour'), findsOneWidget);
@@ -81,12 +91,29 @@ void main() {
     expect(find.text('Air fry.'), findsOneWidget);
     expect(find.text('Roast in the oven.'), findsNothing);
 
-    await scrollTo(tester, find.text('Cook'));
-    await tapButton(tester, 'Cook');
+    await openCookMode(tester);
     await tapButton(tester, 'Start');
     expect(find.text('Step 1 of 2'), findsOneWidget);
     await tapButton(tester, 'Next');
     expect(find.text('Air fry.'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);
+  });
+
+  testWidgets('the screen stays on while a recipe is open (D-024)', (
+    tester,
+  ) async {
+    final db = await pumpApp(tester);
+    await addRecipe(db, 'Soup', steps: ['Heat.']);
+    expect(ScreenAwake.holders, 0);
+
+    await openRecipe(tester, 'Soup');
+    expect(ScreenAwake.holders, 1);
+    await openCookMode(tester);
+    expect(ScreenAwake.holders, 2);
+    // Closing cook mode mustn't let the screen sleep under the recipe page.
+    await pressBack(tester);
+    expect(ScreenAwake.holders, 1);
+    await pressBack(tester);
+    expect(ScreenAwake.holders, 0);
   });
 }
