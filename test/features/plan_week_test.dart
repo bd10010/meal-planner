@@ -76,6 +76,7 @@ void main() {
 
     // Pick Soup for today: its leftovers follow, and both are locked.
     await tapText(tester, 'Chili');
+    expect(find.text('Tue 15 Dec · Dinner'), findsOneWidget, reason: 'heading');
     await tapText(tester, 'Pick a recipe');
     await tapText(tester, 'Soup');
     expect(find.text('Soup'), findsNWidgets(2));

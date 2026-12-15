@@ -20,6 +20,14 @@ enum MealSlot {
     }
     return null;
   }
+
+  /// The meal to offer first when adding a recipe tagged for [tagged]
+  /// meals: dinner, unless it's only tagged for others (then the first of
+  /// those, breakfast before lunch before a snack).
+  static MealSlot usual(Set<MealSlot> tagged) =>
+      tagged.isEmpty || tagged.contains(dinner)
+      ? dinner
+      : values.firstWhere(tagged.contains);
 }
 
 /// What happens at a planned meal.

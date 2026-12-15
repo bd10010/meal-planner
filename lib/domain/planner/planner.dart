@@ -15,6 +15,7 @@ class PlannerRecipe {
     this.totalMinutes,
     this.effort,
     this.mealSlots = const {},
+    this.sideOnly = false,
     this.tagIds = const {},
     this.cuisineIds = const {},
     this.ingredientNames = const {},
@@ -36,6 +37,10 @@ class PlannerRecipe {
 
   /// From its meal-type tags. Empty: it can be lunch or dinner.
   final Set<MealSlot> mealSlots;
+
+  /// Only ever part of a meal (a side, a sauce, a dessert): never planned
+  /// as a lunch or dinner by itself. See [isSideOnly].
+  final bool sideOnly;
 
   /// Every tag it has, for exclusions.
   final Set<String> tagIds;
@@ -66,6 +71,17 @@ class PlannerVariant {
   final String? name;
   final int? totalMinutes;
 }
+
+/// Course tags that aren't a lunch or dinner by themselves (D-035).
+const sideCourses = {'side', 'sauce', 'drink', 'dessert', 'appetizer'};
+
+/// Whether a recipe with these course tag names is only part of a meal:
+/// it has course tags and every one is a [sideCourses] (D-035). A recipe
+/// with no course tag, or with "Main", "Soup" or a course of the owner's
+/// own, can be a meal.
+bool isSideOnly(Iterable<String> courseNames) =>
+    courseNames.isNotEmpty &&
+    courseNames.every((c) => sideCourses.contains(c.trim().toLowerCase()));
 
 /// How to cook [r] within [limitMinutes] (null: no limit): its own way
 /// (`fits` and no variant), a quicker variant, or not at all. A recipe
@@ -360,10 +376,11 @@ List<(PlannerRecipe, String?)> _candidates(
         r.cuisineIds.every((c) => (settings.cuisineWeights[c] ?? 1) <= 0)) {
       continue;
     }
+    final mainMeal = slot == MealSlot.lunch || slot == MealSlot.dinner;
     final fitsSlot = r.mealSlots.isEmpty
-        ? slot == MealSlot.lunch || slot == MealSlot.dinner
+        ? mainMeal
         : r.mealSlots.contains(slot);
-    if (!fitsSlot) continue;
+    if (!fitsSlot || (mainMeal && r.sideOnly)) continue;
     if (!settings.allowAdvancePrep && (r.leadTimeMinutes ?? 0) > 0) continue;
     if (limitEffort != null &&
         r.effort != null &&

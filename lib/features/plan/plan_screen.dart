@@ -315,7 +315,11 @@ class _MealTile extends StatelessWidget {
                             _ => Icons.restaurant,
                           }, color: theme.colorScheme.onSurfaceVariant),
                         )
-                      : RecipePhoto(path: recipe.coverPhoto, title: view.title),
+                      : RecipePhoto(
+                          path: recipe.coverPhoto,
+                          title: view.title,
+                          colorKey: view.cuisine,
+                        ),
                 ),
               ),
               if (made)

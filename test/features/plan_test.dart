@@ -103,9 +103,11 @@ void main() {
     expect(find.text('Nothing planned yet'), findsOneWidget);
   });
 
-  testWidgets('"Add to plan" on a recipe page', (tester) async {
+  testWidgets('"Add to plan" on a recipe page starts on its meal', (
+    tester,
+  ) async {
     final db = await pumpPlan(tester);
-    await addRecipe(db, 'Chili');
+    await addRecipe(db, 'Chili', tagIds: {await tagId(db, 'Breakfast')});
     await openLibrary(tester);
     await tester.tap(find.text('Chili'));
     await tester.pumpAndSettle();
@@ -113,6 +115,9 @@ void main() {
     await tester.tap(find.text('Add to plan'));
     await tester.pumpAndSettle();
 
+    ChoiceChip chip(String label) =>
+        tester.widget(find.widgetWithText(ChoiceChip, label));
+    expect(chip('Breakfast').selected, isTrue);
     await tapChip(tester, 'Tomorrow');
     await tapChip(tester, 'Lunch');
     await tester.tap(find.text('Add'));

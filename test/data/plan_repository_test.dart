@@ -78,29 +78,47 @@ void main() {
   tearDown(() => db.close());
 
   test('the planner sees recipes with their meal tags, cuisines, '
-      'ingredients and ways to cook; deleted recipes not at all', () async {
+      'ingredients, ways to cook and whether they are only a side; deleted '
+      'recipes not at all', () async {
     final dinner = await tagId('Dinner');
     final italian = await tagId('Italian');
     final id = await recipe(
       'Lasagna',
       ingredients: '2 cups flour\n1 lb Cremini mushrooms, sliced',
-      tagIds: {dinner, italian},
+      tagIds: {dinner, italian, await tagId('Main')},
       variants: [
         VariantDraft(id: newId(), name: 'Oven', totalMinutes: 90),
         VariantDraft(id: newId(), name: 'Slow cooker', totalMinutes: 300),
       ],
     );
+    final potatoes = await recipe(
+      'Roast potatoes',
+      tagIds: {dinner, await tagId('Side')},
+    );
     await recipes.delete(await recipe('Gone'));
 
-    final seen = await plans.plannerRecipes();
-    final r = seen.single;
-    expect(r.id, id);
+    final seen = {for (final r in await plans.plannerRecipes()) r.id: r};
+    expect(seen.keys, unorderedEquals([id, potatoes]));
+    final r = seen[id]!;
     expect(r.mealSlots, {MealSlot.dinner});
     expect(r.cuisineIds, {italian});
-    expect(r.tagIds, {dinner, italian});
+    expect(r.tagIds, contains(italian));
     expect(r.ingredientNames, contains('flour'));
     expect(r.ingredientNames.any((n) => n.contains('mushroom')), isTrue);
     expect(r.variants.map((v) => v.totalMinutes), [90, 300]);
+    expect(r.sideOnly, isFalse);
+    expect(seen[potatoes]!.sideOnly, isTrue);
+
+    // The calendar knows the cuisine, to tint a meal's tile like the
+    // Library does.
+    await plans.addMeal(
+      day: week.start,
+      slot: MealSlot.dinner,
+      recipeId: id,
+      servings: 1,
+      people: 1,
+    );
+    expect((await meals()).single.cuisine, 'Italian');
   });
 
   test('a saved plan is on the calendar, leftovers point at the meal they '

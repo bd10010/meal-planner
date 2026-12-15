@@ -12,7 +12,7 @@ import '../db/database.dart';
 
 /// A meal on the calendar with what's needed to show it.
 class MealView {
-  const MealView(this.meal, {this.recipe, this.variantName});
+  const MealView(this.meal, {this.recipe, this.variantName, this.cuisine});
 
   final PlannedMeal meal;
 
@@ -21,6 +21,9 @@ class MealView {
 
   /// The way to cook it ("Air fryer"), if not the recipe's own.
   final String? variantName;
+
+  /// The recipe's cuisine, for its placeholder's colour.
+  final String? cuisine;
 
   String get title => recipe?.title ?? meal.title ?? meal.mode.label;
 }
@@ -95,6 +98,10 @@ class PlanRepository {
             for (final t in tags[r.id] ?? const <Tag>[])
               if (t.kind == TagKind.mealType) ?MealSlot.fromTagName(t.name),
           },
+          sideOnly: isSideOnly([
+            for (final t in tags[r.id] ?? const <Tag>[])
+              if (t.kind == TagKind.course) t.name,
+          ]),
           tagIds: {for (final t in tags[r.id] ?? const <Tag>[]) t.id},
           cuisineIds: {
             for (final t in tags[r.id] ?? const <Tag>[])
@@ -245,22 +252,41 @@ class PlanRepository {
   ).map((views) => views.firstOrNull);
 
   Stream<List<MealView>> _watchViews(Expression<bool> which) {
+    // The recipe's first cuisine, which tints its placeholder tile the
+    // same as in the Library.
+    final cuisine = subqueryExpression<String>(
+      _db.selectOnly(_db.recipeTags).join([
+          innerJoin(
+            _db.tags,
+            _db.tags.id.equalsExp(_db.recipeTags.tagId),
+            useColumns: false,
+          ),
+        ])
+        ..addColumns([_db.tags.name.min()])
+        ..where(
+          _db.recipeTags.recipeId.equalsExp(_db.plannedMeals.recipeId) &
+              _db.tags.kind.equalsValue(TagKind.cuisine) &
+              _db.tags.deletedAt.isNull(),
+        ),
+    );
     final q =
         _db.select(_db.plannedMeals).join([
-          leftOuterJoin(
-            _db.recipes,
-            _db.recipes.id.equalsExp(_db.plannedMeals.recipeId),
-          ),
-          leftOuterJoin(
-            _db.recipeVariants,
-            _db.recipeVariants.id.equalsExp(_db.plannedMeals.variantId),
-          ),
-        ])..where(
-          _db.plannedMeals.deletedAt.isNull() &
-              which &
-              (_db.plannedMeals.recipeId.isNull() |
-                  _db.recipes.deletedAt.isNull()),
-        );
+            leftOuterJoin(
+              _db.recipes,
+              _db.recipes.id.equalsExp(_db.plannedMeals.recipeId),
+            ),
+            leftOuterJoin(
+              _db.recipeVariants,
+              _db.recipeVariants.id.equalsExp(_db.plannedMeals.variantId),
+            ),
+          ])
+          ..addColumns([cuisine])
+          ..where(
+            _db.plannedMeals.deletedAt.isNull() &
+                which &
+                (_db.plannedMeals.recipeId.isNull() |
+                    _db.recipes.deletedAt.isNull()),
+          );
     return q.watch().map(
       (rows) => [
         for (final row in rows)
@@ -268,6 +294,7 @@ class PlanRepository {
             row.readTable(_db.plannedMeals),
             recipe: row.readTableOrNull(_db.recipes),
             variantName: row.readTableOrNull(_db.recipeVariants)?.name,
+            cuisine: row.read(cuisine),
           ),
       ],
     );

@@ -9,7 +9,9 @@ import '../../data/providers.dart';
 import '../../domain/format/durations.dart';
 import '../../domain/ingredients/scaler.dart';
 import '../../domain/planner/day.dart';
+import '../../domain/planner/plan_enums.dart';
 import '../../domain/recipes/recipe_draft.dart';
+import '../../domain/recipes/recipe_enums.dart';
 import '../common/recipe_photo.dart';
 import '../common/screen_awake.dart';
 import '../common/snack.dart';
@@ -234,6 +236,11 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     context,
                     repo: ref.read(planRepositoryProvider),
                     today: Day.of(ref.read(clockProvider)()),
+                    slot: MealSlot.usual({
+                      for (final t in d.tags)
+                        if (t.kind == TagKind.mealType)
+                          ?MealSlot.fromTagName(t.name),
+                    }),
                     recipeId: r.id,
                     recipeTitle: r.title,
                     variantId: d.variants.length > 1 ? variant?.id : null,

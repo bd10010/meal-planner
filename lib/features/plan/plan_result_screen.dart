@@ -79,49 +79,68 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
 
   Future<void> _mealSheet(MealKey key, Day today) async {
     final draft = _e.draftAt(key);
+    final details = [
+      shortDay(key.$1),
+      key.$2.label,
+      if (draft?.mode == MealMode.leftovers) 'Leftovers',
+    ];
     final action = await showAppSheet<_Action>(
       context,
       builder: (ctx) {
+        final theme = Theme.of(ctx);
         ListTile item(IconData icon, String title, _Action a, [String? sub]) =>
             ListTile(
+              contentPadding: EdgeInsets.zero,
               leading: Icon(icon),
               title: Text(title),
               subtitle: sub == null ? null : Text(sub),
               onTap: () => Navigator.pop(ctx, a),
             );
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (draft != null)
-              _e.isLocked(key)
-                  ? item(Icons.lock_open, 'Unlock', _Action.lock)
-                  : item(
-                      Icons.lock_outline,
-                      'Lock',
-                      _Action.lock,
-                      'Keep it when you ask for new suggestions',
-                    ),
-            item(
-              Icons.shuffle,
-              draft == null
-                  ? 'Suggest a meal'
-                  : draft.mode == MealMode.leftovers
-                  ? 'Cook something else'
-                  : 'Another suggestion',
-              _Action.another,
-            ),
-            item(Icons.search, 'Pick a recipe', _Action.pick),
-            if (draft != null)
-              item(
-                Icons.remove_circle_outline,
-                'Remove',
-                _Action.remove,
-                draft.mode == MealMode.cook &&
-                        _e.meals.any((m) => m.leftoverOf == key)
-                    ? 'Its leftovers go too'
-                    : 'Nothing planned for this meal',
+        return SheetScaffold(
+          title: draft == null
+              ? 'Nothing planned'
+              : _e.recipe(draft.recipeId)?.title ?? '?',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                details.join(' · '),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-          ],
+              const SizedBox(height: 8),
+              if (draft != null)
+                _e.isLocked(key)
+                    ? item(Icons.lock_open, 'Unlock', _Action.lock)
+                    : item(
+                        Icons.lock_outline,
+                        'Lock',
+                        _Action.lock,
+                        'Keep it when you ask for new suggestions',
+                      ),
+              item(
+                Icons.shuffle,
+                draft == null
+                    ? 'Suggest a meal'
+                    : draft.mode == MealMode.leftovers
+                    ? 'Cook something else'
+                    : 'Another suggestion',
+                _Action.another,
+              ),
+              item(Icons.search, 'Pick a recipe', _Action.pick),
+              if (draft != null)
+                item(
+                  Icons.remove_circle_outline,
+                  'Remove',
+                  _Action.remove,
+                  draft.mode == MealMode.cook &&
+                          _e.meals.any((m) => m.leftoverOf == key)
+                      ? 'Its leftovers go too'
+                      : 'Nothing planned for this meal',
+                ),
+            ],
+          ),
         );
       },
     );

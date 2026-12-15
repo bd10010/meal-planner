@@ -132,6 +132,20 @@ void main() {
       expect(MealSlot.fromTagName('snacks'), MealSlot.snack);
       expect(MealSlot.fromTagName('Brunch'), isNull);
     });
+
+    test('adding a recipe starts on its meal: dinner unless it is only '
+        'for other meals', () {
+      expect(MealSlot.usual({}), MealSlot.dinner);
+      expect(
+        MealSlot.usual({MealSlot.lunch, MealSlot.dinner}),
+        MealSlot.dinner,
+      );
+      expect(
+        MealSlot.usual({MealSlot.snack, MealSlot.breakfast}),
+        MealSlot.breakfast,
+      );
+      expect(MealSlot.usual({MealSlot.snack}), MealSlot.snack);
+    });
   });
 
   group('generatePlan', () {
@@ -264,6 +278,53 @@ void main() {
         isNot(
           anyOf(contains('untagged'), contains('manual'), contains('oats')),
         ),
+      );
+    });
+
+    test('a side, sauce or dessert is never a lunch or dinner by itself, '
+        'but can be breakfast or a snack', () {
+      expect(isSideOnly(['Side']), isTrue);
+      expect(isSideOnly(['Dessert', ' appetizer ']), isTrue);
+      expect(isSideOnly(['Side', 'Main']), isFalse);
+      expect(isSideOnly(['Bowl']), isFalse, reason: "the owner's own course");
+      expect(isSideOnly([]), isFalse);
+
+      final recipes = [
+        PlannerRecipe(
+          id: 'potatoes',
+          title: 'Roast potatoes',
+          mealSlots: {MealSlot.dinner},
+          sideOnly: isSideOnly(['Side']),
+        ),
+        PlannerRecipe(
+          id: 'bread',
+          title: 'Banana bread',
+          mealSlots: {MealSlot.breakfast, MealSlot.dinner},
+          sideOnly: isSideOnly(['Dessert']),
+        ),
+        const PlannerRecipe(id: 'stew', title: 'Stew'),
+      ];
+      final meals = plan(
+        recipes,
+        settings: const PlanSettings(
+          meals: {MealSlot.breakfast, MealSlot.dinner},
+          leftovers: LeftoverRule.off,
+          noRepeatDays: 0,
+        ),
+      ).meals;
+      expect(
+        {
+          for (final m in meals)
+            if (m.slot == MealSlot.dinner) m.recipeId,
+        },
+        {'stew'},
+      );
+      expect(
+        {
+          for (final m in meals)
+            if (m.slot == MealSlot.breakfast) m.recipeId,
+        },
+        {'bread'},
       );
     });
 
