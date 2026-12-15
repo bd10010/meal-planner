@@ -108,3 +108,8 @@ Entry format:
 ## D-016 (2026-12-14) Shelf life and nutrition from bundled USDA data, shown as estimates
 **Decision:** Shelf life (Phase 2) comes from the USDA FoodKeeper dataset, and nutrition (Phase 4) from a bundled subset of USDA FoodData Central (macros per 100 g plus portion weights). Both are public domain and ship inside the app. They're labelled as estimates, and the owner can override them per item or recipe. Recipe cost is entered by hand in Phase 1 and estimated from scanned receipt prices from Phase 2.
 **Why:** Works offline and costs nothing; good enough for "best effort".
+
+## D-017 (2026-12-14) Back on any tab but Plan returns to Plan
+**Decision:** Plan is the home tab. Android's back button on any other tab (at that tab's first page) switches to Plan; back on Plan leaves the app. Tapping the tab you're already on goes back to that tab's first page.
+**Why:** It's what the owner's Reminders app does (D-026 there), and leaving the app from a side tab by accident is annoying.
+**How:** `PopScope` plus a `NavigationNotification` listener in `lib/app/home_shell.dart`; the listener is required on Android 16 (L-014).

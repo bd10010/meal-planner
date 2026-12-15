@@ -102,3 +102,17 @@ Entry format:
 **Root cause:** Samsung's Auto Blocker (Settings → Security and privacy → Auto Blocker) blocks installs from outside the Galaxy Store / Play Store, including adb.
 **Fix:** The owner turns Auto Blocker off before an install and can turn it back on afterwards.
 **Rule:** Before installing on the phone, ask the owner to plug it in **with Auto Blocker off**. If `adb devices` shows nothing or "unauthorized", check that first, then the USB mode (File transfer) and the "Allow USB debugging" prompt.
+
+## L-014 (2026-12-14) Back left the app instead of going to the Plan tab (Android 16 + go_router tabs)
+**Symptom:** On the emulator (Android 16), back on the Shopping tab closed the app instead of switching to Plan. The widget test for it passed.
+**Root cause:** The app targets SDK 36, so Android uses predictive back: it only sends back presses to Flutter while Flutter has told it "I handle back" (`SystemNavigator.setFrameworkHandlesBack`). Flutter decides that from `NavigationNotification`s bubbling up to `WidgetsApp`. Each go_router tab has its own navigator, which reports "can't pop" at its first page. The root navigator only overrides a child's report when it can pop itself (`canPop()`, see `navigator.dart` ~line 5856), and the shell's `PopScope(canPop: false)` doesn't count. So Android was told "Flutter doesn't handle back". The widget test called `tester.binding.handlePopRoute()`, which hands the back press straight to Flutter and skips this step.
+**Fix:** `HomeShell` wraps the shell in a `NotificationListener<NavigationNotification>` that, off the Plan tab, replaces "can't pop" with "handles pop". New test "tells Android it handles back on every tab but Plan" records the `SystemNavigator.setFrameworkHandlesBack` calls (it needs `handleAppLifecycleStateChanged(AppLifecycleState.resumed)` first, or nothing is reported). It fails without the fix.
+**Rule:**
+- Any custom back behaviour (`PopScope` with `canPop: false`) must also make sure Android is told Flutter handles back. Test it by recording `setFrameworkHandlesBack`, not only with `handlePopRoute()`.
+- Check back-button behaviour on the emulator or phone, not only in widget tests.
+
+## L-015 (2026-12-14) `keytool -printcert -jarfile` shows nothing for our APKs
+**Symptom:** `keytool -printcert -jarfile app-release.apk` printed no certificate.
+**Root cause:** keytool only reads the old v1 (JAR) signature. With minSdk 24+, the APK only has v2/v3 signatures.
+**Fix:** `"$LOCALAPPDATA/Android/Sdk/build-tools/36.1.0/apksigner.bat" verify --print-certs build/app/outputs/flutter-apk/app-release.apk`. It shows `CN=Meal Planner, O=Personal`.
+**Rule:** Check an APK's signer with apksigner, not keytool.

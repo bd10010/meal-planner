@@ -41,6 +41,7 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - Notifications (prep reminders and timers) are scheduled **only** by a notification service, never from screens.
 - Every table uses UUID keys, `createdAt`/`updatedAt` and soft delete (`deletedAt`). Recipes also have `ownerId` and `visibility` (D-005).
 - Open every bottom sheet through one helper that adds `SafeArea(top: false)` (L-012). Design for the phone's real size: 384×832 dp, 3-button navigation.
+- Navigation is go_router (`lib/app/router.dart`). Each tab is a `StatefulShellBranch`. `HomeShell`'s `NavigationNotification` listener is what makes back go to Plan on Android 16; keep it (D-017, L-014).
 
 ## Hazards: never do these
 - Never change `applicationId` (`com.personal.meal_planner`) or the signing key. Either one makes Android treat it as a different app, and the owner's data is lost (D-003).
@@ -49,4 +50,5 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - Don't run `flutter upgrade`: the Reminders project shares this Flutter SDK and has pinned packages.
 
 ## Current phase
-Phase 0a: git repo and project docs. Next: the owner creates the GitHub repo and pushes, then Phase 0b (Flutter project). See `docs/PROGRESS.md`.
+Phase 0 is done: docs, signing, and a 5-tab app shell, checked on the emulator. Next: install on the owner's phone, then **Phase 1a (recipe library)** on branch `phase-1a-recipe-library`. See `docs/PROGRESS.md` for the step-by-step.
+- Widget tests pump `MealPlannerApp(dynamicColor: false)` at 384×832 dp (L-006, L-012). Test custom back behaviour by recording `setFrameworkHandlesBack`, not only with `handlePopRoute()` (L-014).

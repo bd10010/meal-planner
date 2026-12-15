@@ -1,0 +1,69 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+/// Bottom navigation around the five tabs (D-006). The Plan tab is home:
+/// back on any other tab returns to Plan instead of closing the app (D-017).
+class HomeShell extends StatelessWidget {
+  const HomeShell({super.key, required this.shell});
+
+  final StatefulNavigationShell shell;
+
+  static const destinations = [
+    NavigationDestination(
+      icon: Icon(Icons.calendar_month_outlined),
+      selectedIcon: Icon(Icons.calendar_month),
+      label: 'Plan',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.menu_book_outlined),
+      selectedIcon: Icon(Icons.menu_book),
+      label: 'Library',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.shopping_cart_outlined),
+      selectedIcon: Icon(Icons.shopping_cart),
+      label: 'Shopping',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.kitchen_outlined),
+      selectedIcon: Icon(Icons.kitchen),
+      label: 'Pantry',
+    ),
+    NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final onHomeTab = shell.currentIndex == 0;
+    return PopScope(
+      canPop: onHomeTab,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) shell.goBranch(0);
+      },
+      child: Scaffold(
+        // On Android 16 (targetSdk 36, predictive back), Android only sends
+        // back presses to Flutter while Flutter has said it handles them. A
+        // tab's own navigator reports "can't pop" at its first page, and the
+        // root navigator passes that on unchanged, since PopScope doesn't count
+        // as something to pop. So off the Plan tab, turn that report into
+        // "handled", or back would leave the app instead of going to Plan
+        // (L-014).
+        body: NotificationListener<NavigationNotification>(
+          onNotification: (notification) {
+            if (notification.canHandlePop || onHomeTab) return false;
+            const NavigationNotification(canHandlePop: true).dispatch(context);
+            return true;
+          },
+          child: shell,
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: shell.currentIndex,
+          // Tapping the current tab again goes back to that tab's first page.
+          onDestinationSelected: (i) =>
+              shell.goBranch(i, initialLocation: i == shell.currentIndex),
+          destinations: destinations,
+        ),
+      ),
+    );
+  }
+}

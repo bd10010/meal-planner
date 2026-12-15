@@ -1,0 +1,61 @@
+import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import 'router.dart';
+
+/// Fallback seed color when the wallpaper colors aren't available.
+const _fallbackSeed = Color(0xFF3B7A57);
+
+class MealPlannerApp extends StatefulWidget {
+  const MealPlannerApp({super.key, this.dynamicColor = true});
+
+  /// Wallpaper colors (Android 12+). Off in widget tests, which have no
+  /// platform plugins (L-006).
+  final bool dynamicColor;
+
+  @override
+  State<MealPlannerApp> createState() => _MealPlannerAppState();
+}
+
+class _MealPlannerAppState extends State<MealPlannerApp> {
+  // Created once per app, so rebuilds (e.g. a wallpaper color change) keep
+  // the current tab and pages.
+  late final GoRouter _router = buildRouter();
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return widget.dynamicColor
+        ? DynamicColorBuilder(builder: _app)
+        : _app(null, null);
+  }
+
+  // dynamic_color 1.8.1's schemes lack the newer surface roles (L-008), so
+  // only the wallpaper's primary color is used, as a seed for a full scheme.
+  Widget _app(ColorScheme? light, ColorScheme? dark) => MaterialApp.router(
+    title: 'Meal Planner',
+    debugShowCheckedModeBanner: false,
+    theme: buildTheme(
+      ColorScheme.fromSeed(seedColor: light?.primary ?? _fallbackSeed),
+    ),
+    darkTheme: buildTheme(
+      ColorScheme.fromSeed(
+        seedColor: dark?.primary ?? _fallbackSeed,
+        brightness: Brightness.dark,
+      ),
+    ),
+    routerConfig: _router,
+  );
+}
+
+ThemeData buildTheme(ColorScheme scheme) => ThemeData(
+  colorScheme: scheme,
+  appBarTheme: const AppBarTheme(centerTitle: false),
+  snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+);
