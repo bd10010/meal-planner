@@ -54,7 +54,7 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - Don't run `flutter upgrade`: the Reminders project shares this Flutter SDK and has pinned packages.
 
 ## Current phase
-**Phase 1b is merged** (`dbb1931`). **Phase 1b2, the in-app browser for sites that refuse apps (D-028, D-029), is on branch `phase-1b2-in-app-browser`** (session 5): pushed and checked on the emulator, not yet on the phone, not merged. Then the meal planner and calendar (1c). Start with `docs/PROGRESS.md` → "Next steps" §1.
+**Phase 1b is merged** (`dbb1931`). **Phase 1b2, the in-app browser (D-028, D-029) plus tag rename/delete (D-031), is on branch `phase-1b2-in-app-browser`**: pushed, installed on the phone, waiting for the owner's try, then merge. **Phase 1c (planner + calendar) is in progress on `phase-1c-planner`**, stacked on 1b2: the engine, schema v2 and `PlanRepository` are done (D-030, D-032, D-033); the Plan tab's screens are next. Start with `docs/PROGRESS.md` → "Next steps".
 - The importer identifies itself honestly and never works around a site that refuses (D-025, L-027).
 - Riverpod 3 pauses a StreamProvider nobody listens to: never `await ref.read(x.future)` without a listener (L-028).
 - Widget tests use `pumpApp` from `test/helpers.dart`: the real app with `dynamicColor: false` at 384×832 dp and an in-memory database (L-006, L-012, L-021). Test custom back behaviour by recording `setFrameworkHandlesBack`, not only with `handlePopRoute()` (L-014).
