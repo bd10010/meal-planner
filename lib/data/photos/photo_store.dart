@@ -26,8 +26,20 @@ class PhotoStore {
     return 'photos/$name';
   }
 
+  /// Saves a downloaded image ([extension] like `.jpg`) and returns its
+  /// relative path. Written synchronously: a photo is small, and widget
+  /// tests can't wait for real file I/O.
+  String saveBytes(List<int> bytes, String extension) {
+    final name = '${newId()}$extension';
+    final dir = Directory(p.join(root.path, 'photos'))
+      ..createSync(recursive: true);
+    File(p.join(dir.path, name)).writeAsBytesSync(bytes, flush: true);
+    return 'photos/$name';
+  }
+
+  /// Synchronous inside, like [saveBytes], so widget tests can check it.
   Future<void> delete(String relativePath) async {
     final f = file(relativePath);
-    if (await f.exists()) await f.delete();
+    if (f.existsSync()) f.deleteSync();
   }
 }

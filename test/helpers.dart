@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/app/app.dart';
 import 'package:meal_planner/data/providers.dart';
@@ -21,7 +22,14 @@ AppDatabase testDatabase() => AppDatabase(
 /// Pumps the real app on the owner's phone screen: 1080×2340 px at
 /// devicePixelRatio 2.8125 = 384×832 dp, with a status bar and the 48 dp
 /// 3-button navigation bar (L-012). Wallpaper colors off (L-006).
-Future<AppDatabase> pumpApp(WidgetTester tester, {AppDatabase? db}) async {
+///
+/// [overrides] replace more providers, e.g. `httpClientProvider` with a
+/// `MockClient` for link imports.
+Future<AppDatabase> pumpApp(
+  WidgetTester tester, {
+  AppDatabase? db,
+  List<Override> overrides = const [],
+}) async {
   const dpr = 2.8125;
   tester.view.physicalSize = const Size(1080, 2340);
   tester.view.devicePixelRatio = dpr;
@@ -46,6 +54,7 @@ Future<AppDatabase> pumpApp(WidgetTester tester, {AppDatabase? db}) async {
       overrides: [
         databaseProvider.overrideWithValue(database),
         documentsDirProvider.overrideWithValue(docs),
+        ...overrides,
       ],
       child: const MealPlannerApp(dynamicColor: false),
     ),

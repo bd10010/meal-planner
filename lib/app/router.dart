@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/import/import_screen.dart';
 import '../features/library/library_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/pantry/pantry_screen.dart';
@@ -20,6 +21,8 @@ abstract final class Paths {
   static const more = '/more';
 
   static const newRecipe = '/recipe/new';
+  static String importRecipe(String url) =>
+      Uri(path: '/recipe/import', queryParameters: {'url': url}).toString();
   static String recipe(String id) => '/recipe/$id';
   static String editRecipe(String id) => '/recipe/$id/edit';
   static String cook(String id, {String? variantId, int? servings}) => Uri(
@@ -50,10 +53,15 @@ GoRouter buildRouter() => GoRouter(
         _branch(Paths.more, const MoreScreen()),
       ],
     ),
-    // Before '/recipe/:id', or "new" would be taken for an id.
+    // Before '/recipe/:id', or "new" and "import" would be taken for ids.
     GoRoute(
       path: Paths.newRecipe,
       builder: (context, state) => const RecipeEditorScreen(),
+    ),
+    GoRoute(
+      path: '/recipe/import',
+      builder: (context, state) =>
+          ImportScreen(url: state.uri.queryParameters['url'] ?? ''),
     ),
     GoRoute(
       path: '/recipe/:id',

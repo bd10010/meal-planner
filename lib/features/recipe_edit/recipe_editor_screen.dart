@@ -22,9 +22,17 @@ import 'editor_parts.dart';
 /// `RecipeRepository.saveRecipe`, which replaces all the recipe's parts
 /// (D-018). Back with unsaved changes asks first.
 class RecipeEditorScreen extends ConsumerStatefulWidget {
-  const RecipeEditorScreen({super.key, this.recipeId});
+  const RecipeEditorScreen({super.key, this.recipeId, this.draft, this.notice});
 
   final String? recipeId;
+
+  /// A new recipe that comes filled in (imported from a link, 1b). It
+  /// counts as unsaved: back asks before dropping it, and dropping it
+  /// deletes its downloaded photo.
+  final RecipeDraft? draft;
+
+  /// Shown in a card at the top, e.g. where an import came from.
+  final String? notice;
 
   @override
   ConsumerState<RecipeEditorScreen> createState() => _RecipeEditorState();
@@ -103,7 +111,12 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     super.initState();
     final id = widget.recipeId;
     if (id == null) {
-      _fill(const RecipeDraft(title: ''));
+      final draft = widget.draft;
+      _fill(draft ?? const RecipeDraft(title: ''));
+      if (_prefilled) {
+        _savedSnapshot = '';
+        if (draft!.coverPhoto case final photo?) _newPhotos.add(photo);
+      }
     } else {
       ref.read(recipeRepositoryProvider).loadRecipe(id).then((d) {
         if (!mounted) return;
@@ -116,6 +129,17 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
         });
       });
     }
+  }
+
+  /// A new recipe that arrived with content (an import), as opposed to a
+  /// blank one, or one that only keeps a link ("Type it in instead").
+  bool get _prefilled {
+    final d = widget.draft;
+    return d != null &&
+        (d.title.isNotEmpty ||
+            d.ingredients.isNotEmpty ||
+            d.steps.isNotEmpty ||
+            d.coverPhoto != null);
   }
 
   @override
@@ -738,6 +762,32 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
   List<Widget> _basics(ThemeData theme) {
     final tags = ref.watch(tagsProvider).value ?? const <Tag>[];
     return [
+      if (widget.notice case final notice?)
+        Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          color: theme.colorScheme.secondaryContainer,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.info_outline,
+                  color: theme.colorScheme.onSecondaryContainer,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    notice,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -746,7 +796,8 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
           Expanded(
             child: TextField(
               controller: _title,
-              autofocus: widget.recipeId == null,
+              // Not for an import: the keyboard would hide what to check.
+              autofocus: widget.recipeId == null && !_prefilled,
               maxLines: null,
               textCapitalization: TextCapitalization.sentences,
               style: theme.textTheme.titleLarge,

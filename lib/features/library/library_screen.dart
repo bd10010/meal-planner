@@ -14,6 +14,7 @@ import '../common/recipe_photo.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../common/tag_picker.dart';
+import '../import/import_screen.dart';
 
 /// The recipes picked for a bulk action. Long-press a tile to start; empty
 /// means not selecting. `HomeShell` reads it too: back clears it, and the
@@ -758,11 +759,14 @@ class LibraryFab extends StatelessWidget {
                 context.push(Paths.newRecipe);
               },
             ),
-            const ListTile(
-              enabled: false,
-              leading: Icon(Icons.link),
-              title: Text('From a link'),
-              subtitle: Text('Coming in Phase 1b'),
+            ListTile(
+              leading: const Icon(Icons.link),
+              title: const Text('From a link'),
+              subtitle: const Text('Paste one, or share it from Chrome'),
+              onTap: () {
+                Navigator.pop(ctx);
+                importFromLink(context);
+              },
             ),
             const ListTile(
               enabled: false,

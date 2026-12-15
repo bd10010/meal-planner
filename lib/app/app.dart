@@ -2,8 +2,10 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/common/snack.dart';
 import 'keyboard_focus_guard.dart';
 import 'router.dart';
+import 'share_receiver.dart';
 
 /// Fallback seed color when the wallpaper colors aren't available.
 const _fallbackSeed = Color(0xFF3B7A57);
@@ -24,8 +26,27 @@ class _MealPlannerAppState extends State<MealPlannerApp> {
   // the current tab and pages.
   late final GoRouter _router = buildRouter();
 
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+
+  /// A link shared from Chrome opens the import (1b).
+  late final _share = ShareReceiver(
+    onLink: (url) => _router.push(Paths.importRecipe(url.toString())),
+    onNotALink: () {
+      if (_messenger.currentState case final m?) {
+        showSnackOn(m, 'Share a link to a recipe page');
+      }
+    },
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _share.start();
+  }
+
   @override
   void dispose() {
+    _share.stop();
     _router.dispose();
     super.dispose();
   }
@@ -52,6 +73,7 @@ class _MealPlannerAppState extends State<MealPlannerApp> {
       ),
     ),
     routerConfig: _router,
+    scaffoldMessengerKey: _messenger,
     builder: (context, child) => KeyboardFocusGuard(child: child!),
   );
 }

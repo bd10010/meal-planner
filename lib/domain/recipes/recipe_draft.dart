@@ -70,6 +70,37 @@ class RecipeDraft {
   final List<StepDraft> steps;
   final List<IngredientDraft> ingredients;
   final List<String> tools;
+
+  /// The same draft with a photo and tags, which an importer adds after
+  /// parsing. (Not a general copyWith: nothing else needs one yet.)
+  RecipeDraft withPhotoAndTags({String? coverPhoto, Set<String>? tagIds}) =>
+      RecipeDraft(
+        id: id,
+        title: title,
+        description: description,
+        coverPhoto: coverPhoto ?? this.coverPhoto,
+        servings: servings,
+        prepMinutes: prepMinutes,
+        cookMinutes: cookMinutes,
+        totalMinutes: totalMinutes,
+        effort: effort,
+        leadTimeMinutes: leadTimeMinutes,
+        advancePrepNotes: advancePrepNotes,
+        fridgeDays: fridgeDays,
+        freezerDays: freezerDays,
+        freezeInstructions: freezeInstructions,
+        reheatInstructions: reheatInstructions,
+        costPerServingCents: costPerServingCents,
+        autoPlan: autoPlan,
+        sourceType: sourceType,
+        sourceUrl: sourceUrl,
+        notes: notes,
+        tagIds: tagIds ?? this.tagIds,
+        variants: variants,
+        steps: steps,
+        ingredients: ingredients,
+        tools: tools,
+      );
 }
 
 /// Another way to cook the same recipe, e.g. "Air fryer" instead of "Oven".
