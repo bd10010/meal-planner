@@ -52,6 +52,7 @@ Future<NewPlan?> makePlan(
   required PlanSettings settings,
   required PlanPeriod days,
   required Day shoppingDay,
+  required DateTime Function() now,
   String? presetId,
 }) async {
   final recipes = await repo.plannerRecipes();
@@ -65,6 +66,8 @@ Future<NewPlan?> makePlan(
     // Planned after the shop, its food is bought now: the first day
     // planned is today then (D-047, D-050).
     shoppingDay: foodBoughtOn(shoppingDay, days.start),
+    // No marinade that should have started already (D-051).
+    now: now,
     seed: Random().nextInt(1 << 31),
   );
   return NewPlan(editor: editor, shoppingDay: shoppingDay, presetId: presetId);
@@ -78,6 +81,7 @@ Future<void> generateInteractive(
   required PlanSettings settings,
   required PlanPeriod days,
   required Day shoppingDay,
+  required DateTime Function() now,
   String? presetId,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
@@ -86,6 +90,7 @@ Future<void> generateInteractive(
     settings: settings,
     days: days,
     shoppingDay: shoppingDay,
+    now: now,
     presetId: presetId,
   );
   if (plan == null) {
@@ -182,6 +187,7 @@ Future<void> planMealsInteractive(BuildContext context, WidgetRef ref) async {
     settings: choice.settings,
     days: choice.days,
     shoppingDay: choice.shoppingDay,
+    now: ref.read(clockProvider),
     presetId: choice.presetId,
   );
 }

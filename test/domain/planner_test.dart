@@ -25,6 +25,7 @@ PlanResult plan(
   List<KeptMeal> kept = const [],
   List<(Day, String)> recent = const [],
   Day? shop,
+  DateTime? now,
   int seed = 1,
 }) => generatePlan(
   settings: settings,
@@ -33,6 +34,7 @@ PlanResult plan(
   kept: kept,
   recentMeals: recent,
   shoppingDay: shop,
+  now: now,
   seed: seed,
 );
 
@@ -334,6 +336,89 @@ void main() {
           anyOf(contains('untagged'), contains('manual'), contains('oats')),
         ),
       );
+    });
+
+    test('a recipe that needs prep ahead goes only on a meal whose prep can '
+        'still start (D-051, L-059)', () {
+      const settings = PlanSettings(
+        leftovers: LeftoverRule.off,
+        noRepeatDays: 0,
+      );
+      final wednesday = tuesday.add(1);
+      final days = PlanPeriod(tuesday, tuesday.add(2));
+      final noon = DateTime(2026, 12, 15, 12);
+      // Marinate 12 h: planned at noon, tonight's 18:00 dinner is too soon.
+      const tikka = PlannerRecipe(
+        id: 'tikka',
+        title: 'Tikka masala',
+        leadTimeMinutes: 720,
+      );
+      final only = plan([tikka], settings: settings, period: days, now: noon);
+      expect(
+        [for (final m in only.meals) (m.day, m.recipeId)],
+        [(wednesday, 'tikka'), (tuesday.add(2), 'tikka')],
+      );
+      expect(only.warnings, ['Nothing fits dinner on Tue 15 Dec.']);
+      for (var seed = 1; seed <= 20; seed++) {
+        final r = plan(
+          [tikka, ...plain(2)],
+          settings: settings,
+          period: days,
+          now: noon,
+          seed: seed,
+        );
+        expect(
+          r.meals.singleWhere((m) => m.day == tuesday).recipeId,
+          isNot('tikka'),
+          reason: 'seed $seed',
+        );
+      }
+      // Without the time, nothing changes.
+      expect(
+        plan(
+          [tikka],
+          settings: settings,
+          period: PlanPeriod(tuesday, tuesday),
+        ).meals.single.recipeId,
+        'tikka',
+      );
+
+      // 2 h ahead: prep at 16:00 still works tonight.
+      const bulgogi = PlannerRecipe(
+        id: 'bulgogi',
+        title: 'Bulgogi',
+        leadTimeMinutes: 120,
+      );
+      expect(
+        plan(
+          [bulgogi],
+          settings: settings,
+          period: PlanPeriod(tuesday, tuesday),
+          now: noon,
+        ).meals.single.recipeId,
+        'bulgogi',
+      );
+
+      // Overnight oats (8 h) for Wednesday's 8:00 breakfast: made by
+      // midnight.
+      const oats = PlannerRecipe(
+        id: 'oats',
+        title: 'Overnight oats',
+        mealSlots: {MealSlot.breakfast},
+        leadTimeMinutes: 480,
+      );
+      List<String?> breakfast(DateTime at) => [
+        for (final m in plan(
+          [oats],
+          settings: settings.copyWith(meals: {MealSlot.breakfast}),
+          period: PlanPeriod(wednesday, wednesday),
+          now: at,
+        ).meals)
+          m.recipeId,
+      ];
+      expect(breakfast(DateTime(2026, 12, 15, 23, 30)), ['oats']);
+      expect(breakfast(DateTime(2026, 12, 16)), ['oats']);
+      expect(breakfast(DateTime(2026, 12, 16, 0, 30)), isEmpty);
     });
 
     test('a side, sauce or dessert is never a lunch or dinner by itself, '

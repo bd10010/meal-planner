@@ -254,6 +254,35 @@ void main() {
     );
   });
 
+  testWidgets('planned at noon, a 12-hour marinade is not tonight\'s dinner '
+      'but tomorrow\'s (D-051, L-059)', (tester) async {
+    final db = await pumpApp(tester, overrides: [clock]);
+    await addRecipe(db, 'Tikka masala', leadMinutes: 720);
+    await addPeriod(db, dec(14), dec(17));
+    await tester.pumpAndSettle();
+    await openPlanSheet(tester);
+    await tapText(tester, 'Generate');
+
+    expect(find.byType(PlanResultScreen), findsOneWidget);
+    expect(
+      find.textContaining('Nothing fits dinner on Tue 15 Dec.'),
+      findsOneWidget,
+    );
+    // Today's dinner is empty: between today's heading and tomorrow's.
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(
+      top('Nothing planned'),
+      allOf(
+        greaterThan(top('Today · Tue 15 Dec')),
+        lessThan(top('Tomorrow · Wed 16 Dec')),
+      ),
+    );
+    // Wednesday's dinner, and its leftovers on Thursday.
+    expect(find.text('Tikka masala'), findsNWidgets(2));
+    expect(find.text('Dinner · 2 servings'), findsOneWidget);
+    expect(find.text('Dinner · Leftovers'), findsOneWidget);
+  });
+
   testWidgets('on a period that is over, Plan meals plans the one under way; '
       'with none, it makes one first', (tester) async {
     final db = await pumpApp(tester, overrides: [clock]);

@@ -24,8 +24,10 @@ class PlanEditor {
     this.kept = const [],
     this.recentMeals = const [],
     this.shoppingDay,
+    DateTime Function()? now,
     required int seed,
-  }) : _seed = seed {
+  }) : _now = now,
+       _seed = seed {
     regenerate(seed);
   }
 
@@ -46,6 +48,10 @@ class PlanEditor {
   /// The shopping period's first day, for food storage (D-048); null: the
   /// plan's first day.
   final Day? shoppingDay;
+
+  /// The app's clock: a recipe that needs prep ahead goes only on a meal
+  /// whose prep can still start (D-051). Null: no check.
+  final DateTime Function()? _now;
 
   late final Map<String, PlannerRecipe> _byId = {
     for (final r in recipes) r.id: r,
@@ -130,6 +136,7 @@ class PlanEditor {
       ],
       recentMeals: recentMeals,
       shoppingDay: _shop,
+      now: _now?.call(),
       seed: seed,
     );
     _meals = [...keep, ...result.meals]..sort(_byTime);
@@ -180,6 +187,7 @@ class PlanEditor {
             (m.day, m.recipeId!),
       ],
       shoppingDay: _shop,
+      now: _now?.call(),
       seed: seed,
     ).meals.firstOrNull;
 

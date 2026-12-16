@@ -67,6 +67,7 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
       settings: _s,
       days: args.days,
       shoppingDay: args.shoppingDay,
+      now: ref.read(clockProvider),
       presetId: _presetId,
     );
     if (mounted) setState(() => _busy = false);

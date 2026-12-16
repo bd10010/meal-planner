@@ -254,6 +254,11 @@ const _staples = {
 /// on a day's leftovers (that meal is cooked fresh), then on food storage
 /// last, with a warning for each.
 ///
+/// Prep ahead (D-051): with [now] given, a recipe that needs prep ahead
+/// ([PlannerRecipe.leadTimeMinutes]) goes only on a meal whose prep can
+/// still start: the meal's usual time ([MealSlot.timeOn]) less the lead
+/// time is not before [now]. Nothing gives in on this rule.
+///
 /// [kept] meals keep their slots; [recentMeals] (day, recipe id) are what
 /// was planned or cooked before, for the no-repeat window.
 PlanResult generatePlan({
@@ -263,6 +268,7 @@ PlanResult generatePlan({
   List<KeptMeal> kept = const [],
   List<(Day, String)> recentMeals = const [],
   Day? shoppingDay,
+  DateTime? now,
   required int seed,
 }) {
   final random = Random(seed);
@@ -362,6 +368,9 @@ PlanResult generatePlan({
     // keep until then.
     final asked = feeds[(day, slot)];
     final keepFor = asked?.$1.difference(day);
+    final prepMinutes = now == null
+        ? null
+        : slot.timeOn(day).difference(now).inMinutes;
 
     var options = const <(PlannerRecipe, String?)>[];
     var relaxed = _tiers.first;
@@ -379,6 +388,7 @@ PlanResult generatePlan({
         used: used,
         keepFor: tier.leftovers ? null : keepFor,
         daysAfterShop: tier.storage ? null : daysAfter,
+        prepMinutes: prepMinutes,
       );
       relaxed = tier;
       if (options.isNotEmpty) break;
@@ -497,6 +507,8 @@ const _tiers = [
 /// (null: its own) that fits the day's time limit. [keepFor]: the dish
 /// must keep that many days as leftovers. [daysAfterShop]: its fresh
 /// ingredients must keep that long after the shop (null: no check).
+/// [prepMinutes]: the time left until the meal, for recipes that need prep
+/// ahead (D-051; null: no check).
 List<(PlannerRecipe, String?)> _candidates(
   List<PlannerRecipe> recipes,
   PlanSettings settings,
@@ -509,6 +521,7 @@ List<(PlannerRecipe, String?)> _candidates(
   required Map<String, List<Day>> used,
   int? keepFor,
   int? daysAfterShop,
+  int? prepMinutes,
 }) {
   final words = [
     for (final w in settings.excludedIngredients)
@@ -528,7 +541,10 @@ List<(PlannerRecipe, String?)> _candidates(
         ? mainMeal
         : r.mealSlots.contains(slot);
     if (!fitsSlot || (mainMeal && r.sideOnly)) continue;
-    if (!settings.allowAdvancePrep && (r.leadTimeMinutes ?? 0) > 0) continue;
+    final lead = r.leadTimeMinutes ?? 0;
+    if (lead > 0 && !settings.allowAdvancePrep) continue;
+    // Its prep should already have started (L-059).
+    if (lead > 0 && prepMinutes != null && lead > prepMinutes) continue;
     if (limitEffort != null &&
         r.effort != null &&
         r.effort!.index > limitEffort.index) {

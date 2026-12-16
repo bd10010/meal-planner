@@ -231,6 +231,45 @@ void main() {
     expect(onMonday.storageAt(fri).fresh, isTrue);
   });
 
+  test('a recipe that needs prep ahead stays off a meal whose prep should '
+      'have started, whatever is tapped; the clock is read each time '
+      '(D-051)', () {
+    var now = DateTime(2026, 12, 21, 12); // Mon 21 at noon.
+    final e = PlanEditor(
+      settings: const PlanSettings(leftovers: LeftoverRule.off),
+      period: week,
+      recipes: [
+        const PlannerRecipe(
+          id: 'tikka',
+          title: 'Tikka masala',
+          leadTimeMinutes: 720,
+        ),
+        ...plain(3),
+      ],
+      now: () => now,
+      seed: 1,
+    );
+    for (var seed = 1; seed <= 10; seed++) {
+      e.regenerate(seed);
+      expect(e.draftAt(mon)!.recipeId, isNot('tikka'), reason: 'seed $seed');
+    }
+    final offered = <String?>{};
+    for (var seed = 1; seed <= 8; seed++) {
+      expect(e.suggestAnother(mon, seed), isTrue);
+      offered.add(e.draftAt(mon)!.recipeId);
+    }
+    expect(offered, {'r00', 'r01', 'r02'});
+
+    // The night before, its marinade can still start in time.
+    now = DateTime(2026, 12, 20, 22);
+    final later = <String?>{};
+    for (var seed = 1; seed <= 8; seed++) {
+      expect(e.suggestAnother(mon, seed), isTrue);
+      later.add(e.draftAt(mon)!.recipeId);
+    }
+    expect(later, contains('tikka'));
+  });
+
   test('wayToCook: its own way, a quicker variant, or not at all', () {
     const r = PlannerRecipe(
       id: 'r',
