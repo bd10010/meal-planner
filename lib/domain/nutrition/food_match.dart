@@ -1,0 +1,130 @@
+/// Matching an ingredient's name to a food of [foodTable] (D-082): the
+/// longest phrase of any food found in the name wins.
+library;
+
+import '../shopping/shopping_key.dart';
+import 'food.dart';
+import 'food_table.dart';
+
+/// [text] as matching sees it: lower case, accents folded (jalapeño →
+/// jalapeno), apostrophes dropped, "&" as "and", hyphens and any other
+/// character that isn't a letter or digit a space, each word made singular
+/// ("boneless, skinless chicken thighs" → boneless skinless chicken thigh).
+List<String> matchWords(String text) {
+  final folded = StringBuffer();
+  for (final rune in text.toLowerCase().runes) {
+    final c = String.fromCharCode(rune);
+    folded.write(_accents[c] ?? c);
+  }
+  return folded
+      .toString()
+      .replaceAll(RegExp(r"['’`]"), '')
+      .replaceAll('&', ' and ')
+      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+      .split(' ')
+      .where((w) => w.isNotEmpty)
+      .map(singularWord)
+      .toList();
+}
+
+const _accents = {
+  'à': 'a',
+  'á': 'a',
+  'â': 'a',
+  'ä': 'a',
+  'ã': 'a',
+  'å': 'a',
+  'ç': 'c',
+  'è': 'e',
+  'é': 'e',
+  'ê': 'e',
+  'ë': 'e',
+  'ì': 'i',
+  'í': 'i',
+  'î': 'i',
+  'ï': 'i',
+  'ñ': 'n',
+  'ò': 'o',
+  'ó': 'o',
+  'ô': 'o',
+  'ö': 'o',
+  'õ': 'o',
+  'ù': 'u',
+  'ú': 'u',
+  'û': 'u',
+  'ü': 'u',
+  'ý': 'y',
+  'ÿ': 'y',
+};
+
+/// Words in a name that say the food is already cooked: switch to the
+/// food's `cooked` ("leftover chicken", "roasted chicken breast").
+const _cookedWords = {
+  'cooked',
+  'leftover',
+  'rotisserie',
+  'precooked',
+  'roasted',
+  'grilled',
+  'baked',
+  'steamed',
+  'boiled',
+};
+
+/// Words in a name that say it comes in a can: switch to `canned`.
+const _cannedWords = {'canned', 'tinned'};
+
+/// The phrase index, built from [foodTable] at first use: each phrase (as
+/// [matchWords] makes it, joined by spaces) to the first food listing it.
+final _phrases = () {
+  final out = <String, int>{};
+  for (final (i, food) in foodTable.indexed) {
+    for (final phrase in food.match) {
+      out.putIfAbsent(matchWords(phrase).join(' '), () => i);
+    }
+  }
+  return out;
+}();
+
+final _longestPhrase = _phrases.keys.fold(
+  0,
+  (most, p) => p.split(' ').length > most ? p.split(' ').length : most,
+);
+
+final _byId = {for (final f in foodTable) f.id: f};
+
+/// The food with this id, or null.
+Food? foodById(String id) => _byId[id];
+
+/// The food an ingredient [name] means, or null when none of the table's
+/// phrases is in it. [unitKey] "can" switches to the food's canned form.
+/// Only the name: never the note ("rice, cooked" is rice to cook).
+Food? matchFood(String name, {String? unitKey}) {
+  final words = matchWords(name);
+  final food = _longest(words);
+  if (food == null) return null;
+  if (food.cooked != null && words.any(_cookedWords.contains)) {
+    return _byId[food.cooked] ?? food;
+  }
+  if (food.canned != null &&
+      (unitKey == 'can' || words.any(_cannedWords.contains))) {
+    return _byId[food.canned] ?? food;
+  }
+  return food;
+}
+
+/// The food of the longest phrase found as a run of whole [words]; of
+/// those as long, the one listed first in the table.
+Food? _longest(List<String> words) {
+  final most = words.length < _longestPhrase ? words.length : _longestPhrase;
+  for (var length = most; length >= 1; length--) {
+    int? best;
+    for (var start = 0; start + length <= words.length; start++) {
+      final phrase = words.sublist(start, start + length).join(' ');
+      final i = _phrases[phrase];
+      if (i != null && (best == null || i < best)) best = i;
+    }
+    if (best != null) return foodTable[best];
+  }
+  return null;
+}
