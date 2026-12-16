@@ -243,6 +243,16 @@ class PlannedMeals extends Table with SyncedRow {
   TextColumn get note => text().nullable()();
 }
 
+/// A shopping period (D-040): the days from [startDay] to [endDay], both
+/// included, shopped for on the first. Periods never overlap (the
+/// repository checks). Rows are `ShoppingPeriodRow`: `ShoppingPeriod` is
+/// the domain's (L-039).
+@DataClassName('ShoppingPeriodRow')
+class ShoppingPeriods extends Table with SyncedRow {
+  TextColumn get startDay => text().map(const DayConverter())();
+  TextColumn get endDay => text().map(const DayConverter())();
+}
+
 /// What the owner does on the shopping list: ticks, and items added by
 /// hand (D-036). The list itself is worked out from the planned meals
 /// every time, so only these are stored.

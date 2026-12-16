@@ -1,8 +1,12 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 import '../../domain/planner/day.dart';
+import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_enums.dart';
+import '../../domain/planner/plan_settings.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/shopping/aisles.dart';
 import '../seed/tags.dart';
@@ -30,6 +34,7 @@ part 'database.g.dart';
     PlannedMeals,
     ShoppingItems,
     ShoppingPrefs,
+    ShoppingPeriods,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -40,7 +45,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -62,11 +67,73 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(shoppingPrefs);
         await m.createIndex(shoppingItemsTrip);
       }
+      // v4 (1c2): shopping periods, made from what was planned so far.
+      if (from < 4) {
+        await m.createTable(shoppingPeriods);
+        await _periodsFromHistory();
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  /// Fills the new shopping periods from the saved plans, the meals and
+  /// the shopping list's items (D-040, `periodsFromHistory`). Reads with
+  /// plain SQL, so a later change to these tables can't break this step.
+  Future<void> _periodsFromHistory() async {
+    Future<List<QueryRow>> rows(String sql) => customSelect(sql).get();
+    final plans = [
+      for (final r in await rows(
+        'SELECT start_day, end_day FROM meal_plans WHERE deleted_at IS NULL',
+      ))
+        PlanPeriod(
+          Day.parse(r.read<String>('start_day')),
+          Day.parse(r.read<String>('end_day')),
+        ),
+    ];
+    final days = [
+      for (final r in await rows(
+        'SELECT DISTINCT day FROM planned_meals WHERE deleted_at IS NULL',
+      ))
+        Day.parse(r.read<String>('day')),
+      for (final r in await rows(
+        'SELECT DISTINCT trip_end FROM shopping_items '
+        'WHERE deleted_at IS NULL',
+      ))
+        Day.parse(r.read<String>('trip_end')),
+    ];
+
+    // The shopping weekday the weekly trips used (D-036): the default
+    // preset's, else the last used, else Sunday.
+    var weekday = const PlanSettings().shoppingDay;
+    final preset = await rows(
+      'SELECT settings FROM plan_presets WHERE deleted_at IS NULL '
+      'ORDER BY is_default DESC, is_last_used DESC, LOWER(name) LIMIT 1',
+    );
+    if (preset.isNotEmpty) {
+      try {
+        weekday = PlanSettings.fromJson(
+          jsonDecode(preset.single.read<String>('settings'))
+              as Map<String, Object?>,
+        ).shoppingDay;
+      } on Object {
+        // Unreadable settings: keep Sunday.
+      }
+    }
+
+    final periods = periodsFromHistory(
+      plans: plans,
+      days: days,
+      shoppingWeekday: weekday,
+    );
+    await batch((b) {
+      b.insertAll(shoppingPeriods, [
+        for (final p in periods)
+          ShoppingPeriodsCompanion.insert(startDay: p.start, endDay: p.end),
+      ]);
+    });
+  }
 
   /// The owner's profile and the starter tags.
   Future<void> _seed() async {

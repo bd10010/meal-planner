@@ -6,12 +6,14 @@ import 'package:http/http.dart' as http;
 import 'db/database.dart';
 import 'import/recipe_importer.dart';
 import 'photos/photo_store.dart';
+import 'repositories/period_repository.dart';
 import 'repositories/plan_repository.dart';
 import 'repositories/recipe_repository.dart';
 import 'repositories/shopping_repository.dart';
 import 'repositories/tag_repository.dart';
 
 export 'db/database.dart';
+export 'repositories/period_repository.dart';
 export 'repositories/plan_repository.dart';
 export 'repositories/recipe_repository.dart';
 export 'repositories/shopping_repository.dart';
@@ -57,6 +59,13 @@ final tagRepositoryProvider = Provider<TagRepository>(
 
 final planRepositoryProvider = Provider<PlanRepository>(
   (ref) => PlanRepository(ref.watch(databaseProvider)),
+);
+
+final periodRepositoryProvider = Provider<PeriodRepository>(
+  (ref) => PeriodRepository(
+    ref.watch(databaseProvider),
+    ref.watch(planRepositoryProvider),
+  ),
 );
 
 final shoppingRepositoryProvider = Provider<ShoppingRepository>(

@@ -6,7 +6,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-15 (session 9)
+## Status as of 2026-12-15 (session 10)
 
 | Phase | State |
 |---|---|
@@ -17,7 +17,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | 1b2. In-app browser (+ tag rename/delete, D-031) | ✅ **Merged into `main` as `6431c41`** (session 9; the owner: "both worked"). |
 | 1c. Planner + calendar | ✅ **Merged into `main` as `b03fbb1`** (session 9). |
 | 1d. Shopping list | ✅ **Merged into `main` as `1148d8c`** (session 9). On the phone since session 9, 20:11 (the build from `86efbbf`, same code as `main`). |
-| 1c2. Shopping periods + calendar | 🔵 **Next** (D-039, D-040): branch `phase-1c2-shopping-periods` from `main`. Plan in "Next steps" §1. |
+| 1c2. Shopping periods + calendar | 🔵 **In progress** (D-039, D-040, D-041) on `phase-1c2-shopping-periods`: step 1 of 5 done (schema v4, periods, the list follows them). Plan in "Next steps" §1. |
 | 1c3, 1h | Planned (D-039): sides/desserts/drinks; nutrition and cost estimates, then daily targets. |
 | 1e–1g, 2–5 | Not started. Order (D-039): 1c2 → 1c3 → 1h → 1e → 1f → 1g; the leftovers tab stays in Phase 3. |
 
@@ -36,6 +36,21 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - Installed on the **phone** (`aae097a`, over 1a, data kept) and on the **emulator** (`05dfec9`).
 
 ---
+
+### Done in session 10 (1c2 step 1: schema v4, periods, the list follows them; D-041)
+The owner said "continue app work". Branch `phase-1c2-shopping-periods` made from `main` `42be156`.
+
+| File | What it is |
+|---|---|
+| `domain/planner/periods.dart` | `ShoppingPeriod(id, start, end)` (`shoppingDay` = start, `range` as a `PlanPeriod`, `days`, `length`, `contains`); `maxPeriodDays` (28); `overlapping(periods, start, end, {exceptId})`; `defaultNewPeriod(periods, today)`; `periodsAround(periods, today)` → `(current, next)`; `periodShown`; `gapsIn(periods, range)`; `periodsFromHistory(plans:, days:, shoppingWeekday:)`. |
+| `data/db/tables.dart`, `database.dart` | Schema **v4**: `ShoppingPeriods` (`@DataClassName('ShoppingPeriodRow')`, `startDay`, `endDay`). `_periodsFromHistory()` in the upgrade (plain SQL reads; also the trip ends of shopping items). Snapshot `drift_schemas/drift_schema_v4.json`, `test/generated_migrations/schema_v4.dart`. |
+| `data/repositories/period_repository.dart` | `PeriodRepository(db, plans)`: `watchPeriods()`, `periods()`, `addPeriod`, `changeDates` / `deletePeriod` → `PeriodEdit(before, mealIds)`, `undo(edit)`; `PeriodOverlap(other)`. Provider `periodRepositoryProvider`. |
+| `data/repositories/plan_repository.dart` | `deleteMeals(ids)` (`deleteMeal` calls it); `savePlan` adds periods for its days' gaps. |
+| `features/plan/plan_providers.dart` | `periodsProvider` (every period). `plansProvider` stays until step 4 (the "Plan a week" sheet uses it). |
+| `features/plan/plan_screen.dart` | 🛒 only on periods' first days. |
+| `features/shopping/shopping_providers.dart`, `shopping_screen.dart` | Trips are `ShoppingPeriod`s: `shoppingTripsProvider` (`periodsAround`), `tripChoicesProvider` (current, next, a picked other), `shownTripProvider`; `_NoPeriods` ("No shopping period yet", Go to the plan). `ShoppingRepository.watchPlanTrips` and `domain/shopping/trips.dart` removed. |
+
+- **Tests: 272** (new: `test/domain/periods_test.dart` 9, `test/data/period_repository_test.dart` 7, a v3 → v4 case in `migration_test.dart` on emulator-shaped data with a Saturday preset; the `tripsAround` tests went; `shopping_test.dart` rewritten around two periods Mon 14 – Sun 20 and Mon 21 – Sun 27, plus "no shopping period"). The new data tests passed 3 runs in a row. `flutter analyze` clean.
 
 ### Done in session 9, part 2 (on the phone; merges; the owner's feedback, D-039, D-040)
 - **Installed on the phone** (20:11:42): the APK from `86efbbf`, signer `fc952658…77de`, `firstInstallTime` unchanged (00:26:57). The owner tried it: "Both worked" (the browser and the shopping list).
@@ -312,7 +327,7 @@ All code is formatted and analyze-clean. Decisions made along the way: **D-021**
 ### 1. Shopping periods and the calendar (1c2), on `phase-1c2-shopping-periods`
 The design is **D-040** (the owner's ask in D-039: "plan tab should show shopping periods … defined by start and end days … the planner should account for food storage"). Make the branch from an up-to-date `main`. Build it in five steps; each one ends with `dart format lib test`, `flutter analyze` clean, `flutter test` passing, and a commit pushed to the branch. Record choices made along the way as new D-entries (or additions to D-040) and update this section after each step.
 
-1. **Schema v4 and the period rules.**
+1. ✅ **Schema v4 and the period rules** (session 10, D-041; what was built is in "Done in session 10" above). Kept for reference:
    - `lib/domain/planner/periods.dart` (pure Dart, unit-tested): `ShoppingPeriod(id, start, end)` (`days`, `contains(day)`, `length`); `overlapping(periods, start, end, {exceptId})`; `defaultNewPeriod(periods, today)` (the day after the last period's end, or today if that's past or there are none; 7 days); `periodShown(periods, today)` (the one containing today, else the next, else the last); `periodsFromHistory(plans, mealDays, shoppingWeekday)` for the upgrade: each saved plan's start–end, overlapping ones merged; then each meal day no period covers gets D-036's weekly trip around it, clipped so it doesn't overlap a plan's period.
    - `tables.dart`: `ShoppingPeriods` with `SyncedRow`, `startDay`, `endDay` (ISO text, D-020). Bump `schemaVersion` to 4; the `onUpgrade` step creates the table and fills it with `periodsFromHistory` (the shopping weekday from the default preset's settings, else Sunday, as D-036 did). Then `build_runner --force-jit`, `drift_dev schema dump` / `schema generate`, and a v3 → v4 case in `test/data/migration_test.dart` (a plan plus a hand-added meal outside it, both with periods afterwards; ticks keep their `tripEnd`).
    - `PeriodRepository` (+ provider in `data/providers.dart`): `watchPeriods()`, `addPeriod(start, end)` (refuses an overlap with a typed error naming the other period), `changeDates(id, start, end)` (soft-deletes the meals left outside, returns their ids for Undo), `deletePeriod(id)` (soft-deletes it and its meals; Undo restores both).

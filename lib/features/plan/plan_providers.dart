@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../domain/planner/day.dart';
+import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_settings.dart';
 
 /// What time it is. Widget tests override it, so "today" is a known day.
@@ -19,12 +20,18 @@ final mealProvider = StreamProvider.autoDispose.family<MealView?, String>(
   (ref, id) => ref.watch(planRepositoryProvider).watchMeal(id),
 );
 
-/// The generated plans that touch a range of days, for shopping days.
+/// The generated plans that touch a range of days ("Plan a week" offers
+/// a week without one first).
 final plansProvider = StreamProvider.autoDispose
     .family<List<MealPlan>, (Day, Day)>(
       (ref, range) =>
           ref.watch(planRepositoryProvider).watchPlans(range.$1, range.$2),
     );
+
+/// Every shopping period, by start (D-040).
+final periodsProvider = StreamProvider<List<ShoppingPeriod>>(
+  (ref) => ref.watch(periodRepositoryProvider).watchPeriods(),
+);
 
 /// Saved presets: the default first, then "Last used", then by name.
 final presetsProvider = StreamProvider<List<PlanPreset>>(

@@ -3,12 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
-import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
 import 'package:meal_planner/domain/shopping/aisles.dart';
 import 'package:meal_planner/domain/shopping/shopping_list.dart';
-import 'package:meal_planner/domain/shopping/trips.dart';
 
 late AppDatabase db;
 late RecipeRepository recipes;
@@ -157,20 +155,6 @@ void main() {
     prefs = await shop.watchPrefs().first;
     expect(prefs['olive oil']?.staple, isNull);
     expect(await db.select(db.shoppingPrefs).get(), hasLength(3));
-  });
-
-  test('saved plans are trips', () async {
-    await plans.savePlan(
-      period: week,
-      shoppingDay: Day(2026, 12, 20),
-      settings: const PlanSettings(),
-      seed: 1,
-      meals: const [],
-    );
-    expect(await shop.watchPlanTrips(Day(2026, 12, 15)).first, [
-      ShoppingTrip(Day(2026, 12, 20), week),
-    ]);
-    expect(await shop.watchPlanTrips(week.end.add(1)).first, isEmpty);
   });
 
   test('a typed line is keyed by the ingredient it names', () {

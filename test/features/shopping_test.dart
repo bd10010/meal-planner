@@ -5,14 +5,13 @@ import 'package:meal_planner/app/share_receiver.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
-import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/features/plan/plan_providers.dart';
 
 import '../helpers.dart';
 
-/// Tuesday 15 December 2026, noon. The default shopping day is Sunday
-/// (D-030), so the current trip is Mon 14 – Sun 20 (shopped Sun 13) and
-/// the next one Mon 21 – Sun 27 (shop Sun 20).
+/// Tuesday 15 December 2026, noon. [pumpShopping] makes two shopping
+/// periods (D-040): Mon 14 – Sun 20, under way (shopped Mon 14), and
+/// Mon 21 – Sun 27 (shop Mon 21).
 final clock = clockProvider.overrideWithValue(() => DateTime(2026, 12, 15, 12));
 final thursday = Day(2026, 12, 17);
 final nextTuesday = Day(2026, 12, 22);
@@ -23,10 +22,25 @@ const chiliIngredients =
     '1 lb ground beef\n'
     'salt to taste';
 
+/// Adds the shopping periods [from]…[to] (day numbers of December 2026;
+/// past 31 goes on into January).
+Future<void> addPeriods(AppDatabase db, List<(int, int)> spans) async {
+  final periods = PeriodRepository(db, PlanRepository(db));
+  for (final (from, to) in spans) {
+    await periods.addPeriod(Day(2026, 12, from), Day(2026, 12, to));
+  }
+}
+
 /// Opens the Shopping tab with Chili planned on [day] (4 servings, as the
-/// recipe makes).
-Future<AppDatabase> pumpShopping(WidgetTester tester, {Day? day}) async {
+/// recipe makes), and the periods Mon 14 – Sun 20 and Mon 21 – Sun 27
+/// unless [periods] is false.
+Future<AppDatabase> pumpShopping(
+  WidgetTester tester, {
+  Day? day,
+  bool periods = true,
+}) async {
   final db = await pumpApp(tester, overrides: [clock]);
+  if (periods) await addPeriods(db, [(14, 20), (21, 27)]);
   if (day != null) {
     final chili = await addRecipe(db, 'Chili', ingredients: chiliIngredients);
     await PlanRepository(db).addMeal(
@@ -63,14 +77,25 @@ Future<void> tapText(WidgetTester tester, String text) async {
 }
 
 void main() {
-  testWidgets('nothing planned: both trips offered, the next one shown, '
+  testWidgets('no shopping period: a way to make one on the Plan tab', (
+    tester,
+  ) async {
+    await pumpShopping(tester, periods: false);
+    expect(find.text('No shopping period yet'), findsOneWidget);
+    expect(find.byType(ChoiceChip), findsNothing);
+    await tester.tap(find.text('Go to the plan'));
+    await tester.pumpAndSettle();
+    expect(visibleTitle('Meal plan'), findsOneWidget);
+  });
+
+  testWidgets('nothing planned: both periods offered, the next one shown, '
       'and a way to the plan', (tester) async {
     await pumpShopping(tester);
     expect(visibleTitle('Shopping list'), findsOneWidget);
     expect(find.text('Nothing to buy yet'), findsOneWidget);
     expect(chip(tester, 'Mon 21 – Sun 27').selected, isTrue);
     expect(chip(tester, 'Mon 14 – Sun 20').selected, isFalse);
-    expect(find.text('Shopping day: Sun 20'), findsOneWidget);
+    expect(find.text('Shopping day: Mon 21'), findsOneWidget);
     expect(
       tester
           .widget<IconButton>(
@@ -85,11 +110,11 @@ void main() {
     expect(visibleTitle('Meal plan'), findsOneWidget);
   });
 
-  testWidgets('a meal this week only: the list opens on this week, by '
+  testWidgets('a meal in this period only: the list opens on it, by '
       'aisle, with salt folded away', (tester) async {
     await pumpShopping(tester, day: thursday);
     expect(chip(tester, 'Mon 14 – Sun 20').selected, isTrue);
-    expect(find.text('Shopping day was Sun 13 · 3 to buy'), findsOneWidget);
+    expect(find.text('Shopping day was Mon 14 · 3 to buy'), findsOneWidget);
 
     expect(find.text('Produce'), findsOneWidget);
     expect(find.text('Meat & fish'), findsOneWidget);
@@ -116,38 +141,32 @@ void main() {
     await tapText(tester, 'You probably have · 1');
     expect(find.byType(Checkbox), findsNWidgets(4));
 
-    // Next week has nothing yet.
+    // The next period has nothing yet.
     await tester.tap(find.text('Mon 21 – Sun 27'));
     await tester.pumpAndSettle();
     expect(find.text('Nothing to buy yet'), findsOneWidget);
-    expect(find.text('Shopping day: Sun 20'), findsOneWidget);
+    expect(find.text('Shopping day: Mon 21'), findsOneWidget);
     await tester.tap(find.text('Mon 14 – Sun 20'));
     await tester.pumpAndSettle();
     expect(find.text('Garlic'), findsOneWidget);
   });
 
-  testWidgets('a meal next week: the list opens on next week', (tester) async {
+  testWidgets('a meal in the next period: the list opens on it', (
+    tester,
+  ) async {
     await pumpShopping(tester, day: nextTuesday);
     expect(chip(tester, 'Mon 21 – Sun 27').selected, isTrue);
-    expect(find.text('Shopping day: Sun 20 · 3 to buy'), findsOneWidget);
+    expect(find.text('Shopping day: Mon 21 · 3 to buy'), findsOneWidget);
     expect(find.text('Garlic'), findsOneWidget);
   });
 
-  testWidgets('on the shopping day of a plan for the rest of the week, its '
-      'list opens, and the week after is a chip away', (tester) async {
+  testWidgets("on a period's own shopping day its list opens, and the next "
+      'period is a chip away', (tester) async {
     final db = await pumpApp(tester, overrides: [clock]);
+    await addPeriods(db, [(15, 20), (21, 27)]);
     final chili = await addRecipe(db, 'Chili', ingredients: chiliIngredients);
     final soup = await addRecipe(db, 'Soup', ingredients: '2 carrots');
     final plans = PlanRepository(db);
-    final today = Day(2026, 12, 15);
-    final rest = PlanPeriod(today, Day(2026, 12, 20));
-    await plans.savePlan(
-      period: rest,
-      shoppingDay: today,
-      settings: const PlanSettings(),
-      seed: 1,
-      meals: const [],
-    );
     for (final (day, recipe) in [(thursday, chili), (nextTuesday, soup)]) {
       await plans.addMeal(
         day: day,
@@ -165,7 +184,7 @@ void main() {
     expect(find.text('Garlic'), findsOneWidget);
     await tester.tap(find.text('Mon 21 – Sun 27'));
     await tester.pumpAndSettle();
-    expect(find.text('Shopping day: Sun 20 · 1 to buy'), findsOneWidget);
+    expect(find.text('Shopping day: Mon 21 · 1 to buy'), findsOneWidget);
     expect(find.text('Carrots'), findsOneWidget);
     expect(find.text('Garlic'), findsNothing);
   });
@@ -181,7 +200,7 @@ void main() {
     await tester.tap(find.text('Garlic'));
     await tester.pumpAndSettle();
     expect(ticked(tester, 'Garlic'), isTrue);
-    expect(find.text('Shopping day was Sun 13 · 2 to buy'), findsOneWidget);
+    expect(find.text('Shopping day was Mon 14 · 2 to buy'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('Garlic')).dy,
       greaterThan(tester.getTopLeft(find.text('Onion')).dy),
@@ -215,7 +234,7 @@ void main() {
       find.descendant(of: row('2 lemons'), matching: find.text('Added by you')),
       findsOneWidget,
     );
-    expect(find.text('Shopping day was Sun 13 · 4 to buy'), findsOneWidget);
+    expect(find.text('Shopping day was Mon 14 · 4 to buy'), findsOneWidget);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(find.text('2 lemons'), findsNothing);
@@ -239,9 +258,10 @@ void main() {
     expect(find.text('Paper towels', skipOffstage: false), findsOneWidget);
   });
 
-  testWidgets('an item added for an earlier trip carries over until it is '
+  testWidgets('an item added for an earlier period carries over until it is '
       'ticked, and stays on the list ticked', (tester) async {
     final db = await pumpApp(tester, overrides: [clock]);
+    await addPeriods(db, [(14, 20), (21, 27)]);
     final shop = ShoppingRepository(db);
     await shop.addItem(Day(2026, 12, 20), 'Paper towels');
     final chili = await addRecipe(db, 'Chili', ingredients: chiliIngredients);
@@ -281,12 +301,12 @@ void main() {
     await tapText(tester, 'I always have this');
     expect(find.text('Moved Garlic to You probably have'), findsOneWidget);
     expect(find.text('You probably have · 2'), findsOneWidget);
-    expect(find.text('Shopping day was Sun 13 · 2 to buy'), findsOneWidget);
+    expect(find.text('Shopping day was Mon 14 · 2 to buy'), findsOneWidget);
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(find.text('You probably have · 1'), findsOneWidget);
-    expect(find.text('Shopping day was Sun 13 · 3 to buy'), findsOneWidget);
+    expect(find.text('Shopping day was Mon 14 · 3 to buy'), findsOneWidget);
 
     // And salt back onto the list.
     await tapText(tester, 'You probably have · 1');
@@ -296,7 +316,7 @@ void main() {
     expect(find.text('Salt is back on the list'), findsOneWidget);
     expect(find.textContaining('You probably have'), findsNothing);
     expect(find.text('Salt'), findsOneWidget);
-    expect(find.text('Shopping day was Sun 13 · 4 to buy'), findsOneWidget);
+    expect(find.text('Shopping day was Mon 14 · 4 to buy'), findsOneWidget);
   });
 
   testWidgets('an aisle chip moves the item, with Undo', (tester) async {
@@ -400,56 +420,52 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Onion'));
     await tester.pumpAndSettle();
-    expect(find.text('Shopping day was Sun 13 · 1 to buy'), findsOneWidget);
+    expect(find.text('Shopping day was Mon 14 · 1 to buy'), findsOneWidget);
 
     await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Untick all'));
     await tester.pumpAndSettle();
     expect(find.text('Unticked 2 items'), findsOneWidget);
-    expect(find.text('Shopping day was Sun 13 · 3 to buy'), findsOneWidget);
+    expect(find.text('Shopping day was Mon 14 · 3 to buy'), findsOneWidget);
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
-    expect(find.text('Shopping day was Sun 13 · 1 to buy'), findsOneWidget);
+    expect(find.text('Shopping day was Mon 14 · 1 to buy'), findsOneWidget);
     expect(ticked(tester, 'Garlic'), isTrue);
   });
 
   testWidgets("the calendar's Shopping badge opens the list", (tester) async {
-    await pumpApp(tester, overrides: [clock]);
-    await tapBadge(tester, 'Sun 20 Dec');
+    final db = await pumpApp(tester, overrides: [clock]);
+    await addPeriods(db, [(14, 20), (21, 27)]);
+    await tapBadge(tester, 'Mon 21 Dec');
     expect(visibleTitle('Shopping list'), findsOneWidget);
     expect(chip(tester, 'Mon 21 – Sun 27').selected, isTrue);
   });
 
-  testWidgets("a shopping day's badge opens what that day's shop buys, "
-      'whichever trip was picked before (D-038)', (tester) async {
-    // As on the emulator: a plan for the rest of the week, shopped today.
+  testWidgets("a period's badge opens what its shop buys, whichever period "
+      'was picked before (D-038)', (tester) async {
+    // As on the emulator: a period under way, shopped today.
     final db = await pumpApp(tester, overrides: [clock]);
+    await addPeriods(db, [(15, 20), (21, 27), (28, 34)]);
     final chili = await addRecipe(db, 'Chili', ingredients: chiliIngredients);
     final plans = PlanRepository(db);
-    final today = Day(2026, 12, 15);
-    await plans.savePlan(
-      period: PlanPeriod(today, Day(2026, 12, 20)),
-      shoppingDay: today,
-      settings: const PlanSettings(),
-      seed: 1,
-      meals: const [],
-    );
-    await plans.addMeal(
-      day: thursday,
-      slot: MealSlot.dinner,
-      recipeId: chili,
-      servings: 4,
-      people: 1,
-    );
+    for (final day in [thursday, Day(2026, 12, 29)]) {
+      await plans.addMeal(
+        day: day,
+        slot: MealSlot.dinner,
+        recipeId: chili,
+        servings: 4,
+        people: 1,
+      );
+    }
     await tester.tap(navTab('Shopping'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mon 21 – Sun 27'));
     await tester.pumpAndSettle();
     expect(find.text('Nothing to buy yet'), findsOneWidget);
 
-    // Today's badge: today's trip, not the one picked last.
+    // Today's badge: today's period, not the one picked last.
     await tester.tap(navTab('Plan'));
     await tester.pumpAndSettle();
     await tapBadge(tester, 'Today · Tue 15 Dec');
@@ -458,17 +474,17 @@ void main() {
 
     await tester.tap(navTab('Plan'));
     await tester.pumpAndSettle();
-    await tapBadge(tester, 'Sun 20 Dec');
+    await tapBadge(tester, 'Mon 21 Dec');
     expect(chip(tester, 'Mon 21 – Sun 27').selected, isTrue);
 
-    // The last Sunday on the calendar: a trip the chips don't usually
-    // offer gets a chip of its own while it's picked.
+    // A later period the chips don't usually offer gets a chip of its own
+    // while it's picked.
     await tester.tap(navTab('Plan'));
     await tester.pumpAndSettle();
-    await tapBadge(tester, 'Sun 27 Dec');
+    await tapBadge(tester, 'Mon 28 Dec');
     expect(find.byType(ChoiceChip), findsNWidgets(3));
     expect(chip(tester, 'Mon 28 – Sun 3').selected, isTrue);
-    expect(find.text('Shopping day: Sun 27'), findsOneWidget);
+    expect(find.text('Shopping day: Mon 28 · 3 to buy'), findsOneWidget);
     await tester.tap(find.text('Tue 15 – Sun 20'));
     await tester.pumpAndSettle();
     expect(find.byType(ChoiceChip), findsNWidgets(2));
@@ -478,6 +494,7 @@ void main() {
   testWidgets('only items added by hand: a line says no meals are planned, '
       'and names get a capital', (tester) async {
     final db = await pumpApp(tester, overrides: [clock]);
+    await addPeriods(db, [(14, 20), (21, 27)]);
     await ShoppingRepository(db).addItem(Day(2026, 12, 20), 'paper towels');
     await tester.tap(navTab('Shopping'));
     await tester.pumpAndSettle();

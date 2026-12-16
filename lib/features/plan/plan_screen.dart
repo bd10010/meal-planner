@@ -49,7 +49,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final settings = ref.watch(startingSettingsProvider);
     final range = (today, today.add(59));
     final meals = ref.watch(calendarProvider(range)).value;
-    final plans = ref.watch(plansProvider(range)).value ?? const [];
+    final periods = ref.watch(periodsProvider).value ?? const [];
 
     var last = nextPeriod(today, settings.shoppingDay).end;
     if (meals != null &&
@@ -62,7 +62,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     for (final m in meals ?? const <MealView>[]) {
       byDay.putIfAbsent(m.meal.day, () => []).add(m);
     }
-    final shopping = {for (final p in plans) p.shoppingDay};
+    final shopping = {for (final p in periods) p.shoppingDay};
     final intro = meals != null && meals.isEmpty;
 
     return Scaffold(
@@ -80,9 +80,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   day: day,
                   today: today,
                   meals: byDay[day] ?? const [],
-                  shopping:
-                      shopping.contains(day) ||
-                      day.weekday == settings.shoppingDay,
+                  shopping: shopping.contains(day),
                   // The list of what that day's shop buys (D-038).
                   onShopping: () {
                     ref.read(pickedTripProvider.notifier).pick(day);

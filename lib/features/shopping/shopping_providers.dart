@@ -2,26 +2,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../domain/planner/day.dart';
+import '../../domain/planner/periods.dart';
 import '../../domain/shopping/aisles.dart';
 import '../../domain/shopping/shopping_list.dart';
-import '../../domain/shopping/trips.dart';
 import '../plan/plan_format.dart';
 import '../plan/plan_providers.dart';
 
-/// Saved plans as shopping trips, from two weeks back.
-final planTripsProvider = StreamProvider.autoDispose<List<ShoppingTrip>>((ref) {
-  final today = Day.of(ref.watch(clockProvider)());
-  return ref.watch(shoppingRepositoryProvider).watchPlanTrips(today.add(-14));
-});
-
-/// The trip under way and the next one (D-036); null while loading.
+/// The period under way and the next one (D-040); null while loading.
 final shoppingTripsProvider =
-    Provider.autoDispose<({ShoppingTrip current, ShoppingTrip next})?>((ref) {
-      final plans = ref.watch(planTripsProvider).value;
-      if (plans == null) return null;
-      final today = Day.of(ref.watch(clockProvider)());
-      final weekday = ref.watch(startingSettingsProvider).shoppingDay;
-      return tripsAround(today, weekday, plans);
+    Provider.autoDispose<({ShoppingPeriod? current, ShoppingPeriod? next})?>((
+      ref,
+    ) {
+      final periods = ref.watch(periodsProvider).value;
+      if (periods == null) return null;
+      return periodsAround(periods, Day.of(ref.watch(clockProvider)()));
     });
 
 /// What every meal cooked in a period needs.
@@ -31,7 +25,7 @@ final shoppingSourcesProvider = StreamProvider.autoDispose
           ref.watch(shoppingRepositoryProvider).watchSources(period),
     );
 
-/// Ticks and hand-added items of the trip ending on a day.
+/// Ticks and hand-added items of the period ending on a day.
 final shoppingItemsProvider = StreamProvider.autoDispose
     .family<List<ShoppingItem>, Day>(
       (ref, tripEnd) =>
@@ -43,10 +37,10 @@ final shoppingPrefsProvider =
       (ref) => ref.watch(shoppingRepositoryProvider).watchPrefs(),
     );
 
-/// The shopping day of the trip the owner picked, with the chips or a
-/// shopping day's 🛒 on the calendar (D-038); null: the usual choice. A
-/// day rather than a trip, so the calendar can ask for a day's trip
-/// without working the trips out itself.
+/// The shopping day (first day) of the period the owner picked, with the
+/// chips or a period's 🛒 on the calendar (D-038); null: the usual
+/// choice. A day rather than a period, so the calendar can ask for a
+/// day's shopping without looking the period up.
 final pickedTripProvider = NotifierProvider<PickedTrip, Day?>(PickedTrip.new);
 
 class PickedTrip extends Notifier<Day?> {
@@ -56,57 +50,50 @@ class PickedTrip extends Notifier<Day?> {
   void pick(Day? shoppingDay) => state = shoppingDay;
 }
 
-/// The trips the chips offer: the current and the next one. On the day a
-/// trip is shopped for they're the same, so then it and the one after.
-/// A later trip picked on the calendar is offered too (D-038). Null while
-/// loading.
-final tripChoicesProvider = Provider.autoDispose<List<ShoppingTrip>?>((ref) {
+/// The periods the chips offer: the one under way and the next, and
+/// another opened from its 🛒 on the calendar (D-038, D-040). Empty when
+/// there are neither; null while loading.
+final tripChoicesProvider = Provider.autoDispose<List<ShoppingPeriod>?>((ref) {
+  final periods = ref.watch(periodsProvider).value;
   final trips = ref.watch(shoppingTripsProvider);
-  final plans = ref.watch(planTripsProvider).value;
-  if (trips == null || plans == null) return null;
-  final (:current, :next) = trips;
-  final weekday = ref.watch(startingSettingsProvider).shoppingDay;
-  final usual = current != next
-      ? [current, next]
-      : [next, ?tripAfter(next, weekday, plans)];
-
+  if (periods == null || trips == null) return null;
+  final usual = [?trips.current, ?trips.next];
   final picked = ref.watch(pickedTripProvider);
-  final today = Day.of(ref.watch(clockProvider)());
-  if (picked == null ||
-      picked.isBefore(today) ||
-      usual.any((t) => t.shoppingDay == picked)) {
+  if (picked == null || usual.any((p) => p.shoppingDay == picked)) {
     return usual;
   }
-  final later = tripsAround(picked, weekday, plans).next;
-  if (later.shoppingDay != picked) return usual;
-  return [...usual, later]
-    ..sort((a, b) => a.shoppingDay.compareTo(b.shoppingDay));
+  final other = periods.where((p) => p.shoppingDay == picked).firstOrNull;
+  if (other == null) return usual;
+  return [...usual, other]..sort((a, b) => a.start.compareTo(b.start));
 });
 
-/// The trip the list shows: the one picked, else the next trip, unless
-/// nothing is planned in it yet and the current one has meals (D-036).
-/// Null while loading.
-final shownTripProvider = Provider.autoDispose<ShoppingTrip?>((ref) {
+/// The period the list shows: the one picked; else the one under way on
+/// its own shopping day; else the next, unless nothing is planned in it
+/// yet and the one under way has meals (D-036). Null while loading, and
+/// when there's no period to show.
+final shownTripProvider = Provider.autoDispose<ShoppingPeriod?>((ref) {
   final trips = ref.watch(shoppingTripsProvider);
   final choices = ref.watch(tripChoicesProvider);
-  if (trips == null || choices == null) return null;
-  final (:current, :next) = trips;
+  if (trips == null || choices == null || choices.isEmpty) return null;
   final picked = ref.watch(pickedTripProvider);
-  for (final t in choices) {
-    if (t.shoppingDay == picked) return t;
+  for (final p in choices) {
+    if (p.shoppingDay == picked) return p;
   }
-  if (current == next) return next;
-  final nextNeeds = ref.watch(shoppingSourcesProvider(next.period)).value;
-  final currentNeeds = ref.watch(shoppingSourcesProvider(current.period)).value;
+  final (:current, :next) = trips;
+  if (current == null || next == null) return current ?? next;
+  final today = Day.of(ref.watch(clockProvider)());
+  if (current.shoppingDay == today) return current;
+  final nextNeeds = ref.watch(shoppingSourcesProvider(next.range)).value;
+  final currentNeeds = ref.watch(shoppingSourcesProvider(current.range)).value;
   if (nextNeeds == null || currentNeeds == null) return null;
   return nextNeeds.isEmpty && currentNeeds.isNotEmpty ? current : next;
 });
 
-/// A trip's list, ready to show; null while loading.
+/// A period's list, ready to show; null while loading.
 final shoppingRowsProvider = Provider.autoDispose
-    .family<ShoppingRows?, ShoppingTrip>((ref, trip) {
-      final sources = ref.watch(shoppingSourcesProvider(trip.period)).value;
-      final items = ref.watch(shoppingItemsProvider(trip.period.end)).value;
+    .family<ShoppingRows?, ShoppingPeriod>((ref, trip) {
+      final sources = ref.watch(shoppingSourcesProvider(trip.range)).value;
+      final items = ref.watch(shoppingItemsProvider(trip.end)).value;
       final prefs = ref.watch(shoppingPrefsProvider).value;
       if (sources == null || items == null || prefs == null) return null;
       final ticks = {

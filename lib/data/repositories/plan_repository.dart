@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:drift/drift.dart';
 
 import '../../domain/planner/day.dart';
+import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/plan_settings.dart';
 import '../../domain/planner/planner.dart';
@@ -162,8 +163,9 @@ class PlanRepository {
   // Saving a plan.
 
   /// Saves a generated plan: the meals it would replace go (soft delete),
-  /// [meals] are added, leftovers point at the meal they come from, and
-  /// [settings] become the "Last used" preset. Meals at [locked] (the
+  /// [meals] are added, leftovers point at the meal they come from, days
+  /// of [period] without a shopping period get one, and [settings] become
+  /// the "Last used" preset. Meals at [locked] (the
   /// owner locked or picked them before saving) are saved locked, so
   /// planning the week again keeps them. Returns the plan's id.
   Future<String> savePlan({
@@ -181,6 +183,25 @@ class PlanRepository {
         if (!_kept(m)) m.id,
     ];
     await _softDelete(replaced, now);
+
+    // Every planned meal is on a shopping list: days no period covers get
+    // periods of their own (D-040).
+    final periods = [
+      for (final r in await (_db.select(
+        _db.shoppingPeriods,
+      )..where((p) => p.deletedAt.isNull())).get())
+        ShoppingPeriod(r.id, r.startDay, r.endDay),
+    ];
+    for (final gap in gapsIn(periods, period)) {
+      await _db
+          .into(_db.shoppingPeriods)
+          .insert(
+            ShoppingPeriodsCompanion.insert(
+              startDay: gap.start,
+              endDay: gap.end,
+            ),
+          );
+    }
 
     final json = jsonEncode(settings.toJson());
     final plan = await _db
@@ -474,18 +495,34 @@ class PlanRepository {
   /// Deletes a meal and the leftovers made from it. Returns every id
   /// deleted, for Undo ([restoreMeals]). Deleting leftovers alone makes
   /// the meal they came from for fewer.
-  Future<List<String>> deleteMeal(String id) => _db.transaction(() async {
-    final meal = await _meal(id);
-    final leftovers = await (_db.select(
-      _db.plannedMeals,
-    )..where((m) => m.leftoverOfId.equals(id) & m.deletedAt.isNull())).get();
-    final ids = [id, for (final m in leftovers) m.id];
-    if (meal.mode == MealMode.leftovers) {
-      await _shareServings(meal, -meal.people);
-    }
-    await _softDelete(ids, DateTime.now());
-    return ids;
-  });
+  Future<List<String>> deleteMeal(String id) => deleteMeals([id]);
+
+  /// [deleteMeal] for several meals at once (a selection, a period's
+  /// days). Leftovers whose meal is deleted too don't change it.
+  Future<List<String>> deleteMeals(Iterable<String> ids) =>
+      _db.transaction(() async {
+        final chosen = await (_db.select(
+          _db.plannedMeals,
+        )..where((m) => m.id.isIn(ids) & m.deletedAt.isNull())).get();
+        if (chosen.isEmpty) return const <String>[];
+        final chosenIds = [for (final m in chosen) m.id];
+        final leftovers =
+            await (_db.select(_db.plannedMeals)..where(
+                  (m) =>
+                      m.leftoverOfId.isIn(chosenIds) &
+                      m.id.isNotIn(chosenIds) &
+                      m.deletedAt.isNull(),
+                ))
+                .get();
+        final all = [...chosenIds, for (final m in leftovers) m.id];
+        for (final m in chosen) {
+          if (m.mode == MealMode.leftovers && !all.contains(m.leftoverOfId)) {
+            await _shareServings(m, -m.people);
+          }
+        }
+        await _softDelete(all, DateTime.now());
+        return all;
+      });
 
   /// Undoes [deleteMeal]: leftovers that come back alone make the meal
   /// they come from for more again.

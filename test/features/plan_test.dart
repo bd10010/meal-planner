@@ -36,12 +36,26 @@ Future<void> tapChip(WidgetTester tester, String label) async {
 }
 
 void main() {
-  testWidgets('the calendar: today through next week, Sundays are shopping '
-      'days, and nothing planned yet', (tester) async {
-    await pumpPlan(tester);
+  testWidgets('the calendar: today through next week, nothing planned yet, '
+      "and a period's first day is its shopping day", (tester) async {
+    final db = await pumpPlan(tester);
     expect(find.text('Nothing planned yet'), findsOneWidget);
     expect(find.text('Today · Tue 15 Dec'), findsOneWidget);
     expect(find.text('Tomorrow · Wed 16 Dec'), findsOneWidget);
+    // No badge anywhere ("Shopping" is also the tab's name below).
+    expect(
+      find.descendant(
+        of: find.byType(ListView),
+        matching: find.text('Shopping', skipOffstage: false),
+      ),
+      findsNothing,
+    );
+
+    await PeriodRepository(
+      db,
+      PlanRepository(db),
+    ).addPeriod(Day(2026, 12, 20), Day(2026, 12, 26));
+    await tester.pumpAndSettle();
     expect(
       find.descendant(
         of: dayRow('Today · Tue 15 Dec'),
@@ -49,7 +63,6 @@ void main() {
       ),
       findsNothing,
     );
-
     await scrollTo(tester, find.text('Sun 20 Dec'));
     expect(
       find.descendant(
@@ -59,6 +72,13 @@ void main() {
       findsOneWidget,
     );
     await scrollTo(tester, find.text('Sun 27 Dec'));
+    expect(
+      find.descendant(
+        of: dayRow('Sun 27 Dec'),
+        matching: find.text('Shopping'),
+      ),
+      findsNothing,
+    );
     expect(find.text('Mon 28 Dec', skipOffstage: false), findsNothing);
   });
 
@@ -215,9 +235,8 @@ void main() {
     expect(find.text('Soup'), findsOneWidget);
   });
 
-  testWidgets('a saved plan shows its leftovers and its shopping day', (
-    tester,
-  ) async {
+  testWidgets('a saved plan shows its leftovers, and its period starts with '
+      'a shopping day', (tester) async {
     final db = await pumpPlan(tester);
     await addRecipe(db, 'Chili');
     final plans = PlanRepository(db);
@@ -238,10 +257,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await scrollTo(tester, find.text('Sun 20 Dec'));
+    // Saving made the plan's days a shopping period (D-040).
+    await scrollTo(tester, find.text('Mon 21 Dec'));
     expect(
       find.descendant(
-        of: dayRow('Sun 20 Dec'),
+        of: dayRow('Mon 21 Dec'),
         matching: find.text('Shopping'),
       ),
       findsOneWidget,
