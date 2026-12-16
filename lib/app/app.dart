@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../features/common/snack.dart';
 import '../features/import/import_screen.dart';
 import '../features/timers/timer_providers.dart';
+import '../features/timers/timer_widgets.dart';
 import 'keyboard_focus_guard.dart';
 import 'router.dart';
 import 'share_receiver.dart';
@@ -51,11 +52,7 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
   void _refreshTimers() => ref.read(timersProvider.notifier).refresh();
 
   /// A tap on a timer's notification (`main.dart`).
-  void _openTimers() {
-    if (_router.routerDelegate.currentConfiguration.uri.path != Paths.timers) {
-      _router.push(Paths.timers);
-    }
-  }
+  void _openTimers() => openTimersOn(_router);
 
   @override
   void initState() {

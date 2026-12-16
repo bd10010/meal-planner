@@ -147,11 +147,15 @@ class NotificationsAsked extends Notifier<bool> {
 }
 
 /// Opens the timers screen, unless it's already on top.
-void openTimers(BuildContext context) {
-  final router = GoRouter.of(context);
-  if (router.routerDelegate.currentConfiguration.uri.path != Paths.timers) {
-    router.push(Paths.timers);
-  }
+void openTimers(BuildContext context) => openTimersOn(GoRouter.of(context));
+
+/// [openTimers] with the router itself (a notification's tap, `app.dart`).
+/// The top page is read from the last match: a pushed page leaves the
+/// match list's `uri` at the page under it, so a check on `uri` let a
+/// second tap push Timers again (L-073).
+void openTimersOn(GoRouter router) {
+  final top = router.routerDelegate.currentConfiguration.lastOrNull;
+  if (top?.matchedLocation != Paths.timers) router.push(Paths.timers);
 }
 
 /// The bar above the bottom tabs (and at the foot of the recipe page and

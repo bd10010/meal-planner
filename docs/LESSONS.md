@@ -460,9 +460,22 @@ Entry format:
 ## L-071 (2026-12-16) A Python edit script crashed on "⏱" after saving half its edits
 **Symptom:** A one-off Python script edited `recipe_parts.dart` in several steps and printed a line containing "⏱". Windows' console encoding (cp1252) raised `UnicodeEncodeError` after the first edits had been written and before the last one (removing `TimerLabel`), so the code was left half changed and didn't compile.
 **Root cause:** On Windows, Python prints in the console's code page unless told otherwise, and the script wrote the file before all its edits were done.
-**Rule:** Run edit scripts with `PYTHONIOENCODING=utf-8`. Make every replacement in memory, each with `assert s.count(old) == 1`, then write the file once at the end (`encoding='utf-8', newline='\n'`). Print only ASCII.
+**Rule:** Run edit scripts with `PYTHONIOENCODING=utf-8`. Make every replacement in memory, each with `assert s.count(old) == 1`, then write the file once at the end (`encoding='utf-8', newline='\n'`). Print only ASCII. **`python -I` ignores `PYTHONIOENCODING`** (isolated mode skips every `PYTHON*` variable; session 19's mutation script crashed on "→" that way): start such a script with `sys.stdout.reconfigure(encoding='utf-8')`.
 
 ## L-072 (2026-12-16) Native code was written for something the plugin already did
 **Symptom:** Session 18 added a `meal_planner/system` channel to `MainActivity.kt` to open the app's notification settings. Then it turned out that flutter_local_notifications 22.3.3 already has `openAppNotificationSettings()` (with the app's details page as a fallback). The Kotlin was reverted.
 **Root cause:** The plan came from the Reminders app's code (an older need there), and nobody checked the plugin's own API first.
 **Rule:** Before writing Kotlin for anything next to a plugin's job, search the plugin's Dart API in the pub cache (`%LOCALAPPDATA%\Pub\Cache\hosted\pub.dev\<plugin>-<version>\lib`).
+
+## L-073 (2026-12-16) The timers' first widget tests found a snack over cook mode's Next, and a second Timers screen
+**Symptom:** The first run of `test/features/timers_test.dart` (session 19) failed twice:
+- In cook mode, after a step's chip started a timer, a tap on **Next** hit the snack ("Started Chili · step 1 · 20 min", Undo) instead. On the phone that tap would have cancelled the timer just started.
+- A tap on a timer's notification while the Timers screen was already open pushed a second Timers screen (back showed Timers again).
+**Root cause:**
+- Cook mode's Back/Next row was the last child of the page's body. A floating snack sits above a Scaffold's `bottomNavigationBar` and its "+" button only, so it covered a row that was part of the body. Before 1f nothing in cook mode showed a snack.
+- go_router's `push` adds the page as an `ImperativeRouteMatch` but leaves the match list's `uri` at the page underneath (`RouteMatchList.push` in go_router 17.5.0's `match.dart` copies the list without a new `uri`). So the guard `currentConfiguration.uri.path != Paths.timers` was always true once Timers had been pushed.
+**Fix:** The timer bar and the buttons are now cook mode's `bottomNavigationBar`. `openTimersOn(router)` (`timer_widgets.dart`, used by `openTimers` and `app.dart`) reads the top page from `currentConfiguration.lastOrNull?.matchedLocation`. The cook-mode test checks that the snack sits above the bar; the notification test taps twice. Both fail without their fix.
+**Rule:**
+- On a page that can show a snack, buttons pinned to the bottom go in the Scaffold's `bottomNavigationBar`, never as the body's last row (L-018, for a bar instead of a "+").
+- With go_router, find the page on top from the last match (`currentConfiguration.last.matchedLocation`, or `GoRouter.of(context).state`), never from `currentConfiguration.uri`, which ignores pushed pages.
+- A "don't open it twice" guard gets a test that opens it twice.

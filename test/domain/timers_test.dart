@@ -186,6 +186,16 @@ void main() {
       expect(secs('Cut into 1/2 inch pieces.'), isEmpty);
       expect(secs('Cook a few minutes.'), isEmpty);
       expect(secs('Freeze up to 3 months.'), isEmpty);
+      // Too short to need a timer (Minimalist Baker, Pinch of Yum).
+      expect(
+        secs(
+          'Boil for 30 minutes, then strain for 10 seconds and steam for '
+          '10 minutes.',
+        ),
+        [1800, 600],
+      );
+      expect(secs('Beat until just mixed, 10-15 seconds or so.'), isEmpty);
+      expect(secs('Whisk for 15 seconds.'), [15]);
     });
 
     test('each time once, at most three, the words kept', () {

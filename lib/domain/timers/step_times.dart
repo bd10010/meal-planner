@@ -25,11 +25,16 @@ class StepTime {
 /// At most this many times per step: more would crowd the step.
 const maxStepTimes = 3;
 
+/// Shorter times aren't offered: nobody sets a timer to "strain for 10
+/// seconds", and such a chip would take one of a step's [maxStepTimes]
+/// (found on real recipe pages, D-071).
+const minStepSeconds = 15;
+
 /// The times in [text], in reading order, each once, at most
 /// [maxStepTimes]. A range ("20 to 25 minutes", "3-4 min") gives its
 /// **lower** end: check early, then add a minute. "1 hour 15 minutes" is
 /// one time. Days and "overnight" aren't timers, so they're skipped, as is
-/// anything under a second or over a day.
+/// anything under [minStepSeconds] or over a day.
 List<StepTime> stepTimes(String text) {
   final found = <({int start, int end, double seconds, _Unit unit})>[];
   final halves = _halfHour.allMatches(text).toList();
@@ -78,7 +83,7 @@ List<StepTime> stepTimes(String text) {
   final out = <StepTime>[];
   for (final j in joined) {
     final secs = j.seconds.round();
-    if (secs < 1 || secs > 24 * 3600) continue;
+    if (secs < minStepSeconds || secs > 24 * 3600) continue;
     if (out.any((t) => t.seconds == secs)) continue;
     out.add(StepTime(secs, text.substring(j.start, j.end).trim()));
     if (out.length == maxStepTimes) break;

@@ -106,6 +106,14 @@ class _CookModeScreenState extends ConsumerState<CookModeScreen> {
               ),
             ),
           ),
+        ],
+      ),
+      // The timer bar and the buttons are the Scaffold's bottom bar, so a
+      // snack ("Started Chili · step 2", Undo) floats above them instead of
+      // over Next (L-073).
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
           const TimerBar(),
           SafeArea(
             top: false,
