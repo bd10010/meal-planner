@@ -438,7 +438,9 @@ void main() {
   testWidgets("the calendar's Shopping badge opens the list", (tester) async {
     final db = await pumpApp(tester, overrides: [clock]);
     await addPeriods(db, [(14, 20), (21, 27)]);
-    await tapBadge(tester, 'Mon 21 Dec');
+    await tester.pumpAndSettle();
+    // The Plan tab opens on the period under way (D-042).
+    await tapBadge(tester, 'Mon 21 Dec', periodsAhead: 1);
     expect(visibleTitle('Shopping list'), findsOneWidget);
     expect(chip(tester, 'Mon 21 – Sun 27').selected, isTrue);
   });
@@ -472,16 +474,17 @@ void main() {
     expect(chip(tester, 'Tue 15 – Sun 20').selected, isTrue);
     expect(find.text('Shopping day: today · 3 to buy'), findsOneWidget);
 
+    // The Plan tab shows one period at a time and remembers which.
     await tester.tap(navTab('Plan'));
     await tester.pumpAndSettle();
-    await tapBadge(tester, 'Mon 21 Dec');
+    await tapBadge(tester, 'Mon 21 Dec', periodsAhead: 1);
     expect(chip(tester, 'Mon 21 – Sun 27').selected, isTrue);
 
     // A later period the chips don't usually offer gets a chip of its own
     // while it's picked.
     await tester.tap(navTab('Plan'));
     await tester.pumpAndSettle();
-    await tapBadge(tester, 'Mon 28 Dec');
+    await tapBadge(tester, 'Mon 28 Dec', periodsAhead: 1);
     expect(find.byType(ChoiceChip), findsNWidgets(3));
     expect(chip(tester, 'Mon 28 – Sun 3').selected, isTrue);
     expect(find.text('Shopping day: Mon 28 · 3 to buy'), findsOneWidget);
@@ -509,8 +512,17 @@ void main() {
   });
 }
 
-/// Taps the 🛒 Shopping badge in the calendar's day [heading].
-Future<void> tapBadge(WidgetTester tester, String heading) async {
+/// Taps the 🛒 Shopping badge in the calendar's day [heading], after
+/// going [periodsAhead] periods on from the one the Plan tab shows.
+Future<void> tapBadge(
+  WidgetTester tester,
+  String heading, {
+  int periodsAhead = 0,
+}) async {
+  for (var i = 0; i < periodsAhead; i++) {
+    await tester.tap(find.byTooltip('Next period'));
+    await tester.pumpAndSettle();
+  }
   await scrollTo(tester, find.text(heading));
   await tester.tap(
     find.descendant(
