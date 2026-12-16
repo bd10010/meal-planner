@@ -260,7 +260,6 @@ class _PlanSheetState extends ConsumerState<_PlanSheet> {
         children: [
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.date_range),
             title: Text(periodRange(range)),
             subtitle: Text(
               days == null

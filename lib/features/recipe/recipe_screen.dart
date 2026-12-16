@@ -93,18 +93,15 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
         d.variants.where((v) => v.id == _variantId).firstOrNull ??
         d.variants.firstOrNull;
     // A variant's own times win; what it leaves blank comes from the recipe.
-    // The recipe's explicit total only counts when the variant has no times
-    // of its own (it was written for the default way).
-    final variantHasTimes =
-        variant != null &&
-        (variant.prepMinutes ?? variant.cookMinutes ?? variant.totalMinutes) !=
-            null;
     final prep = variant?.prepMinutes ?? r.prepMinutes;
     final cook = variant?.cookMinutes ?? r.cookMinutes;
-    final total = effectiveTotalMinutes(
-      variant?.totalMinutes ?? (variantHasTimes ? null : r.totalMinutes),
-      prep,
-      cook,
+    final total = wayTotalMinutes(
+      total: r.totalMinutes,
+      prep: r.prepMinutes,
+      cook: r.cookMinutes,
+      variantTotal: variant?.totalMinutes,
+      variantPrep: variant?.prepMinutes,
+      variantCook: variant?.cookMinutes,
     );
     final servings = _servings ?? r.servings;
     final factor = scaleFactor(r.servings, servings);

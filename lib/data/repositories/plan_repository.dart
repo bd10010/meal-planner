@@ -8,6 +8,7 @@ import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/plan_settings.dart';
 import '../../domain/planner/planner.dart';
+import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../db/database.dart';
 
@@ -89,17 +90,29 @@ class PlanRepository {
           .add(name.trim().toLowerCase());
     }
 
+    // Times as the recipe page shows them (wayTotalMinutes), so a recipe
+    // that gives only prep and cook still meets a day's time limit or not.
+    final byId = {for (final r in recipes) r.id: r};
     final variants = <String, List<PlannerVariant>>{};
     for (final v in await (_db.select(
       _db.recipeVariants,
     )..orderBy([(v) => OrderingTerm(expression: v.position)])).get()) {
+      final r = byId[v.recipeId];
+      if (r == null) continue;
       variants
           .putIfAbsent(v.recipeId, () => [])
           .add(
             PlannerVariant(
               id: v.id,
               name: v.name,
-              totalMinutes: v.totalMinutes,
+              totalMinutes: wayTotalMinutes(
+                total: r.totalMinutes,
+                prep: r.prepMinutes,
+                cook: r.cookMinutes,
+                variantTotal: v.totalMinutes,
+                variantPrep: v.prepMinutes,
+                variantCook: v.cookMinutes,
+              ),
             ),
           );
     }
@@ -110,7 +123,11 @@ class PlanRepository {
           id: r.id,
           title: r.title,
           servings: r.servings,
-          totalMinutes: r.totalMinutes,
+          totalMinutes: effectiveTotalMinutes(
+            r.totalMinutes,
+            r.prepMinutes,
+            r.cookMinutes,
+          ),
           effort: r.effort,
           mealSlots: {
             for (final t in tags[r.id] ?? const <Tag>[])

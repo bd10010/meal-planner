@@ -121,6 +121,29 @@ void main() {
     expect((await meals()).single.cuisine, 'Italian');
   });
 
+  test('the planner sees the times the recipe page shows: prep + cook when '
+      'there is no total, and a variant\'s own times over the recipe\'s '
+      '(L-054)', () async {
+    final id = await recipes.saveRecipe(
+      RecipeDraft(
+        title: 'Chicken tikka masala',
+        prepMinutes: 20,
+        cookMinutes: 35,
+        variants: [
+          VariantDraft(id: newId(), name: 'Stovetop'),
+          VariantDraft(id: newId(), name: 'Pressure cooker', cookMinutes: 10),
+        ],
+      ),
+    );
+    final r = (await plans.plannerRecipes()).singleWhere((r) => r.id == id);
+    expect(r.totalMinutes, 55);
+    expect(r.variants.map((v) => v.totalMinutes), [55, 30]);
+
+    // A 30-minute day gets the quick way; a 15-minute day, nothing.
+    expect(wayToCook(r, 30), (fits: true, variantId: r.variants[1].id));
+    expect(wayToCook(r, 15).fits, isFalse);
+  });
+
   test('a saved plan is on the calendar, leftovers point at the meal they '
       'come from, the shopping day is kept, and the settings become '
       '"Last used"', () async {
