@@ -521,3 +521,12 @@ Entry format:
 **Why:** The owner shops once per period and cooks through it; a meal late in the period mustn't depend on food that's gone off by then, and freezing is the cheap way out for meat and fish. Lower bounds and few, sourced numbers because these are estimates (D-016).
 **Rejected:** a column for "frozen" on planned meals (it can be worked out, and no schema change means no migration); counting herbs (they'd push most recipes to the first days for a garnish); letting vegetables freeze; using FoodKeeper's whole dataset (not reachable from here, and far more detail than a planner needs).
 **Known gaps:** a whole chicken or a big roast takes more than a day to thaw; "thaw the day before" is approximate. The fridge days of an opened can, or of a cooked component (rice), aren't modelled. **Revisit if:** the owner finds meals with salad greens or berries always at the start of the period, or wants items like herbs counted.
+
+## D-049 (2026-12-16) When the planner has to repeat a recipe, it repeats the one planned longest ago
+**Decision:** Made by Claude in session 16, after diffing the samples' plans before and after food storage (1c2 step 5.4, L-057); refines D-008 and D-048; the owner can overrule it.
+- When no recipe outside the no-repeat window fits a meal (the "repeats" fallback, D-048's first tier), the planner now keeps only the candidates whose nearest use (in this plan, in the meals kept, or in `recentMeals`) is furthest from that day, then makes its usual weighted pick among them. Before, any recipe that fitted could come back, at random.
+- The warning is unchanged ("Not enough recipes to avoid repeats: some come up more than once.").
+- This also applies to "Another suggestion" on the proposed plan (the plan editor plans one meal through `generatePlan`).
+**Why:** Late in a two-week period, food storage leaves only the recipes with nothing fresh or with meat and fish to freeze (six of the 25 samples). With random repeats, a two-week lunch-and-dinner plan had Spaghetti aglio e olio for four of six meals in a row (dinner, leftovers, dinner, leftovers). With this rule, the closest repeat in the samples' two-week plans is 6 days apart (it was 2–4; 7–10 before food storage).
+**Rejected:** weighting by days since last use (still allows a dish two days running); widening the storage rule instead (the meals would rely on food that's gone off).
+**Revisit if:** the owner wants favourites to come back more often than "longest ago" allows.

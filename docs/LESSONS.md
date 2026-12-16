@@ -416,3 +416,12 @@ Entry format:
 **Symptom:** Found in session 15 while writing a repository test: an ingredient line "1 lb boneless, skinless chicken thighs" came out of the parser with name "boneless" and note "skinless chicken thighs". So its shopping row is "Boneless", its aisle is Other, and food storage doesn't see the chicken. **Not fixed yet** (PROGRESS "Next steps" §1, step 5.6).
 **Root cause:** `parseIngredientLine` (`domain/ingredients/ingredient_line_parser.dart`) takes everything after the first comma as the prep note. That's right for "1 onion, diced", wrong when the words before the comma only describe the food ("boneless, skinless …", "skinless, boneless …", "fresh, …"). None of the 25 samples writes it that way (they say "boneless chicken thighs, cut into pieces"), so the sample calibration (L-040) never showed it; recipe sites often do.
 **Rule:** Anything that splits recipe text at punctuation needs a test with descriptive words before the comma. Before changing the parser, diff the samples' and the imported recipes' parsed lines and shopping list before and after (L-040, L-042).
+
+## L-057 (2026-12-16) A fallback that was rarely used became the normal path, and its random choice showed
+**Symptom:** The diff of the samples' plans before and after food storage (session 16, step 5.4) showed a two-week lunch-and-dinner plan with Spaghetti aglio e olio on Dec 29 dinner, Dec 30 lunch, Dec 31 dinner and Jan 1 lunch. Every test passed, and 7-day dinner plans looked fine.
+**Root cause:** The planner's "repeats" fallback picked any recipe that fitted, at random. Before food storage it was only reached with a tiny library, so how it chose never mattered. Food storage leaves about six samples for the last days of a long period, so the fallback became the normal path there, and random picks cluster.
+**Fix:** D-049: a repeat is the recipe planned longest ago. A planner test checks it over 20 seeds and fails without the fix.
+**Rule:**
+- When a new filter narrows the candidates, look at what the fallbacks then choose, not only that they fall back; test the fallback's choice over many seeds.
+- Dump long periods (two weeks, lunch and dinner) as well as 7-day dinner plans when checking planner changes on the samples (L-040): the edges of the rules only show at the end of a long period.
+- For a before/after diff of plans, give the samples stable ids first (rename them by title in the throwaway test with `PRAGMA foreign_keys = OFF` and `UPDATE … SET recipe_id`): the planner sorts candidates by id, and random UUIDs change every run (L-033).

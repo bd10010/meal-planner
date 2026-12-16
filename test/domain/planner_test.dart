@@ -262,6 +262,29 @@ void main() {
       expect(few.warnings.single, contains('avoid repeats'));
     });
 
+    test('a repeat is the recipe planned longest ago, whatever the seed '
+        '(D-049)', () {
+      const settings = PlanSettings(leftovers: LeftoverRule.off);
+      for (var seed = 0; seed < 20; seed++) {
+        final ids = plan(
+          plain(3),
+          settings: settings,
+          seed: seed,
+        ).meals.map((m) => m.recipeId).toList();
+        // The first three days in some order, then round again.
+        expect(ids.sublist(0, 3).toSet(), hasLength(3), reason: 'seed $seed');
+        expect(ids.sublist(3), [...ids.sublist(0, 3), ids[0]]);
+      }
+      // What was planned before the period counts too: r00 two days back
+      // repeats after r01 (four days back).
+      final ids = plan(
+        plain(2),
+        settings: settings.onlyOn({1, 2}),
+        recent: [(week.start.add(-2), 'r00'), (week.start.add(-4), 'r01')],
+      ).meals.map((m) => m.recipeId);
+      expect(ids, ['r01', 'r00']);
+    });
+
     test('hard filters: meal tags, exclusions, "don\'t auto-plan", advance '
         'prep, a cuisine weighted 0', () {
       final recipes = [

@@ -383,11 +383,23 @@ PlanResult generatePlan({
       relaxed = tier;
       if (options.isNotEmpty) break;
     }
-    if (options.isNotEmpty && relaxed.repeats && !warnedRepeats) {
-      warnedRepeats = true;
-      warnings.add(
-        'Not enough recipes to avoid repeats: some come up more than once.',
-      );
+    if (options.isNotEmpty && relaxed.repeats) {
+      if (!warnedRepeats) {
+        warnedRepeats = true;
+        warnings.add(
+          'Not enough recipes to avoid repeats: some come up more than once.',
+        );
+      }
+      // Repeat what was planned longest ago, not any recipe at random
+      // (D-049): late in a long period, food storage leaves few recipes.
+      int gap((PlannerRecipe, String?) o) => (used[o.$1.id] ?? const <Day>[])
+          .map((d) => d.difference(day).abs())
+          .fold(1 << 30, min);
+      final longest = options.map(gap).reduce(max);
+      options = [
+        for (final o in options)
+          if (gap(o) == longest) o,
+      ];
     }
     if (options.isNotEmpty && relaxed.leftovers) {
       // Nothing keeps that long: the asked-for meal is cooked fresh.
