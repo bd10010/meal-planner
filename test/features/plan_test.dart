@@ -8,6 +8,7 @@ import 'package:meal_planner/domain/planner/periods.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/planner/planner.dart';
+import 'package:meal_planner/features/plan/plan_format.dart';
 import 'package:meal_planner/features/plan/plan_providers.dart';
 import 'package:meal_planner/features/recipe/recipe_screen.dart';
 
@@ -671,6 +672,117 @@ void main() {
       MealSlot.breakfast,
       true,
     ));
+  });
+
+  testWidgets('held near an edge, a dragged dish scrolls the list (up into '
+      'the earlier days too); let go there, it lands on the day under the '
+      'finger, which is outlined (L-051)', (tester) async {
+    final db = await pumpPlan(tester);
+    // 16 days: Sun 13 and Mon 14 sit above today, Mon 28 far below.
+    await addPeriod(db, 13, 28);
+    final cooked = await PlanRepository(db).addMeal(
+      day: today,
+      slot: MealSlot.dinner,
+      recipeId: await addRecipe(db, 'Chili'),
+      servings: 1,
+      people: 1,
+    );
+    await tester.pumpAndSettle();
+
+    final list = find.byType(CustomScrollView);
+    final top = tester.getTopLeft(list).dy;
+    final bottom = tester.getBottomLeft(list).dy;
+    final position = tester
+        .state<ScrollableState>(
+          find.descendant(of: list, matching: find.byType(Scrollable)).first,
+        )
+        .position;
+    final days = [for (var d = 13; d <= 28; d++) Day(2026, 12, d)];
+    final todayHeading = dayHeading(today, today);
+
+    /// Lets the drag's frames run with the finger held still.
+    Future<void> hold(int frames) async {
+      for (var i = 0; i < frames; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    /// The day whose section is under [finger], worked out from the
+    /// sections on screen.
+    Day? dayAt(Offset finger) {
+      for (final day in days) {
+        final heading = find.text(dayHeading(day, today));
+        if (heading.evaluate().isEmpty) continue;
+        final section = find
+            .ancestor(of: heading, matching: find.byType(MetaData))
+            .first;
+        if (tester.getRect(section).contains(finger)) return day;
+      }
+      return null;
+    }
+
+    /// Whether [day] has the drop outline: the first box of its section's
+    /// highlight.
+    bool outlined(Day day) {
+      final stack = find
+          .ancestor(
+            of: find.text(dayHeading(day, today)),
+            matching: find.byType(Stack),
+          )
+          .first;
+      final box = tester.widget<DecoratedBox>(
+        find.descendant(of: stack, matching: find.byType(DecoratedBox)).first,
+      );
+      return (box.decoration as BoxDecoration).border != null;
+    }
+
+    // The top edge: the list scrolls up, past today into the earlier days,
+    // and the dish lands on Sunday, the day under the finger.
+    expect(find.text('Sun 13 Dec'), findsNothing);
+    var g = await lift(tester, inDay(todayHeading, 'Chili'));
+    final high = Offset(100, top + 10);
+    await g.moveTo(high);
+    await hold(30);
+    expect(position.pixels, position.minScrollExtent);
+    expect(find.text('Sun 13 Dec'), findsOneWidget);
+    expect(dayAt(high), Day(2026, 12, 13));
+    expect(outlined(Day(2026, 12, 13)), isTrue);
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Moved to ${mealName(Day(2026, 12, 13), MealSlot.dinner, today)}',
+      ),
+      findsOneWidget,
+    );
+    expect((await liveMeals(db))[cooked]!.day, Day(2026, 12, 13));
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect((await liveMeals(db))[cooked]!.day, today);
+
+    // The bottom edge: it keeps scrolling while held (by the frame, not
+    // once by 20 dp), and letting go mid-list drops the dish on the day
+    // now under the finger, not on the one there when it last moved.
+    final start = position.pixels;
+    g = await lift(tester, inDay(todayHeading, 'Chili'));
+    final low = Offset(100, bottom - 10);
+    await g.moveTo(low);
+    await tester.pump();
+    final firstUnder = dayAt(low);
+    await hold(8);
+    expect(position.pixels, greaterThan(start + 100));
+    expect(position.pixels, lessThan(position.maxScrollExtent));
+    final under = dayAt(low);
+    expect(under, isNotNull);
+    expect(under, isNot(firstUnder));
+    expect(outlined(under!), isTrue);
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Moved to ${mealName(under, MealSlot.dinner, today)}'),
+      findsOneWidget,
+    );
+    expect((await liveMeals(db))[cooked]!.day, under);
   });
 
   testWidgets('press and let go selects: tap dishes or a day, select all, '
