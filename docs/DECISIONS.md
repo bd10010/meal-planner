@@ -443,3 +443,16 @@ Entry format:
 **Rejected:** showing only today and later in the period under way (the shopping day and the days just gone, where meals get marked made, would be out of reach); a separate screen for managing periods (the list sheet and ⋮ cover it); date-picker rules that grey out other periods' days (the picker asserts its starting date is allowed, which a 2-week chip can break; the overlap message does the job).
 **Revisit if:** the owner misses the earlier days above today, or finds the list of periods too long once there are months of them.
 
+## D-043 (2026-12-15) Shopping periods, step 3: dragging, selecting and deleting dishes
+**Decision:** Made by Claude while building 1c2's third step (D-040); written in session 11, **not yet covered by its own tests or seen on a device**; the owner can overrule any.
+- **Press and hold a dish** (`LongPressDraggable`, Android's long-press delay, a buzz when it lifts) picks it up. **Dropped on one of a day's meal groups** ("Breakfast" card), it joins that meal; **dropped anywhere else on a day** (its heading, "Nothing planned", the gaps), it keeps its own meal on that day: a dinner dragged to Thursday is Thursday's dinner. The group or day under the finger lights up. Dropping where it already is does nothing.
+- **No drop zones for meals a day doesn't have** (PROGRESS's earlier plan): they'd appear the moment a dish lifts, shifting the whole list under the finger. A dinner can still become a lunch on a day without lunch through ⋮ → Move.
+- **Let go without moving** (less than the touch slop, 18 px) → selecting, as in the Library (D-024): the app bar shows ✕, "N selected", Select all and Delete; tapping a dish (or pressing it) picks or drops it; the day's "+" becomes a circle button ("Select Wednesday's meals"), and tapping the day's heading does the same; ⋮ and the 🛒 badge are off meanwhile; the "Plan a week" button hides. **Delete** is immediate with Undo ("Deleted 3 meals", "… and their leftovers"). Back or ✕ ends selecting; switching periods ends it too, so Delete never hits dishes off screen.
+- **A press no longer opens the meal sheet** (D-034 had long press or ⋮); ⋮ does, and a tap on a dish without a recipe.
+- **Moving a cooked meal moves its leftovers by as many days**, locked like the meal, so they never come before it (Tue's chili with Wed's leftovers → Thu, leftovers Fri). Leftovers whose new day is in no shopping period stay where they are. This applies to dragging and to the sheet's Move.
+- **Every move has Undo** now, the sheet's Move too ("Moved to Thursday's dinner, with its leftovers").
+- **Scrolling while dragging:** within 40 dp of the list's top or bottom edge the list scrolls (Flutter's `EdgeDraggingAutoScroller`, the one `ReorderableList` uses), driven by a `Listener` around the list (L-050).
+**Why:** D-040's "press and hold, then drag", and selecting from the same press, with nothing moving under the finger when a dish lifts.
+**Rejected:** drop zones for missing meals (above); dragging while selecting (several dishes at once: not asked for, and a press while selecting already means "pick this").
+**Revisit if:** the owner wants to drag a dish into a meal the day doesn't have yet, or drag several selected dishes at once.
+
