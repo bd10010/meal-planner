@@ -41,6 +41,11 @@ const fryingShare = 0.25;
 /// quarts of oil, but the food soaks up no more than a few spoonfuls.
 const fryingMaxGrams = 60.0;
 
+/// A plain count that comes to more than this is a weight the ingredient
+/// parser didn't read ("350 g/12 oz chicken thigh" as 350 thighs, 38 kg):
+/// the line isn't counted rather than counted wildly wrong.
+const implausibleCountGrams = 5000.0;
+
 /// A line whose name or note says it's for frying or dredging ("½ cup
 /// olive oil for frying", "flour, for dredging").
 final _forFrying = RegExp(
@@ -73,6 +78,7 @@ Measured? measure({
   if (food == null) return null;
   final grams = gramsEaten(food, quantity, unit: u, name: n, note: extra);
   if (grams == null) return null;
+  if (u == null && grams > implausibleCountGrams) return null;
   if (_forFrying.hasMatch('$name ${note ?? ''}') && grams > 0) {
     final eaten = math.min(grams * fryingShare, fryingMaxGrams);
     return Measured(food, grams, eaten: eaten / grams);

@@ -146,6 +146,36 @@ void main() {
       expect(idOf('baby bok choy'), 'bok choy');
     });
 
+    test('calibration fixes from real recipes (1h session 3)', () {
+      // Ties that went to a shorter food listed first.
+      expect(idOf('tomato passata'), 'tomato sauce');
+      expect(idOf('lean minced beef'), 'lean ground beef');
+      expect(idOf('minced beef'), 'ground beef');
+      expect(idOf('ground sirloin'), 'lean ground beef');
+      expect(idOf('kaffir lime leaves'), 'lime leaf');
+      expect(idOf('lime'), 'lime');
+      // Spellings.
+      expect(idOf('hot chilli powder'), 'chili powder');
+      expect(idOf('tumeric powder'), 'turmeric');
+      // Foods of their own now.
+      expect(idOf('beef bouillon cubes'), 'bouillon cube');
+      expect(idOf('chicken stock cube'), 'bouillon cube');
+      expect(idOf('chicken bouillon granules'), 'bouillon cube');
+      expect(idOf('chicken bouillon'), 'chicken broth');
+      expect(idOf('ramen noodles'), 'instant ramen');
+      expect(idOf('udon noodles'), 'pasta');
+      expect(idOf('sugar snap peas'), 'snow peas');
+      expect(idOf('frozen peas'), 'peas');
+      expect(idOf('Japanese eggplants'), 'japanese eggplant');
+      expect(idOf('lemongrass paste'), 'lemongrass');
+      // Cooked quinoa and lentils aren't dry ones (~3x the kcal).
+      expect(idOf('cooked quinoa'), 'cooked quinoa');
+      expect(idOf('leftover cooked red lentils'), 'cooked lentils');
+      expect(idOf('red lentils'), 'lentils');
+      expect(idOf('dried mint'), 'dried thyme');
+      expect(idOf('fresh mint'), 'mint');
+    });
+
     test('no phrase: null', () {
       expect(idOf('saffron threads'), isNull);
       expect(idOf(''), isNull);

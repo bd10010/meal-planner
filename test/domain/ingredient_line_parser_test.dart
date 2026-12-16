@@ -88,6 +88,96 @@ void main() {
     });
   });
 
+  // Lines from real pages (RecipeTin Eats, BBC Good Food) found in 1h's
+  // calibration: "350 g/12 oz chicken thigh" was 350 thighs.
+  group('a second measure, package sizes, heaped spoons', () {
+    test('the same amount in other units after a slash goes to the note', () {
+      final a = ing('1 lb / 500g beef mince (ground beef)');
+      expect(
+        (a.quantity, a.unit, a.name, a.note),
+        (1, 'lb', 'beef mince', '500g, ground beef'),
+      );
+      final b = ing('12 oz / 360g beef fillet, flank or rump');
+      expect((b.quantity, b.unit, b.name), (12, 'oz', 'beef fillet'));
+      expect(b.note, '360g, flank or rump');
+      final c = ing('400 g / 13 oz spaghetti (dried)');
+      expect((c.quantity, c.unit, c.name), (400, 'g', 'spaghetti'));
+      final d = ing('1 1/2 cups / 375 ml milk');
+      expect(
+        (d.quantity, d.unit, d.name, d.note),
+        (1.5, 'cup', 'milk', '375 ml'),
+      );
+    });
+
+    test('a unit written against the slash', () {
+      final a = ing('400 g/14oz coconut milk (full fat)');
+      expect(
+        (a.quantity, a.unit, a.name, a.note),
+        (400, 'g', 'coconut milk', '14oz, full fat'),
+      );
+      final b = ing('350 g/12 oz chicken thigh');
+      expect((b.quantity, b.unit, b.name), (350, 'g', 'chicken thigh'));
+      final c = ing('500g/1lb pork mince');
+      expect(
+        (c.quantity, c.unit, c.name, c.note),
+        (500, 'g', 'pork mince', '1lb'),
+      );
+    });
+
+    test('a weight before a can is the size of one can', () {
+      final a = ing('400g can chopped tomatoes');
+      expect(
+        (a.quantity, a.unit, a.name, a.note),
+        (1, 'can', 'chopped tomatoes', '400g'),
+      );
+      final b = ing('410 g tin red kidney beans, drained');
+      expect(
+        (b.quantity, b.unit, b.name, b.note),
+        (1, 'can', 'red kidney beans', '410 g, drained'),
+      );
+      final c = ing('800g / 28 oz can crushed tomato (or tomato passata)');
+      expect((c.quantity, c.unit, c.name), (1, 'can', 'crushed tomato'));
+      expect(c.note, '800g, 28 oz, or tomato passata');
+      // A weight of food is still a weight.
+      final d = ing('500g lean minced beef');
+      expect((d.quantity, d.unit, d.name), (500, 'g', 'lean minced beef'));
+    });
+
+    test('"2 x 400g tins" is two cans of 400 g', () {
+      final a = ing('2 x 400g tins chopped tomatoes');
+      expect(
+        (a.quantity, a.unit, a.name, a.note),
+        (2, 'can', 'chopped tomatoes', '400g'),
+      );
+      final b = ing('2 x 400 g cans chickpeas, drained');
+      expect((b.quantity, b.unit, b.name), (2, 'can', 'chickpeas'));
+      expect(b.note, '400 g, drained');
+    });
+
+    test('heaped and level spoons keep their unit', () {
+      final a = ing('1 heaped tsp hot chilli powder');
+      expect(
+        (a.quantity, a.unit, a.name, a.note),
+        (1, 'tsp', 'hot chilli powder', 'heaped'),
+      );
+      final b = ing('2 level tbsp plain flour');
+      expect(
+        (b.quantity, b.unit, b.name, b.note),
+        (2, 'tbsp', 'plain flour', 'level'),
+      );
+      // Not before an ordinary word.
+      expect(ing('1 generous handful spinach').unit, 'handful');
+      expect(ing('2 scant cups sugar').unit, 'cup');
+    });
+
+    test('a slash that is not a second measure stays', () {
+      final a = ing('2 tbsp cornstarch / cornflour');
+      expect((a.unit, a.name), ('tbsp', 'cornstarch / cornflour'));
+      final b = ing('1 cup heavy / thickened cream');
+      expect((b.unit, b.name), ('cup', 'heavy / thickened cream'));
+    });
+  });
+
   group('names and notes', () {
     test('comma starts a note', () {
       final a = ing('1½ cups flour, sifted');

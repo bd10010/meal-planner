@@ -153,7 +153,7 @@ def main():
                 series, n12, y, mo[1:], dollars, grams)
             price_kind = "survey"
         elif kind == "ers":
-            item, form = rest
+            item, form, makes = rest
             if (item, form) not in ers:
                 problems.append("%s: no ERS row %s/%s" % (f["id"], item, form))
                 continue
@@ -165,9 +165,11 @@ def main():
             else:
                 problems.append("%s: ERS unit %r" % (f["id"], unit))
                 continue
-            per_gram = dollars * ers_factor / grams
+            per_gram = dollars * ers_factor / grams / makes
             price_note = "ERS %s %s: $%.2f %s x CPI %.4f" % (
                 ERS_YEAR, item + "/" + form, dollars, unit, ers_factor)
+            if makes != 1:
+                price_note += ", makes %g x its weight" % makes
             price_kind = "survey"
         else:
             dollars, grams = rest

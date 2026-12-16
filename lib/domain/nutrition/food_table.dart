@@ -8,7 +8,7 @@
 
 import 'food.dart';
 
-/// Every food the app can estimate, 264 of them.
+/// Every food the app can estimate, 272 of them.
 const foodTable = <Food>[
   // FDC 171077 Chicken, broiler or fryers, breast, skinless, boneless, meat on
   // BLS APU0000FF1101, 12 months to 2026-11: $4.150 for 453.6 g
@@ -213,7 +213,6 @@ const foodTable = <Food>[
       'minced beef',
       'hamburger meat',
       'ground chuck',
-      'ground sirloin',
     ],
     kcal: 254,
     protein: 17.17,
@@ -231,6 +230,12 @@ const foodTable = <Food>[
       'extra lean ground beef',
       '93% lean ground beef',
       '90% lean ground beef',
+      'ground sirloin',
+      'lean minced beef',
+      'lean beef mince',
+      'extra lean minced beef',
+      'extra lean beef mince',
+      'lean mince',
     ],
     kcal: 152,
     protein: 20.85,
@@ -1180,7 +1185,6 @@ const foodTable = <Food>[
       'tagliatelle',
       'pappardelle',
       'noodle',
-      'ramen noodle',
       'udon noodle',
       'soba noodle',
       'lo mein noodle',
@@ -1206,6 +1210,30 @@ const foodTable = <Food>[
     carbs: 30.86,
     gramsPerCup: 124,
     centsPerKg: 135.81,
+  ),
+  // FDC 171177 Soup, ramen noodle, any flavor, dry
+  // estimate: $0.30 for 81 g in 2025 x CPI 1.0230
+  Food(
+    'instant ramen',
+    match: [
+      'ramen',
+      'ramen noodle',
+      'instant ramen',
+      'instant ramen noodle',
+      'instant noodle',
+      'top ramen',
+      'maruchan',
+      'ramen noodle soup',
+    ],
+    kcal: 440,
+    protein: 10.17,
+    fat: 17.59,
+    carbs: 60.26,
+    gramsEach: 81,
+    units: {'package': 81, 'block': 81},
+    centsPerKg: 378.89,
+    priceIsEstimate: true,
+    packageGrams: 81,
   ),
   // FDC 169731 Noodles, egg, dry, enriched
   // estimate: $1.98 for 340.194 g in 2025 x CPI 1.0230
@@ -1269,6 +1297,20 @@ const foodTable = <Food>[
     centsPerKg: 1123.15,
     priceIsEstimate: true,
     packageGrams: 453.59,
+    cooked: 'cooked quinoa',
+  ),
+  // FDC 168917 Quinoa, cooked
+  // estimate: $4.98 for 1360.78 g in 2025 x CPI 1.0230
+  Food(
+    'cooked quinoa',
+    match: ['cooked quinoa'],
+    kcal: 120,
+    protein: 4.4,
+    fat: 1.92,
+    carbs: 21.3,
+    gramsPerCup: 185,
+    centsPerKg: 374.38,
+    priceIsEstimate: true,
   ),
   // FDC 170688 Bulgur, dry
   // estimate: $3.48 for 453.592 g in 2025 x CPI 1.0230
@@ -1742,6 +1784,19 @@ const foodTable = <Food>[
     gramsPerCup: 192,
     centsPerKg: 453.49,
     packageGrams: 453.59,
+    cooked: 'cooked lentils',
+  ),
+  // FDC 172421 Lentils, mature seeds, cooked, boiled, without salt
+  // ERS 2023 Lentils/Dried: $1.96 per pound x CPI 1.0507, makes 2.5 x its weig
+  Food(
+    'cooked lentils',
+    match: ['cooked lentil'],
+    kcal: 116,
+    protein: 9.02,
+    fat: 0.38,
+    carbs: 20.13,
+    gramsPerCup: 198,
+    centsPerKg: 181.4,
   ),
   // FDC 172475 Tofu, raw, firm, prepared with calcium sulfate
   // estimate: $2.48 for 396.893 g in 2025 x CPI 1.0230
@@ -2038,6 +2093,7 @@ const foodTable = <Food>[
       'tomato sauce',
       'passata',
       'tomato puree',
+      'tomato passata',
       'canned tomato sauce',
       'canned tomato puree',
     ],
@@ -2442,15 +2498,7 @@ const foodTable = <Food>[
   // ERS 2023 Green peas/Frozen: $2.19 per pound x CPI 1.0507
   Food(
     'peas',
-    match: [
-      'pea',
-      'green pea',
-      'frozen pea',
-      'sweet pea',
-      'snow pea',
-      'sugar snap pea',
-      'snap pea',
-    ],
+    match: ['pea', 'green pea', 'frozen pea', 'sweet pea'],
     kcal: 77,
     protein: 5.22,
     fat: 0.4,
@@ -2458,6 +2506,28 @@ const foodTable = <Food>[
     gramsPerCup: 134,
     centsPerKg: 507.54,
     packageGrams: 453.59,
+  ),
+  // FDC 170010 Peas, edible-podded, raw
+  // estimate: $2.98 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'snow peas',
+    match: [
+      'snow pea',
+      'sugar snap pea',
+      'snap pea',
+      'mangetout',
+      'snow pea pod',
+    ],
+    kcal: 42,
+    protein: 2.8,
+    fat: 0.2,
+    carbs: 7.55,
+    gramsPerCup: 63,
+    gramsEach: 3.4,
+    trim: 0.95,
+    centsPerKg: 1344.17,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
   ),
   // FDC 170425 Peas and carrots, frozen, unprepared
   // ERS 2023 Mixed vegetables, peas and carrots/Frozen: $2.06 per pound x CPI
@@ -2543,7 +2613,7 @@ const foodTable = <Food>[
   // estimate: $1.98 for 453.592 g in 2025 x CPI 1.0230
   Food(
     'eggplant',
-    match: ['eggplant', 'aubergine', 'japanese eggplant'],
+    match: ['eggplant', 'aubergine'],
     kcal: 25,
     protein: 0.98,
     fat: 0.18,
@@ -2552,6 +2622,27 @@ const foodTable = <Food>[
     gramsEach: 458,
     trim: 0.81,
     centsPerKg: 446.55,
+    priceIsEstimate: true,
+    buyEach: true,
+  ),
+  // FDC 169228 Eggplant, raw
+  // estimate: $2.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'japanese eggplant',
+    match: [
+      'japanese eggplant',
+      'chinese eggplant',
+      'asian eggplant',
+      'baby eggplant',
+    ],
+    kcal: 25,
+    protein: 0.98,
+    fat: 0.18,
+    carbs: 5.88,
+    gramsPerCup: 82,
+    gramsEach: 150,
+    trim: 0.9,
+    centsPerKg: 672.09,
     priceIsEstimate: true,
     buyEach: true,
   ),
@@ -3166,6 +3257,8 @@ const foodTable = <Food>[
       'dried parsley',
       'dried sage',
       'sage',
+      'dried mint',
+      'dried mint leaf',
       'marjoram',
       'tarragon',
     ],
@@ -3192,6 +3285,49 @@ const foodTable = <Food>[
     centsPerKg: 63425.67,
     priceIsEstimate: true,
     packageGrams: 4,
+  ),
+  // FDC 170917 Spices, bay leaf
+  // estimate: $3.48 for 14 g in 2025 x CPI 1.0230
+  Food(
+    'lime leaf',
+    match: [
+      'lime leaf',
+      'kaffir lime leaf',
+      'makrut lime leaf',
+      'curry leaf',
+      'fresh curry leaf',
+    ],
+    kcal: 313,
+    protein: 7.61,
+    fat: 8.36,
+    carbs: 74.97,
+    gramsEach: 0.4,
+    units: {'leaf': 0.4},
+    centsPerKg: 25428.72,
+    priceIsEstimate: true,
+    packageGrams: 14,
+  ),
+  // FDC 168573 Lemon grass (citronella), raw
+  // estimate: $2.98 for 113.398 g in 2025 x CPI 1.0230
+  Food(
+    'lemongrass',
+    match: [
+      'lemongrass',
+      'lemon grass',
+      'lemongrass paste',
+      'lemongrass stalk',
+    ],
+    kcal: 99,
+    protein: 1.82,
+    fat: 0.49,
+    carbs: 25.31,
+    gramsPerCup: 67,
+    gramsEach: 15,
+    units: {'stalk': 15},
+    trim: 0.5,
+    centsPerKg: 2688.34,
+    priceIsEstimate: true,
+    packageGrams: 113.4,
   ),
   // FDC 170923 Spices, cumin seed
   // estimate: $2.48 for 56.699 g in 2025 x CPI 1.0230
@@ -3234,6 +3370,9 @@ const foodTable = <Food>[
     match: [
       'chili powder',
       'chile powder',
+      'chilli powder',
+      'hot chilli powder',
+      'mild chilli powder',
       'taco seasoning',
       'fajita seasoning',
       'ancho chili powder',
@@ -3365,7 +3504,7 @@ const foodTable = <Food>[
   // estimate: $2.98 for 65.2038 g in 2025 x CPI 1.0230
   Food(
     'turmeric',
-    match: ['turmeric', 'ground turmeric'],
+    match: ['turmeric', 'ground turmeric', 'tumeric', 'ground tumeric'],
     kcal: 312,
     protein: 9.68,
     fat: 3.25,
@@ -4110,6 +4249,44 @@ const foodTable = <Food>[
     priceIsEstimate: true,
     packageGrams: 680.39,
   ),
+  // FDC 171562 Soup, chicken broth or bouillon, dry
+  // estimate: $1.78 for 100 g in 2025 x CPI 1.0230
+  Food(
+    'bouillon cube',
+    match: [
+      'bouillon cube',
+      'stock cube',
+      'chicken bouillon cube',
+      'beef bouillon cube',
+      'vegetable bouillon cube',
+      'chicken stock cube',
+      'beef stock cube',
+      'vegetable stock cube',
+      'veggie bouillon cube',
+      'bouillon granule',
+      'chicken bouillon granule',
+      'beef bouillon granule',
+      'granulated bouillon',
+      'granulated chicken bouillon',
+      'granulated beef bouillon',
+      'bouillon powder',
+      'chicken bouillon powder',
+      'beef bouillon powder',
+      'stock powder',
+      'chicken stock powder',
+      'vegetable stock powder',
+    ],
+    kcal: 267,
+    protein: 16.66,
+    fat: 13.88,
+    carbs: 18.01,
+    gramsPerCup: 96,
+    gramsEach: 4,
+    units: {'cube': 4, 'package': 6},
+    centsPerKg: 1820.93,
+    priceIsEstimate: true,
+    packageGrams: 100,
+  ),
   // FDC 174536 Soup, chicken broth, ready-to-serve
   // estimate: $2.48 for 946.352 g in 2025 x CPI 1.0230
   Food(
@@ -4124,7 +4301,6 @@ const foodTable = <Food>[
       'bone broth',
       'chicken bouillon',
       'bouillon',
-      'bouillon cube',
       'chicken base',
     ],
     kcal: 6,

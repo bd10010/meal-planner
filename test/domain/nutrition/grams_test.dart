@@ -240,6 +240,69 @@ void main() {
     });
   });
 
+  group('calibration (1h session 3)', () {
+    test('a second measure after a slash is not a count (RecipeTin Eats)', () {
+      expect(
+        idAndGrams('350 g/12 oz chicken thigh (skinless boneless, sliced)'),
+        about('chicken thigh', 350),
+      );
+      expect(
+        idAndGrams('1 lb / 500g beef mince (ground beef)'),
+        about('ground beef', lb),
+      );
+      expect(
+        idAndGrams('400 g/14oz coconut milk (full fat)'),
+        about('coconut milk', 400),
+      );
+    });
+
+    test('a weighed can is canned food of that weight', () {
+      final c = food('canned tomatoes');
+      expect(
+        idAndGrams('400g can chopped tomatoes'),
+        about('canned tomatoes', 400 * c.trim),
+      );
+      expect(
+        idAndGrams('2 x 400g tins chopped tomatoes'),
+        about('canned tomatoes', 800 * c.trim),
+      );
+    });
+
+    test('a heaped teaspoon is still a teaspoon', () {
+      final m = line('1 heaped tsp hot chilli powder')!;
+      expect(m.food.id, 'chili powder');
+      expect(m.grams, closeTo(tspMl / cupMl * m.food.gramsPerCup!, 0.01));
+    });
+
+    test('stock cubes by the cube, leaves by the leaf', () {
+      expect(idAndGrams('2 beef bouillon cubes'), about('bouillon cube', 8));
+      expect(idAndGrams('1 beef stock cube'), about('bouillon cube', 4));
+      expect(idAndGrams('6 kaffir lime leaves'), about('lime leaf', 2.4));
+      expect(
+        idAndGrams('2 Japanese eggplants'),
+        about('japanese eggplant', 300),
+      );
+      expect(
+        idAndGrams('1 3oz. block ramen noodles'),
+        about('instant ramen', 3 * oz),
+      );
+    });
+
+    test('a count of more than 5 kg is a misread weight: not counted', () {
+      // As if "350 g/12 oz" had been read as 350 thighs (38.5 kg).
+      expect(
+        measure(name: 'chicken thighs', quantity: 350, note: '12 oz'),
+        isNull,
+      );
+      expect(measure(name: 'chicken thighs', quantity: 8), isNotNull);
+      // A real weight that large still counts.
+      expect(
+        measure(name: 'pork shoulder', quantity: 12, unit: 'lb'),
+        isNotNull,
+      );
+    });
+  });
+
   group('splitUnitFromName', () {
     test('a package size and a unit', () {
       expect(splitUnitFromName('15-ounce can black beans'), (
