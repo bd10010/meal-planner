@@ -506,7 +506,7 @@ void main() {
     final db = await pumpPlan(tester);
     await addRecipe(db, 'Chili');
     final plans = PlanRepository(db);
-    const settings = PlanSettings(weekdays: {1, 2});
+    final settings = const PlanSettings().onlyOn({1, 2});
     final week = nextPeriod(today, DateTime.sunday);
     final result = generatePlan(
       settings: settings,

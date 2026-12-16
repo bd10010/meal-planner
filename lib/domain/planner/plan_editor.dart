@@ -70,10 +70,10 @@ class PlanEditor {
   /// has a draft, or is empty (removed, or nothing fitted).
   List<MealKey> get slots => [
     for (final day in period.days)
-      if (settings.weekdays.contains(day.weekday))
-        for (final slot in MealSlot.values)
-          if (settings.meals.contains(slot) && !_keptAt.contains((day, slot)))
-            (day, slot),
+      for (final slot in MealSlot.values)
+        if (settings.mealsOn(day).contains(slot) &&
+            !_keptAt.contains((day, slot)))
+          (day, slot),
   ];
 
   PlannedMealDraft? draftAt(MealKey key) =>
@@ -139,10 +139,13 @@ class PlanEditor {
     final offered = _offered.putIfAbsent(key, () => {});
     if (current?.recipeId case final id?) offered.add(id);
 
+    // That one meal, cooked, with the day's limits and tags.
+    final rule = settings
+        .ruleFor(key.$1)
+        .copyWith(meals: () => {key.$2}, leftovers: const {});
     PlannedMealDraft? attempt() => generatePlan(
       settings: settings.copyWith(
-        meals: {key.$2},
-        weekdays: {key.$1.weekday},
+        dates: {...settings.dates, key.$1: rule},
         leftovers: LeftoverRule.off,
         excludedRecipeIds: {...settings.excludedRecipeIds, ...offered},
       ),
@@ -180,7 +183,7 @@ class PlanEditor {
     final r = _byId[recipeId];
     final variantId = r == null
         ? null
-        : wayToCook(r, settings.maxMinutes[key.$1.weekday]).variantId;
+        : wayToCook(r, settings.ruleFor(key.$1).maxMinutes).variantId;
     _replaceRecipe(key, recipeId, variantId);
     for (final m in _group(key)) {
       _locked.add(m.key);

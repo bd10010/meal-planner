@@ -256,7 +256,8 @@ class PlanRepository {
       ]);
     });
 
-    await _rememberSettings(json, now);
+    // "Last used" is a preset: no rules for single dates (D-009).
+    await _rememberSettings(jsonEncode(settings.withoutDates.toJson()), now);
     if (presetId != null) {
       await (_db.update(_db.planPresets)..where((p) => p.id.equals(presetId)))
           .write(PlanPresetsCompanion(lastUsedAt: Value(now)));
@@ -678,14 +679,16 @@ class PlanRepository {
         .insertReturning(
           PlanPresetsCompanion.insert(
             name: clean,
-            settings: jsonEncode(settings.toJson()),
+            settings: jsonEncode(settings.withoutDates.toJson()),
           ),
         );
   }
 
   Future<void> updatePreset(String id, PlanSettings settings) => _writePreset(
     id,
-    PlanPresetsCompanion(settings: Value(jsonEncode(settings.toJson()))),
+    PlanPresetsCompanion(
+      settings: Value(jsonEncode(settings.withoutDates.toJson())),
+    ),
   );
 
   /// False if another preset already has the name (any case).

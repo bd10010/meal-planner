@@ -194,7 +194,7 @@ void main() {
     );
     final settings = await PlanRepository(db).startingSettings();
     expect(settings.people, 2);
-    expect(settings.maxMinutes, {DateTime.monday: 30});
+    expect(settings.days[DateTime.monday]?.maxMinutes, 30);
     expect(settings.excludedIngredients, ['mushrooms']);
   });
 }

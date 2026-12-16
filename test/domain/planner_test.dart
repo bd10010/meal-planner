@@ -79,18 +79,22 @@ void main() {
       expect(s.shoppingDay, DateTime.sunday);
       expect(s.people, 1);
       expect(s.leftovers, LeftoverRule.auto);
-      expect(s.weekdays, hasLength(7));
+      expect(s.days, isEmpty);
+      expect(s.mealsOn(tuesday), {MealSlot.dinner});
     });
 
     test('JSON round trip, and old or broken JSON falls back to defaults', () {
       const s = PlanSettings(
         shoppingDay: DateTime.saturday,
         meals: {MealSlot.lunch, MealSlot.dinner},
-        weekdays: {1, 3, 5},
         people: 3,
         leftovers: LeftoverRule.off,
-        maxMinutes: {1: 20},
-        maxEffort: {2: Effort.easy},
+        days: {
+          1: DayRule(maxMinutes: 20),
+          2: DayRule(maxEffort: Effort.easy, excludedTagIds: {'oven'}),
+          6: DayRule.off,
+        },
+        dates: {},
         excludedRecipeIds: {'a'},
         excludedTagIds: {'t'},
         excludedIngredients: ['mushroom'],
@@ -101,19 +105,41 @@ void main() {
       );
       final back = PlanSettings.fromJson(s.toJson());
       expect(back.toJson(), s.toJson());
+      expect(back.days, s.days);
+      // A date's rule, even a plain one, survives; presets drop them.
+      final dated = s.copyWith(
+        dates: {
+          Day(2026, 12, 21): const DayRule(
+            meals: {MealSlot.lunch, MealSlot.dinner},
+            leftovers: {MealSlot.lunch},
+          ),
+          Day(2026, 12, 22): const DayRule(),
+        },
+      );
+      expect(PlanSettings.fromJson(dated.toJson()).dates, dated.dates);
+      expect(dated.withoutDates.dates, isEmpty);
+      expect(dated.ruleFor(Day(2026, 12, 22)), const DayRule());
+      expect(dated.ruleFor(Day(2026, 12, 29)), s.days[2]);
 
       final odd = PlanSettings.fromJson({
         'shoppingDay': 9,
         'meals': ['dinner', 'brunch'],
         'people': 0,
         'leftovers': 'sometimes',
+        // Saved before day rules (D-046): weekdays and limits by weekday.
+        'weekdays': [1, 2, 3, 4, 5, 9],
         'maxMinutes': {'x': 5, '2': 'soon', '3': 30},
+        'maxEffort': {'3': 'easy'},
       });
       expect(odd.shoppingDay, DateTime.sunday);
       expect(odd.meals, {MealSlot.dinner});
       expect(odd.people, 1);
       expect(odd.leftovers, LeftoverRule.auto);
-      expect(odd.maxMinutes, {3: 30});
+      expect(odd.days, {
+        3: const DayRule(maxMinutes: 30, maxEffort: Effort.easy),
+        6: DayRule.off,
+        7: DayRule.off,
+      });
       expect(PlanSettings.fromJson({}).toJson(), const PlanSettings().toJson());
     });
 
@@ -195,7 +221,7 @@ void main() {
     });
 
     test('a day left out of the plan takes no leftovers', () {
-      final r = plan(plain(10), settings: const PlanSettings(weekdays: {1, 3}));
+      final r = plan(plain(10), settings: const PlanSettings().onlyOn({1, 3}));
       expect(lines(r), ['Mon dinner cook ×1', 'Wed dinner cook ×1']);
     });
 
@@ -346,9 +372,8 @@ void main() {
         recipes,
         settings: const PlanSettings(
           leftovers: LeftoverRule.off,
-          weekdays: {1},
-          maxMinutes: {1: 30},
-        ),
+          days: {1: DayRule(maxMinutes: 30)},
+        ).onlyOn({1}),
       );
       expect(quickMonday.meals.single.recipeId, 'wings');
       expect(quickMonday.meals.single.variantId, 'airfryer');
@@ -356,15 +381,149 @@ void main() {
       final tooQuick = plan(
         recipes,
         settings: const PlanSettings(
-          weekdays: {1, 2},
-          maxMinutes: {1: 15},
-          maxEffort: {1: Effort.easy},
+          days: {1: DayRule(maxMinutes: 15, maxEffort: Effort.easy)},
           leftovers: LeftoverRule.off,
-        ),
+        ).onlyOn({1, 2}),
       );
       expect(tooQuick.meals.single.day.weekday, DateTime.tuesday);
       expect(tooQuick.warnings, [
-        "Nothing fits Monday's dinner (15-minute limit, easy only).",
+        'Nothing fits dinner on Mon 21 Dec (15-minute limit, easy only).',
+      ]);
+    });
+
+    test("a date's rule beats its weekday's: which meals, and tags to leave "
+        'out (D-046)', () {
+      final r = plan(
+        plain(10),
+        settings: PlanSettings(
+          leftovers: LeftoverRule.off,
+          days: const {
+            1: DayRule(meals: {MealSlot.lunch, MealSlot.dinner}),
+            2: DayRule.off,
+          },
+          dates: {
+            // Tuesday is off, but Tuesday the 22nd is planned after all.
+            Day(2026, 12, 22): const DayRule(),
+            Day(2026, 12, 23): DayRule.off,
+          },
+        ),
+        period: PlanPeriod(week.start, week.start.add(2)),
+      );
+      expect(lines(r), [
+        'Mon lunch cook ×1',
+        'Mon dinner cook ×1',
+        'Tue dinner cook ×1',
+      ]);
+
+      final noOven = plan(
+        [
+          const PlannerRecipe(id: 'bake', title: 'Bake', tagIds: {'oven'}),
+        ],
+        settings: PlanSettings(
+          leftovers: LeftoverRule.off,
+          dates: {
+            week.start: const DayRule(excludedTagIds: {'oven'}),
+          },
+        ),
+        period: PlanPeriod(week.start, week.start.add(1)),
+      );
+      expect(lines(noOven), ['Tue dinner cook ×1']);
+      expect(noOven.warnings, ['Nothing fits dinner on Mon 21 Dec.']);
+    });
+
+    test('a meal a date asks to be leftovers comes from the latest lunch or '
+        'dinner before it, at most 3 days back; with none, it is cooked '
+        'fresh, with a warning (D-046)', () {
+      final tue = Day(2026, 12, 22);
+      final r = plan(
+        plain(20),
+        settings: PlanSettings(
+          meals: const {MealSlot.lunch, MealSlot.dinner},
+          leftovers: LeftoverRule.off,
+          dates: {
+            tue: const DayRule(leftovers: {MealSlot.lunch}),
+          },
+        ),
+        period: PlanPeriod(week.start, tue),
+      );
+      expect(lines(r), [
+        'Mon lunch cook ×1',
+        'Mon dinner cook ×2',
+        'Tue lunch leftovers ×1',
+        'Tue dinner cook ×1',
+      ]);
+      expect(r.meals[2].recipeId, r.meals[1].recipeId);
+      expect(r.meals[2].leftoverOf, (week.start, MealSlot.dinner));
+      expect(r.warnings, isEmpty);
+
+      // Nothing before it in the plan, or only a kept meal: cooked fresh.
+      final first = plan(
+        plain(10),
+        settings: PlanSettings(
+          dates: {
+            week.start: const DayRule(leftovers: {MealSlot.dinner}),
+          },
+        ),
+        period: PlanPeriod(week.start, week.start),
+      );
+      expect(lines(first), ['Mon dinner cook ×1']);
+      expect(first.warnings, [
+        "No meal before dinner on Mon 21 Dec to make leftovers from: it's "
+            'cooked fresh.',
+      ]);
+      final afterKept = plan(
+        plain(10),
+        settings: PlanSettings(
+          dates: {
+            tue: const DayRule(leftovers: {MealSlot.dinner}),
+          },
+        ),
+        period: PlanPeriod(week.start, tue),
+        kept: [KeptMeal(day: week.start, slot: MealSlot.dinner)],
+      );
+      expect(lines(afterKept), ['Tue dinner cook ×1']);
+      expect(afterKept.warnings.single, contains('Tue 22 Dec'));
+
+      // Monday's dinner keeps until Thursday, not until Friday.
+      PlanResult mondayAnd(int weekday) => plan(
+        plain(10),
+        settings: PlanSettings(
+          dates: {
+            week.start.add(weekday - 1): const DayRule(
+              leftovers: {MealSlot.dinner},
+            ),
+          },
+        ).onlyOn({1, weekday}),
+      );
+      expect(lines(mondayAnd(4)), [
+        'Mon dinner cook ×2',
+        'Thu dinner leftovers ×1',
+      ]);
+      expect(lines(mondayAnd(5)), ['Mon dinner cook ×1', 'Fri dinner cook ×1']);
+      expect(mondayAnd(5).warnings.single, contains('Fri 25 Dec'));
+    });
+
+    test("the plan's own leftovers never take a meal a date asked for, or "
+        'the meal it comes from (D-046)', () {
+      final period = PlanPeriod(week.start, week.start.add(2));
+      expect(lines(plan(plain(10), period: period)), [
+        'Mon dinner cook ×2',
+        'Tue dinner leftovers ×1',
+        'Wed dinner cook ×1',
+      ]);
+      final r = plan(
+        plain(10),
+        period: period,
+        settings: PlanSettings(
+          dates: {
+            week.start.add(2): const DayRule(leftovers: {MealSlot.dinner}),
+          },
+        ),
+      );
+      expect(lines(r), [
+        'Mon dinner cook ×1',
+        'Tue dinner cook ×2',
+        'Wed dinner leftovers ×1',
       ]);
     });
 

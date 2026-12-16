@@ -106,7 +106,7 @@ void main() {
   });
 
   test('another suggestion fails only when no other recipe fits', () {
-    final e = editor(plain(1), settings: const PlanSettings(weekdays: {1}));
+    final e = editor(plain(1), settings: const PlanSettings().onlyOn({1}));
     expect(e.suggestAnother(mon, 1), isFalse);
     expect(e.draftAt(mon)!.recipeId, 'r00');
   });
@@ -136,10 +136,12 @@ void main() {
         PlannerVariant(id: 'air', name: 'Air fryer', totalMinutes: 25),
       ],
     );
-    final e = editor([
-      ...plain(10),
-      wings,
-    ], settings: const PlanSettings(maxMinutes: {DateTime.monday: 30}));
+    final e = editor(
+      [...plain(10), wings],
+      settings: const PlanSettings(
+        days: {DateTime.monday: DayRule(maxMinutes: 30)},
+      ),
+    );
     e.setRecipe(mon, 'wings');
     expect(e.draftAt(mon)!.variantId, 'air');
     expect(e.draftAt(tue)!.recipeId, 'wings');

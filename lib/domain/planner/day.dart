@@ -65,6 +65,27 @@ const weekdayNames = [
 /// "Monday" for [DateTime.monday].
 String weekdayName(int weekday) => weekdayNames[weekday - 1];
 
+const _monthNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/// "Mon 21 Dec": a day in the planner's messages, which can't use the
+/// app's date formats (pure Dart). The same text as the screens' own.
+String shortDate(Day d) =>
+    '${weekdayName(d.weekday).substring(0, 3)} ${d.day} '
+    '${_monthNames[d.month - 1]}';
+
 /// The days a plan covers, [start] to [end] inclusive.
 class PlanPeriod {
   PlanPeriod(this.start, this.end) : assert(!end.isBefore(start));

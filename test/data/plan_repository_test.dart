@@ -216,7 +216,7 @@ void main() {
   test('hand edits: added meals go after the slot\'s others; moving or '
       'changing a meal locks it; a new recipe reaches its leftovers', () async {
     final a = await recipe('Chili');
-    await planWeek(settings: const PlanSettings(weekdays: {1, 2}));
+    await planWeek(settings: const PlanSettings().onlyOn({1, 2}));
     final b = await recipe('Soup');
     var views = await meals();
     expect(
@@ -258,7 +258,7 @@ void main() {
     'both back; a deleted recipe\'s meals hide until it\'s restored',
     () async {
       final a = await recipe('Chili');
-      await planWeek(settings: const PlanSettings(weekdays: {1, 2}));
+      await planWeek(settings: const PlanSettings().onlyOn({1, 2}));
       final cooked = (await meals()).first.meal;
 
       final gone = await plans.deleteMeal(cooked.id);
@@ -278,7 +278,7 @@ void main() {
       'locked, but only onto days in a shopping period; a move within the '
       'day leaves them; Undo puts everything back', () async {
     await recipe('Chili');
-    await planWeek(settings: const PlanSettings(weekdays: {1, 2}));
+    await planWeek(settings: const PlanSettings().onlyOn({1, 2}));
     // Saving the plan made the period Mon 21 – Sun 27 for it.
     final periods = await db.select(db.shoppingPeriods).get();
     expect(periods.map((p) => (p.startDay, p.endDay)), [
@@ -339,7 +339,7 @@ void main() {
       'deleted alone, the meal they came from is made for fewer, and Undo '
       'puts that back; people change the servings with them', () async {
     await recipe('Chili');
-    await planWeek(settings: const PlanSettings(weekdays: {1, 2, 3, 4}));
+    await planWeek(settings: const PlanSettings().onlyOn({1, 2, 3, 4}));
     final soup = await recipe('Soup');
     Future<List<String>> now() async => lines(await meals());
     expect(await now(), [
@@ -384,7 +384,7 @@ void main() {
   test('meals locked before saving are saved locked; kept meals carry '
       'their titles', () async {
     await recipe('Chili');
-    const settings = PlanSettings(weekdays: {1, 2, 3});
+    final settings = const PlanSettings().onlyOn({1, 2, 3});
     final result = generatePlan(
       settings: settings,
       period: week,
@@ -420,7 +420,7 @@ void main() {
   test('marking a cooked meal made counts as cooking the recipe; undoing it '
       'takes the count back; leftovers don\'t count', () async {
     final a = await recipe('Chili');
-    await planWeek(settings: const PlanSettings(weekdays: {1, 2}));
+    await planWeek(settings: const PlanSettings().onlyOn({1, 2}));
     final [cooked, leftovers] = [for (final v in await meals()) v.meal];
 
     Future<Recipe> chili() =>

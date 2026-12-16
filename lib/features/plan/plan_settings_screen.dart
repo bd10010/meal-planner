@@ -54,6 +54,10 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
 
   void _set(PlanSettings s) => setState(() => _s = s);
 
+  /// Whether weekday [d] is planned at all.
+  static bool _isPlanned(PlanSettings s, int d) =>
+      s.days[d]?.meals?.isEmpty != true;
+
   Set<T> _toggled<T>(Set<T> set, T value) =>
       set.contains(value) ? ({...set}..remove(value)) : {...set, value};
 
@@ -203,11 +207,25 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
             for (var d = 1; d <= 7; d++)
               FilterChip(
                 label: Text(shortWeekday(d)),
-                selected: s.weekdays.contains(d),
-                onSelected: s.weekdays.length == 1 && s.weekdays.contains(d)
+                selected: _isPlanned(s, d),
+                // At least one day stays planned.
+                onSelected:
+                    _isPlanned(s, d) &&
+                        [
+                              for (var w = 1; w <= 7; w++)
+                                if (_isPlanned(s, w)) w,
+                            ].length ==
+                            1
                     ? null
-                    : (_) =>
-                          _set(s.copyWith(weekdays: _toggled(s.weekdays, d))),
+                    : (_) => _set(
+                        _changeDay(
+                          s,
+                          d,
+                          (r) => r.copyWith(
+                            meals: () => _isPlanned(s, d) ? const {} : null,
+                          ),
+                        ),
+                      ),
               ),
           ]),
           Padding(
@@ -277,7 +295,7 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
           ),
           heading('Busy days', 'Quick or easy meals on some days.'),
           for (var d = 1; d <= 7; d++)
-            if (s.weekdays.contains(d))
+            if (_isPlanned(s, d))
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(weekdayName(d)),
@@ -386,8 +404,8 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
   }
 
   static String _limitText(PlanSettings s, int weekday) {
-    final minutes = s.maxMinutes[weekday];
-    final effort = s.maxEffort[weekday];
+    final minutes = s.days[weekday]?.maxMinutes;
+    final effort = s.days[weekday]?.maxEffort;
     if (minutes == null && effort == null) return 'No limit';
     return [
       if (minutes != null) 'Up to ${formatMinutes(minutes)}',
@@ -397,6 +415,19 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
 
   static String _effortText(Effort e) =>
       e == Effort.easy ? 'Easy only' : 'Up to ${e.label.toLowerCase()}';
+}
+
+/// [s] with weekday [d]'s rule changed by [how]; a rule that no longer
+/// changes anything is dropped.
+PlanSettings _changeDay(PlanSettings s, int d, DayRule Function(DayRule) how) {
+  final rule = how(s.days[d] ?? const DayRule());
+  final days = {...s.days};
+  if (rule.isPlain) {
+    days.remove(d);
+  } else {
+    days[d] = rule;
+  }
+  return s.copyWith(days: days);
 }
 
 /// One weekday's time and effort limits.
@@ -430,9 +461,10 @@ class _DayLimitSheetState extends State<_DayLimitSheet> {
     final s = widget.settings();
     final d = widget.weekday;
     final theme = Theme.of(context);
-    final minutes = s.maxMinutes[d];
-    final effort = s.maxEffort[d];
-    Map<int, V> without<V>(Map<int, V> m) => {...m}..remove(d);
+    final minutes = s.days[d]?.maxMinutes;
+    final effort = s.days[d]?.maxEffort;
+    void change(DayRule Function(DayRule) how) =>
+        _update(_changeDay(s, d, how));
 
     return SheetScaffold(
       title: weekdayName(d),
@@ -455,14 +487,14 @@ class _DayLimitSheetState extends State<_DayLimitSheet> {
                 label: const Text('Any time'),
                 selected: minutes == null,
                 onSelected: (_) =>
-                    _update(s.copyWith(maxMinutes: without(s.maxMinutes))),
+                    change((r) => r.copyWith(maxMinutes: () => null)),
               ),
               for (final m in widget.minutes)
                 ChoiceChip(
                   label: Text('Up to ${formatMinutes(m)}'),
                   selected: minutes == m,
                   onSelected: (_) =>
-                      _update(s.copyWith(maxMinutes: {...s.maxMinutes, d: m})),
+                      change((r) => r.copyWith(maxMinutes: () => m)),
                 ),
             ],
           ),
@@ -477,14 +509,14 @@ class _DayLimitSheetState extends State<_DayLimitSheet> {
                 label: const Text('Any'),
                 selected: effort == null,
                 onSelected: (_) =>
-                    _update(s.copyWith(maxEffort: without(s.maxEffort))),
+                    change((r) => r.copyWith(maxEffort: () => null)),
               ),
               for (final e in [Effort.easy, Effort.medium])
                 ChoiceChip(
                   label: Text(_PlanSettingsScreenState._effortText(e)),
                   selected: effort == e,
                   onSelected: (_) =>
-                      _update(s.copyWith(maxEffort: {...s.maxEffort, d: e})),
+                      change((r) => r.copyWith(maxEffort: () => e)),
                 ),
             ],
           ),

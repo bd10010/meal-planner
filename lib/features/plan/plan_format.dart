@@ -70,15 +70,19 @@ String describeSettings(PlanSettings s) {
       s.excludedTagIds.length +
       s.excludedIngredients.length;
   final target = s.leftovers.targetFor(s.meals);
+  final planned = [
+    for (var w = 1; w <= 7; w++)
+      if (s.days[w]?.meals?.isEmpty != true) w,
+  ];
+  bool limited(DayRule r) => r.maxMinutes != null || r.maxEffort != null;
   final parts = [
     '${mealText[0].toUpperCase()}${mealText.substring(1)}',
-    if (s.weekdays.length < 7)
-      ([...s.weekdays]..sort()).map(shortWeekday).join(', '),
+    if (planned.length < 7) planned.map(shortWeekday).join(', '),
     plural(s.people, 'person', 'people'),
     target == null
         ? 'no leftovers'
         : "leftovers for the next day's ${target.label.toLowerCase()}",
-    if (s.maxMinutes.isNotEmpty || s.maxEffort.isNotEmpty) 'busy days',
+    if (s.days.values.any(limited) || s.dates.values.any(limited)) 'busy days',
     if (left > 0) '$left left out',
   ];
   return parts.join(' · ');

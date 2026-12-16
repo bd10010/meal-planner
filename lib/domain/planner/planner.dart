@@ -186,6 +186,10 @@ class PlanResult {
   final List<String> warnings;
 }
 
+/// Leftovers are eaten at most this many days after the meal they come
+/// from (D-046; until recipes say how long they keep, step 5).
+const leftoverDays = 3;
+
 /// Everyday ingredients nearly every recipe has: they don't make two
 /// recipes "share" anything worth buying once.
 const _staples = {
@@ -202,13 +206,18 @@ const _staples = {
   'cooking spray',
 };
 
-/// Plans [period] (D-008, D-030): for each open meal, in date order, the
-/// recipes that pass the hard filters are weighted and one is picked at
-/// random from [seed], so the same seed gives the same plan.
+/// Plans [period] (D-008, D-030, D-046): for each open meal, in date
+/// order, the recipes that pass the hard filters are weighted and one is
+/// picked at random from [seed], so the same seed gives the same plan.
+/// Each day's rule ([PlanSettings.ruleFor]) says which meals to plan, its
+/// time and effort limits and the tags it leaves out.
 ///
-/// Leftovers: a cooked dinner is made with extra servings for the next
-/// day's lunch or dinner ([LeftoverRule.targetFor]) when that meal is
-/// planned and still open.
+/// Leftovers: a meal a day's rule asks to be leftovers comes from the
+/// latest lunch or dinner before it still to be cooked, at most
+/// [leftoverDays] earlier, which is made with extra servings; with none, it
+/// is cooked fresh, with a warning. Otherwise a cooked dinner is made with
+/// extra servings for the next day's lunch or dinner
+/// ([LeftoverRule.targetFor]) when that meal is planned and still open.
 ///
 /// [kept] meals keep their slots; [recentMeals] (day, recipe id) are what
 /// was planned or cooked before, for the no-repeat window.
@@ -225,15 +234,47 @@ PlanResult generatePlan({
   final warnings = <String>[];
   final byId = {for (final r in recipes) r.id: r};
 
-  // Every open meal of the period, in order.
+  // Every meal of the period to plan, in order.
   final slots = [
     for (final day in period.days)
-      if (settings.weekdays.contains(day.weekday))
-        for (final slot in MealSlot.values)
-          if (settings.meals.contains(slot)) (day, slot),
+      for (final slot in MealSlot.values)
+        if (settings.mealsOn(day).contains(slot)) (day, slot),
   ];
   final keptAt = {for (final k in kept) (k.day, k.slot)};
-  final leftoverSlot = settings.leftovers.targetFor(settings.meals);
+
+  // Meals a day's rule wants as leftovers, and the meal each comes from:
+  // source → the leftovers.
+  final wanted = <MealKey>{
+    for (final (day, slot) in slots)
+      if (settings.ruleFor(day).leftovers.contains(slot) &&
+          !keptAt.contains((day, slot)))
+        (day, slot),
+  };
+  final feeds = <MealKey, MealKey>{};
+  for (var i = 0; i < slots.length; i++) {
+    final want = slots[i];
+    if (!wanted.contains(want)) continue;
+    MealKey? source;
+    for (var j = i - 1; j >= 0; j--) {
+      final s = slots[j];
+      if (want.$1.difference(s.$1) > leftoverDays) break;
+      if ((s.$2 == MealSlot.lunch || s.$2 == MealSlot.dinner) &&
+          !keptAt.contains(s) &&
+          !wanted.contains(s) &&
+          !feeds.containsKey(s)) {
+        source = s;
+        break;
+      }
+    }
+    if (source == null) {
+      warnings.add(
+        'No meal before ${_mealOn(want)} to make leftovers from: '
+        "it's cooked fresh.",
+      );
+    } else {
+      feeds[source] = want;
+    }
+  }
 
   // Leftovers waiting for a slot: target → the cooked meal.
   final claimed = <MealKey, PlannedMealDraft>{};
@@ -274,8 +315,10 @@ PlanResult generatePlan({
       continue;
     }
 
-    final limitMinutes = settings.maxMinutes[day.weekday];
-    final limitEffort = settings.maxEffort[day.weekday];
+    final rule = settings.ruleFor(day);
+    final limitMinutes = rule.maxMinutes;
+    final limitEffort = rule.maxEffort;
+    final excludedTags = {...settings.excludedTagIds, ...rule.excludedTagIds};
     var options = _candidates(
       recipes,
       settings,
@@ -283,6 +326,7 @@ PlanResult generatePlan({
       slot,
       limitMinutes,
       limitEffort,
+      excludedTags,
       repeatsOk: false,
       used: used,
     );
@@ -294,6 +338,7 @@ PlanResult generatePlan({
         slot,
         limitMinutes,
         limitEffort,
+        excludedTags,
         repeatsOk: true,
         used: used,
       );
@@ -310,7 +355,7 @@ PlanResult generatePlan({
         if (limitEffort != null) '${limitEffort.label.toLowerCase()} only',
       ];
       warnings.add(
-        "Nothing fits ${weekdayName(day.weekday)}'s ${slot.label.toLowerCase()}"
+        'Nothing fits ${_mealOn((day, slot))}'
         '${limits.isEmpty ? '' : ' (${limits.join(', ')})'}.',
       );
       continue;
@@ -326,26 +371,33 @@ PlanResult generatePlan({
     use(recipe.id, day);
     planned.addAll(recipe.ingredientNames.difference(_staples));
 
-    // Extra servings for the next day's lunch or dinner, if it's open.
-    final target = (day.add(1), leftoverSlot);
-    final makesLeftovers =
-        slot == MealSlot.dinner &&
-        leftoverSlot != null &&
-        settings.weekdays.contains(target.$1.weekday) &&
-        period.contains(target.$1) &&
-        !keptAt.contains(target) &&
-        !claimed.containsKey(target);
+    // Extra servings for a meal that asked for leftovers; else, for a
+    // dinner, the next day's lunch or dinner if it's open.
+    var target = feeds[(day, slot)];
+    if (target == null && slot == MealSlot.dinner) {
+      final next = day.add(1);
+      final nextSlot = settings.leftovers.targetFor(settings.mealsOn(next));
+      final key = nextSlot == null ? null : (next, nextSlot);
+      if (key != null &&
+          period.contains(next) &&
+          !keptAt.contains(key) &&
+          !claimed.containsKey(key) &&
+          !wanted.contains(key) &&
+          !feeds.containsKey(key)) {
+        target = key;
+      }
+    }
     final cooked = PlannedMealDraft(
       day: day,
       slot: slot,
       mode: MealMode.cook,
       recipeId: recipe.id,
       variantId: variantId,
-      servings: settings.people * (makesLeftovers ? 2 : 1),
+      servings: settings.people * (target != null ? 2 : 1),
       people: settings.people,
     );
     meals.add(cooked);
-    if (makesLeftovers) claimed[(target.$1, target.$2!)] = cooked;
+    if (target != null) claimed[target] = cooked;
   }
 
   return PlanResult(meals, warnings);
@@ -359,7 +411,8 @@ List<(PlannerRecipe, String?)> _candidates(
   Day day,
   MealSlot slot,
   int? limitMinutes,
-  Effort? limitEffort, {
+  Effort? limitEffort,
+  Set<String> excludedTags, {
   required bool repeatsOk,
   required Map<String, List<Day>> used,
 }) {
@@ -370,7 +423,7 @@ List<(PlannerRecipe, String?)> _candidates(
   final out = <(PlannerRecipe, String?)>[];
   for (final r in recipes) {
     if (!r.autoPlan || settings.excludedRecipeIds.contains(r.id)) continue;
-    if (r.tagIds.any(settings.excludedTagIds.contains)) continue;
+    if (r.tagIds.any(excludedTags.contains)) continue;
     if (r.ingredientNames.any((n) => words.any(n.contains))) continue;
     if (r.cuisineIds.isNotEmpty &&
         r.cuisineIds.every((c) => (settings.cuisineWeights[c] ?? 1) <= 0)) {
@@ -402,6 +455,10 @@ List<(PlannerRecipe, String?)> _candidates(
   out.sort((a, b) => a.$1.id.compareTo(b.$1.id));
   return out;
 }
+
+/// "dinner on Mon 21 Dec".
+String _mealOn(MealKey key) =>
+    '${key.$2.label.toLowerCase()} on ${shortDate(key.$1)}';
 
 (PlannerRecipe, String?) _pick(
   List<(PlannerRecipe, String?)> options,
