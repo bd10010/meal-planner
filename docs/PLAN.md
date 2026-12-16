@@ -207,13 +207,15 @@ From Phase 2, it subtracts what's in the pantry at the chosen location, labels i
   - Calendar tab: a week view (grid of slots) and a month view (dots on days that have meals). *(Built as a day-by-day agenda instead, D-034; 1c2 makes it one shopping period at a time, D-040. A month view and a day view may come later.)*
   - Tap a day to see its meals, tap a meal to open its recipe. Add, move or delete meals by hand; mark meals made or skipped.
 - **1c2. Shopping periods and the calendar** (D-039, D-040; added after the owner tried 1c): the owner creates shopping periods (a start day and an end day, shopping on the start day); the Plan tab shows one period at a time with dishes grouped by meal; drag to move; select and delete many; "Plan meals" fills the shown period; per-day options by date (meals, limits, leftovers, tags left out); a custom Variety number; food storage (fresh ingredients must keep until the day they're cooked, or get frozen). The shopping list's trips become the periods.
+- **1c4. The Plan tab and settings, from the owner's try of 1c2** (D-052): empty Breakfast/Lunch/Dinner rows on every day to drag dishes into; ⋮ on each period in the list (change dates, delete); plan-wide options with a "Set each day on its own" switch; prep, cook and total time limits; recipes to include; a refresh on the shopping list.
+- **1d2. Shop for chosen recipes** (D-052): select recipes in the Library and shop for them without planning them; the Shopping tab shows a period's list or everything.
 - **1c3. Sides, desserts and drinks** (D-039 item 3): planning can add sides to entrées (at random, or from what each recipe says goes with it), plus desserts and drinks. Entrées only stays the default.
 - **1d. Shopping list** as described above.
 - **1e. Prep reminders:** ask for notification permission, and show a tip about Samsung battery settings.
 - **1f. Cooking timers:** several timers at once, the timer bar, step timers from recipes, countdown and alarm notifications (see "Cooking timers" above).
 - **1g. Backup/restore:** export everything (DB + photos) as a zip to Files or Google Drive, and restore from it. This is essential for a local-only app.
 - **1h. Nutrition and cost estimates, then daily targets** (D-039 items 7 and 13): Phase 4's nutrition data pulled forward, plus bundled US national average prices, so every recipe shows an estimated cost and calories/protein/fat/carbs per serving; then rough targets per day of the week (cost, time, protein, fat, carbs) that the planner aims for.
-- **Order** (D-039): 1c2 → 1c3 → 1h → 1e → 1f → 1g. The leftovers tab stays in Phase 3 unless the owner asks for it sooner.
+- **Order** (D-039, then D-052's proposal): 1c2 (done) → 1c4 → 1d2 → 1c3 → 1h → 1e → 1f → 1g. The leftovers tab stays in Phase 3 unless the owner asks for it sooner.
 - **Done when:** you can import about 10 real recipes, generate a week from a saved preset (with some exclusions), tweak it, see it on the calendar, shop from the list, get a reminder and cook with several timers running, all on your phone and offline except for fetching recipe links. Then install a release APK (`flutter build apk --release`) so you can use the app daily without the laptop.
 
 ### Phase 2: Pantry, receipts and photo recipes (one shared OCR pipeline)
