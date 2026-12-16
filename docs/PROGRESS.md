@@ -14,10 +14,12 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | 0b. Flutter project, signing, app shell | ✅ Done, pushed (commit `3613868`) |
 | 1a. Recipe library | ✅ Done, on the phone, merged into `main` (`429d204`, session 3). |
 | 1b. Link import | ✅ **Merged into `main` as `dbb1931`** (session 5, at the owner's say-so). On the phone since `aae097a`. Includes recipes from shared or copied text (D-026) and no duplicate names (D-027). |
-| 1b2. In-app browser (+ tag rename/delete, D-031) | 🟡 **On branch `phase-1b2-in-app-browser`, pushed. Installed on the phone** (session 5, 11:44, the APK built from `7ed1835`; data kept, first-install time unchanged). Checked on the emulator against Food Network. Since session 7 the phone has the 1c build, which contains 1b2 too. **Waiting for the owner to try it**, then merge ("Next steps" §1). |
-| 1c. Planner + calendar | 🟡 **Built on branch `phase-1c-planner`** (pushed), stacked on `phase-1b2-in-app-browser` (start: `347c244`). Engine (`0a2c9a0`), schema v2 + `PlanRepository` (`1e831cd`), and in session 6 the plan editor (`41efa96`), the Plan tab calendar (`a2bdd67`) and "Plan a week" with the settings screen and presets (`81fa598`), D-034. **Checked on the emulator** (session 6, part 2: the v1 → v2 upgrade kept every recipe; all screens work in light and dark). The four fixes from that check (D-035) are committed as `7478886` (session 7), pushed, and checked on the emulator. **Installed on the phone** (session 7, 19:08, the APK from `7478886`; data kept, first-install time unchanged). **Waiting for the owner to try it** (with 1b2), then merge both ("Next steps" §2, step 3). |
-| 1d. Shopping list | 🟡 **Built on branch `phase-1d-shopping-list`** (pushed), stacked on `phase-1c-planner` (start: `1b727a9`). D-036 (the owner's answers and the design), D-037 (the screen). Logic `6b89034`, schema v3 + `ShoppingRepository` `c9262c3`, share-out channel + providers `6bf2bee`; in session 8 the Shopping screen `fb116b2` and two rounds of fixes from the emulator check, `726e0ed` and `fc6de3d`. **Checked on the emulator** (session 8, the build from `726e0ed`, v2 → v3 upgrade with data kept). Session 9: the recheck of `fc6de3d` on the emulator (all fine), which found the badge bug fixed in `01bfe07` (D-038, L-044), checked on the emulator too. **Next:** the phone, then merge after 1b2 and 1c ("Next steps" §3). |
-| 1e–1g, 2–5 | Not started. |
+| 1b2. In-app browser (+ tag rename/delete, D-031) | ✅ **Merged into `main` as `6431c41`** (session 9; the owner: "both worked"). |
+| 1c. Planner + calendar | ✅ **Merged into `main` as `b03fbb1`** (session 9). |
+| 1d. Shopping list | ✅ **Merged into `main` as `1148d8c`** (session 9). On the phone since session 9, 20:11 (the build from `86efbbf`, same code as `main`). |
+| 1c2. Shopping periods + calendar | 🔵 **Next** (D-039, D-040): branch `phase-1c2-shopping-periods` from `main`. Plan in "Next steps" §1. |
+| 1c3, 1h | Planned (D-039): sides/desserts/drinks; nutrition and cost estimates, then daily targets. |
+| 1e–1g, 2–5 | Not started. Order (D-039): 1c2 → 1c3 → 1h → 1e → 1f → 1g; the leftovers tab stays in Phase 3. |
 
 **The owner's answers at the start of session 5** (D-028): merge 1b; build the in-app browser next as its own step; then the planner (1c) before timers; keep "Add recipe" in the selection menu for now (they'll decide later); drop the long-name report (they don't remember the recipe). Still open from the first try, for when they happen again: the library looking "cut off" and "Paste a recipe" not working (ask for a screenshot and which message showed, L-031).
 
@@ -34,6 +36,13 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - Installed on the **phone** (`aae097a`, over 1a, data kept) and on the **emulator** (`05dfec9`).
 
 ---
+
+### Done in session 9, part 2 (on the phone; merges; the owner's feedback, D-039, D-040)
+- **Installed on the phone** (20:11:42): the APK from `86efbbf`, signer `fc952658…77de`, `firstInstallTime` unchanged (00:26:57). The owner tried it: "Both worked" (the browser and the shopping list).
+- **Merged into `main`** in order: 1b2 → `6431c41`, 1c → `b03fbb1`, 1d → `1148d8c`; `git diff phase-1d-shopping-list main` was empty; pushed. The three branches stay on `origin` (nothing to delete).
+- **Lesson:** L-045 (the shopping weekday was a default taken as a rule; ask how a habit varies before building on it).
+- **Stopped here at the owner's request** ("get to a good stopping point"): the 1c2 branch isn't made yet; nothing of 1c2 is written. Start at "Next steps" §1, step 1.
+- **The owner's feedback after using the planner** (14 points) and their answers to four questions: **D-039** (with the order of the next sub-phases). Their main ask, shopping periods, is designed in **D-040**, which supersedes parts of D-030, D-033, D-034 and D-036 (each marked). PLAN.md has the new sub-phases 1c2, 1c3 and 1h.
 
 ### Done in session 9 (1d: emulator recheck; the badge fix, D-038)
 The owner said "continue with app"; still nothing new from them about 1b2/1c (§1/§2). Every other Claude session was idle; the phone wasn't plugged in.
@@ -103,7 +112,7 @@ The owner said "continue with app"; nothing new from them about 1b2/1c (still wa
 
 - **Tests: 241** (217 + 17 domain in `test/domain/shopping_test.dart`, 6 in `test/data/shopping_repository_test.dart`, 1 migration v2 → v3). The repository tests passed 3 runs in a row (L-033). `flutter analyze` clean.
 - **Calibrated on the 25 samples** (L-040): every sample's ingredients through `buildShoppingLines`, read line by line. Merges and aisles look right (e.g. Garlic 39 cloves, Eggs 17, Cheddar "1¼ cups + 4 slices", Crushed tomatoes 3 cans in Pantry, Ground cumin in Baking & spices, Ground beef in Meat); staples: salt, black pepper, olive oil, vegetable oil, water.
-- **Careful:** `build/app/outputs/flutter-apk/app-release.apk` is a 1d build (schema v3; since session 9 from `01bfe07`). Don't install it on the phone until 1d is ready; always rebuild from the branch you mean to install.
+- **Careful:** always rebuild from the branch you mean to install; the APK in `build/` is whatever was built last (at the end of session 9: `86efbbf`, the same code as `main`, which is what the phone has). Once 1c2's schema v4 is in, don't put a 1c2 build on the phone before it's ready: there's no way back to v3.
 
 ### Done in session 6, part 2 (1c on the emulator; fixes committed in session 7)
 The emulator check of "Left to do (e)" step 1, with the release APK built from `81fa598` (61.6 MB, signer `fc952658…77de`):
@@ -300,119 +309,32 @@ All code is formatted and analyze-clean. Decisions made along the way: **D-021**
 
 ## Next steps (start here in a new session)
 
-### 1. The owner tries 1b2 on the phone, then merge (D-028, D-029)
-Built, checked on the emulator, and **installed on the phone** (session 5; the build from `7ed1835`, whose later commits are docs only). Left to do:
-1. (Done.) If it ever needs reinstalling: ask the owner to plug in the phone with **Auto Blocker off** (L-013), message a busy Reminders session first, `git checkout phase-1b2-in-app-browser`, `flutter build apk --release`, check the signer digest (`fc952658…77de`), `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-release.apk`.
-2. (Done.)
-3. The owner tries it (the phone now has the 1c build, which includes 1b2): share a Food Network recipe link to Meal Planner → "Open the page" → "Get recipe" → Save. The owner was asked in session 7; no answer yet.
-4. When they say it works: write the message below to `scratch/merge_msg.txt`, then `git checkout main && git pull --ff-only origin main && git merge --no-ff phase-1b2-in-app-browser -F scratch/merge_msg.txt && git push origin main`.
+### 1. Shopping periods and the calendar (1c2), on `phase-1c2-shopping-periods`
+The design is **D-040** (the owner's ask in D-039: "plan tab should show shopping periods … defined by start and end days … the planner should account for food storage"). Make the branch from an up-to-date `main`. Build it in five steps; each one ends with `dart format lib test`, `flutter analyze` clean, `flutter test` passing, and a commit pushed to the branch. Record choices made along the way as new D-entries (or additions to D-040) and update this section after each step.
 
-```
-Phase 1b2: in-app browser for sites that refuse apps
+1. **Schema v4 and the period rules.**
+   - `lib/domain/planner/periods.dart` (pure Dart, unit-tested): `ShoppingPeriod(id, start, end)` (`days`, `contains(day)`, `length`); `overlapping(periods, start, end, {exceptId})`; `defaultNewPeriod(periods, today)` (the day after the last period's end, or today if that's past or there are none; 7 days); `periodShown(periods, today)` (the one containing today, else the next, else the last); `periodsFromHistory(plans, mealDays, shoppingWeekday)` for the upgrade: each saved plan's start–end, overlapping ones merged; then each meal day no period covers gets D-036's weekly trip around it, clipped so it doesn't overlap a plan's period.
+   - `tables.dart`: `ShoppingPeriods` with `SyncedRow`, `startDay`, `endDay` (ISO text, D-020). Bump `schemaVersion` to 4; the `onUpgrade` step creates the table and fills it with `periodsFromHistory` (the shopping weekday from the default preset's settings, else Sunday, as D-036 did). Then `build_runner --force-jit`, `drift_dev schema dump` / `schema generate`, and a v3 → v4 case in `test/data/migration_test.dart` (a plan plus a hand-added meal outside it, both with periods afterwards; ticks keep their `tripEnd`).
+   - `PeriodRepository` (+ provider in `data/providers.dart`): `watchPeriods()`, `addPeriod(start, end)` (refuses an overlap with a typed error naming the other period), `changeDates(id, start, end)` (soft-deletes the meals left outside, returns their ids for Undo), `deletePeriod(id)` (soft-deletes it and its meals; Undo restores both).
+   - The shopping list's trips come from the periods: `ShoppingTrip(shoppingDay: start, period: start..end)`; current = the one containing today, next = the next one; the third chip (D-038) for a later period opened from its badge. `tripsAround`/`tripAfter` go once nothing uses them.
+2. **The Plan tab shows one period.** A period bar under the app bar: ‹ "Sun 20 – Sat 26" › (arrows switch; tapping the dates opens a sheet listing the periods plus "New shopping period"). The days of that period only, each day's dishes **grouped by meal** (a small meal label above each group, only for meals that have dishes). The new-period sheet: Start and End (date pickers) with chips 3 days / 1 week / 2 weeks, the overlap message, Create. With no periods: the intro offers "New shopping period". "+" on a day stays; `pickMealTime` (Add to plan, Move) offers the days of periods from today on, plus "New shopping period…". Widget tests at 384×832 (L-012).
+3. **Drag, select, delete.** Press and hold a dish, drag it onto another day's meal group (`LongPressDraggable` + `DragTarget`s per day and meal; auto-scroll near the edges); release without moving → selection mode (a contextual app bar as in the Library, D-024: count, Select all, Delete; tapping a day heading selects its dishes). Delete and the ⋮ "Clear all meals" use `deleteMeal`/`restoreMeals` with Undo; ⋮ also has "Change dates" and "Delete period". Leftovers move with/after their source as `moveMeal` already does: check it.
+4. **"Plan meals" fills the shown period, and per-day options by date.** The FAB becomes "Plan meals" for the shown period (no `PlanWeek` choice). `PlanSettings` gets `DayRule` (meals, max minutes, max effort, leftovers for a meal, tag ids left out) per weekday (presets, D-009) and per date (kept in the plan's settings JSON); the date rule wins. The settings screen lists the period's dates ("Mon 21 Dec · Dinner · up to 30 min"); a day's sheet edits its rule with an "Every Monday" switch. Variety gets "Custom…" (a number dialog). "Shopping day" leaves the screen (the JSON field stays, ignored). The engine plans the period's days and honours each day's rule. Old JSON must still load (`fromJson` is tolerant; test it).
+5. **Food storage.** `lib/domain/storage/shelf_life.dart`: fridge days for fresh ingredients by keyword rules on shopping keys (like `aisles.dart`; values from USDA FoodKeeper, D-016), and whether they freeze well. The planner puts a recipe on day *n* of the period only if its fresh ingredients keep *n* days, unless they freeze well (then the meal and its shopping line say "Freeze it when you shop", and the meal says to thaw it the day before); quick-spoiling recipes are favoured early; leftovers only within the recipe's fridge days (3 if unset). Diff the samples' and the imported recipes' output before and after (L-040, L-042).
 
-- When a link import fails in a way a browser might fix (the site
-  refuses apps, like Food Network; the page had no recipe data; a
-  timeout or server error), the failure screen offers "Open the page".
-- The page opens inside the app (a WebView with its own User-Agent:
-  the owner is the one viewing it, D-025, D-029). Scroll, close pop-ups,
-  follow links; back goes back in the page, ✕ closes.
-- "Get recipe" reads the page as it is and fills in the editor like any
-  link import: name, photo, servings, times, ingredients, steps, tags.
-  On a page without a recipe it says so and stays open.
-- Photo servers get 10 s to answer (L-032). Food Network's refuses the
-  app, so its recipes come without a photo.
-- New dependency: webview_flutter 4.14.1.
-- Tags can be renamed and deleted (D-031, the owner's report "I added
-  a tag but now I can't delete it"): press and hold a tag in the editor
-  or a Library filter sheet.
+Then: the emulator check (it has 1d's data: a saved plan Tue 15 – Sun 20 plus hand-added meals, so the v3 → v4 upgrade is tested on real data), the phone (ListAgents, Auto Blocker off L-013, signer check, `firstInstallTime` unchanged), what the owner should try, and the merge with a message in the style of `git log --merges main`.
 
-Tests: 170 (15 new). Checked on the emulator and on the phone.
+**The choices the owner can overrule** (told in session 9's hand-off message; no answer yet, so ask again before step 2 if they haven't replied): shopping happens on a period's first day; meals live only inside periods; press-and-hold-then-drag moves a dish, and letting go without moving selects; per-day options are for one date or every such weekday.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-```
+### 2. After 1c2 (D-039's order)
+- **1c3. Sides, desserts and drinks:** an option when planning (entrées only stays the default). Each recipe can name the library sides, or the kinds of sides, that go with it; otherwise sides are picked at random among side-dish recipes. D-035 already keeps side dishes, sauces and desserts from being planned as a meal of their own.
+- **1h. Nutrition and cost estimates, then daily targets:** calories/protein/fat/carbs and cost per serving for every recipe, worked out from the ingredients (USDA FoodData Central subset and portion weights, D-016; US national average prices bundled), using an imported recipe's JSON-LD `nutrition` when it has one; the owner can override each. Then rough targets per weekday (cost, time, protein, fat, carbs) that the planner aims for.
+- **1e. Prep reminders** (push notifications; also the thaw reminders from 1c2 step 5), **1f. timers**, **1g. backup**.
+- **Leftovers tab** (Phase 3) unless the owner asks for it sooner. The owner is still thinking about whether the leftover options are enough for planning (D-039 item 9): ask when 1c2 is on the phone.
 
-### 2. The meal planner and calendar (1c), on `phase-1c-planner`
-The owner chose it (D-028); their defaults are D-030, their calendar notes D-033, and the screens' behaviour D-034. All four code steps are done and pushed (session 6). The branch is stacked on `phase-1b2-in-app-browser`: once 1b2 is merged, `phase-1c-planner` merges into `main` normally (no rebase needed).
+**Not built yet from 1c/1d (later, if the owner wants them):** a month view and a day view (D-033, D-039 item 1); past days on the calendar; adding "eat out" or "skip" by hand (the data model has the modes); cuisine weights on the settings screen (kept in the JSON); recipe photos on the proposed plan; shopping amounts rounded to what shops sell (packs, cans); merging a hand-added item with a planned one of the same name.
 
-**Left to do (e):**
-0. (Done in session 7.) The D-035 fixes: analyzed, tested (217), committed as `7478886`, pushed.
-1. (Done in sessions 6 and 7.) The emulator check, then the recheck of the four fixes.
-2. (Done in session 7, 19:08.) Installed on the phone from `7478886`. To reinstall: `git checkout phase-1c-planner`, rebuild (the APK in `build/` is now 1d's), check the signer, `adb -s R5GL40DL5CR install -r …`.
-3. The owner tries it: load the samples if the library is small, Plan a week → Generate → tweak → Save; mark a meal made; "Add to plan" from a recipe. **Asked in session 7; waiting for their answer.** If they report a problem, fix it on `phase-1c-planner`, then `git checkout phase-1d-shopping-list && git merge phase-1c-planner` to carry the fix up.
-4. Merge in order once the owner says both work: 1b2 first (§1), then `git checkout main && git pull --ff-only origin main && git merge --no-ff phase-1c-planner -F scratch/merge_msg.txt && git push origin main` with this message:
-
-```
-Phase 1c: meal planner and calendar
-
-- The Plan tab is a calendar: today through next week, each day's
-  meals, how many people it feeds, and the shopping day (D-033).
-- Tap a meal to open its recipe; press and hold for its sheet: made or
-  skipped, people and servings, lock, another recipe, move, delete
-  with Undo. "+" on a day, or "Add to plan" on any recipe, adds one.
-- "Plan a week": the rest of this week or next week, from a preset,
-  then Generate. The planner (D-008, D-030) picks recipes by meal tag,
-  time and effort limits, exclusions and a no-repeat window, favoring
-  favorites and shared ingredients, and cooks dinner twice as big for
-  the next day's leftovers.
-- The proposed plan can be tweaked before saving: lock, another
-  suggestion, pick a recipe, remove, new suggestions (D-034).
-- Side dishes, sauces and desserts aren't planned as a meal by
-  themselves; "Add to plan" starts on the recipe's own meal (D-035).
-- Plan settings: meals, days, people, shopping day, leftovers, busy
-  days, recipes/tags/ingredients to leave out, variety; saved as
-  presets (rename, default, delete).
-- Schema v2: meal plans, planned meals, presets (D-032), with a tested
-  migration.
-
-Tests: 217 (47 new). Checked on the emulator (incl. the v1 → v2
-upgrade) and on the phone.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-```
-
-**Not built yet (later, if the owner wants them):** a month view (D-033); past days on the calendar; adding "eat out" or "skip" by hand (the data model has the modes); cuisine weights on the settings screen (kept in the JSON); recipe photos on the proposed plan.
-
-**Timers (1f, after 1c or later; the owner had asked for them in session 3, D-024):** D-010 has the full spec: several named timers at once; each stores its **end time**; pause, resume, +1 min, reset, cancel; a timer bar above the bottom nav (and in cook mode) showing the next to finish; a live countdown notification, and an alarm-style one with sound, vibration, Stop and +1 min when it ends; ask once for the exact-alarm permission ("Alarms & reminders"). The owner's entry points: a **Timer** button on the recipe page where Cook was (next to the disabled "Add to plan"), and tapping a step's "⏱ 9 min" label (`TimerLabel` in `recipe_parts.dart`) to start that step's timer. Per CLAUDE.md, only a notification service schedules notifications, never a screen. 1e's prep reminders will use the same service, so design it for both. The timer math (time left, formatting) goes in `lib/domain/` with unit tests. Notification packages have native Android parts: build the APK in the same session (L-008), and check the manifest permissions (notifications, exact alarms) and Samsung's battery settings on the phone.
-Timers could also suggest a step's time from its text ("bake for 25 minutes"), for imported recipes, which never come with step timers.
-
-### 3. The shopping list (1d), on `phase-1d-shopping-list`
-The owner's answers and the design are in **D-036**, the screen's choices in **D-037** and **D-038**, and what exists in "Done in session 7, part 2", "Done in session 8" and "Done in session 9". Everything is built, tested (260), checked on the emulator and pushed; the branch is stacked on `phase-1c-planner`, so merge 1b2, then 1c, then this one.
-
-**Left to do:**
-1. (Done in session 9.) The emulator recheck, and the badge fix (`01bfe07`) checked there too.
-2. (Done in session 9, 20:11.) **Installed on the phone**: `adb -s R5GL40DL5CR install -r` of the APK rebuilt from `86efbbf` (code as `01bfe07`), signer `fc952658…77de`, `firstInstallTime` unchanged (00:26:57), so the owner's data is kept; the v2 → v3 upgrade runs when they open it. The phone now has 1b2 + 1c + 1d. **Waiting for the owner to try all three.** If they report a problem in 1d, fix it here; in 1b2/1c, fix it on that branch and merge it up (§2 step 3). For reinstalling later, the steps were:
-   **The phone**, together with 1b2/1c or after the owner approves those (they're waiting on the owner, §1/§2). Ask the owner to plug it in with Auto Blocker off (L-013), check `ListAgents`, build from this branch, check the signer, `adb -s R5GL40DL5CR install -r …`, check that `firstInstallTime` is unchanged (the v2 → v3 upgrade runs when the app opens). Tell the owner what to try: open Shopping; tick things; press and hold an item ("I always have this", aisles); "+"; Share to Messages or Keep; the chips; the 🛒 on a calendar day.
-3. **Merge** once the owner says it works, after 1b2 and 1c: write the message below to `scratch/merge_msg.txt`, then `git checkout main && git pull --ff-only origin main && git merge --no-ff phase-1d-shopping-list -F scratch/merge_msg.txt && git push origin main`. Fill in the phone line to match what actually happened.
-
-```
-Phase 1d: shopping list
-
-- The Shopping tab lists everything the next shopping trip's meals
-  need, worked out from the plan each time, so it never goes stale
-  (D-036): one line per item, merged across recipes ("Garlic · 4
-  cloves + 1 head"), scaled to each meal's servings, rounded up to
-  what can be bought, by aisle in store order.
-- Trips: the meals the next shopping day buys for; chips switch
-  between this trip and the next (D-036, D-037).
-- Tap ticks an item (struck through, to the end of its aisle). Press
-  and hold: which meals need how much, "I always have this", the
-  aisle. Staples are folded under "You probably have".
-- "+" adds an item by hand; it carries over until ticked (a list of
-  only those says no meals are planned yet). Share sends what's left
-  through Android's share sheet. Untick all. Undo everywhere.
-- A shopping day's 🛒 on the calendar opens what that day's shop buys
-  (D-038).
-- Reads units behind sizes ("1 large bunch thyme"), drops "cut into
-  chunks"-style notes from names, knows "bulb" (D-037).
-- Schema v3: shopping items and preferences, with a tested migration.
-
-Tests: 260 (43 new). Checked on the emulator (incl. the v2 → v3
-upgrade) and on the phone.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-```
-
-**Later, if wanted:** amounts rounded to what shops sell (packs, cans); the pantry (Phase 2) subtracting what's at home; merging a hand-added item with a planned one of the same name; an "eat out"/"skip" button on the calendar (D-034) wouldn't affect the list (only cook meals count).
+**Timers (1f):** D-010 has the full spec: several named timers at once; each stores its **end time**; pause, resume, +1 min, reset, cancel; a timer bar above the bottom nav (and in cook mode) showing the next to finish; a live countdown notification, and an alarm-style one with sound, vibration, Stop and +1 min when it ends; ask once for the exact-alarm permission ("Alarms & reminders"). The owner's entry points (D-024): a **Timer** button on the recipe page where Cook was, and tapping a step's "⏱ 9 min" label (`TimerLabel` in `recipe_parts.dart`) to start that step's timer. Per CLAUDE.md, only a notification service schedules notifications, never a screen; 1e's prep reminders use the same service, so design it for both. The timer math goes in `lib/domain/` with unit tests. Notification packages have native Android parts: build the APK in the same session (L-008), and check the manifest permissions (notifications, exact alarms) and Samsung's battery settings on the phone. Timers could also suggest a step's time from its text ("bake for 25 minutes"), for imported recipes.
 
 ### Unverified spots to watch
 - Imported photos aren't resized (sizes weren't measured; the cap is 15 MB, and the photo choice prefers about 1000 px when a site offers sizes). Worth a look before backup (1g) zips them.

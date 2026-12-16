@@ -237,6 +237,7 @@ Entry format:
 **Revisit if:** the owner wants to start from the browser (a "Browse for a recipe" item), or photos are often refused.
 
 ## D-030 (2026-12-15) Planner defaults (1c), from the owner
+**Superseded in part by D-040:** the shopping day is now the first day of a shopping period the owner creates, not a weekday followed by Monday to Sunday.
 **Decision (asked at the start of 1c, session 5):** the default settings of the plan wizard and its default preset (D-009). Every one can be changed when generating a plan, and saved into presets.
 - **Meals:** dinner only by default. Breakfast, lunch and snacks can be turned on when generating.
 - **Shopping day:** Sunday by default, so a plan runs Monday to Sunday. Changeable.
@@ -279,6 +280,7 @@ Entry format:
 **Revisit if:** a plan needs per-day people counts ("Friends over Saturday"). `PlanSettings` would get them; the meals already store `people`.
 
 ## D-033 (2026-12-15) The owner's notes on the calendar and sharing
+**Superseded in part by D-040:** the calendar shows one shopping period at a time; shopping days are the periods' first days.
 **Context:** Two notes on the "Meal plan app" page of the owner's Reminders app, passed on by the Reminders session (Claude can't read that app itself):
 1. "What is suggested calendar functionality? Want to see meals each day and when grocery shopping..."
 2. "Ability to share meal plans or create collaboratively. Maybe have like a collaborative library people can add meals to when we add social feature? Or maybe a collaborate calendar for like family events. This calendar should show number of people being fed each day..."
@@ -289,6 +291,7 @@ Entry format:
 **Why:** The owner's notes. The people count is cheap now and useful even alone (cooking for guests).
 
 ## D-034 (2026-12-15) How the Plan tab, "Plan a week" and the proposed plan behave (1c screens)
+**Superseded in part by D-040:** the calendar's range, "Plan a week"'s choice of weeks, the long press on a meal (now drag or select), and the day chips for adding meals. The proposed plan's screen and the meal sheet stand.
 **Decision:** Choices made while building D-033's calendar, for the owner to try:
 - **Calendar:** today through the end of next week (or the last planned day), one section per day: heading, 👤 people (the most at any meal that day, skipped meals don't count), 🛒 on shopping days, and "+" to add a meal. A meal row has the recipe's photo, its meal, mode, way to cook and extra servings, a tick when made, a lock when locked. Tap opens the recipe; long press or ⋮ opens the meal sheet.
 - **Meal sheet:** Planned / Made / Skipped as one segmented row; **people and servings as −/+ steppers right in the sheet** (no dialogs: changing them is one tap). Changing people moves servings by the same amount, so a meal that makes leftovers still does. Lock, Open recipe, Another recipe, Move, Delete (with Undo).
@@ -314,6 +317,7 @@ Entry format:
 **Revisit if:** the owner renames the starter course tags (renamed ones no longer match), or wants sides suggested with a main.
 
 ## D-036 (2026-12-15) The shopping list (1d): what it covers, staples, live updates
+**Superseded in part by D-040:** trips are the owner's shopping periods; the weekly trips from the default shopping weekday are gone.
 **The owner's answers** (session 7, each the recommended option):
 - **Staples** (salt, pepper, oil, water) are **out of the way**: a folded "You probably have" section at the bottom of the list. The owner can change which items count as staples.
 - **The list updates by itself** when the plan changes. Ticks and hand-added items stay.
@@ -361,3 +365,52 @@ Entry format:
 **Why:** On the emulator, after looking at next week's list, today's 🛒 opened next week's empty list instead of today's shop (L-044). A badge on a day means that day's shop.
 **Rejected:** forgetting the pick whenever the owner leaves the Shopping tab (a quick look at the calendar would lose the week they chose); badges only on the days whose trip is a chip (the last Sunday would have a badge that does nothing different from the tab).
 **Revisit if:** the owner finds the third chip cluttered, or wants the list to open on a given trip by default after some time away.
+
+## D-039 (2026-12-15) The owner's feedback after trying 1b2, 1c and 1d on the phone; what comes next
+**The owner's list** (session 9, after using the planner on the phone), in their order:
+1. The Plan tab shows one period at a time, as an agenda (a month view and a day view may come later).
+2. Planning picks a **start day and an end day**, not only "rest of this week / next week" (the quick choices can stay).
+3. "Generate" can add **sides** to the entrées (entrées only stays the default): at random, or from a section on each recipe naming the library sides, or the kinds of sides, that go with it ("steamed veggies, beans, mixes, salads"). **Drinks and desserts** as well.
+4. A way to **delete many meals at once**.
+5. Within each day, dishes **grouped by meal** (lunch, dinner…).
+6. **Drag meals** around the plan.
+7. Every recipe has an **estimated cost and calories, protein, fat and carbs**, worked out by the app where it can.
+8. A **leftovers tab**: what's left, when it expires, "eaten" (already Phase 3 in PLAN.md; the owner said to add it to the plan if it wasn't there).
+9. The owner is still thinking about whether the leftover options are enough for planning.
+10. **Busy days don't say which date** they mean, and a shopping period can be longer than Monday to Sunday.
+11. Per-day options also let you **choose leftovers for a given day**, and **leave out certain meals or types** that day.
+12. **Variety takes a custom number.**
+13. **Rough targets per day of the week** (cost, time, protein, fat, carbs) that the planner aims for.
+14. **Reminders for making things ahead**, as push notifications (1e).
+
+**Their answers to Claude's questions** (AskUserQuestion, session 9):
+- **Shopping periods:** "plan tab should show shopping periods, which won't necessarily be a week long (could be a couple days, could be two weeks). planner should account for food storage and potentially expiring before the meal is made. … there should be some way to create a shopping period and then if there are multiple periods you can switch between them. shopping period defined by start and end days." Design: D-040.
+- **Build first:** the calendar and planning changes (items 1, 2, 4, 5, 6, 10, 11, 12, plus food storage).
+- **1b2 and 1d both worked** on the phone, so 1b2, 1c and 1d were merged into `main` (`6431c41`, `b03fbb1`, `1148d8c`).
+- **Prices for cost estimates:** US national averages from government data, bundled in the app; later replaced by prices from scanned receipts (Phase 2).
+
+**Order (Claude's proposal, agreed by the owner's choice of what comes first):**
+1. **1c2 Shopping periods and the calendar** (D-040): items 1, 2, 4, 5, 6, 10, 11, 12 and food storage.
+2. **1c3 Sides, desserts and drinks** (item 3).
+3. **1h Nutrition and cost estimates, then daily targets** (items 7, 13): Phase 4's nutrition data (D-016) is pulled forward, with US average prices.
+4. **1e Prep reminders** (item 14), then 1f timers and 1g backup.
+5. **Leftovers tab** (item 8): Phase 3, unless the owner asks for it sooner.
+**Why:** The owner's choice of what comes first; the rest in the order each builds on the one before (sides go under the meals of the new calendar; targets need the nutrition and cost data).
+
+## D-040 (2026-12-15) Shopping periods (1c2): the Plan tab, planning, and the shopping list follow them
+**Supersedes in part** D-030 (shop Sunday, plan Monday to Sunday), D-033 and D-034 (the calendar runs from today through next week; "Plan a week" picks the rest of this week or next week), and D-036 (weekly trips from the default shopping weekday).
+**Decision** (the owner's answer in D-039; the details are Claude's, and the owner can overrule them):
+- **A shopping period** has a start day and an end day, from 1 to 28 days. **The shopping is done on the start day**, and it buys for every meal from the start day through the end day.
+- **The owner creates periods.** A new one starts the day after the last period ends (today, if that's past or there are none) and runs a week. Start and end can be changed (a date picker each), with quick lengths **3 days / 1 week / 2 weeks**: the "discrete toggles" the owner wanted to keep. **Periods never overlap**: a change that would overlap another period is refused, and the message names it. Gaps are allowed (days away from home); nothing is planned on them.
+- **Every meal belongs to a period by its day.** "+" on a day, "Add to plan" on a recipe, and Move offer the days of existing periods (from today on), plus "New shopping period…". A period can be given new dates (meals left outside it are deleted, with Undo) or deleted with all its meals (with Undo).
+- **The Plan tab shows one period at a time** as an agenda: ‹ "Sun 20 – Sat 26" › at the top (arrows switch; tapping the dates lists every period and "New shopping period"). It opens on the period that includes today, else the next one, else the last. Each day has its heading (🛒 on the start day, 👤 people), then the **dishes grouped by meal** (Breakfast, Lunch, Dinner, Snack, each only when it has dishes), then "+". With no periods at all, the tab offers to create the first.
+- **Drag to move:** press and hold a dish, then drag it onto another day's meal; the drop target lights up and the list scrolls near its edges. Released without moving, the press **starts selecting** instead (as in the Library, D-024): tap dishes to add them, tap a day's heading for all its dishes, Select all, then **Delete with Undo**. ⋮ on the app bar also has "Clear all meals" for the period (with Undo), "Change dates" and "Delete period".
+- **Planning fills the shown period.** The button is "Plan meals"; its sheet shows the period's dates (tap to change them), the preset and Generate / Adjust, as before. Meals that are locked, made, skipped or added by hand stay (D-032).
+- **Per-day options, by date** (items 10, 11): the settings screen lists the period's days with their dates ("Mon 21 Dec · Dinner · up to 30 min"). A day's sheet sets: the **meals** to plan that day; the **time and effort limits**; **leftovers** for a meal that day (the planner cooks an earlier meal bigger, within what keeps); and **tags to leave out** that day ("no oven on Wednesday"). A switch "Every Monday" saves the choice for that weekday (kept in presets, which stay relative to weekdays, D-009); otherwise it's for that date only (kept with the plan). The old "Shopping day" setting is gone from the screen (the period decides; the JSON field is kept and ignored).
+- **Variety** gets a "Custom…" chip for any number of days.
+- **Food storage** (the owner's "account for food storage and potentially expiring before the meal is made"): a built-in table of how long fresh ingredients keep in the fridge (keyword rules like the aisles, values from USDA FoodKeeper, D-016). A recipe goes on day *n* of a period only if its fresh ingredients keep *n* days, unless they freeze well (meat, fish, bread): then the meal and the shopping list say "Freeze it when you shop" and the meal reminds to thaw it the day before (a notification once 1e exists). Recipes with quick-spoiling ingredients are favoured early in the period. Leftovers are planned only within the recipe's fridge days (3 when it doesn't say).
+- **The shopping list follows the periods:** its trips are the periods (the current one, and the next), the 🛒 badge on a period's start day opens it (D-038), and ticks and hand-added items stay with the period's last day as before (`tripEnd`).
+- **Storage (schema v4):** a `shopping_periods` table (`SyncedRow`: `startDay`, `endDay`). The upgrade makes a period from each saved plan (overlapping ones merged) and, for meals on days no plan covers, from the weekly trip around them (D-036's rule), so nothing disappears and ticks keep their trip. `meal_plans` stays as the record of what was generated with which settings.
+**Why:** The owner's answer (D-039). Periods made by the owner match how shopping actually happens (a few days, a week, two weeks, time away), and one rule decides both the calendar page and the shopping list.
+**Rejected:** fixed weeks from a shopping weekday (the owner's periods vary); overlapping periods (a meal would belong to two shopping lists); showing days outside periods (gaps are days without shopping: nothing to plan); a drag handle on every dish next to long-press for selecting (one more thing to aim at on a small row; one press-and-hold does both).
+**Revisit if:** the owner shops more than once within a period (a mid-period top-up shop), wants meals on days outside periods, or wants the month or day views (D-039 item 1).

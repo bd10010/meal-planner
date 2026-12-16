@@ -326,3 +326,10 @@ Entry format:
 **Rule:**
 - A link from one screen into another carries what it points to (a day, an id), never only "open that screen".
 - Test such a link after leaving the target screen showing *something else*, and check that the right content opens, not only the right screen.
+
+## L-045 (2026-12-15) The planner was built around a shopping weekday; the owner's shopping doesn't follow one
+**Symptom:** After using 1c and 1d on the phone, the owner's first and biggest ask (D-039) was to plan and shop by periods they choose ("could be a couple days, could be two weeks"), and to see busy days by date. 1c's calendar, "Plan a week" (rest of this week / next week), the busy-day settings (by weekday) and 1d's trips all assumed one fixed shopping weekday and Monday-to-Sunday weeks. D-040 reworks all of them, plus a schema change.
+**Root cause:** D-030 asked "which day do you shop?" and took the answer (Sunday) as a rule. The question offered only a default, so the owner gave a default; how often their shopping actually varies was never asked. Nobody tried a real week on the phone until three sub-phases were stacked on that assumption (1b2, 1c and 1d waited on one try).
+**Rule:**
+- When a design turns a habit into a rule (a shopping day, a week length, a meal time), ask how it varies in real life ("is it always Sunday? ever a few days or two weeks?") before building on it, and record the answer in the decision.
+- Get the owner's try of a sub-phase that others build on before stacking more than one more on top of it; when a try is slow to come, say plainly which next step depends on it.
