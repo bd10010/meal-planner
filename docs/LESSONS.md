@@ -388,3 +388,11 @@ Entry format:
 - Find drop targets by hit-testing the list's own render box, never the window: snacks, buttons and sheets drawn over it must not hide its targets.
 - A drop highlight must show outside the dragged copy's footprint (the copy covers the target's middle and often its whole width). Don't toggle a `Card`'s shape for it: `Material` animates the change.
 - On the emulator, read tap and drag coordinates from a screenshot taken after the app (re)starts: a relaunch scrolls the list back to today (L-038).
+
+## L-053 (2026-12-15) A backup copy in `scratch/` made `flutter analyze` fail
+**Symptom:** Mid-change (session 13), `flutter analyze` reported dozens of errors (unresolved imports, undefined classes) as if the real change were broken. They were all in `scratch/plan_screen.fixed.dart`, a backup copy of a screen.
+**Root cause:** `flutter analyze` checks every `.dart` file in the project, git-ignored ones included: `scratch/` was ignored by git, not by the analyzer, and the copy's relative imports don't resolve from there.
+**Fix:** `analysis_options.yaml` excludes `scratch/**` (checked with a deliberately broken file there).
+**Rule:**
+- Keep backup copies of source files in the session's scratchpad (outside the repo), or use `git stash`; `scratch/` is excluded from analysis, but nothing else is.
+- When analyze reports errors, read the file paths before reading the messages.
