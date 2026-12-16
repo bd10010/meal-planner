@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meal_planner/domain/ingredients/ingredient_line_parser.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/shopping/aisles.dart';
@@ -193,6 +194,26 @@ void main() {
       // Planned Wed 16, the day before: bought then, it keeps.
       final after = beef(Day(2026, 12, 16));
       expect(after.freezeDays(mon), isEmpty);
+    });
+
+    test('"boneless, skinless chicken thighs" is chicken to freeze in Meat & '
+        'fish, not "Boneless" in Other (L-056)', () {
+      final parsed =
+          parseIngredientLine('1 lb boneless, skinless chicken thighs')!
+              as IngredientLine;
+      final thighs = buildShoppingLines([
+        src(
+          parsed.name,
+          q: parsed.quantity,
+          unit: parsed.unit,
+          day: Day(2026, 12, 17),
+        ),
+      ]).single;
+      expect(
+        (thighs.name, thighs.aisle, thighs.amountText),
+        ('Boneless skinless chicken thighs', Aisle.meat, '1 lb'),
+      );
+      expect(thighs.freezeDays(Day(2026, 12, 14)), [Day(2026, 12, 17)]);
     });
 
     test('adds up counts, scaled, and rounds them up to whole ones', () {

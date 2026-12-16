@@ -126,7 +126,7 @@ ParsedLine? parseIngredientLine(String line) {
   s = s.replaceAll(RegExp(r'\s*\([^)]*\)'), '').trim();
 
   var name = s;
-  final comma = s.indexOf(',');
+  final comma = _nameEnd(s);
   if (comma >= 0) {
     name = s.substring(0, comma).trim();
     final after = s.substring(comma + 1).trim();
@@ -151,6 +151,75 @@ ParsedLine? parseIngredientLine(String line) {
     optional: optional,
   );
 }
+
+/// Where the name ends: at the first comma that follows a real word. A
+/// comma after describing words only belongs to the name, so "boneless,
+/// skinless chicken thighs" and "1 large, ripe avocado, diced" keep their
+/// food in the name (L-056). -1 when the whole of [s] is the name.
+int _nameEnd(String s) {
+  var start = 0;
+  while (true) {
+    final comma = s.indexOf(',', start);
+    if (comma < 0) return -1;
+    if (!_onlyDescribing(s.substring(start, comma))) return comma;
+    start = comma + 1;
+  }
+}
+
+/// True when [part] is describing words only ("boneless", "large, ripe",
+/// "bone-in or boneless"), with at least one of them.
+bool _onlyDescribing(String part) {
+  final words = part
+      .toLowerCase()
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
+  return words.any(_describingWords.contains) &&
+      words.every(
+        (w) => _describingWords.contains(w) || _joiningWords.contains(w),
+      );
+}
+
+/// Words that only say what kind, size or state a food is. A recipe may put
+/// a comma after them, before the food itself ("boneless, skinless …").
+const _describingWords = {
+  'boneless',
+  'skinless',
+  'bone-in',
+  'skin-on',
+  'lean',
+  'extra-lean',
+  'raw',
+  'fresh',
+  'freshly',
+  'frozen',
+  'thawed',
+  'dried',
+  'cooked',
+  'uncooked',
+  'ripe',
+  'large',
+  'extra-large',
+  'medium',
+  'small',
+  'organic',
+  'chopped',
+  'diced',
+  'minced',
+  'sliced',
+  'grated',
+  'shredded',
+  'peeled',
+  'finely',
+  'roughly',
+  'coarsely',
+  'thinly',
+  'softened',
+  'melted',
+};
+
+/// Words that join describing words ("bone-in or boneless").
+const _joiningWords = {'and', 'or', '&'};
 
 final _bullet = RegExp(r'^[-*•·▢□☐◦‣⁃▪●○]+\s*');
 final _startsWithNumber = RegExp(r'^[\d½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]');
