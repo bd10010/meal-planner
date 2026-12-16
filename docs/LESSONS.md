@@ -375,3 +375,16 @@ Entry format:
 - For drag and drop inside a scrolling list, don't rely on `DragTarget` + auto-scroll: work out the target from the finger's position yourself, again after every scroll, and scroll with `jumpTo` (anything that animates the list makes it ignore pointers).
 - Check any drag feature on a device by holding at both edges and letting go without moving, and look at the highlight with the dragged copy on top of it (screenshot mid-drag with `input motionevent DOWN/MOVE`, `sleep`, `screencap`, then `UP`, in one `adb shell` command).
 - A widget test of a drag should also hold at an edge and drop after the list scrolled.
+
+## L-052 (2026-12-15) After the edge-scrolling fix, three drops still did nothing or showed nothing
+**Symptom:** On the emulator (session 13, the D-044 build): a dish held at the bottom edge until the list reached its end was let go there and nothing happened; a meal group under the finger showed only its blue "Dinner" label, while an outline faded on the meal passed a moment before. Writing the test for the first case found a third: with the snack of the move just made on screen, the day under the finger wasn't found either. All 280 tests passed before.
+**Root cause:**
+- The list ends with 96 dp of padding (room for the "Plan a week" button). Edge scrolling takes the list to its end, so a finger held at the bottom edge always ends up over that padding, which was no day.
+- The meal group's highlight was a border on its own `Card`. The dragged copy is exactly as wide as the card and sits on it, so the border was covered; and `Material` animates shape changes (200 ms), so borders faded in and out behind the finger.
+- `_spotAt` hit-tested the whole window. The floating snack bar is drawn over the list's bottom edge while dragging (the button it normally floats above is hidden), so the hit test stopped at the snack.
+**Fix:** D-045: the padding is a drop spot for the last day; meal groups use the day's tint-and-outline 8 dp outside the card; `_spotAt` hit-tests only the list's render box. The edge test holds to the end with the snack up; it fails without either of the two drop fixes.
+**Rule:**
+- In a scrolling list with drop targets, give the padding at both ends to the nearest item: an edge-scrolled finger always ends up there.
+- Find drop targets by hit-testing the list's own render box, never the window: snacks, buttons and sheets drawn over it must not hide its targets.
+- A drop highlight must show outside the dragged copy's footprint (the copy covers the target's middle and often its whole width). Don't toggle a `Card`'s shape for it: `Material` animates the change.
+- On the emulator, read tap and drag coordinates from a screenshot taken after the app (re)starts: a relaunch scrolls the list back to today (L-038).
