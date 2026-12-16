@@ -495,6 +495,7 @@ Entry format:
 **Rule:**
 - For every drop target, compare its size with the dragged copy's. When the copy can cover the target completely, the feedback has to be on the copy (or elsewhere outside it), not on the target.
 - A widget test can tell that a highlight is on, not that it can be seen: check what's drawn over it on a device (screenshot mid-drag, L-051).
+- (Session 21, rechecking the fix) Text built from the data ("Move to tomorrow's breakfast") gets checked on the device at its longest: the longest day word and meal word together. The first version cut "breakfast" to "breakf…" because the copy kept the row's lock and ⋮; test fonts are 1 em a letter, so a widget test can't judge that (L-025).
 
 ## L-067 (2026-12-16) "Easy pad thai's green onions keeps about 3 days": the verb agreed with the count, not the name
 **Symptom:** On the emulator (session 20) a plan warned "…with food that keeps: Easy pad thai's green onions keeps about 3 days from the shop."
