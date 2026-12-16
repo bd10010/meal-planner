@@ -450,3 +450,26 @@ Entry format:
 - For every gesture that changes something (a drag, a move), check that the same gesture can undo it once the Undo snack is gone. If it can't, the design has a dead end, whatever menu covers it.
 - Put an item's actions where the items are listed (each row of a list), not only on the screen that shows one of them.
 - On the emulator, after each action, try reversing it with the same gesture, and look for each action where the owner would first look.
+
+## L-080 (2026-12-16) The BLS web site refuses scripts; the BLS API and FRED give the same prices
+**Symptom:** 1h session 1, gathering food prices: `download.bls.gov` (the flat files) and `www.bls.gov` (the data pages) answered **403** to curl and Python, whatever was asked. FRED's search and list pages (fred.stlouisfed.org) came back without any series codes (filled in by JavaScript), and Python's `urllib` to FRED failed with `RemoteDisconnected` where curl worked.
+**Root cause:** BLS blocks non-browser clients on its web sites; its **public API** (`https://api.bls.gov/publicAPI/v2/timeseries/data/`, POST JSON `{"seriesid": [...], "startyear", "endyear"}`) is the way in for programs: up to 25 series and a few years per request, about 25 requests a day without a key. FRED renders lists with JavaScript but its single series pages (`/series/APU0000708111`) are plain HTML with the series name in the title.
+**Fix:** prices from the BLS API (`tool/food_data/fetch_bls.py`), series names from FRED series pages one at a time with curl. Several series had no data at all (rib eye, sausage, turkey, apples, onions, peanut butter, …: BLS stopped collecting them), and **October 2025 is missing from every series** (BLS: "Data unavailable due to the 2025 lapse in appropriations"): `build.py` averages the months there are and skips "-" values.
+**Rule:** When a data site refuses a script, don't retry it or fake a browser (L-027): look for the same agency's API. Check a series has recent data before building on it, and expect gaps in month-by-month government data.
+
+## L-081 (2026-12-16) The first FoodData Central match is often the wrong variant
+**Symptom:** The first draft of `foods.py` had Swiss cheese as "Cheese, swiss, **low sodium**", leeks as "Leeks, … **cooked, boiled**", American cheese as "Cheese, cheddar, **reduced fat**", barbecue sauce as **Sweet Baby Ray's**, pecans "dry roasted, **with salt added**", canned black beans "**low sodium**", and yeast, water and dill as other foods with hand-typed macros. All of them built without an error.
+**Root cause:** SR Legacy lists many variants of each food (low sodium, reduced fat, branded, cooked, salted), often with a lower id than the plain one, and the ids were picked from search results without reading each description again.
+**Fix:** each fixed in the same session; `build.py` now writes every food's FDC description as a comment above it in `food_table.dart`, and `find_food.py` prints the descriptions with macros and portions.
+**Rule:** After changing `foods.py`, read the FDC description comments in the diff of `food_table.dart`: each must be the plain food recipes mean (raw, or plain canned), unless the spec says otherwise. Never give a food another food's id with hand-typed macros when SR Legacy has it; search first (`find_food.py`).
+
+## L-082 (2026-12-16) ERS's "preparation yield" isn't always the part that's eaten
+**Symptom:** Comparing the spec's `trim` with ERS's yields: kale 1.05, Brussels sprouts 1.06, lentils 2.47, zucchini 0.77.
+**Root cause:** ERS's `PreparationYieldFactor` is the weight after preparing the food the usual way, which for some items includes cooking (greens and lentils gain water) and for others removes more than a cook would (zucchini).
+**Fix:** `trim` is set by hand in `foods.py`, using ERS's yield only where it means the edible part (peel, core, ends: onions 0.90, broccoli 0.78, avocados 0.74, canned beans 0.65 drained).
+**Rule:** Don't feed ERS yields straight into `trim`. A trim above 1, or far below what a cook throws away, means the factor includes cooking.
+
+## L-083 (2026-12-16) A session's scratchpad doesn't survive the session
+**Symptom:** At the hand-off of 1h session 1, the next session would get a new scratchpad folder; the downloads (SR Legacy, the BLS answers, the ERS files) and the working scripts were only in the old one, which Windows' temp cleanup can delete at any time.
+**Fix:** copied to `B:\Personal\MealPlanner_FoodData\` (39 MB, outside the repo, never committed); the useful scripts went into `tool/food_data/` with a README.
+**Rule:** Anything a later session needs (downloads, generated inputs, dumps) goes into a durable folder named in the docs before the session ends, not only the scratchpad. Data too big or not ours to commit goes in `B:\Personal\MealPlanner_FoodData\` (or a sibling folder), named in the README that uses it.
