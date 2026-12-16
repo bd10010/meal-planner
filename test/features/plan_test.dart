@@ -646,6 +646,14 @@ void main() {
       label.style?.color,
       Theme.of(tester.element(find.text('Oats'))).colorScheme.primary,
     );
+    // Outlined outside its card, where the dragged copy doesn't cover it.
+    final group = find
+        .ancestor(of: find.text('Breakfast'), matching: find.byType(Stack))
+        .first;
+    final outline = tester.widget<DecoratedBox>(
+      find.descendant(of: group, matching: find.byType(DecoratedBox)).first,
+    );
+    expect((outline.decoration as BoxDecoration).border, isNotNull);
     await g.up();
     await tester.pumpAndSettle();
     expect(
@@ -783,6 +791,27 @@ void main() {
       findsOneWidget,
     );
     expect((await liveMeals(db))[cooked]!.day, under);
+
+    // Held there until the list ends, the finger is below the last day,
+    // over the room left for the button, and over the snack of the move
+    // just made: the last day lights up, and the dish lands there.
+    final last = Day(2026, 12, 28);
+    await tester.ensureVisible(find.text(dayHeading(under, today)));
+    await tester.pump();
+    g = await lift(tester, inDay(dayHeading(under, today), 'Chili'));
+    await g.moveTo(low);
+    await hold(40);
+    expect(position.pixels, position.maxScrollExtent);
+    expect(dayAt(low), isNull);
+    expect(tester.getRect(find.byType(SnackBar)).contains(low), isTrue);
+    expect(outlined(last), isTrue);
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Moved to ${mealName(last, MealSlot.dinner, today)}'),
+      findsOneWidget,
+    );
+    expect((await liveMeals(db))[cooked]!.day, last);
   });
 
   testWidgets('press and let go selects: tap dishes or a day, select all, '

@@ -3,7 +3,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderMetaData;
+import 'package:flutter/rendering.dart' show BoxHitTestResult, RenderMetaData;
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -163,14 +163,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   }
 
   /// The innermost day or meal under [finger] that would take [meal]
-  /// somewhere new: a meal group ("Breakfast") before its day.
+  /// somewhere new: a meal group ("Breakfast") before its day. Only the
+  /// list is searched, so an Undo snack or a button over it doesn't hide
+  /// the day underneath (D-045).
   _DropSpot? _spotAt(Offset finger, PlannedMeal meal) {
-    final hits = HitTestResult();
-    WidgetsBinding.instance.hitTestInView(
-      hits,
-      finger,
-      View.of(context).viewId,
-    );
+    final box = _scrollable?.context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    final hits = BoxHitTestResult();
+    box.hitTest(hits, position: box.globalToLocal(finger));
     for (final hit in hits.path) {
       if (hit.target case RenderMetaData(
         metaData: final _DropSpot spot,
@@ -384,8 +384,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         ),
         SliverPadding(
           key: center,
-          // Room at the bottom for the "Plan a week" button.
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           sliver: SliverList.list(
             children: [
               if (shown.end.isBefore(today))
@@ -393,6 +392,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               else if (meals.isEmpty)
                 const _Intro(),
               for (final day in later) section(day),
+              // Room at the bottom for the "Plan a week" button. A dish
+              // let go there goes to the last day: held at the bottom
+              // edge, the list scrolls to its end and the finger ends up
+              // below the last day (D-045).
+              MetaData(
+                metaData: _DropSpot(later.last),
+                behavior: HitTestBehavior.translucent,
+                child: const SizedBox(height: 96),
+              ),
             ],
           ),
         ),
@@ -926,53 +934,60 @@ class _MealGroup extends StatelessWidget {
       behavior: HitTestBehavior.translucent,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 4),
-              child: Text(
-                slot.label,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: hovered
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant,
+        // Lit up like a day, outside the card: the dragged copy is as wide
+        // as the card and would hide a border on it (D-045).
+        child: _DropHighlight(
+          on: hovered,
+          top: -4,
+          bottom: -4,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 4),
+                child: Text(
+                  slot.label,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: hovered
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
-            ),
-            Card.filled(
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              shape: !hovered
-                  ? null
-                  : RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(
-                        color: theme.colorScheme.primary,
-                        width: 2,
-                      ),
-                    ),
-              child: Column(
-                children: [
-                  for (final m in dishes) _MealTile(view: m, actions: actions),
-                ],
+              Card.filled(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    for (final m in dishes)
+                      _MealTile(view: m, actions: actions),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// A day lit up while a dish is dragged over it: a tint, and an outline a
-/// little outside its cards, so it shows on both sides of the dragged copy
-/// (which covers the middle). Nothing in the day moves (D-044).
+/// A day or meal lit up while a dish is dragged over it: a tint, and an
+/// outline a little outside its cards, so it shows on both sides of the
+/// dragged copy (which covers the middle). Nothing in it moves (D-044).
+/// [top] and [bottom] place the outline's edges (negative: outside).
 class _DropHighlight extends StatelessWidget {
-  const _DropHighlight({required this.on, required this.child});
+  const _DropHighlight({
+    required this.on,
+    required this.child,
+    this.top = 4,
+    this.bottom = 0,
+  });
 
   final bool on;
   final Widget child;
+  final double top;
+  final double bottom;
 
   @override
   Widget build(BuildContext context) {
@@ -983,8 +998,8 @@ class _DropHighlight extends StatelessWidget {
         Positioned(
           left: -8,
           right: -8,
-          top: 4,
-          bottom: 0,
+          top: top,
+          bottom: bottom,
           child: DecoratedBox(
             decoration: on
                 ? BoxDecoration(
