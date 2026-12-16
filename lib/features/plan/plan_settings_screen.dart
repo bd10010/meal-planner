@@ -6,6 +6,7 @@ import '../../domain/format/durations.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/plan_settings.dart';
+import '../../domain/planner/planner.dart' show leftoverDays;
 import '../../domain/recipes/recipe_enums.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
@@ -15,9 +16,22 @@ import 'plan_pickers.dart';
 import 'plan_providers.dart';
 import 'plan_week.dart';
 
-/// The plan wizard (D-009, D-030): everything a plan is generated from.
-/// Changes are for this plan only, unless saved to a preset from the ⋮
-/// menu. Generate makes the plan; back leaves without one.
+/// Tag kinds that can be left out of a plan, or out of one day.
+const _tagKinds = [
+  TagKind.cuisine,
+  TagKind.method,
+  TagKind.diet,
+  TagKind.custom,
+];
+
+Set<T> _toggled<T>(Set<T> set, T value) =>
+    set.contains(value) ? ({...set}..remove(value)) : {...set, value};
+
+/// The plan wizard (D-009, D-030, D-046): everything a plan is generated
+/// from, with each day of the plan listed by date. Changes are for this
+/// plan only, unless saved to a preset from the ⋮ menu (presets keep the
+/// "every Monday" rules, never a single date's). Generate makes the plan;
+/// back leaves without one.
 class PlanSettingsScreen extends ConsumerStatefulWidget {
   const PlanSettingsScreen({super.key, required this.args});
 
@@ -30,45 +44,29 @@ class PlanSettingsScreen extends ConsumerStatefulWidget {
 
 class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
   late PlanSettings _s;
-  late PlanWeek _week;
   String? _presetId;
   bool _busy = false;
 
-  static const _minutes = [15, 30, 45, 60];
   static const _repeatDays = [0, 7, 10, 14];
-  static const _tagKinds = [
-    TagKind.cuisine,
-    TagKind.method,
-    TagKind.diet,
-    TagKind.custom,
-  ];
 
   @override
   void initState() {
     super.initState();
     final a = widget.args;
     _s = a?.settings ?? const PlanSettings();
-    _week = a?.week ?? PlanWeek.next;
     _presetId = a?.presetId;
   }
 
   void _set(PlanSettings s) => setState(() => _s = s);
 
-  /// Whether weekday [d] is planned at all.
-  static bool _isPlanned(PlanSettings s, int d) =>
-      s.days[d]?.meals?.isEmpty != true;
-
-  Set<T> _toggled<T>(Set<T> set, T value) =>
-      set.contains(value) ? ({...set}..remove(value)) : {...set, value};
-
-  Future<void> _generate(Day today) async {
+  Future<void> _generate(PlanSettingsArgs args) async {
     setState(() => _busy = true);
     await generateInteractive(
       context,
       repo: ref.read(planRepositoryProvider),
       settings: _s,
-      week: _week,
-      today: today,
+      days: args.days,
+      shoppingDay: args.shoppingDay,
       presetId: _presetId,
     );
     if (mounted) setState(() => _busy = false);
@@ -98,15 +96,37 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
     if (mounted) showSnack(context, 'Saved to ${preset.name}');
   }
 
+  /// Variety's "Custom…": any number of days, 1 to 60.
+  Future<void> _askRepeatDays() async {
+    final text = await askText(
+      context,
+      title: "Don't plan a recipe again within",
+      hint: 'Days',
+      initial: _repeatDays.contains(_s.noRepeatDays)
+          ? ''
+          : '${_s.noRepeatDays}',
+      action: 'Set',
+      keyboardType: TextInputType.number,
+      suffix: 'days',
+    );
+    final days = int.tryParse(text ?? '');
+    if (days == null || days < 1 || !mounted) return;
+    _set(_s.copyWith(noRepeatDays: days.clamp(1, 60)));
+  }
+
+  void _openDay(Day day) => showAppSheet<void>(
+    context,
+    scrollControlled: true,
+    builder: (ctx) => _DaySheet(day: day, settings: () => _s, onChanged: _set),
+  );
+
   @override
   Widget build(BuildContext context) {
     final args = widget.args;
     if (args == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(
-          child: Text('Plan the week again from the Plan tab.'),
-        ),
+        body: const Center(child: Text('Plan meals again from the Plan tab.')),
       );
     }
     final today = args.today;
@@ -115,8 +135,18 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
     final preset = presets
         .where((p) => p.id == _presetId && !p.isLastUsed)
         .firstOrNull;
+    final tagNames = {
+      for (final t in ref.watch(tagsProvider).value ?? const <Tag>[])
+        // Cuisines are names ("no Indian"); the rest read lower case
+        // ("no oven").
+        t.id: t.kind == TagKind.cuisine ? t.name : t.name.toLowerCase(),
+    };
     final s = _s;
     final target = s.leftovers.targetFor(s.meals);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final customRepeat = _repeatDays.contains(s.noRepeatDays)
+        ? null
+        : s.noRepeatDays;
 
     Widget heading(String text, [String? help]) => Padding(
       padding: const EdgeInsets.only(top: 20, bottom: 8),
@@ -127,9 +157,7 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
           if (help != null)
             Text(
               help,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: muted),
             ),
         ],
       ),
@@ -162,35 +190,16 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
           Text(
-            preset == null
-                ? 'For this plan only, unless you save them as a preset (⋮).'
-                : 'From ${preset.name}. Changes are for this plan only, '
-                      'unless you save them (⋮).',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            [
+              '${plural(args.days.length, 'day')}: ${periodRange(args.days)}.',
+              preset == null
+                  ? 'For this plan only, unless you save them as a preset (⋮).'
+                  : 'From ${preset.name}. Changes are for this plan only, '
+                        'unless you save them (⋮).',
+            ].join(' '),
+            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
-          heading('Days'),
-          chips([
-            for (final w in PlanWeek.values)
-              ChoiceChip(
-                label: Text(
-                  '${w.label} · ${periodRange(w.period(today, s.shoppingDay))}',
-                ),
-                selected: w == _week,
-                onSelected: (_) => setState(() => _week = w),
-              ),
-          ]),
-          heading('Shopping day', 'A plan covers the days after it.'),
-          chips([
-            for (var d = 1; d <= 7; d++)
-              ChoiceChip(
-                label: Text(shortWeekday(d)),
-                selected: s.shoppingDay == d,
-                onSelected: (_) => _set(s.copyWith(shoppingDay: d)),
-              ),
-          ]),
-          heading('Meals'),
+          heading('Meals', 'Every day, unless a day below says otherwise.'),
           chips([
             for (final m in MealSlot.values)
               FilterChip(
@@ -200,32 +209,6 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
                 onSelected: s.meals.length == 1 && s.meals.contains(m)
                     ? null
                     : (_) => _set(s.copyWith(meals: _toggled(s.meals, m))),
-              ),
-          ]),
-          heading('Days of the week'),
-          chips([
-            for (var d = 1; d <= 7; d++)
-              FilterChip(
-                label: Text(shortWeekday(d)),
-                selected: _isPlanned(s, d),
-                // At least one day stays planned.
-                onSelected:
-                    _isPlanned(s, d) &&
-                        [
-                              for (var w = 1; w <= 7; w++)
-                                if (_isPlanned(s, w)) w,
-                            ].length ==
-                            1
-                    ? null
-                    : (_) => _set(
-                        _changeDay(
-                          s,
-                          d,
-                          (r) => r.copyWith(
-                            meals: () => _isPlanned(s, d) ? const {} : null,
-                          ),
-                        ),
-                      ),
               ),
           ]),
           Padding(
@@ -274,44 +257,35 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
           ]),
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              switch ((s.leftovers, target)) {
-                (LeftoverRule.off, _) => 'Every meal is cooked fresh.',
-                (_, null) =>
-                  'Plan ${s.leftovers == LeftoverRule.nextDayLunch ? 'lunches' : 'dinners'} '
-                      'to use this.',
-                (LeftoverRule.auto, final t?) =>
-                  "Automatic: the next day's lunch when lunches are planned, "
-                      "else the next day's dinner. Now: the next day's "
-                      '${t.label.toLowerCase()}.',
-                (_, final t?) =>
-                  "Dinner's extra servings become the next day's "
-                      '${t.label.toLowerCase()}.',
-              },
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
+            child: Text(switch ((s.leftovers, target)) {
+              (LeftoverRule.off, _) =>
+                'Every meal is cooked fresh, unless a day below asks for '
+                    'leftovers.',
+              (_, null) =>
+                'Plan ${s.leftovers == LeftoverRule.nextDayLunch ? 'lunches' : 'dinners'} '
+                    'to use this.',
+              (LeftoverRule.auto, final t?) =>
+                "Automatic: the next day's lunch when lunches are planned, "
+                    "else the next day's dinner. Now: the next day's "
+                    '${t.label.toLowerCase()}.',
+              (_, final t?) =>
+                "Dinner's extra servings become the next day's "
+                    '${t.label.toLowerCase()}.',
+            }, style: theme.textTheme.bodySmall?.copyWith(color: muted)),
           ),
-          heading('Busy days', 'Quick or easy meals on some days.'),
-          for (var d = 1; d <= 7; d++)
-            if (_isPlanned(s, d))
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(weekdayName(d)),
-                subtitle: Text(_limitText(s, d)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => showAppSheet<void>(
-                  context,
-                  scrollControlled: true,
-                  builder: (ctx) => _DayLimitSheet(
-                    weekday: d,
-                    settings: () => _s,
-                    onChanged: _set,
-                    minutes: _minutes,
-                  ),
-                ),
-              ),
+          heading(
+            'Days',
+            'Tap a day for its meals, time, leftovers and what to leave '
+                'out.',
+          ),
+          for (final day in args.days.days)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(dayHeading(day, today)),
+              subtitle: Text(describeDay(s, day, tagNames: tagNames)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _openDay(day),
+            ),
           heading('Leave out'),
           _ExcludedRecipes(
             ids: s.excludedRecipeIds,
@@ -366,12 +340,17 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
           ]),
           heading('Variety', "Don't plan a recipe again within"),
           chips([
-            for (final days in _repeatDays)
+            for (final days in [..._repeatDays, ?customRepeat])
               ChoiceChip(
-                label: Text(days == 0 ? 'Any time' : '$days days'),
+                label: Text(days == 0 ? 'Any time' : plural(days, 'day')),
                 selected: s.noRepeatDays == days,
                 onSelected: (_) => _set(s.copyWith(noRepeatDays: days)),
               ),
+            ActionChip(
+              avatar: const Icon(Icons.edit),
+              label: const Text('Custom…'),
+              onPressed: _askRepeatDays,
+            ),
           ]),
           const SizedBox(height: 8),
           SwitchListTile(
@@ -396,78 +375,140 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
           child: FilledButton.icon(
             icon: const Icon(Icons.auto_awesome),
             label: const Text('Generate'),
-            onPressed: _busy ? null : () => _generate(today),
+            onPressed: _busy ? null : () => _generate(args),
           ),
         ),
       ),
     );
   }
-
-  static String _limitText(PlanSettings s, int weekday) {
-    final minutes = s.days[weekday]?.maxMinutes;
-    final effort = s.days[weekday]?.maxEffort;
-    if (minutes == null && effort == null) return 'No limit';
-    return [
-      if (minutes != null) 'Up to ${formatMinutes(minutes)}',
-      if (effort != null) _effortText(effort),
-    ].join(' · ');
-  }
-
-  static String _effortText(Effort e) =>
-      e == Effort.easy ? 'Easy only' : 'Up to ${e.label.toLowerCase()}';
 }
 
-/// [s] with weekday [d]'s rule changed by [how]; a rule that no longer
-/// changes anything is dropped.
-PlanSettings _changeDay(PlanSettings s, int d, DayRule Function(DayRule) how) {
-  final rule = how(s.days[d] ?? const DayRule());
-  final days = {...s.days};
-  if (rule.isPlain) {
-    days.remove(d);
-  } else {
-    days[d] = rule;
-  }
-  return s.copyWith(days: days);
-}
-
-/// One weekday's time and effort limits.
-class _DayLimitSheet extends StatefulWidget {
-  const _DayLimitSheet({
-    required this.weekday,
+/// One date's options (D-046): its meals, which of them are leftovers,
+/// time and effort limits, tags left out, and "Every Monday", which makes
+/// them the weekday's rule (kept in presets) instead of the date's.
+class _DaySheet extends StatefulWidget {
+  const _DaySheet({
+    required this.day,
     required this.settings,
     required this.onChanged,
-    required this.minutes,
   });
 
-  final int weekday;
+  final Day day;
 
   /// The screen's current settings (they change while the sheet is open).
   final PlanSettings Function() settings;
   final ValueChanged<PlanSettings> onChanged;
-  final List<int> minutes;
 
   @override
-  State<_DayLimitSheet> createState() => _DayLimitSheetState();
+  State<_DaySheet> createState() => _DaySheetState();
 }
 
-class _DayLimitSheetState extends State<_DayLimitSheet> {
-  void _update(PlanSettings s) {
-    widget.onChanged(s);
+class _DaySheetState extends State<_DaySheet> {
+  static const _minutes = [15, 30, 45, 60];
+
+  /// The weekday's rule when the sheet opened. With "Every Monday" off it
+  /// stays as it was, so switching it on and off again changes no other
+  /// Monday.
+  late final DayRule? _weekdayBefore;
+
+  /// What the sheet shows, and where it goes: the weekday's rule while
+  /// [_every] is on, else the date's.
+  late DayRule _rule;
+  late bool _every;
+
+  int get _weekday => widget.day.weekday;
+
+  @override
+  void initState() {
+    super.initState();
+    final s = widget.settings();
+    _weekdayBefore = s.days[_weekday];
+    _rule = s.ruleFor(widget.day);
+    // On only while the date has no rule of its own and its weekday has.
+    _every = followsWeekday(s, widget.day);
+  }
+
+  /// Puts [_rule] where [_every] says. A plain weekday rule is dropped; a
+  /// plain date rule stays only to override its weekday's ("this Monday as
+  /// usual", D-046).
+  void _apply() {
+    final s = widget.settings();
+    final days = {...s.days};
+    final dates = {...s.dates};
+    final day = widget.day;
+    if (_every) {
+      if (_rule.isPlain) {
+        days.remove(_weekday);
+      } else {
+        days[_weekday] = _rule;
+      }
+      dates.remove(day);
+    } else {
+      final before = _weekdayBefore;
+      if (before == null) {
+        days.remove(_weekday);
+      } else {
+        days[_weekday] = before;
+      }
+      if (_rule.isPlain && before == null) {
+        dates.remove(day);
+      } else {
+        dates[day] = _rule;
+      }
+    }
+    widget.onChanged(s.copyWith(days: days, dates: dates));
     setState(() {});
+  }
+
+  void _change(DayRule rule) {
+    _rule = rule;
+    _apply();
+  }
+
+  /// Picks or drops [meal] for the day. The plan's own meals again mean
+  /// "as the plan", so a later change to them reaches this day too.
+  void _toggleMeal(MealSlot meal, Set<MealSlot> planMeals) {
+    final meals = _toggled(_rule.meals ?? planMeals, meal);
+    final same =
+        meals.length == planMeals.length && meals.containsAll(planMeals);
+    _change(
+      _rule.copyWith(
+        meals: () => same ? null : meals,
+        leftovers: _rule.leftovers.intersection(meals),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.settings();
-    final d = widget.weekday;
     final theme = Theme.of(context);
-    final minutes = s.days[d]?.maxMinutes;
-    final effort = s.days[d]?.maxEffort;
-    void change(DayRule Function(DayRule) how) =>
-        _update(_changeDay(s, d, how));
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final planMeals = widget.settings().meals;
+    final meals = _rule.meals ?? planMeals;
+    final weekday = weekdayName(_weekday);
+    Widget label(String text, [String? help]) => Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(text, style: theme.textTheme.titleSmall),
+          if (help != null)
+            Text(
+              help,
+              style: theme.textTheme.bodySmall?.copyWith(color: muted),
+            ),
+        ],
+      ),
+    );
+    Widget chips(List<Widget> children) =>
+        Wrap(spacing: 8, runSpacing: 8, children: children);
+    final leftoverMeals = [
+      for (final m in [MealSlot.lunch, MealSlot.dinner])
+        if (meals.contains(m)) m,
+    ];
 
     return SheetScaffold(
-      title: weekdayName(d),
+      title: shortDay(widget.day),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
@@ -477,55 +518,101 @@ class _DayLimitSheetState extends State<_DayLimitSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Ready in', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
+          label('Meals'),
+          chips([
+            for (final m in MealSlot.values)
+              FilterChip(
+                label: Text(m.label),
+                selected: meals.contains(m),
+                onSelected: (_) => _toggleMeal(m, planMeals),
+              ),
+          ]),
+          if (meals.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Nothing planned this day.',
+                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+              ),
+            )
+          else ...[
+            if (leftoverMeals.isNotEmpty) ...[
+              label(
+                'Leftovers',
+                'A lunch or dinner up to $leftoverDays days before is cooked '
+                    'for more.',
+              ),
+              chips([
+                for (final m in leftoverMeals)
+                  FilterChip(
+                    label: Text('${m.label} from leftovers'),
+                    selected: _rule.leftovers.contains(m),
+                    onSelected: (_) => _change(
+                      _rule.copyWith(leftovers: _toggled(_rule.leftovers, m)),
+                    ),
+                  ),
+              ]),
+            ],
+            label('Ready in'),
+            chips([
               ChoiceChip(
                 label: const Text('Any time'),
-                selected: minutes == null,
+                selected: _rule.maxMinutes == null,
                 onSelected: (_) =>
-                    change((r) => r.copyWith(maxMinutes: () => null)),
+                    _change(_rule.copyWith(maxMinutes: () => null)),
               ),
-              for (final m in widget.minutes)
+              for (final m in _minutes)
                 ChoiceChip(
                   label: Text('Up to ${formatMinutes(m)}'),
-                  selected: minutes == m,
+                  selected: _rule.maxMinutes == m,
                   onSelected: (_) =>
-                      change((r) => r.copyWith(maxMinutes: () => m)),
+                      _change(_rule.copyWith(maxMinutes: () => m)),
                 ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text('Effort', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
+            ]),
+            label('Effort'),
+            chips([
               ChoiceChip(
                 label: const Text('Any'),
-                selected: effort == null,
+                selected: _rule.maxEffort == null,
                 onSelected: (_) =>
-                    change((r) => r.copyWith(maxEffort: () => null)),
+                    _change(_rule.copyWith(maxEffort: () => null)),
               ),
               for (final e in [Effort.easy, Effort.medium])
                 ChoiceChip(
-                  label: Text(_PlanSettingsScreenState._effortText(e)),
-                  selected: effort == e,
+                  label: Text(effortLimit(e)),
+                  selected: _rule.maxEffort == e,
                   onSelected: (_) =>
-                      change((r) => r.copyWith(maxEffort: () => e)),
+                      _change(_rule.copyWith(maxEffort: () => e)),
                 ),
-            ],
-          ),
+            ]),
+            label('Leave out', 'On top of what the whole plan leaves out.'),
+            chips([
+              for (final kind in _tagKinds)
+                _TagKindChip(
+                  kind: kind,
+                  excluded: _rule.excludedTagIds,
+                  onToggle: (tag) => _change(
+                    _rule.copyWith(
+                      excludedTagIds: _toggled(_rule.excludedTagIds, tag.id),
+                    ),
+                  ),
+                ),
+            ]),
+          ],
           const SizedBox(height: 8),
-          Text(
-            'Recipes without a time or effort can still be picked.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('Every $weekday'),
+            subtitle: Text(
+              _every
+                  ? 'Every $weekday you plan, and in presets you save'
+                  : 'Only ${shortDay(widget.day)}',
             ),
+            value: _every,
+            onChanged: (v) {
+              _every = v;
+              _apply();
+            },
           ),
         ],
       ),

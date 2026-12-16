@@ -7,73 +7,62 @@ import 'package:go_router/go_router.dart';
 import '../../app/router.dart';
 import '../../data/providers.dart';
 import '../../domain/planner/day.dart';
+import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_editor.dart';
 import '../../domain/planner/plan_settings.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
+import 'period_sheets.dart';
 import 'plan_format.dart';
 import 'plan_providers.dart';
 
-/// Which days a new plan covers, relative to the shopping day.
-enum PlanWeek {
-  rest('Rest of this week'),
-  next('Next week');
-
-  const PlanWeek(this.label);
-  final String label;
-
-  /// [rest]: today to the next shopping day; [next]: the week after it.
-  PlanPeriod period(Day today, int shoppingDay) => switch (this) {
-    rest => currentPeriod(today, shoppingDay),
-    next => nextPeriod(today, shoppingDay),
-  };
+/// The days "Plan meals" fills in [period]: from [today] on (D-040). Null
+/// once the period is over.
+PlanPeriod? daysToPlan(ShoppingPeriod period, Day today) {
+  if (period.end.isBefore(today)) return null;
+  return PlanPeriod(
+    period.start.isBefore(today) ? today : period.start,
+    period.end,
+  );
 }
 
 /// A proposed plan on its way to the result screen.
 class NewPlan {
   const NewPlan({
     required this.editor,
-    required this.week,
     required this.shoppingDay,
     this.presetId,
   });
 
+  /// Holds the days planned ([PlanEditor.period]) and the proposed meals.
   final PlanEditor editor;
-  final PlanWeek week;
 
-  /// Saved with the plan: the day before it starts, or today for the rest
-  /// of this week.
+  /// Saved with the plan: its shopping period's first day (D-040), even
+  /// when the plan starts later (from today).
   final Day shoppingDay;
   final String? presetId;
 }
 
-/// Plans [week] from the library with [settings]. Null when the library
+/// Plans [days] from the library with [settings]. Null when the library
 /// is empty.
 Future<NewPlan?> makePlan(
   PlanRepository repo, {
   required PlanSettings settings,
-  required PlanWeek week,
-  required Day today,
+  required PlanPeriod days,
+  required Day shoppingDay,
   String? presetId,
 }) async {
   final recipes = await repo.plannerRecipes();
   if (recipes.isEmpty) return null;
-  final period = week.period(today, settings.shoppingDay);
   final editor = PlanEditor(
     settings: settings,
-    period: period,
+    period: days,
     recipes: recipes,
-    kept: await repo.keptMeals(period),
-    recentMeals: await repo.recentMeals(period.start, settings.noRepeatDays),
+    kept: await repo.keptMeals(days),
+    recentMeals: await repo.recentMeals(days.start, settings.noRepeatDays),
     seed: Random().nextInt(1 << 31),
   );
-  final before = period.start.add(-1);
-  return NewPlan(
-    editor: editor,
-    week: week,
-    shoppingDay: before.isBefore(today) ? today : before,
-    presetId: presetId,
-  );
+  return NewPlan(editor: editor, shoppingDay: shoppingDay, presetId: presetId);
 }
 
 /// Makes the plan and opens the result screen, or says the library is
@@ -82,16 +71,16 @@ Future<void> generateInteractive(
   BuildContext context, {
   required PlanRepository repo,
   required PlanSettings settings,
-  required PlanWeek week,
-  required Day today,
+  required PlanPeriod days,
+  required Day shoppingDay,
   String? presetId,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final plan = await makePlan(
     repo,
     settings: settings,
-    week: week,
-    today: today,
+    days: days,
+    shoppingDay: shoppingDay,
     presetId: presetId,
   );
   if (plan == null) {
@@ -104,12 +93,19 @@ Future<void> generateInteractive(
   if (context.mounted) context.push(Paths.planWeek, extra: plan);
 }
 
-/// What the owner chose in the "Plan a week" sheet.
+/// What the owner chose in the "Plan meals" sheet.
 class _Choice {
-  const _Choice(this.settings, this.week, this.presetId, {this.adjust = false});
+  const _Choice(
+    this.settings,
+    this.days,
+    this.shoppingDay,
+    this.presetId, {
+    this.adjust = false,
+  });
 
   final PlanSettings settings;
-  final PlanWeek week;
+  final PlanPeriod days;
+  final Day shoppingDay;
   final String? presetId;
 
   /// Open the settings first.
@@ -123,21 +119,43 @@ class PlanFab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return FloatingActionButton.extended(
-      onPressed: () => planWeekInteractive(context, ref),
+      onPressed: () => planMealsInteractive(context, ref),
       icon: const Icon(Icons.auto_awesome),
-      label: const Text('Plan a week'),
+      label: const Text('Plan meals'),
     );
   }
 }
 
-/// "Plan a week": which days and which preset, then Generate (or Adjust
-/// the settings first).
-Future<void> planWeekInteractive(BuildContext context, WidgetRef ref) async {
+/// The period "Plan meals" fills: the one the Plan tab shows, unless it's
+/// over; then the one under way or the next. Null when there's none.
+ShoppingPeriod? _periodToPlan(WidgetRef ref, Day today) {
+  bool open(ShoppingPeriod? p) => p != null && !p.end.isBefore(today);
+  final shown = ref.read(shownPeriodProvider);
+  if (open(shown)) return shown;
+  final usual = periodShown(ref.read(periodsProvider).value ?? const [], today);
+  return open(usual) ? usual : null;
+}
+
+/// "Plan meals" (D-040): fills the shown shopping period from today on.
+/// With no period to plan, the new-period sheet comes first. Then the
+/// sheet: the dates, a preset, Generate (or Adjust the settings first).
+Future<void> planMealsInteractive(BuildContext context, WidgetRef ref) async {
   final today = Day.of(ref.read(clockProvider)());
+  var period = _periodToPlan(ref, today);
+  if (period == null) {
+    period = await newPeriodInteractive(
+      context,
+      repo: ref.read(periodRepositoryProvider),
+      today: today,
+    );
+    if (period == null || !context.mounted) return;
+  }
+  // The tab shows what's being planned.
+  ref.read(pickedPeriodProvider.notifier).pick(period.id);
   final choice = await showAppSheet<_Choice>(
     context,
     scrollControlled: true,
-    builder: (ctx) => _PlanSheet(today: today),
+    builder: (ctx) => _PlanSheet(period: period!, today: today),
   );
   if (choice == null || !context.mounted) return;
   if (choice.adjust) {
@@ -145,7 +163,8 @@ Future<void> planWeekInteractive(BuildContext context, WidgetRef ref) async {
       Paths.planSettings,
       extra: PlanSettingsArgs(
         settings: choice.settings,
-        week: choice.week,
+        days: choice.days,
+        shoppingDay: choice.shoppingDay,
         today: today,
         presetId: choice.presetId,
       ),
@@ -156,8 +175,8 @@ Future<void> planWeekInteractive(BuildContext context, WidgetRef ref) async {
     context,
     repo: ref.read(planRepositoryProvider),
     settings: choice.settings,
-    week: choice.week,
-    today: today,
+    days: choice.days,
+    shoppingDay: choice.shoppingDay,
     presetId: choice.presetId,
   );
 }
@@ -166,13 +185,17 @@ Future<void> planWeekInteractive(BuildContext context, WidgetRef ref) async {
 class PlanSettingsArgs {
   const PlanSettingsArgs({
     required this.settings,
-    required this.week,
+    required this.days,
+    required this.shoppingDay,
     required this.today,
     this.presetId,
   });
 
   final PlanSettings settings;
-  final PlanWeek week;
+
+  /// The days being planned, and their period's shopping day.
+  final PlanPeriod days;
+  final Day shoppingDay;
   final Day today;
 
   /// The preset they came from, which "Save to …" updates.
@@ -180,8 +203,10 @@ class PlanSettingsArgs {
 }
 
 class _PlanSheet extends ConsumerStatefulWidget {
-  const _PlanSheet({required this.today});
+  const _PlanSheet({required this.period, required this.today});
 
+  /// As it was when the sheet opened; the sheet follows its changes.
+  final ShoppingPeriod period;
   final Day today;
 
   @override
@@ -191,12 +216,23 @@ class _PlanSheet extends ConsumerStatefulWidget {
 class _PlanSheetState extends ConsumerState<_PlanSheet> {
   /// Null: the first preset (the default, else "Last used").
   String? _presetId;
-  PlanWeek? _week;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final today = widget.today;
+    // Change dates (below) changes it while the sheet is open.
+    final period =
+        ref
+            .watch(periodsProvider)
+            .value
+            ?.where((p) => p.id == widget.period.id)
+            .firstOrNull ??
+        widget.period;
+    final days = daysToPlan(period, today);
+    final meals =
+        ref.watch(calendarProvider((period.start, period.end))).value ??
+        const [];
     final presets = ref.watch(presetsProvider).value ?? const <PlanPreset>[];
     final preset =
         presets.where((p) => p.id == _presetId).firstOrNull ??
@@ -204,50 +240,53 @@ class _PlanSheetState extends ConsumerState<_PlanSheet> {
     final settings = preset == null
         ? const PlanSettings()
         : PlanRepository.settingsOf(preset);
+    final range = days ?? period.range;
     final plans =
-        ref.watch(plansProvider((today, today.add(13)))).value ?? const [];
-    bool planned(PlanPeriod p) => plans.any(
-      (x) => !x.endDay.isBefore(p.start) && !x.startDay.isAfter(p.end),
-    );
-    final rest = PlanWeek.rest.period(today, settings.shoppingDay);
-    final week =
-        _week ??
-        (rest.length > 1 && !planned(rest) ? PlanWeek.rest : PlanWeek.next);
-    final period = week.period(today, settings.shoppingDay);
+        ref.watch(plansProvider((range.start, range.end))).value ?? const [];
     TextStyle? mutedStyle() => theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
+    final shop = period.shoppingDay;
+    final shopText = shop == today
+        ? 'shopping today'
+        : '${shop.isBefore(today) ? 'shopped' : 'shopping'} ${shortDay(shop)}';
+    _Choice choice({bool adjust = false}) =>
+        _Choice(settings, days!, shop, preset?.id, adjust: adjust);
 
     return SheetScaffold(
-      title: 'Plan a week',
+      title: 'Plan meals',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Days', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final w in PlanWeek.values)
-                ChoiceChip(
-                  label: Text(
-                    '${w.label} · '
-                    '${periodRange(w.period(today, settings.shoppingDay))}',
-                  ),
-                  selected: w == week,
-                  onSelected: (_) => setState(() => _week = w),
-                ),
-            ],
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.date_range),
+            title: Text(periodRange(range)),
+            subtitle: Text(
+              days == null
+                  ? 'This shopping period is over'
+                  : [
+                      period.start.isBefore(today)
+                          ? '${plural(days.length, 'day')} left'
+                          : plural(days.length, 'day'),
+                      shopText,
+                    ].join(' · '),
+            ),
+            trailing: const Icon(Icons.edit_calendar_outlined),
+            onTap: () => changeDatesInteractive(
+              context,
+              repo: ref.read(periodRepositoryProvider),
+              period: period,
+              mealDays: [for (final m in meals) m.meal.day],
+              today: today,
+            ),
           ),
-          if (planned(period)) ...[
-            const SizedBox(height: 8),
+          if (plans.isNotEmpty)
             Text(
               'Already planned. Meals you locked, made or added yourself '
               'stay; the others are planned again.',
               style: mutedStyle(),
             ),
-          ],
           const SizedBox(height: 16),
           Text('Settings', style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),
@@ -296,17 +335,17 @@ class _PlanSheetState extends ConsumerState<_PlanSheet> {
               OutlinedButton.icon(
                 icon: const Icon(Icons.tune),
                 label: const Text('Adjust'),
-                onPressed: () => Navigator.pop(
-                  context,
-                  _Choice(settings, week, preset?.id, adjust: true),
-                ),
+                onPressed: days == null
+                    ? null
+                    : () => Navigator.pop(context, choice(adjust: true)),
               ),
               const Spacer(),
               FilledButton.icon(
                 icon: const Icon(Icons.auto_awesome),
                 label: const Text('Generate'),
-                onPressed: () =>
-                    Navigator.pop(context, _Choice(settings, week, preset?.id)),
+                onPressed: days == null
+                    ? null
+                    : () => Navigator.pop(context, choice()),
               ),
             ],
           ),

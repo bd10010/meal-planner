@@ -8,7 +8,7 @@ import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 /// Tuesday 15 December 2026.
 final tuesday = Day(2026, 12, 15);
 
-/// Monday 21 to Sunday 27 December 2026: the week after Sunday's shop.
+/// Monday 21 to Sunday 27 December 2026.
 final week = PlanPeriod(Day(2026, 12, 21), Day(2026, 12, 27));
 
 /// [n] plain dinner-or-lunch recipes, r00 … r(n-1).
@@ -50,24 +50,13 @@ void main() {
       expect(Day.of(DateTime(2026, 12, 15, 23, 59)), tuesday);
     });
 
-    test('shopping on Sunday: on a Tuesday, this week is Tuesday to Sunday '
-        'and the next one Monday to Sunday (D-030)', () {
-      expect(nextShoppingDay(tuesday, DateTime.sunday), Day(2026, 12, 20));
-      expect(
-        currentPeriod(tuesday, DateTime.sunday),
-        PlanPeriod(tuesday, Day(2026, 12, 20)),
-      );
-      expect(nextPeriod(tuesday, DateTime.sunday), week);
+    test('a plan period: its length, days and what it contains', () {
       expect(week.length, 7);
-      // On the shopping day itself, the next week starts tomorrow.
-      final sunday = Day(2026, 12, 20);
-      expect(currentPeriod(sunday, DateTime.sunday).length, 1);
-      expect(nextPeriod(sunday, DateTime.sunday), week);
-      // A Saturday shop: Sunday to Saturday.
-      expect(
-        nextPeriod(tuesday, DateTime.saturday),
-        PlanPeriod(Day(2026, 12, 20), Day(2026, 12, 26)),
-      );
+      expect(week.days.first, week.start);
+      expect(week.days.last, Day(2026, 12, 27));
+      expect(week.contains(Day(2026, 12, 24)), isTrue);
+      expect(week.contains(tuesday), isFalse);
+      expect(PlanPeriod(tuesday, tuesday).length, 1);
     });
   });
 

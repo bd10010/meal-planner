@@ -62,6 +62,71 @@ Future<ShoppingPeriod?> newPeriodInteractive(
   }
 }
 
+/// Change dates (D-042): asks for [period]'s new dates (a new first day
+/// keeps the last), changes them and offers Undo. Meals on [mealDays] left
+/// outside the new dates are deleted. Returns the new dates; null when
+/// nothing changed.
+Future<PlanPeriod?> changeDatesInteractive(
+  BuildContext context, {
+  required PeriodRepository repo,
+  required ShoppingPeriod period,
+  required List<Day> mealDays,
+  required Day today,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final others = [
+    for (final o in await repo.periods())
+      if (o.id != period.id) o,
+  ];
+  if (!context.mounted) return null;
+  final dates = await pickPeriodDates(
+    context,
+    title: 'Change dates',
+    action: 'Save',
+    initial: period.range,
+    others: others,
+    today: today,
+    mealDays: mealDays,
+    // Moving the shopping day shouldn't drop the meals at the end.
+    keepLastDay: true,
+  );
+  if (dates == null || dates == period.range) return null;
+  final PeriodEdit edit;
+  try {
+    edit = await repo.changeDates(period.id, dates.start, dates.end);
+  } on PeriodOverlap catch (e) {
+    showSnackOn(messenger, overlapMessage(e.other));
+    return null;
+  }
+  final lost = edit.mealIds.length;
+  showSnackOn(
+    messenger,
+    [
+      'Now ${periodRange(dates)}',
+      if (lost > 0) 'deleted ${plural(lost, 'meal')}',
+    ].join(' · '),
+    actionLabel: 'Undo',
+    onAction: () => undoPeriodEdit(repo, edit, messenger),
+  );
+  return dates;
+}
+
+/// Undo of a period's change; false (with a message) if another period
+/// took its days meanwhile.
+Future<bool> undoPeriodEdit(
+  PeriodRepository repo,
+  PeriodEdit edit,
+  ScaffoldMessengerState messenger,
+) async {
+  try {
+    await repo.undo(edit);
+    return true;
+  } on PeriodOverlap catch (e) {
+    showSnackOn(messenger, "Couldn't undo. ${overlapMessage(e.other)}");
+    return false;
+  }
+}
+
 /// "Overlaps Sun 20 – Sat 26: shopping periods can't share days."
 String overlapMessage(ShoppingPeriod other) =>
     "Overlaps ${periodRange(other.range)}: shopping periods can't share days.";

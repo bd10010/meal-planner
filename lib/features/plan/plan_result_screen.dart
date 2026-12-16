@@ -186,9 +186,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
     if (plan == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(
-          child: Text('Plan the week again from the Plan tab.'),
-        ),
+        body: const Center(child: Text('Plan meals again from the Plan tab.')),
       );
     }
     final today = Day.of(ref.watch(clockProvider)());
@@ -214,8 +212,10 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
           Text(
-            '${plan.week.label}. Tap a meal to lock it, swap it or remove '
-            'it, or ask for new suggestions at the top.',
+            '${plural(_e.period.length, 'day')}'
+            '${_e.period.start == today ? ' from today' : ''}. Tap a meal '
+            'to lock it, swap it or remove it, or ask for new suggestions at '
+            'the top.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

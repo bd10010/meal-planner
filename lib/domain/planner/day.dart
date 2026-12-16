@@ -109,20 +109,3 @@ class PlanPeriod {
   @override
   String toString() => '$start..$end';
 }
-
-/// The first day on or after [today] that is a [shoppingDay] (a weekday).
-Day nextShoppingDay(Day today, int shoppingDay) =>
-    today.add((shoppingDay - today.weekday) % 7);
-
-/// The rest of the current shopping week: from [today] to the next shopping
-/// day. Shopping on Sunday covers Monday to Sunday (D-030), so on a
-/// Tuesday this is Tuesday to Sunday, and on a Sunday just that Sunday.
-PlanPeriod currentPeriod(Day today, int shoppingDay) =>
-    PlanPeriod(today, nextShoppingDay(today, shoppingDay));
-
-/// The week the next shopping trip covers: the day after the next shopping
-/// day, for seven days.
-PlanPeriod nextPeriod(Day today, int shoppingDay) {
-  final start = nextShoppingDay(today, shoppingDay).add(1);
-  return PlanPeriod(start, start.add(6));
-}

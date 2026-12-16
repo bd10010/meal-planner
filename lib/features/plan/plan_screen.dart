@@ -392,7 +392,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               else if (meals.isEmpty)
                 const _Intro(),
               for (final day in later) section(day),
-              // Room at the bottom for the "Plan a week" button. A dish
+              // Room at the bottom for the "Plan meals" button. A dish
               // let go there goes to the last day: held at the bottom
               // edge, the list scrolls to its end and the finger ends up
               // below the last day (D-045).
@@ -446,44 +446,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     ref.read(pickedPeriodProvider.notifier).pick(choice);
   }
 
-  Future<void> _changeDates(ShoppingPeriod p, List<MealView> meals) async {
-    final repo = ref.read(periodRepositoryProvider);
-    final messenger = ScaffoldMessenger.of(context);
-    final others = [
-      for (final o in await repo.periods())
-        if (o.id != p.id) o,
-    ];
-    if (!mounted) return;
-    final dates = await pickPeriodDates(
-      context,
-      title: 'Change dates',
-      action: 'Save',
-      initial: p.range,
-      others: others,
-      today: _today,
-      mealDays: [for (final m in meals) m.meal.day],
-      // Moving the shopping day shouldn't drop the meals at the end.
-      keepLastDay: true,
-    );
-    if (dates == null || dates == p.range) return;
-    final PeriodEdit edit;
-    try {
-      edit = await repo.changeDates(p.id, dates.start, dates.end);
-    } on PeriodOverlap catch (e) {
-      showSnackOn(messenger, overlapMessage(e.other));
-      return;
-    }
-    final lost = edit.mealIds.length;
-    showSnackOn(
-      messenger,
-      [
-        'Now ${periodRange(dates)}',
-        if (lost > 0) 'deleted ${plural(lost, 'meal')}',
-      ].join(' · '),
-      actionLabel: 'Undo',
-      onAction: () => _undo(repo, edit, messenger),
-    );
-  }
+  Future<void> _changeDates(ShoppingPeriod p, List<MealView> meals) =>
+      changeDatesInteractive(
+        context,
+        repo: ref.read(periodRepositoryProvider),
+        period: p,
+        mealDays: [for (final m in meals) m.meal.day],
+        today: _today,
+      );
 
   Future<void> _deletePeriod(ShoppingPeriod p, List<MealView> meals) async {
     final repo = ref.read(periodRepositoryProvider);
@@ -498,25 +468,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           : 'Deleted ${periodRange(p.range)} and ${plural(n, 'meal')}',
       actionLabel: 'Undo',
       onAction: () async {
-        if (await _undo(repo, edit, messenger)) picked.pick(p.id);
+        if (await undoPeriodEdit(repo, edit, messenger)) picked.pick(p.id);
       },
     );
-  }
-
-  /// Undo of a period's change; false (with a message) if another period
-  /// took its days meanwhile.
-  Future<bool> _undo(
-    PeriodRepository repo,
-    PeriodEdit edit,
-    ScaffoldMessengerState messenger,
-  ) async {
-    try {
-      await repo.undo(edit);
-      return true;
-    } on PeriodOverlap catch (e) {
-      showSnackOn(messenger, "Couldn't undo. ${overlapMessage(e.other)}");
-      return false;
-    }
   }
 
   Future<void> _clearMeals(ShoppingPeriod p, List<MealView> meals) async {
@@ -693,7 +647,7 @@ class _Intro extends StatelessWidget {
             Text('Nothing planned yet', style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
-              'Tap Plan a week to fill the days from your recipes. Or add '
+              'Tap Plan meals to fill the days from your recipes. Or add '
               'meals one at a time: + on a day, or Add to plan on a recipe.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,

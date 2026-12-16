@@ -507,7 +507,7 @@ void main() {
     await addRecipe(db, 'Chili');
     final plans = PlanRepository(db);
     final settings = const PlanSettings().onlyOn({1, 2});
-    final week = nextPeriod(today, DateTime.sunday);
+    final week = PlanPeriod(Day(2026, 12, 21), Day(2026, 12, 27));
     final result = generatePlan(
       settings: settings,
       period: week,
@@ -838,14 +838,14 @@ void main() {
       );
     }
     await tester.pumpAndSettle();
-    expect(find.text('Plan a week'), findsOneWidget);
+    expect(find.text('Plan meals'), findsOneWidget);
     expect(reported.last, isFalse);
 
     await tester.longPress(find.text('Chili'));
     await tester.pumpAndSettle();
     expect(find.text('1 selected'), findsOneWidget);
     expect(find.byType(RecipeScreen), findsNothing);
-    expect(find.text('Plan a week'), findsNothing);
+    expect(find.text('Plan meals'), findsNothing);
     // ⋮ is off, so a tap anywhere on a dish picks it.
     expect(
       tester
@@ -893,7 +893,7 @@ void main() {
     await pressBack(tester);
     expect(find.textContaining('selected'), findsNothing);
     expect(visibleTitle('Meal plan'), findsOneWidget);
-    expect(find.text('Plan a week'), findsOneWidget);
+    expect(find.text('Plan meals'), findsOneWidget);
     expect(reported.last, isFalse);
 
     // Select all, Delete, Undo.
@@ -924,6 +924,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Mon 21 – Sun 27'), findsOneWidget);
     expect(find.textContaining('selected'), findsNothing);
-    expect(find.text('Plan a week'), findsOneWidget);
+    expect(find.text('Plan meals'), findsOneWidget);
   });
 }

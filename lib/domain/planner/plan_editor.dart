@@ -6,7 +6,7 @@ import 'plan_settings.dart';
 import 'planner.dart';
 
 /// A proposed plan that the owner tweaks before saving it (the result
-/// screen of "Plan a week", 1c). Nothing here is saved: the screen hands
+/// screen of "Plan meals", 1c). Nothing here is saved: the screen hands
 /// [meals] and [locked] to `PlanRepository.savePlan`.
 ///
 /// What the owner can do:

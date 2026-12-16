@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
-import '../../domain/planner/plan_settings.dart';
 
 /// What time it is. Widget tests override it, so "today" is a known day.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
@@ -20,8 +19,8 @@ final mealProvider = StreamProvider.autoDispose.family<MealView?, String>(
   (ref, id) => ref.watch(planRepositoryProvider).watchMeal(id),
 );
 
-/// The generated plans that touch a range of days ("Plan a week" offers
-/// a week without one first).
+/// The generated plans that touch a range of days ("Plan meals" says
+/// when its days were planned before).
 final plansProvider = StreamProvider.autoDispose
     .family<List<MealPlan>, (Day, Day)>(
       (ref, range) =>
@@ -36,14 +35,6 @@ final periodsProvider = StreamProvider<List<ShoppingPeriod>>(
 /// Saved presets: the default first, then "Last used", then by name.
 final presetsProvider = StreamProvider<List<PlanPreset>>(
   (ref) => ref.watch(planRepositoryProvider).watchPresets(),
-);
-
-/// The settings a new plan starts from (the default preset's, else the
-/// last used, else D-030's), for the shopping weekday and people.
-final startingSettingsProvider = Provider<PlanSettings>(
-  (ref) => PlanRepository.startingSettingsOf(
-    ref.watch(presetsProvider).value ?? const [],
-  ),
 );
 
 /// Recipes whose title or ingredients match a search, for pickers.
@@ -85,7 +76,7 @@ final planSelectionProvider = NotifierProvider<PlanSelection, Set<String>>(
 );
 
 /// True while a dish on the Plan tab is being dragged. `HomeShell` hides
-/// the "Plan a week" button meanwhile, so it covers no day (D-044).
+/// the "Plan meals" button meanwhile, so it covers no day (D-044).
 final planDraggingProvider = NotifierProvider<PlanDragging, bool>(
   PlanDragging.new,
 );

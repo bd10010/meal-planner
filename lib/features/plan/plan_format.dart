@@ -1,8 +1,10 @@
 import 'package:intl/intl.dart';
 
+import '../../domain/format/durations.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/plan_settings.dart';
+import '../../domain/recipes/recipe_enums.dart';
 
 /// "Tue 15 Dec".
 String shortDay(Day d) => DateFormat('EEE d MMM').format(d.localMidnight);
@@ -65,6 +67,7 @@ String describeSettings(PlanSettings s) {
     1 => meals.single,
     _ => '${meals.take(meals.length - 1).join(', ')} and ${meals.last}',
   };
+
   final left =
       s.excludedRecipeIds.length +
       s.excludedTagIds.length +
@@ -74,16 +77,62 @@ String describeSettings(PlanSettings s) {
     for (var w = 1; w <= 7; w++)
       if (s.days[w]?.meals?.isEmpty != true) w,
   ];
-  bool limited(DayRule r) => r.maxMinutes != null || r.maxEffort != null;
+  // Days off show as the list of weekdays; anything else a day asks for
+  // (limits, other meals, leftovers, tags) as "options by day".
+  bool special(DayRule r) => !r.isPlain && r.meals?.isEmpty != true;
   final parts = [
-    '${mealText[0].toUpperCase()}${mealText.substring(1)}',
+    _capitalized(mealText),
     if (planned.length < 7) planned.map(shortWeekday).join(', '),
     plural(s.people, 'person', 'people'),
     target == null
         ? 'no leftovers'
         : "leftovers for the next day's ${target.label.toLowerCase()}",
-    if (s.days.values.any(limited) || s.dates.values.any(limited)) 'busy days',
+    if (s.days.values.any(special) || s.dates.values.any(special))
+      'options by day',
     if (left > 0) '$left left out',
   ];
   return parts.join(' · ');
+}
+
+String _capitalized(String s) =>
+    s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
+
+/// Whether [day] follows a rule for its weekday ("every Monday") rather
+/// than one of its own.
+bool followsWeekday(PlanSettings s, Day day) =>
+    s.dates[day] == null && s.days[day.weekday] != null;
+
+/// "Easy only", "Up to medium effort".
+String effortLimit(Effort e) =>
+    e == Effort.easy ? 'Easy only' : 'Up to ${e.label.toLowerCase()} effort';
+
+/// One day of a plan on the settings screen (D-046): "Dinner · up to
+/// 30 min", "Lunch from leftovers, dinner · no oven · every Monday",
+/// "Nothing planned". [tagNames]: tag id → name as it reads in a sentence.
+String describeDay(
+  PlanSettings s,
+  Day day, {
+  Map<String, String> tagNames = const {},
+}) {
+  final rule = s.ruleFor(day);
+  final meals = s.mealsOn(day);
+  final every = followsWeekday(s, day)
+      ? 'every ${weekdayName(day.weekday)}'
+      : null;
+  if (meals.isEmpty) return ['Nothing planned', ?every].join(' · ');
+  final mealText = [
+    for (final m in MealSlot.values)
+      if (meals.contains(m))
+        rule.leftovers.contains(m)
+            ? '${m.label.toLowerCase()} from leftovers'
+            : m.label.toLowerCase(),
+  ].join(', ');
+  final tags = [for (final id in rule.excludedTagIds) ?tagNames[id]]..sort();
+  return [
+    _capitalized(mealText),
+    if (rule.maxMinutes case final m?) 'up to ${formatMinutes(m)}',
+    if (rule.maxEffort case final e?) effortLimit(e).toLowerCase(),
+    if (tags.isNotEmpty) 'no ${tags.join(', ')}',
+    ?every,
+  ].join(' · ');
 }
