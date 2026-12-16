@@ -6,6 +6,7 @@ import '../features/library/library_screen.dart';
 import '../features/plan/plan_providers.dart';
 import '../features/plan/plan_week.dart';
 import '../features/shopping/shopping_screen.dart';
+import '../features/timers/timer_widgets.dart';
 
 /// Bottom navigation around the five tabs (D-006). The Plan tab is home:
 /// back on any other tab returns to Plan instead of closing the app (D-017),
@@ -88,12 +89,21 @@ class HomeShell extends ConsumerWidget {
           2 => const ShoppingFab(),
           _ => null,
         },
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: shell.currentIndex,
-          // Tapping the current tab again goes back to that tab's first page.
-          onDestinationSelected: (i) =>
-              shell.goBranch(i, initialLocation: i == shell.currentIndex),
-          destinations: destinations,
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // While any timer exists, the next to finish, on every tab
+            // (D-010, D-070).
+            const TimerBar(),
+            NavigationBar(
+              selectedIndex: shell.currentIndex,
+              // Tapping the current tab again goes back to that tab's first
+              // page.
+              onDestinationSelected: (i) =>
+                  shell.goBranch(i, initialLocation: i == shell.currentIndex),
+              destinations: destinations,
+            ),
+          ],
         ),
       ),
     );

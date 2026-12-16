@@ -2,6 +2,12 @@
     <!-- Fetching recipe pages (1b). Flutter's template only grants this to
          debug and profile builds (their own manifests), not release. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Timers (1f, D-070): a timer rings on the second. USE_EXACT_ALARM is
+         granted without asking (the app isn't on the Play Store, where it's
+         kept for clock and calendar apps). Timers still waiting are set
+         again after a restart. POST_NOTIFICATIONS comes from the plugin. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
         android:label="Meal Planner"
         android:name="${applicationName}"
@@ -45,6 +51,19 @@
                 <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
+        <!-- flutter_local_notifications (timers, D-070): an alarm's moment
+             comes, the phone restarts or the app is updated (alarms are set
+             again), and a notification's button is tapped. -->
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

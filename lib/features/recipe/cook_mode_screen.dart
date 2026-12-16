@@ -5,6 +5,7 @@ import '../../data/providers.dart';
 import '../../domain/ingredients/scaler.dart';
 import '../common/recipe_photo.dart';
 import '../common/screen_awake.dart';
+import '../timers/timer_widgets.dart';
 import 'recipe_parts.dart';
 
 /// Cooking from the recipe: the ingredients first, then one step per page
@@ -100,10 +101,12 @@ class _CookModeScreenState extends ConsumerState<CookModeScreen> {
                         of: steps.length,
                         step: steps[i - 1],
                         title: d.recipe.title,
+                        recipeId: d.recipe.id,
                       ),
               ),
             ),
           ),
+          const TimerBar(),
           SafeArea(
             top: false,
             child: Padding(
@@ -145,12 +148,14 @@ class _StepPage extends StatelessWidget {
     required this.of,
     required this.step,
     required this.title,
+    required this.recipeId,
   });
 
   final int number;
   final int of;
   final RecipeStep step;
   final String title;
+  final String recipeId;
 
   @override
   Widget build(BuildContext context) {
@@ -169,9 +174,19 @@ class _StepPage extends StatelessWidget {
           step.body,
           style: theme.textTheme.headlineSmall?.copyWith(height: 1.4),
         ),
-        if (step.timerSeconds case final secs?) ...[
+        if (StepTimerChips.timesOf(
+          step.body,
+          step.timerSeconds,
+        ).isNotEmpty) ...[
           const SizedBox(height: 16),
-          TimerLabel(seconds: secs),
+          StepTimerChips(
+            recipeId: recipeId,
+            recipeTitle: title,
+            stepId: step.id,
+            number: number,
+            text: step.body,
+            timerSeconds: step.timerSeconds,
+          ),
         ],
         if (step.photo case final photo?) ...[
           const SizedBox(height: 16),

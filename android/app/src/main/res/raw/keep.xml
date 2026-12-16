@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The release build drops resources nothing in the code names. The
+     timers' notification icon is only named from Dart, so keep it, or the
+     notifications fail without a word (flutter_local_notifications' README;
+     the Reminders app learned this). -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_timer" />

@@ -23,6 +23,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // flutter_local_notifications (timers) needs Java's newer date classes.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -45,6 +47,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        multiDexEnabled = true
     }
 
     // Debug and release are signed with the SAME personal key, so any build can be
@@ -64,4 +67,9 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // The same version as the Reminders app, proven on the same phone.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
