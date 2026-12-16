@@ -8,11 +8,13 @@ import 'import/recipe_importer.dart';
 import 'photos/photo_store.dart';
 import 'repositories/plan_repository.dart';
 import 'repositories/recipe_repository.dart';
+import 'repositories/shopping_repository.dart';
 import 'repositories/tag_repository.dart';
 
 export 'db/database.dart';
 export 'repositories/plan_repository.dart';
 export 'repositories/recipe_repository.dart';
+export 'repositories/shopping_repository.dart';
 export 'repositories/tag_repository.dart';
 
 /// The app's database. Tests override this with an in-memory one.
@@ -55,6 +57,10 @@ final tagRepositoryProvider = Provider<TagRepository>(
 
 final planRepositoryProvider = Provider<PlanRepository>(
   (ref) => PlanRepository(ref.watch(databaseProvider)),
+);
+
+final shoppingRepositoryProvider = Provider<ShoppingRepository>(
+  (ref) => ShoppingRepository(ref.watch(databaseProvider)),
 );
 
 final tagsProvider = StreamProvider<List<Tag>>(

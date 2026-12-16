@@ -4,6 +4,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/recipes/recipe_enums.dart';
+import '../../domain/shopping/aisles.dart';
 import '../seed/tags.dart';
 import 'tables.dart';
 
@@ -27,6 +28,8 @@ part 'database.g.dart';
     PlanPresets,
     MealPlans,
     PlannedMeals,
+    ShoppingItems,
+    ShoppingPrefs,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -37,7 +40,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -52,6 +55,12 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(mealPlans);
         await m.createTable(plannedMeals);
         await m.createIndex(plannedMealsDay);
+      }
+      // v3 (1d): the shopping list's ticks, hand-added items and choices.
+      if (from < 3) {
+        await m.createTable(shoppingItems);
+        await m.createTable(shoppingPrefs);
+        await m.createIndex(shoppingItemsTrip);
       }
     },
     beforeOpen: (details) async {
