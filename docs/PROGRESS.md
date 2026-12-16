@@ -4,6 +4,8 @@ Updated at the end of every working session. Newest status first. Read it
 together with `DECISIONS.md` and `LESSONS.md`. These docs are meant to be
 enough on their own: you shouldn't need an earlier session's transcript.
 
+> **This copy is the worktree `B:\Personal\Meal-Plan_1f`, branch `phase-1f-timers`: 1f (timers) only.** Since session 18 three Claude sessions work at once (the owner's choice): 1c4, then 1d2, in `b:\Personal\Meal-Plan_Repo` (branch `phase-1c4-plan-tweaks`); 1h in `B:\Personal\Meal-Plan_1h` (branch `phase-1h-nutrition-cost`); and 1f here. **Don't do the other sessions' steps here**: "Next steps §1" (1c4) and §2 are theirs, or come later. Start at **"Next steps → 1f (this branch)"**. Rules shared by the three: D-070's first paragraph, and L-070 for working in a worktree. Remove this note when merging into `main`.
+
 ---
 
 ## Status as of 2026-12-16 (session 17)
@@ -20,7 +22,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | 1c2. Shopping periods + calendar | ✅ **Merged into `main` as `1feeb09`** (session 17; the owner: "functioning without bugs from what I've done so far"). On the phone since session 17, 09:33:48 (the APK from `8c423be`, the same code as `main`; schema v4). 318 tests. |
 | 1c4. Plan tab and settings, from the owner's try of 1c2 | **Next** (D-052, D-053): the shopping list's refresh (and whatever didn't update), empty Breakfast/Lunch/Dinner rows on every day, ⋮ on each period in the list, plan-wide options with a "Set each day on its own" switch, prep/cook/total limits, "Include" a recipe. Not started; no branch yet. |
 | 1d2. Shop for recipes | Planned (D-052 item 2, D-053 item 1): a recipe's own shopping list on its page, "Add to shopping list"; "Shop for these" from the Library's selection; the Shopping tab shows a period's list or everything. Schema v5. |
-| 1f. Timers + cook mode switch | Planned, proposed earlier than before (D-053): D-010's timers, and a Cook mode switch on the recipe page. |
+| 1f. Timers | **In progress** (session 18, in parallel with 1c4 and 1h): branch `phase-1f-timers` in the worktree `B:\Personal\Meal-Plan_1f`, pushed. Written and wired in (D-070, D-071); unit and service tests pass (347 in all). Widget tests, the step-time check on real recipes, the APK, the emulator and the phone are still to do. No Cook mode switch (D-072, the owner). No schema change. |
 | 1c3, 1h | Planned (D-039, D-052): sides/desserts/drinks; nutrition and cost estimates, then the cost and nutrition settings and daily targets. |
 | 1e, 1g, 2–5 | Not started. Proposed order (D-053, to confirm with the owner): 1c4 → 1d2 → 1f → 1c3 → 1h → 1e → 1g → Phase 2 → Phase 3 (with a month calendar and history, D-053) → … → Phase 5 (sharing). |
 
@@ -39,6 +41,21 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - Installed on the **phone** (`aae097a`, over 1a, data kept) and on the **emulator** (`05dfec9`).
 
 ---
+
+### Done in session 18, 1f (timers; worktree `B:\Personal\Meal-Plan_1f`; D-070 to D-072, L-070 to L-072)
+The owner: "can you work on the timer functionality while the other session goes". Their answers (AskUserQuestion): a finished timer **rings anyway**, at alarm volume, also on silent; it **rings until Stop**; does the screen go dark with a recipe open: "havent checked actually"; **no Cook mode switch** (D-072).
+- `ca5b76e` "1f step 1 (work in progress)" builds everything in D-070 and D-071:
+  - `lib/domain/timers/cook_timer.dart`: `CookTimer` (start, pause, resume, plus, reset, JSON), `timerIdFor`, `soonestFirst`, `formatCountdown`.
+  - `lib/domain/timers/step_times.dart`: `stepTimes(text)`, at most `maxStepTimes` (3).
+  - `lib/data/timers/timer_repository.dart`: `TimerFile`, `TimerStore`, `FileTimerStore` (`timers.json`), `MemoryTimerStore`, `TimerRepository` (`start`, `pause`, `resume`, `plusMinute`, `reset`, `remove` → for Undo, `restore`, `press(TimerButton, id)`, `tidy(showing)`, `syncAlerts`, `settled`).
+  - `lib/services/timer_alerts.dart` (`TimerAlerts`, `NoTimerAlerts`, `TimerButton`); `local_timer_alerts.dart` (`LocalTimerAlerts.create(onButton:)` → `(alerts, openedFromTimer)`, `.background()`, `sync`, `showing`, `enabled`, `requestPermission`, `openSettings`, `onOpen`; `timerIdOfPayload`); `timer_buttons.dart` (`onTimerButton`, `timersPortName`, `timersReload`).
+  - `lib/features/timers/timer_providers.dart`: `timerStoreProvider`, `timerAlertsProvider` (`NoTimerAlerts` unless `main.dart` overrides it), `timerRepositoryProvider`, `timersProvider` (`Timers`: `start`, `pause`, `resume`, `plusMinute`, `reset`, `remove`, `restore`, `reload`, `refresh`), `openTimersRequestProvider`.
+  - `lib/features/timers/timer_widgets.dart`: `TimerTicker` (rebuilds every 250 ms while a timer runs, when `clockProvider` has moved), `startTimerInteractive`, `makeTimersRing`, `notificationsOnProvider`, `notificationsAskedProvider`, `openTimers`, `TimerBar`, `StepTimerChips` (`timesOf`), `stepTimeChoices`, `pickTimer` (the sheet).
+  - `lib/features/timers/timers_screen.dart`: `TimersScreen`.
+  - Changed: `main.dart` (starts the plugin, overrides `timerAlertsProvider`, registers the port, `UncontrolledProviderScope`); `app/app.dart` (now a `ConsumerStatefulWidget`: tidies the timers on start and on resume, opens Timers when a notification is tapped); `router.dart` (`Paths.timers`); `home_shell.dart` (the bar above `NavigationBar`); `more_screen.dart`; `recipe_screen.dart` (the Timer button; the bar only while there are timers); `recipe_parts.dart` (`StepList(recipeId:)` with the chips; `TimerLabel` removed); `cook_mode_screen.dart` (chips, the bar).
+  - Android: the manifest (`USE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, the plugin's three receivers), `build.gradle.kts` (desugaring 2.1.4, multidex), `res/drawable/ic_stat_timer.xml`, `res/raw/keep.xml`. `pubspec.yaml`: `flutter_local_notifications: 22.3.3`, `timezone: 0.11.2`, pinned like the Reminders app's.
+- Tests: `test/domain/timers_test.dart` (14), `test/data/timer_repository_test.dart` (7), `test/services/local_timer_alerts_test.dart` (8, against a stand-in for the plugin's Java side, as in Reminders). Full suite **347**, `flutter analyze` clean.
+- Not done yet: the widget tests, the step-time check on real recipes, the APK, the emulator, the phone (see "Next steps → 1f").
 
 ### Done in session 17 (1c2 steps 5.6 to 5.8: L-056 and L-059 fixed, D-051; step 5's emulator check finished)
 The owner said "continue with app". Every other Claude session was idle (`ListAgents`).
@@ -438,6 +455,76 @@ All code is formatted and analyze-clean. Decisions made along the way: **D-021**
 
 ## Next steps (start here in a new session)
 
+### 1f (this branch): what's left, in order
+**Where it stands:** `ca5b76e` plus a docs commit on `phase-1f-timers` (pushed), branched from `main` at `126f2b0`. 347 tests pass and `flutter analyze` is clean. Nothing from 1f has been on the emulator or the phone yet, and no APK has been built. The design is D-070 (storage, notifications), D-071 (screens) and D-072 (no Cook mode switch). The known gaps to check are listed in D-070.
+0. **How to work here** (L-070): start every Bash command with `cd "B:/Personal/Meal-Plan_1f" && …`, since the tool's folder resets to the 1c4 session's folder after each command. Check `git branch --show-current` (`phase-1f-timers`) before each commit. `android/key.properties` and `local.properties` are already copied in. Before using the emulator or the phone, run `ListAgents` and message the other two sessions (1c4 is "App continuation"; 1h is "Proteins/carbs/fats/cost estimation"), and tell them when you're done. Don't edit `plan_settings*.dart`, `planner.dart`, `plan_screen.dart` or the shopping files (1c4's), or the nutrition files (1h's).
+1. **Widget tests**, in a new `test/features/timers_test.dart`. Use `pumpApp` and override `clockProvider` with a changeable `() => now`. To move time, set `now`, then `await tester.pump(const Duration(milliseconds: 300))` (`TimerTicker` checks every 250 ms). Open every sheet and dialog at least once (L-023). For each test, check that it fails with its line of UI code taken out (L-044); restore from a copy of the file, never with `git checkout` (L-058).
+   1. More → Timers shows "No timers running". New timer → name "Rice" → the "10 min" chip → a "Rice" card with "10:00" and the snack "Started Rice · 10 min". Back → the bar above the tabs shows "Rice" and "10:00", and More's row says "1 timer". Tapping the bar opens Timers.
+   2. On the card: 4 min later it shows "6:00". Pause → "Paused"; 10 min later it still shows "6:00". Resume, then 1 min later "5:00". "1 min" (the + button) → "6:00". Reset → "10:00", paused. ✕ ("Cancel timer") → "Cancelled Rice"; Undo brings it back.
+   3. Past its end: "Time's up", with a red Stop on the card and in the bar. Stop removes it.
+   4. Recipe page: `addRecipe(db, 'Chili', steps: ['Simmer 20 to 25 minutes.'])`. The step shows a "20 min" chip (tooltip "Start a 20 min timer"). Tap it → "Started Chili · step 1 · 20 min"; the chip shows "20:00"; the bar appears at the page's foot, and the page still scrolls to its last line above it. Undo → the chip shows "20 min" again and the bar goes.
+   5. The Timer button → "Timer for Chili" → "From the steps" → "20 min" starts "Chili · step 1". Custom… → "Timer length" → `2.5` → Start → a "2:30" timer.
+   6. Cook mode (⋮ → Cook mode, then Start): the step's chip starts a timer, and the bar shows above Back/Next.
+   7. Notifications off: override `timerAlertsProvider` with a fake (`enabled` false, `requestPermission` false; it records `openSettings` and `sync`). Starting a timer → the snack "Notifications are off, so timers can't ring"; Turn on → `openSettings`; the Timers screen shows the banner. With `requestPermission` true: no snack, and `sync` runs again.
+   8. A notification tap: get the container (`ProviderScope.containerOf(tester.element(find.byType(MaterialApp)))`) and call `openTimersRequestProvider.notifier.request()` → Timers opens. Request again while it's open → still one `TimersScreen`.
+   9. A button's change: write a change to `timers.json` through a second `TimerRepository(FileTimerStore(container.read(documentsDirProvider)), const NoTimerAlerts())`, then call `timersProvider.notifier.reload()` → the screen shows it.
+2. **Step times on real recipes** (L-040, L-042): a throwaway test that prints `stepTimes` for every step of the 25 samples (`lib/data/seed/sample_recipes.dart`) and of the recipes in `test/importers/web_recipe_parser_test.dart`. Read it for wrong hits: temperatures, sizes ("2-inch"), servings, "Step 2", counts. Fix each in `step_times.dart` with a test, then delete the throwaway test. On the emulator, also look at the chips on its imported recipes (BEST Hummus, Perfect Roast Chicken, Two-Egg Omelette).
+3. `dart format lib test`, `flutter analyze`, `flutter test`; commit (Bash heredoc, L-003); push.
+4. **The APK, in the same session** (L-008: the plugin has native parts). `flutter build apk --release`, then:
+   - the signer must be `fc952658…77de` (L-015, `apksigner`);
+   - `aapt2 dump xmltree --file AndroidManifest.xml <apk>`: `USE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS` (from the plugin), and the three `com.dexterous…` receivers;
+   - `aapt2 dump resources <apk> | grep ic_stat_timer`: the icon survived the release build's shrinking.
+5. **Emulator** (ask the others first). Install, then start a 1-minute timer from a step's chip:
+   - The permission dialog comes on the first timer. The countdown notification counts down (`adb shell cmd statusbar expand-notifications`). Its +1 min stays up and moves the end; Cancel removes the timer.
+   - Go home and wait: the alarm rings (heads-up, sound; `adb shell dumpsys notification --noredact | grep -A8 meal_planner`). Use Stop on it with the app in the background, then with the app removed from Recents. Opening the app afterwards, the timer is gone. Also try +1 min on the alarm, and a tap on it (→ Timers).
+   - **Don't use `am force-stop`**: Android cancels a force-stopped app's alarms.
+   - With the app in front when a timer ends: the card turns red and the alarm rings; Stop in the app stops the sound.
+   - `adb logcat | grep -iE "flutter|notif"` for errors from the button's engine ("Engine is already initialised" is harmless, per Reminders).
+   - Notifications refused (`adb shell pm revoke com.personal.meal_planner android.permission.POST_NOTIFICATIONS`): the snack and the banner appear, and Turn on opens the settings.
+   - A restart (`adb reboot`) with a timer running: it still rings.
+   - The bar at 384 dp on each tab, at the recipe page's foot (nothing hidden under it) and in cook mode; dark mode too.
+6. **Phone.** Ask the owner to plug in with Auto Blocker off (L-013, L-046 style).
+   - **Before installing, ask the other sessions what's on the phone.** It has `main`'s 1c2 build (schema v4) unless one of them has installed something since. This branch is schema v4. If the phone has a newer schema (1d2 or 1h, v5), never install this build there (CLAUDE.md): merge `main` (or their merged work) into this branch first.
+   - Check the signer, `adb -s R5GL40DL5CR install -r …`, then check that `firstInstallTime` hasn't changed.
+   - Tell the owner what to try, in plain words: tap a step's time; leave the app; hear it ring with the phone on silent; Stop from the notification; +1 min; two timers at once; the bar; More → Timers; New timer.
+   - Ask them (L-046): does the screen stay on with a recipe open (D-072)? Is the alarm's sound and volume right? Does it matter that pulling down the shade silences the alarm (D-070's gaps)?
+   - If a timer rings late, look at Samsung's battery settings ("Sleeping apps"; put Meal Planner in "Never sleeping apps").
+7. **Merge, once the owner says it works:**
+   - Docs first: the Status row; remove the note at the top of this file and the worktree paragraph in CLAUDE.md's "Current phase"; PLAN.md's 1f line; the test count in the merge message below.
+   - Write the merge message to `scratch/merge_msg.txt` (git-ignored). `main` isn't checked out in any folder, so in this worktree run `git checkout main && git pull --ff-only && git merge --no-ff phase-1f-timers -F scratch/merge_msg.txt && git push origin main`.
+   - If 1c4 or 1h merged first, expect conflicts in PROGRESS.md, DECISIONS.md, LESSONS.md, CLAUDE.md, PLAN.md, `pubspec.*`, `home_shell.dart`, `recipe_screen.dart` and `recipe_parts.dart` (1h adds a nutrition row there): keep both sides, then run the full suite again.
+   - Then tell the other sessions, so they merge `main` into their branches.
+
+**Merge message for `phase-1f-timers`** (draft; fix the test count and what changed):
+```
+Phase 1f: cooking timers
+
+Several named timers at once, each kept by its end time (D-010, D-070,
+D-071):
+- A chip under each recipe step with a time: its own timer, or the
+  times in its text ("Simmer 20 to 25 minutes" -> 20 min). A tap starts
+  "Chili · step 3" (Undo); the chip then counts down.
+- The recipe page's Timer button, next to Add to plan: the steps' times
+  or a quick timer.
+- The Timers screen (More -> Timers, the timer bar, a notification):
+  pause, resume, +1 min, reset, cancel with Undo; a ringing timer turns
+  red with Stop.
+- A timer bar above the tabs, at the foot of the recipe page and in
+  cook mode.
+- Notifications: a quiet countdown while a timer runs; at its end an
+  alarm at alarm volume, also on silent, until Stop or +1 min. The
+  buttons work with the app closed.
+- No Cook mode switch (D-072): the recipe page keeps the screen on.
+
+Timers are kept in timers.json: no schema change.
+flutter_local_notifications 22.3.3 and timezone 0.11.2, as in Reminders.
+Tests: N (318 before).
+
+To try on the phone: tap a step's time, leave the app, let it ring on
+silent, Stop or +1 min from the notification; two timers at once.
+```
+
+
 ### 1. Next: 1c4, the Plan tab and settings from the owner's try of 1c2 (D-052, D-053)
 Everything is on `main` (`1feeb09` plus docs). Nothing of 1c4 is written; there's no branch yet.
 1. **Ask the owner first** (one AskUserQuestion call, each question a small scene with real dates and the recommended option first, L-046; name the app in each):
@@ -515,9 +602,10 @@ The design is **D-040** (the owner's ask in D-039: "plan tab should show shoppin
 
 **Not built yet from 1c/1d (later, if the owner wants them):** a month view and a day view (D-033, D-039 item 1); past days on the calendar; adding "eat out" or "skip" by hand (the data model has the modes); cuisine weights on the settings screen (kept in the JSON); recipe photos on the proposed plan; shopping amounts rounded to what shops sell (packs, cans); merging a hand-added item with a planned one of the same name.
 
-**Timers (1f):** D-010 has the full spec: several named timers at once; each stores its **end time**; pause, resume, +1 min, reset, cancel; a timer bar above the bottom nav (and in cook mode) showing the next to finish; a live countdown notification, and an alarm-style one with sound, vibration, Stop and +1 min when it ends; ask once for the exact-alarm permission ("Alarms & reminders"). The owner's entry points (D-024): a **Timer** button on the recipe page where Cook was, and tapping a step's "⏱ 9 min" label (`TimerLabel` in `recipe_parts.dart`) to start that step's timer. Per CLAUDE.md, only a notification service schedules notifications, never a screen; 1e's prep reminders use the same service, so design it for both. The timer math goes in `lib/domain/` with unit tests. Notification packages have native Android parts: build the APK in the same session (L-008), and check the manifest permissions (notifications, exact alarms) and Samsung's battery settings on the phone. Timers could also suggest a step's time from its text ("bake for 25 minutes"), for imported recipes.
+**Timers (1f)** (the plan before session 18; what was built is D-070 to D-072, and what's left is "1f (this branch)" above): D-010 has the full spec: several named timers at once; each stores its **end time**; pause, resume, +1 min, reset, cancel; a timer bar above the bottom nav (and in cook mode) showing the next to finish; a live countdown notification, and an alarm-style one with sound, vibration, Stop and +1 min when it ends; ask once for the exact-alarm permission ("Alarms & reminders"). The owner's entry points (D-024): a **Timer** button on the recipe page where Cook was, and tapping a step's "⏱ 9 min" label (`TimerLabel` in `recipe_parts.dart`) to start that step's timer. Per CLAUDE.md, only a notification service schedules notifications, never a screen; 1e's prep reminders use the same service, so design it for both. The timer math goes in `lib/domain/` with unit tests. Notification packages have native Android parts: build the APK in the same session (L-008), and check the manifest permissions (notifications, exact alarms) and Samsung's battery settings on the phone. Timers could also suggest a step's time from its text ("bake for 25 minutes"), for imported recipes.
 
 ### Unverified spots to watch
+- Timers (1f): D-070's known gaps (the ringing stops when the shade opens; a swiped-away alarm; no sound without notifications; Samsung's sleeping apps; a restart; saving at the same instant).
 - Imported photos aren't resized (sizes weren't measured; the cap is 15 MB, and the photo choice prefers about 1000 px when a site offers sizes). Worth a look before backup (1g) zips them.
 - A photo downloaded by an import that's still loading when Android kills the app stays behind (the same gap as photos picked mid-edit).
 - Pages that need JavaScript to show their recipe data won't import (none seen among the sites tried).

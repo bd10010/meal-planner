@@ -450,3 +450,19 @@ Entry format:
 - For every gesture that changes something (a drag, a move), check that the same gesture can undo it once the Undo snack is gone. If it can't, the design has a dead end, whatever menu covers it.
 - Put an item's actions where the items are listed (each row of a list), not only on the screen that shows one of them.
 - On the emulator, after each action, try reversing it with the same gesture, and look for each action where the owner would first look.
+
+## L-070 (2026-12-16) In a worktree, commands drift back to the other session's folder, and the git-ignored signing files are missing
+**Symptom:** Session 18's timers work is in the worktree `B:\Personal\Meal-Plan_1f`, while the 1c4 session uses `b:\Personal\Meal-Plan_Repo` (the Claude Code project's folder). After every Bash command the tool puts the working folder back to `b:\Personal\Meal-Plan_Repo` ("Shell cwd was reset"), so a bare `git commit` or `flutter test` would have run on the 1c4 session's branch. A fresh worktree also has no `android/key.properties` or `android/local.properties` (both git-ignored). Without the first, a release build quietly falls back to the debug key, and the phone refuses to install that over the app. Uninstalling to get round it would wipe the owner's data (D-003).
+**Root cause:** worktrees share the repository but not ignored files, and the tool's working folder is pinned to the session's project folder.
+**Fix:** every command starts with `cd "B:/Personal/Meal-Plan_1f" && …`. Both properties files were copied in from the main folder (with `cp`, without reading them, L-026) when the worktree was made.
+**Rule:** In a worktree, start every Bash command with `cd "<worktree>" &&`, use absolute paths in Read and Edit, and check `git branch --show-current` before committing. When making a worktree, copy `android/key.properties` and `android/local.properties` into it, and check the APK's signer (`fc952658…77de`, L-015) before any install.
+
+## L-071 (2026-12-16) A Python edit script crashed on "⏱" after saving half its edits
+**Symptom:** A one-off Python script edited `recipe_parts.dart` in several steps and printed a line containing "⏱". Windows' console encoding (cp1252) raised `UnicodeEncodeError` after the first edits had been written and before the last one (removing `TimerLabel`), so the code was left half changed and didn't compile.
+**Root cause:** On Windows, Python prints in the console's code page unless told otherwise, and the script wrote the file before all its edits were done.
+**Rule:** Run edit scripts with `PYTHONIOENCODING=utf-8`. Make every replacement in memory, each with `assert s.count(old) == 1`, then write the file once at the end (`encoding='utf-8', newline='\n'`). Print only ASCII.
+
+## L-072 (2026-12-16) Native code was written for something the plugin already did
+**Symptom:** Session 18 added a `meal_planner/system` channel to `MainActivity.kt` to open the app's notification settings. Then it turned out that flutter_local_notifications 22.3.3 already has `openAppNotificationSettings()` (with the app's details page as a fallback). The Kotlin was reverted.
+**Root cause:** The plan came from the Reminders app's code (an older need there), and nobody checked the plugin's own API first.
+**Rule:** Before writing Kotlin for anything next to a plugin's job, search the plugin's Dart API in the pub cache (`%LOCALAPPDATA%\Pub\Cache\hosted\pub.dev\<plugin>-<version>\lib`).

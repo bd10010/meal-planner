@@ -212,7 +212,7 @@ From Phase 2, it subtracts what's in the pantry at the chosen location, labels i
 - **1c3. Sides, desserts and drinks** (D-039 item 3): planning can add sides to entrées (at random, or from what each recipe says goes with it), plus desserts and drinks. Entrées only stays the default.
 - **1d. Shopping list** as described above.
 - **1e. Prep reminders:** ask for notification permission, and show a tip about Samsung battery settings.
-- **1f. Cooking timers:** several timers at once, the timer bar, step timers from recipes, countdown and alarm notifications (see "Cooking timers" above). Also a Cook mode switch on the recipe page that keeps the screen on (D-053).
+- **1f. Cooking timers:** several timers at once, the timer bar, step timers from recipes, countdown and alarm notifications (see "Cooking timers" above). No Cook mode switch: the recipe page keeps the screen on whenever it's open (D-072). In progress on `phase-1f-timers` (D-070, D-071).
 - **1g. Backup/restore:** export everything (DB + photos) as a zip to Files or Google Drive, and restore from it. This is essential for a local-only app.
 - **1h. Nutrition and cost estimates, then daily targets** (D-039 items 7 and 13): Phase 4's nutrition data pulled forward, plus bundled US national average prices, so every recipe shows an estimated cost and calories/protein/fat/carbs per serving; then rough targets per day of the week (cost, time, protein, fat, carbs) that the planner aims for.
 - **Order** (D-039, then D-053's proposal): 1c2 (done) → 1c4 → 1d2 → 1f → 1c3 → 1h → 1e → 1g. The leftovers tab stays in Phase 3 unless the owner asks for it sooner.

@@ -54,6 +54,8 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - Don't run `flutter upgrade`: the Reminders project shares this Flutter SDK and has pinned packages.
 
 ## Current phase
+**This folder is the worktree `B:\Personal\Meal-Plan_1f`, branch `phase-1f-timers`: work here is 1f (timers) only**, in progress. Continue from `docs/PROGRESS.md` → "Next steps → 1f (this branch)". Other Claude sessions do 1c4 and 1d2 (in `b:\Personal\Meal-Plan_Repo`) and 1h (in `B:\Personal\Meal-Plan_1h`): don't do their work here. Start every Bash command with `cd "B:/Personal/Meal-Plan_1f" &&` (L-070). Remove this paragraph when merging into `main`.
+
 **Phases 1a to 1d and 1c2 are merged into `main`** (1c2 = `1feeb09`, session 17; the phone has that code, **schema v4**: never install an older build there). **Next: 1c4** (D-052, D-053: the owner's feedback after trying 1c2): ask the owner `docs/PROGRESS.md` → "Next steps" §1's questions first, then branch `phase-1c4-plan-tweaks` from `main`: the shopping list's refresh, empty Breakfast/Lunch/Dinner rows to drag into, ⋮ on each period in the list, plan-wide settings with a "Set each day on its own" switch, prep/cook/total limits, recipes to include. Then (proposed, D-053) 1d2 (shop for recipes: a recipe's own list, from the Library too; schema v5), 1f (timers, a Cook mode switch), 1c3 (sides, desserts, drinks), 1h (nutrition and cost, then those settings and targets), 1e, 1g; later a month calendar with history (Phase 3) and sharing (Phase 5).
 - The importer identifies itself honestly and never works around a site that refuses (D-025, L-027).
 - Riverpod 3 pauses a StreamProvider nobody listens to: never `await ref.read(x.future)` without a listener (L-028).
