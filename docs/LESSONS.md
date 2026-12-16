@@ -396,3 +396,12 @@ Entry format:
 **Rule:**
 - Keep backup copies of source files in the session's scratchpad (outside the repo), or use `git stash`; `scratch/` is excluded from analysis, but nothing else is.
 - When analyze reports errors, read the file paths before reading the messages.
+
+## L-054 (2026-12-15) The planner ignored a time limit for recipes that give only prep and cook
+**Symptom:** On the emulator (session 14, step 4c), Mon 21 was set to "Up to 30 min", and the plan put Chicken tikka masala there (prep 20 + cook 35 = 55 min, as its recipe page says). The widget tests had passed: their recipes had no times at all.
+**Root cause:** `PlanRepository.plannerRecipes` passed the raw `recipes.totalMinutes` column to the planner. That column is empty when a recipe gives only prep and cook (every sample, and the importers store a total only when it differs from prep + cook), and the planner treats an unknown time as "fits any limit". The library's filter (`coalesce` in SQL) and the recipe page (`effectiveTotalMinutes`) already worked the total out; the planner was the one place that didn't. It had been wrong since 1c, unseen because "busy days" were rarely set.
+**Fix:** `wayTotalMinutes` in `domain/recipes/recipe_draft.dart` (the recipe page's rule for a variant: its own times win, blanks come from the recipe, the recipe's explicit total only when the variant has no times). The recipe page and `plannerRecipes` both use it; the recipe's own way uses `effectiveTotalMinutes`. Tests in `scaler_test.dart` and `plan_repository_test.dart` (`c2befff`).
+**Rule:**
+- Never read `totalMinutes` (or any column with a "worked out" fallback) raw: go through `effectiveTotalMinutes` / `wayTotalMinutes`, the same function the screen that shows the value uses. Grep for the column name when adding a new reader.
+- On the emulator, check one planned meal against the rule that should have shaped it, with the recipe's real numbers (open the recipe page or the sample's source). A plan that "looks fine" doesn't prove a limit was applied.
+- Test fixtures for limits need recipes shaped like the real data (prep + cook, no total), not only recipes with no times or a total.
