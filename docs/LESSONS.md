@@ -450,3 +450,22 @@ Entry format:
 - For every gesture that changes something (a drag, a move), check that the same gesture can undo it once the Undo snack is gone. If it can't, the design has a dead end, whatever menu covers it.
 - Put an item's actions where the items are listed (each row of a list), not only on the screen that shows one of them.
 - On the emulator, after each action, try reversing it with the same gesture, and look for each action where the owner would first look.
+
+## L-061 (2026-12-16) Taller days broke eight Plan tests that never mentioned empty meals
+**Symptom:** The first version of D-055 (one full-width row per empty meal) failed 8 tests in `plan_test.dart`: drags and long presses on dishes that were no longer on screen, "Lunch" found 3 times, "Nothing planned" missing. Then `ensureVisible` threw "Bad state: No element".
+**Root cause:** Every day got two lines taller, so dishes a few days down fell below the 832 dp screen, and the sliver list doesn't build what's off screen. Finders skip offstage widgets by default (`skipOffstage: true`), so a finder for an unbuilt or offstage dish finds nothing, and `ensureVisible` on such a finder has no element to scroll to. Meal labels now repeat on every day, so unscoped `find.text('Lunch')` matches several.
+**Fix:** The design got shorter first (empty meals side by side on one line, D-055). Then the tests: scroll before acting (`tester.ensureVisible(find.text(X, skipOffstage: false))`), count with `liveMeals`-style queries instead of `findsNWidgets` offstage, scope labels to a day (`inDay('Thu 17 Dec', 'Breakfast')`), and use tooltips ("Add today's dinner") instead of text that left.
+**Rule:**
+- A layout change that makes rows taller or repeats a label on every row breaks finders far from the change. Before blaming the tests, ask whether the screen got too long for the owner too (here it did).
+- To act on something that may be off screen, `ensureVisible(find.…(skipOffstage: false))` first; scope repeated labels to their day or row.
+
+## L-062 (2026-12-16) The edge-scroll test saw the outline one day behind the finger
+**Symptom:** The edge test, updated for D-055, held a dish at the bottom edge and found the day under the finger not outlined (`outlined(day)` false), although the drop landed on that day.
+**Root cause:** `_tick` (the edge-scroll ticker in `plan_screen.dart`) hit-tests the spot under the finger and then calls `jumpTo`. The hover it sets belongs to the list as it was before the jump, so the outline trails the scroll by one frame. A real screen draws 60 frames a second, so nobody sees it; a test that stops pumping right after a jump does.
+**Fix:** In the test, one more `await tester.pump()` after holding, before checking the outline. The code is left as is.
+**Rule:** When a test checks a highlight that follows a scroll, pump one more frame after the last scroll before checking. If the lag ever shows on the phone, hit-test after `jumpTo` in `_tick`.
+
+## L-063 (2026-12-16) A mutation check passed because a second path did the same job
+**Symptom:** To check the Refresh test (D-054), `ref.invalidate(shoppingTripsProvider)` was taken out of `_refresh`. The test still passed, which looked like a weak test.
+**Root cause:** `shoppingTripsProvider` depends on `periodsProvider`, which `_refresh` also invalidates, so the trips were recomputed anyway. With both lines removed, the test failed as it should (2 ChoiceChips still shown).
+**Rule:** When a mutation check passes, look for another line that does the same work before rewriting the test: remove both, see it fail, then decide whether the duplicate is worth keeping (here it is: it says what Refresh is meant to re-read).

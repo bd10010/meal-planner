@@ -6,7 +6,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-16 (session 17)
+## Status as of 2026-12-16 (session 18)
 
 | Phase | State |
 |---|---|
@@ -18,8 +18,8 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | 1c. Planner + calendar | ✅ **Merged into `main` as `b03fbb1`** (session 9). |
 | 1d. Shopping list | ✅ **Merged into `main` as `1148d8c`** (session 9). On the phone since session 9, 20:11 (the build from `86efbbf`, same code as `main`). |
 | 1c2. Shopping periods + calendar | ✅ **Merged into `main` as `1feeb09`** (session 17; the owner: "functioning without bugs from what I've done so far"). On the phone since session 17, 09:33:48 (the APK from `8c423be`, the same code as `main`; schema v4). 318 tests. |
-| 1c4. Plan tab and settings, from the owner's try of 1c2 | **Next** (D-052, D-053): the shopping list's refresh (and whatever didn't update), empty Breakfast/Lunch/Dinner rows on every day, ⋮ on each period in the list, plan-wide options with a "Set each day on its own" switch, prep/cook/total limits, "Include" a recipe. Not started; no branch yet. |
-| 1d2. Shop for recipes | Planned (D-052 item 2, D-053 item 1): a recipe's own shopping list on its page, "Add to shopping list"; "Shop for these" from the Library's selection; the Shopping tab shows a period's list or everything. Schema v5. |
+| 1c4. Plan tab and settings, from the owner's try of 1c2 | **In progress** on `phase-1c4-plan-tweaks` (pushed), in `b:\Personal\Meal-Plan_Repo` (D-052 to D-056). Done: step 1, the shopping list's refresh (`2856502`); step 2, Breakfast/Lunch/Dinner on every day to drag into (`3c61dbb`); step 3, ⋮ on each period in the list (`5fbccf1`). **Next: step 4, the settings** (designed in "Next steps" §1, nothing written yet). 322 tests. Not on the emulator or the phone yet. |
+| 1d2. Shop for recipes | Planned, **after 1c4, by the same session** (the owner's choice, D-054; D-052 item 2, D-053 item 1): a recipe's own shopping list on its page, "Add to shopping list"; "Shop for these" from the Library's selection; the Shopping tab shows a period's list or everything. Schema v5 (or v6: the first schema change to reach the phone takes v5, D-054). |
 | 1f. Timers + cook mode switch | Planned, proposed earlier than before (D-053): D-010's timers, and a Cook mode switch on the recipe page. |
 | 1c3, 1h | Planned (D-039, D-052): sides/desserts/drinks; nutrition and cost estimates, then the cost and nutrition settings and daily targets. |
 | 1e, 1g, 2–5 | Not started. Proposed order (D-053, to confirm with the owner): 1c4 → 1d2 → 1f → 1c3 → 1h → 1e → 1g → Phase 2 → Phase 3 (with a month calendar and history, D-053) → … → Phase 5 (sharing). |
@@ -39,6 +39,14 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - Installed on the **phone** (`aae097a`, over 1a, data kept) and on the **emulator** (`05dfec9`).
 
 ---
+
+### Done in session 18 (1c4 steps 1 to 3; D-054 to D-056, L-061 to L-063)
+The owner said "continue with app", answered the questions (D-054), and chose to run **three Claude sessions at once**. **This session's work is 1c4, then 1d2, in `b:\Personal\Meal-Plan_Repo`.** The other two are not this session's work: "Timer functionality" (1f, worktree `B:\Personal\Meal-Plan_1f`, branch `phase-1f-timers`) and "Proteins/carbs/fats/cost estimation" (1h, worktree `B:\Personal\Meal-Plan_1h`, branch `phase-1h-nutrition-cost`). D-054 has the rules they agreed: number blocks (this one: D-054–D-069, L-061–L-069), schema v5 to whoever reaches the phone first, and which files each leaves alone.
+- **Step 1, `2856502`, the shopping list's refresh (D-054).** `shopping_screen.dart`: pull down on the list (`RefreshIndicator` around `_list`, which has `AlwaysScrollableScrollPhysics`) or ⋮ → **Refresh list**; `_refresh()` invalidates `periodsProvider`, `shoppingTripsProvider`, `shoppingSourcesProvider`, `shoppingItemsProvider` and `shoppingPrefsProvider`, waits for the shown trip's sources and items, then says "The list matches the plan". Two tests in `shopping_test.dart`: the list follows the plan **with no refresh** (a meal added, moved to another period, a period's dates changed); Refresh and a pull both re-read "today" after midnight (the clock moved to Mon 21 → "Shopping day: today"). L-063 came from the mutation check.
+- **Step 2, `3c61dbb`, every day shows Breakfast, Lunch and Dinner (D-055, L-060).** `plan_screen.dart`: `_bySlot` always has the three (Snack only with a dish); `_runs` groups empty meals next to each other; `_EmptyMeals`/`_EmptyMeal` draw them side by side (40 dp outlined boxes, "Lunch +", a `MetaData(_DropSpot(day, slot))` each, a tap adds a recipe straight to that meal; nothing while selecting); `_DropHighlight(side:)`. "Nothing planned" is gone. `addMealInteractive(askWhen: false)` skips the meal chips (picker title "For Thursday's lunch"). A new test drags lunch to an empty Dinner and back; many Plan tests changed for taller days (L-061) and the edge test's one-frame lag (L-062).
+- **Step 3, `5fbccf1`, ⋮ on each period in the list (D-056).** `period_sheets.dart`: `pickShownPeriod` returns a sealed `PeriodChoice` (`ShowPeriod`, `NewPeriod`, `ChangePeriodDates`, `DeletePeriod`); each row has a check if shown and a ⋮ (Change dates / Delete period). `plan_screen.dart`'s `_choosePeriod` acts after the sheet closes; `_deletePeriod(period, shown:)` (Undo shows it again only if it was shown). `PeriodRepository.mealDays(period)` counts the meals Change dates would delete. A new test in `plan_test.dart`.
+- **Step 4 (settings) designed, nothing written** (the context ran out): the design is "Next steps" §1 below.
+- **Checks:** analyze clean; **322 tests pass** (full suite at the hand-off). Nothing of 1c4 has been on the emulator or the phone yet.
 
 ### Done in session 17 (1c2 steps 5.6 to 5.8: L-056 and L-059 fixed, D-051; step 5's emulator check finished)
 The owner said "continue with app". Every other Claude session was idle (`ListAgents`).
@@ -438,23 +446,134 @@ All code is formatted and analyze-clean. Decisions made along the way: **D-021**
 
 ## Next steps (start here in a new session)
 
-### 1. Next: 1c4, the Plan tab and settings from the owner's try of 1c2 (D-052, D-053)
-Everything is on `main` (`1feeb09` plus docs). Nothing of 1c4 is written; there's no branch yet.
-1. **Ask the owner first** (one AskUserQuestion call, each question a small scene with real dates and the recommended option first, L-046; name the app in each):
-   - the order: D-053's (1c4 → 1d2 → 1f timers → 1c3 → 1h → 1e → 1g; recommended), or timers sooner, or shopping for recipes first;
-   - "When you have a recipe open and leave it for a few minutes, does the screen go dark?" (D-053 item 2: if yes, it's a bug to fix in 1c4) and whether a Cook mode switch should start on (recommended) or off;
-   - the shopping list that didn't match the plan: what they had changed and which period's list they were looking at (D-052 item 7);
-   - "Include": "Say you want Chili in this period for sure: plan it once (recommended), or just more often?";
-   - the leftovers question still open from D-039 item 9;
-   - whether they've seen a meal planned with food that would have gone off (D-053 item 6: if so, which recipe and day).
-   Keep it to four questions per call (the tool's limit); ask the rest in a second call or when their step comes (1d2's questions in D-052 and D-053 when 1d2 starts).
-2. **Branch** `phase-1c4-plan-tweaks` from an up-to-date `main`.
-3. **The screen going dark on the recipe page**, only if the owner says it does (D-053 item 2): check on the phone with the owner (`ScreenAwake`, `wakelock_plus`), fix, L-entry.
-4. **The shopping list's refresh** (item 7): first try to reproduce what the owner describes in a widget test (`test/features/shopping_test.dart`); fix it if it's a bug (L-entry). Then pull-to-refresh plus ⋮ → "Refresh list" on the Shopping tab, with a snack "List matches the plan".
-5. **Empty meal rows** (item 1): in `plan_screen.dart`'s `_DaySection`, Breakfast, Lunch and Dinner always show (Snack only with a dish); an empty one is a slim row with "Nothing planned" and a "+" that opens the recipe picker for that meal (`addMealInteractive` with the day and slot preset); each is a `_DropSpot(day, slot)` in a `MetaData`, like meal groups (D-044). Update the drag tests in `plan_test.dart` (a dish dragged from lunch to dinner and back by dragging, L-060's rule) and every test that counts rows or expects "Nothing planned".
-6. **⋮ on each period in the list** (item 3): `pickShownPeriod` in `period_sheets.dart`: a trailing ⋮ per row → Change dates / Delete (both with Undo, through `changeDatesInteractive` and the same delete as the tab's ⋮; the snack shows after the sheet closes).
-7. **Settings** (items 4, 5): `plan_settings_screen.dart`: the day sheet's options at the plan level (a plan-wide `DayRule`, or fields on `PlanSettings`; decide while building and record it, keeping old JSON readable, D-046's way); the switch "Set each day on its own" (off: day rules are kept but `ruleFor` ignores them); prep, cook and total limits (`wayToCook` and `plannerRecipes` need prep and cook minutes per way, like `wayTotalMinutes`, L-054); "Include" recipes (`PlanSettings.includedRecipeIds`; the planner places each once, on the first open meal it fits, before the weighted picks; a warning when it can't). Planner tests for each; widget tests at 384 dp.
-8. Each step: `dart format lib test`, `flutter analyze`, `flutter test`, commit, push; the emulator (try each action, then undo it with the same gesture, L-060); then the phone and the owner's try; the merge.
+### 1. Next: 1c4 step 4, the plan settings (D-052 items 4 and 5, D-054)
+**Whose work this is.** This is the work of the session in `b:\Personal\Meal-Plan_Repo`: **1c4, then 1d2**. Two other Claude sessions run at the same time and are **not** this session's work: "Timer functionality" (1f, worktree `B:\Personal\Meal-Plan_1f`, branch `phase-1f-timers`) and "Proteins/carbs/fats/cost estimation" (1h, worktree `B:\Personal\Meal-Plan_1h`, branch `phase-1h-nutrition-cost`). Don't build or fix their parts here. The rules they agreed are in D-054:
+- **Numbers:** this session uses D-054–D-069 and L-061–L-069 (next: **D-057**, **L-064**). 1f has D-070–D-079 and L-070–L-079; 1h has D-080–D-089 and L-080–L-089.
+- **Files:** stay out of `recipe_screen.dart`, `recipe_parts.dart`, `router.dart` and `main.dart` (1f's); touch `home_shell.dart` only if needed, and tell 1f. 1h leaves `plan_settings.dart`, `planner.dart`, `PlanRepository.plannerRecipes`, `plan_settings_screen.dart` and `plan_screen.dart`'s day sections alone until 1c4 is merged: **message the 1h session when 1c4 merges**.
+- **Schema:** 1c4 changes none. For 1d2's v5, see D-054 (the first to reach the phone takes v5; tell the others first).
+- **Emulator and phone:** run `ListAgents` and ask the other two before driving either. Their addresses change between sessions; find them by name in `ListAgents` (`SendMessage` to the name).
+- Each session keeps its own "Done in" section and Status row here; whoever merges second resolves conflicts.
+
+**Where things stand:** branch `phase-1c4-plan-tweaks` (pushed). Steps 1–3 are done (refresh, empty meals, ⋮ per period; "Done in session 18"). The owner's answers are in D-054: **Must include = "Chili on one day"**, exactly once in the period. The Cook mode switch is dropped (the screen stays on with a recipe open; 1f records it). Leftovers are "enough for now". **After 1c4: 1d2.** Nothing of step 4 is written. The design below was worked out from the code in session 18 (`plan_settings.dart`, `planner.dart`, `plan_editor.dart`, `plan_settings_screen.dart`, `plan_format.dart`, `plannerRecipes`). Build it, then record it as **D-057**, noting anything that changed while building.
+
+**Step 4a, the model** (`lib/domain/planner/plan_settings.dart`):
+- **New `PlanSettings` fields:**
+  - `perDay` (bool, default false): the switch "Set each day on its own".
+  - `maxMinutes`, `maxPrepMinutes`, `maxCookMinutes` (int?; null = no limit).
+  - `maxEffort` (Effort?).
+  - `includedRecipeIds` (Set<String>): "Must include".
+  - Add all of them to `copyWith`, `toJson`, `fromJson`.
+- **`DayRule` gets `maxPrepMinutes` and `maxCookMinutes`.** Its limit fields change meaning:
+  - null = **as the plan** (as `meals` already works).
+  - `DayRule.anyTime` (a `static const int` = 0) = no time limit that day, even when the plan has one.
+  - For effort, `Effort.hard` = any effort that day.
+  - So a day can be looser or stricter than the plan. `isPlain`, `==`, `hashCode`, `toJson` and `fromJson` cover the new fields. `fromJson` must accept 0 (today it keeps only `m > 0`).
+- **`ruleFor(day)`:** `perDay ? (dates[day] ?? days[day.weekday] ?? const DayRule()) : const DayRule()`. With the switch off, day rules stay saved but don't apply, so turning it back on brings them back.
+- **New value class `TimeLimits({total, prep, cook})`:**
+  - `allows(total:, prep:, cook:)`: a time that isn't known always fits, as now.
+  - `isNone`.
+  - On `PlanSettings`: `limitsOn(day)` (the day's value, else the plan's; `anyTime` → null) and `effortOn(day)` (`rule.maxEffort ?? maxEffort`, with `hard` → null).
+- **Reading old JSON (D-046's way):**
+  - Before 1c4, `maxMinutes` and `maxEffort` were weekday maps, in the legacy format that has no `days` key. Read the plan-wide values only as a number or an enum name, so a map gives null. Keep the key names; leave a comment.
+  - If `perDay` is missing, it's true when the settings have any day rule (`days` or `dates` not empty, including what the legacy conversion makes). Then a preset like the emulator's "Every Tuesday: lunch from leftovers" keeps working. Otherwise false.
+- **`onlyOn(weekdays)`** also sets `perDay: true`; tests use it, and its rules must apply.
+- **What presets and "Last used" keep** (`withoutDates`, called 3 times in `plan_repository.dart`, outside `plannerRecipes`): it also drops `includedRecipeIds`. A Must include is for this plan only: the owner's scene was a craving for one period, and "Last used" would otherwise force it into every later plan. Rename it `forPreset` (4 uses plus one test, `planner_test.dart:128`).
+
+**Step 4b, the planner** (`planner.dart`, `plan_editor.dart`, `plan_repository.dart`):
+- **Prep and cook times:** `PlannerRecipe` and `PlannerVariant` get `prepMinutes` and `cookMinutes`.
+  - `plannerRecipes` fills them with the recipe's own times. For a variant it uses `v.prepMinutes ?? r.prepMinutes` and `v.cookMinutes ?? r.cookMinutes`, the way `wayTotalMinutes` takes them (L-054).
+  - Leave `wayTotalMinutes` (`recipe_draft.dart`) unchanged: the recipe page uses it.
+- **`wayToCook(r, TimeLimits limits)`:** the recipe's own way if all three times fit, else the first variant whose three fit. Callers: `_candidates`, `PlanEditor.setRecipe` (`settings.limitsOn(key.$1)`), and the tests `plan_editor_test.dart:273–284` and `plan_repository_test.dart:144–145`.
+- **`generatePlan`:**
+  - Use `limits = settings.limitsOn(day)` and `limitEffort = settings.effortOn(day)`; pass `limits` to `_candidates`.
+  - The "Nothing fits" warning lists every limit: "(30-minute limit, 10-minute prep, 20-minute cook, easy only)".
+- **Must include, placed once.** Before the main loop, for each included id (sorted, so the order is fixed):
+  - Skip it when it isn't in `recipes`, or when a kept meal in the period already has it.
+  - Otherwise find the open meals (planned, not kept, not already reserved, not in `wanted`) where `_candidates([recipe], …, repeatsOk: true)` gives a way. For included recipes, ignore `autoPlan` and `excludedRecipeIds` (a flag on `_candidates`). Keep `keepFor`, which applies when the meal feeds a later meal's leftovers, and keep `daysAfterShop`.
+  - If no meal fits, try again without the storage check; that meal later gets the storage warning, as in the main loop.
+  - Pick one of the meals with `random`. Draw only when there are includes, so a plan with no includes is the same for a seed as today.
+  - If no meal fits at all, warn: "Chili didn't fit any meal of this plan (its meal type, a time or effort limit, or what's left out)."
+  - In the loop, a reserved meal takes its recipe instead of the tier search. Restructure the loop body so it gets (recipe, variant, storage relaxed) either from the reservation or from the tiers, then runs the shared tail: `use`, `planned`, the storage warning, the leftovers target, the cooked draft.
+  - When a dinner makes leftovers for the next day, it skips reserved meals as it skips kept ones.
+  - The normal picks never choose an included recipe.
+- **`PlanEditor.suggestAnother` has a bug to fix with this step.** It plans one meal by putting `ruleFor(day).copyWith(meals: {slot}, leftovers: {})` in `dates`. With `perDay` off, `ruleFor` ignores `dates`, so the one-day plan would plan all of the day's meals and return the first one (breakfast). Pass `perDay: true`. Also pass `includedRecipeIds: const {}`, or tapping "Another suggestion" on the Chili meal would give Chili back.
+- `regenerate` needs nothing new: a locked Chili meal is kept, so the include is skipped.
+
+**Step 4c, the screen** (`plan_settings_screen.dart`, `plan_format.dart`; at 384 dp):
+- **Order, top to bottom:**
+  1. The intro text.
+  2. Meals. Its help "Every day, unless a day below says otherwise." shows only when the switch is on.
+  3. People.
+  4. Leftovers.
+  5. **Time:** three rows, **Total**, **Prep** and **Cook**. Each is a label and a `PopupMenuButton` that shows "Any time" or "Up to 30 min". Menu: Any time, 10, 15, 20, 30, 45, 60, 90 min. Help: "A recipe with no time given always fits."
+  6. **Effort** chips: Any / Easy only / Up to medium effort (`effortLimit`).
+  7. **The switch "Set each day on its own".** Off, its subtitle is "Every day as above", plus, when day rules exist, "; days set on their own are kept for when this is on". On, it reads "Tap a day for its own meals, time, leftovers and what to leave out".
+  8. **The Days list, only while the switch is on.**
+  9. **Must include:** recipe chips and "Recipe…", like `_ExcludedRecipes`. Help: "Each planned once, on a meal it fits." Adding a recipe here takes it out of Leave out, and the other way round.
+  10. Leave out.
+  11. Variety.
+  12. The two switches.
+- **One widget for the time rows, used by the screen and the day sheet.** The day sheet shows the values in effect (the day's own, else the plan's):
+  - Picking the plan's own value stores null.
+  - Picking "Any time" while the plan has a limit stores `DayRule.anyTime`.
+  - Effort works the same way, with `Effort.hard`.
+- **`describeDay`** uses the values in effect: "up to 30 min", "prep up to 10 min", "cook up to 20 min".
+- **`describeSettings`** (the Plan meals sheet's line): the weekday list and "options by day" only when `perDay` is on; add the plan-wide limits ("up to 30 min", "easy only").
+
+**Step 4d, tests.** Mutation-check each (L-044). Back up to the scratchpad and restore with `cp`, never `git checkout` (L-058).
+- **`planner_test.dart`:**
+  - The switch off ignores day rules.
+  - Old JSON with day rules reads as `perDay` true.
+  - Old JSON whose `maxMinutes` is a map.
+  - The new fields round-trip through JSON.
+  - A day's `anyTime` overrides a plan limit.
+  - Prep and cook limits, on recipes and on variants (a variant without its own prep uses the recipe's).
+  - A time that isn't known fits.
+  - Must include:
+    - exactly once over 20 seeds;
+    - never on a meal it doesn't fit (meal type, time);
+    - its leftovers made as usual;
+    - not added again when a kept meal has it;
+    - a warning when it can't fit;
+    - the same seed with no includes gives the same plan as before.
+- **`plan_editor_test.dart`:**
+  - `suggestAnother` with the switch off stays on the asked meal (it would return breakfast without the fix).
+  - It doesn't bring the include back.
+  - `setRecipe` with a prep limit picks the quicker variant.
+- **`plan_repository_test.dart`:**
+  - `plannerRecipes` fills prep and cook for recipes and variants.
+  - `forPreset` drops the includes.
+- **Widget tests in `plan_week_test.dart`:**
+  - Three of its tests open the Days list: "Adjust: settings for this plan…" (line 326), "a day's options are for its date…" (414) and "a day can ask for leftovers…" (495). They must turn the switch on first.
+  - New: Total "Up to 30 min" at the plan level changes what Generate proposes.
+  - New: Must include Chili → Generate → Chili on exactly one day.
+  - New: the switch off hides Days, and day rules stop applying.
+
+**Then:**
+1. `dart format lib test`, `flutter analyze` clean, the full `flutter test` (no `| tail`, L-019).
+2. Commit "1c4 step 4: plan-wide settings, Set each day on its own, prep/cook/total limits, Must include (D-057)" and push.
+3. **The emulator** ("How to check screens" below; `ListAgents` and ask the other two sessions first):
+   - try each step-1–4 change, then undo it with the same gesture (L-060);
+   - drag between empty meal boxes, including at the edges;
+   - ⋮ on a period that's over;
+   - pull to refresh;
+   - the settings screen at 384 dp, in light and dark.
+4. **The phone:**
+   - Ask the owner to plug it in with Auto Blocker off (L-013), and ask the other sessions first.
+   - Check the signer is `fc952658…77de`.
+   - `adb -s R5GL40DL5CR install -r`.
+   - `firstInstallTime` must still be 2026-12-15 00:26:57.
+   - 1c4 has no schema change, so it's safe on v4.
+5. Tell the owner what to try, in plain words:
+   - pull down on the shopping list;
+   - empty Breakfast/Lunch/Dinner boxes: drag a dish there and back, or tap one to add;
+   - ⋮ on a period in the list of periods;
+   - Plan meals → Adjust: Time and Effort for the whole plan, "Set each day on its own", Must include.
+6. Once the owner says it works:
+   - Finish the merge message below and write it to `scratch/merge_msg.txt`.
+   - `git checkout main && git pull --ff-only && git merge --no-ff phase-1c4-plan-tweaks -F scratch/merge_msg.txt && git push origin main` (L-003).
+   - **Message the 1h session that 1c4 is merged.**
+   - The docs hand-off on `main`, then 1d2 (§2).
 
 ### 1c2's steps (done; merged as `1feeb09`; kept for reference)
 The design is **D-040** (the owner's ask in D-039: "plan tab should show shopping periods … defined by start and end days … the planner should account for food storage"). Make the branch from an up-to-date `main`. Build it in five steps; each one ends with `dart format lib test`, `flutter analyze` clean, `flutter test` passing, and a commit pushed to the branch. Record choices made along the way as new D-entries (or additions to D-040) and update this section after each step.
@@ -503,15 +622,16 @@ The design is **D-040** (the owner's ask in D-039: "plan tab should show shoppin
 
 **The owner confirmed D-040's choices** (session 10): shopping on a period's first day; meals only inside periods; press-and-hold-then-drag moves a dish, letting go without moving selects; per-day options are for that date unless "Every Monday" is on.
 
-### 2. After 1c4 (D-053's proposed order: 1d2, 1f, 1c3, 1h, 1e, 1g)
-- **1d2. Shop for recipes** (D-052 item 2, D-053 item 1): a **Shopping list** button on the recipe page (that recipe's list at the servings shown, by aisle, through `buildShoppingLines`) with **Add to shopping list**; **Shop for these** in the Library's selection; the Shopping tab shows a period's list or everything. Ask the owner D-052's and D-053's scenes first (which list the recipes join; ticked items go or stay). Schema v5 (CLAUDE.md's migration steps, D-041's plain-SQL rule).
-- **1f. Timers and the Cook mode switch** (D-010, D-024, D-053): moved up because the owner asked twice. See "Timers (1f)" below.
+### 2. After 1c4: 1d2, this session's next (D-054)
+**1f and 1h are not this session's:** they are being built at the same time by the other two sessions ("Timer functionality" in `B:\Personal\Meal-Plan_1f`, "Proteins/carbs/fats/cost estimation" in `B:\Personal\Meal-Plan_1h`, D-054). Their notes below are kept for reference only. After 1d2, ask the owner what's next (1c3, 1e, 1g, or whatever the others haven't finished).
+- **1d2. Shop for recipes** (D-052 item 2, D-053 item 1): a **Shopping list** button on the recipe page (that recipe's list at the servings shown, by aisle, through `buildShoppingLines`) with **Add to shopping list**; **Shop for these** in the Library's selection; the Shopping tab shows a period's list or everything. Ask the owner D-052's and D-053's scenes first (which list the recipes join; ticked items go or stay). Schema v5 (CLAUDE.md's migration steps, D-041's plain-SQL rule). **The recipe page (`recipe_screen.dart`, `recipe_parts.dart`) is 1f's file** (D-054): message the 1f session before touching it, or do the recipe page's button after 1f is merged.
+- **1f. Timers** (D-010, D-024, D-053; another session's, D-054): no Cook mode switch, the screen stays on with a recipe open (the owner, D-054). See "Timers (1f)" below.
 - **1c3. Sides, desserts and drinks:** an option when planning (entrées only stays the default). Each recipe can name the library sides, or the kinds of sides, that go with it; otherwise sides are picked at random among side-dish recipes. D-035 already keeps side dishes, sauces and desserts from being planned as a meal of their own.
-- **1h. Nutrition and cost estimates, then daily targets:** calories/protein/fat/carbs and cost per serving for every recipe, worked out from the ingredients (USDA FoodData Central subset and portion weights, D-016; US national average prices bundled), using an imported recipe's JSON-LD `nutrition` when it has one; the owner can override each. Then rough targets per weekday (cost, time, protein, fat, carbs) that the planner aims for.
+- **1h. Nutrition and cost estimates, then daily targets** (another session's, D-054): calories/protein/fat/carbs and cost per serving for every recipe, worked out from the ingredients (USDA FoodData Central subset and portion weights, D-016; US national average prices bundled), using an imported recipe's JSON-LD `nutrition` when it has one; the owner can override each. Then rough targets per weekday (cost, time, protein, fat, carbs) that the planner aims for.
 - **1e. Prep reminders** (push notifications; also the thaw reminders from 1c2 step 5; the notification service 1f builds), **1g. backup**.
 - **Later:** a month calendar on the Plan tab where a tap on a day shows its meals, past days included, as a history (D-053 item 4; with Phase 3); sharing and planning together (Phase 5).
-- **Leftovers tab** (Phase 3) unless the owner asks for it sooner. The owner is still thinking about whether the leftover options are enough for planning (D-039 item 9): asked in session 17, no answer yet; ask again with 1c4's questions.
-- **1h's settings** (D-052 item 5): cost per meal and per week, protein/fat/carbs, on the settings screen, plan-wide or per day by 1c4's switch.
+- **Leftovers tab** (Phase 3) unless the owner asks for it sooner. The leftover options are "enough for now" (the owner, D-054; D-039 item 9 closed).
+- **1h's settings** (D-052 item 5; the 1h session's, after 1c4 is merged): cost per meal and per week, protein/fat/carbs, on the settings screen, plan-wide or per day by 1c4's switch.
 
 **Not built yet from 1c/1d (later, if the owner wants them):** a month view and a day view (D-033, D-039 item 1); past days on the calendar; adding "eat out" or "skip" by hand (the data model has the modes); cuisine weights on the settings screen (kept in the JSON); recipe photos on the proposed plan; shopping amounts rounded to what shops sell (packs, cans); merging a hand-added item with a planned one of the same name.
 
@@ -525,6 +645,26 @@ The design is **D-040** (the owner's ask in D-039: "plan tab should show shoppin
 - `formatCents` uses `NumberFormat.simpleCurrency()` with the default locale (en_US → "$").
 - Photos left behind if the app is killed mid-edit aren't cleaned up. A sweep could come with backup (1g).
 - Dragging a step while its box has focus: each tile now owns a `FocusNode`, and the drag proxy is a separate tile with its own. Check on the phone that dragging keeps the text and the keyboard behaves.
+
+### Merge message for `phase-1c4-plan-tweaks` (draft: finish the settings bullet and the test count after step 4)
+```
+Phase 1c4: the Plan tab and settings, from the owner's try of 1c2
+
+- The shopping list follows the plan by itself (tested); pull down
+  or ⋮ Refresh list re-reads it, today's date included (D-054).
+- Every day shows Breakfast, Lunch and Dinner: empty ones are small
+  boxes side by side to drag a dish into, or tap to add a recipe to
+  that meal, so a drag can be undone by dragging back (D-055, L-060).
+- Each period in the list of periods has ⋮: Change dates, Delete
+  period, with Undo (D-056).
+- Plan settings (D-057): time and effort for the whole plan (total,
+  prep and cook limits), "Set each day on its own", Must include
+  (a recipe planned once in the period). [check against what was built]
+
+Tests: [N] (318 at 1c2). Checked on the emulator and on the phone.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+```
 
 ### Merge message for `phase-1c2-shopping-periods` (merged as `1feeb09`; kept as the style to follow)
 ```
