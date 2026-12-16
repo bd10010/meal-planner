@@ -84,11 +84,13 @@ class ShoppingSource {
 /// Sizes written between a number and its unit ("1 large bunch").
 const _sizeWords = {'big', 'extra-large', 'jumbo', 'large', 'medium', 'small'};
 
-/// [s] with a unit the ingredient parser left in the name because a size
-/// came first: "1 large bunch fresh thyme" was read as 1 × "large bunch
-/// fresh thyme"; here it's 1 bunch of "fresh thyme", so it merges with
-/// "1 bunch thyme" and the list says "1 bunch". The size goes: it was
-/// the bunch's, not the thyme's. Anything else is returned as it is.
+/// [s] with a unit the ingredient parser left in the name: because a size
+/// came first ("1 large bunch fresh thyme" was read as 1 × "large bunch
+/// fresh thyme"), or because the unit was added to `units.dart` after the
+/// recipe was saved ("1 bulb of fennel"). Here it's 1 bunch of "fresh
+/// thyme", so it merges with "1 bunch thyme" and the list says "1 bunch".
+/// The size goes: it was the bunch's, not the thyme's. Anything else is
+/// returned as it is.
 ShoppingSource unitFromName(ShoppingSource s) {
   if (s.unit != null || s.quantity == null) return s;
   final words = s.name.trim().split(RegExp(r'\s+'));
@@ -96,7 +98,8 @@ ShoppingSource unitFromName(ShoppingSource s) {
   while (i < words.length && _sizeWords.contains(words[i].toLowerCase())) {
     i++;
   }
-  if (i == 0 || i >= words.length) return s;
+  // One letter is too risky: "t" alone means teaspoon.
+  if (i >= words.length || words[i].length < 2) return s;
   final unit = unitFromWord(words[i]);
   if (unit == null) return s;
   var rest = i + 1;

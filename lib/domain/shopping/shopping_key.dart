@@ -94,16 +94,29 @@ const _alreadySingular = {
   'swiss',
 };
 
-/// The name lower-cased, without anything in brackets, punctuation or
-/// preparation words: "Large Eggs, beaten" → "eggs".
+/// Words that start an instruction left in a name when the recipe wrote
+/// it without a comma ("carrots cut into chunks", "oil for frying",
+/// "salt to taste"). Everything from one on is dropped, unless it's the
+/// first word ("cut green beans" is a can of its own).
+const _clauseWords = {'cut', 'for', 'to'};
+
+/// Joining words left dangling at the end once an instruction is gone
+/// ("green beans trimmed and cut" → "green beans").
+const _danglingWords = {'and', 'or', 'then', 'with'};
+
+/// The name lower-cased, without anything in brackets, punctuation,
+/// preparation words or a trailing instruction: "Large Eggs, beaten" →
+/// "eggs", "carrots cut into 2-inch chunks" → "carrots".
 String cleanIngredientName(String name) {
-  final words = name
+  var words = name
       .toLowerCase()
       .replaceAll(RegExp(r'\([^)]*\)'), ' ')
       .replaceAll(RegExp(r"[^a-z0-9à-ÿ&'\- ]"), ' ')
       .split(RegExp(r'\s+'))
       .where((w) => w.isNotEmpty)
       .toList();
+  final clause = words.indexWhere(_clauseWords.contains, 1);
+  if (clause > 0) words = words.sublist(0, clause);
   final kept = <String>[];
   for (var i = 0; i < words.length; i++) {
     final w = words[i];
@@ -114,6 +127,9 @@ String cleanIngredientName(String name) {
         words[i + 1].startsWith('tomato');
     if (_prepWords.contains(w) && !dicedTomatoes) continue;
     kept.add(w);
+  }
+  while (kept.length > 1 && _danglingWords.contains(kept.last)) {
+    kept.removeLast();
   }
   return kept.join(' ');
 }

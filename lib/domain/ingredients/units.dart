@@ -171,6 +171,7 @@ final List<Unit> units = [
   _count('piece', 'pieces', ['pc', 'pcs']),
   _count('stick', 'sticks'),
   _count('head', 'heads'),
+  _count('bulb', 'bulbs'),
   _count('sprig', 'sprigs'),
   _count('handful', 'handfuls'),
   _count('jar', 'jars'),

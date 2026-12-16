@@ -55,6 +55,24 @@ void main() {
       expect(shoppingKeys('bay leaves'), ['bay leaf']);
     });
 
+    test('drops an instruction left in the name without a comma', () {
+      expect(shoppingKeys('carrots cut into 2-inch chunks'), ['carrot']);
+      expect(shoppingKeys('potatoes cut in half'), ['potato']);
+      expect(shoppingKeys('oil for frying'), ['oil']);
+      expect(shoppingKeys('green beans trimmed and cut'), ['green bean']);
+      expect(shoppingKeys('salt to taste'), ['salt']);
+      expect(
+        shoppingName('carrot', ['carrots cut into 2-inch chunks']),
+        'Carrots',
+      );
+      // Near misses (L-029): the word starts the name, or is part of one.
+      expect(shoppingKeys('cut green beans'), ['cut green bean']);
+      expect(shoppingKeys('tomatoes'), ['tomato']);
+      expect(shoppingKeys('chicken or vegetable broth'), [
+        'chicken or vegetable broth',
+      ]);
+    });
+
     test('keeps what makes a different thing to buy', () {
       // Near misses (L-029): words that look like preparation but aren't.
       expect(shoppingKeys('diced tomatoes'), ['diced tomato']);
@@ -191,6 +209,9 @@ void main() {
         src('large eggs', q: 2),
         src('medium can (15 oz) black beans', q: 1),
         src('large bunch', q: 1), // nothing after it: left alone
+        // Saved before "bulb" was a unit.
+        src('bulb of fennel', q: 1),
+        src('t bone steak', q: 1), // one letter: not a teaspoon
       ]);
       expect(line(lines, 'thyme').amountText, '2 bunches');
       expect(line(lines, 'thyme').sources.first.amountText, '1 bunch');
@@ -200,6 +221,9 @@ void main() {
       expect(line(lines, 'black bean').amountText, '1 can');
       expect(line(lines, 'black bean').aisle, Aisle.pantry);
       expect(line(lines, 'bunch').amountText, '1');
+      expect(line(lines, 'fennel').amountText, '1 bulb');
+      expect(line(lines, 'fennel').aisle, Aisle.produce);
+      expect(line(lines, 't bone steak').amountText, '1');
     });
 
     test('weights and volumes convert; counts stay apart', () {

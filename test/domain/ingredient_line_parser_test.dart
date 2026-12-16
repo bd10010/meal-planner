@@ -33,6 +33,13 @@ void main() {
       );
     });
 
+    test('a bulb is a unit (fennel, garlic)', () {
+      final a = ing('1 bulb of fennel, tops removed');
+      expect((a.quantity, a.unit, a.name), (1, 'bulb', 'fennel'));
+      final b = ing('2 bulbs garlic');
+      expect((b.quantity, b.unit, b.name), (2, 'bulb', 'garlic'));
+    });
+
     test('"a" or "an" before a unit means one', () {
       final a = ing('a pinch of salt');
       expect((a.quantity, a.unit, a.name), (1, 'pinch', 'salt'));
