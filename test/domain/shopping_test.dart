@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meal_planner/domain/ingredients/ingredient_line_parser.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/shopping/aisles.dart';
 import 'package:meal_planner/domain/shopping/shopping_key.dart';
 import 'package:meal_planner/domain/shopping/shopping_list.dart';
-import 'package:meal_planner/domain/shopping/trips.dart';
 
 final _tue = Day(2026, 12, 15);
 
@@ -18,6 +18,7 @@ ShoppingSource src(
   String recipe = 'Chili',
   Day? day,
   MealSlot slot = MealSlot.dinner,
+  Day? addedOn,
 }) => ShoppingSource(
   mealId: '$recipe-${day ?? _tue}',
   day: day ?? _tue,
@@ -29,6 +30,7 @@ ShoppingSource src(
   unit: unit,
   factor: factor,
   optional: optional,
+  addedOn: addedOn,
 );
 
 ShoppingLine line(List<ShoppingLine> lines, String key) =>
@@ -180,6 +182,40 @@ void main() {
   });
 
   group('buildShoppingLines', () {
+    test('meat for a meal days after the shop is frozen, counted from the '
+        'day the meal was planned when that came later (D-048, D-050)', () {
+      final mon = Day(2026, 12, 14), thu = Day(2026, 12, 17);
+      ShoppingLine beef(Day? addedOn) => buildShoppingLines([
+        src('ground beef', q: 1, unit: 'lb', day: thu, addedOn: addedOn),
+      ]).single;
+      expect(beef(null).mustFreeze(beef(null).sources.single, mon), isTrue);
+      final before = beef(Day(2026, 12, 13));
+      expect(before.freezeDays(mon), [thu]);
+      // Planned Wed 16, the day before: bought then, it keeps.
+      final after = beef(Day(2026, 12, 16));
+      expect(after.freezeDays(mon), isEmpty);
+    });
+
+    test('"boneless, skinless chicken thighs" is chicken to freeze in Meat & '
+        'fish, not "Boneless" in Other (L-056)', () {
+      final parsed =
+          parseIngredientLine('1 lb boneless, skinless chicken thighs')!
+              as IngredientLine;
+      final thighs = buildShoppingLines([
+        src(
+          parsed.name,
+          q: parsed.quantity,
+          unit: parsed.unit,
+          day: Day(2026, 12, 17),
+        ),
+      ]).single;
+      expect(
+        (thighs.name, thighs.aisle, thighs.amountText),
+        ('Boneless skinless chicken thighs', Aisle.meat, '1 lb'),
+      );
+      expect(thighs.freezeDays(Day(2026, 12, 14)), [Day(2026, 12, 17)]);
+    });
+
     test('adds up counts, scaled, and rounds them up to whole ones', () {
       final lines = buildShoppingLines([
         src('eggs', q: 2),
@@ -335,69 +371,6 @@ void main() {
       ]);
       expect(line(lines, 'onion').recipeTitles, ['Chili', 'Soup']);
       expect(line(lines, 'onion').amountText, '2');
-    });
-  });
-
-  group('tripsAround', () {
-    const sunday = DateTime.sunday;
-    ShoppingTrip trip(Day shop, Day start, Day end) =>
-        ShoppingTrip(shop, PlanPeriod(start, end));
-    final sun13 = Day(2026, 12, 13), sun20 = Day(2026, 12, 20);
-
-    test('weekly trips without plans', () {
-      var t = tripsAround(_tue, sunday, const []);
-      expect(t.current, trip(sun13, sun13.add(1), sun20));
-      expect(t.next, trip(sun20, sun20.add(1), sun20.add(7)));
-
-      // On the shopping day itself: this week is still under way, and
-      // today's shop is for the week after.
-      t = tripsAround(sun20, sunday, const []);
-      expect(t.current, trip(sun13, sun13.add(1), sun20));
-      expect(t.next, trip(sun20, sun20.add(1), sun20.add(7)));
-    });
-
-    test('a plan for the rest of the week, made today, is both', () {
-      final rest = trip(_tue, _tue, sun20);
-      final t = tripsAround(_tue, sunday, [rest]);
-      expect(t.current, rest);
-      expect(t.next, rest);
-    });
-
-    test('the next plan once this one is shopped for', () {
-      final rest = trip(_tue, _tue, sun20);
-      final nextWeek = trip(sun20, sun20.add(1), sun20.add(7));
-      final t = tripsAround(_tue.add(1), sunday, [nextWeek, rest]);
-      expect(t.current, rest);
-      expect(t.next, nextWeek);
-    });
-
-    test('the trip after: on the day a trip is shopped for, the week '
-        'after stays in reach', () {
-      final rest = trip(_tue, _tue, sun20);
-      final weekAfter = trip(sun20, sun20.add(1), sun20.add(7));
-      expect(tripAfter(rest, sunday, [rest]), weekAfter);
-      final planned = trip(sun20, sun20.add(1), sun20.add(3));
-      expect(tripAfter(rest, sunday, [rest, planned]), planned);
-      expect(
-        tripAfter(weekAfter, sunday, const []),
-        trip(sun20.add(7), sun20.add(8), sun20.add(14)),
-      );
-      // A one-day trip shopped on its own day has nothing after it to
-      // tell apart.
-      final today = trip(sun20, sun20, sun20);
-      expect(tripAfter(today, sunday, [today]), isNull);
-    });
-
-    test('a weekly trip stops where a plan starts', () {
-      // A plan from Thursday 24 (shop Wednesday 23): next week's weekly
-      // trip runs Monday 21 to Wednesday 23.
-      final later = trip(
-        Day(2026, 12, 23),
-        Day(2026, 12, 24),
-        Day(2026, 12, 30),
-      );
-      final t = tripsAround(_tue.add(1), sunday, [later]);
-      expect(t.next, trip(sun20, sun20.add(1), Day(2026, 12, 23)));
     });
   });
 }

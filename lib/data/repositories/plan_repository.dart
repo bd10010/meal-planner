@@ -4,10 +4,13 @@ import 'dart:math';
 import 'package:drift/drift.dart';
 
 import '../../domain/planner/day.dart';
+import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/plan_settings.dart';
 import '../../domain/planner/planner.dart';
+import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
+import '../../domain/storage/shelf_life.dart';
 import '../db/database.dart';
 
 /// A meal on the calendar with what's needed to show it.
@@ -28,11 +31,33 @@ class MealView {
   String get title => recipe?.title ?? meal.title ?? meal.mode.label;
 }
 
+/// Where a meal was before [PlanRepository.moveMeal] moved it, so Undo
+/// ([PlanRepository.putBack]) can put it back.
+class MealSpot {
+  MealSpot.of(PlannedMeal m)
+    : id = m.id,
+      day = m.day,
+      slot = m.slot,
+      position = m.position,
+      locked = m.locked;
+
+  final String id;
+  final Day day;
+  final MealSlot slot;
+  final int position;
+  final bool locked;
+}
+
 /// Meal plans, the calendar's meals and plan presets (1c, D-032).
 class PlanRepository {
-  PlanRepository(this._db);
+  /// [now] is the app's clock (`clockProvider`): a meal's `createdAt` is
+  /// the day it was put on the plan, which decides when its food is bought
+  /// (D-050), so tests set it.
+  PlanRepository(this._db, {DateTime Function()? now})
+    : _now = now ?? DateTime.now;
 
   final AppDatabase _db;
+  final DateTime Function() _now;
 
   static const lastUsedName = 'Last used';
 
@@ -56,32 +81,58 @@ class PlanRepository {
           .add(row.readTable(_db.tags));
     }
 
-    final ingredientRows = await _db.select(_db.recipeIngredients).join([
-      leftOuterJoin(
-        _db.ingredients,
-        _db.ingredients.id.equalsExp(_db.recipeIngredients.ingredientId),
-      ),
-    ]).get();
+    final ingredientRows =
+        await (_db.select(_db.recipeIngredients).join([
+              leftOuterJoin(
+                _db.ingredients,
+                _db.ingredients.id.equalsExp(
+                  _db.recipeIngredients.ingredientId,
+                ),
+              ),
+            ])..orderBy([
+              OrderingTerm.asc(_db.recipeIngredients.recipeId),
+              OrderingTerm.asc(_db.recipeIngredients.position),
+            ]))
+            .get();
     final ingredients = <String, Set<String>>{};
+    final lines = <String, List<StorageLine>>{};
     for (final row in ingredientRows) {
       final line = row.readTable(_db.recipeIngredients);
       final name = row.readTableOrNull(_db.ingredients)?.name ?? line.name;
       ingredients
           .putIfAbsent(line.recipeId, () => {})
           .add(name.trim().toLowerCase());
+      // As the recipe wrote it, like the shopping list (D-048).
+      lines.putIfAbsent(line.recipeId, () => []).add((
+        name: line.name,
+        unit: line.unit,
+        optional: line.optional,
+      ));
     }
 
+    // Times as the recipe page shows them (wayTotalMinutes), so a recipe
+    // that gives only prep and cook still meets a day's time limit or not.
+    final byId = {for (final r in recipes) r.id: r};
     final variants = <String, List<PlannerVariant>>{};
     for (final v in await (_db.select(
       _db.recipeVariants,
     )..orderBy([(v) => OrderingTerm(expression: v.position)])).get()) {
+      final r = byId[v.recipeId];
+      if (r == null) continue;
       variants
           .putIfAbsent(v.recipeId, () => [])
           .add(
             PlannerVariant(
               id: v.id,
               name: v.name,
-              totalMinutes: v.totalMinutes,
+              totalMinutes: wayTotalMinutes(
+                total: r.totalMinutes,
+                prep: r.prepMinutes,
+                cook: r.cookMinutes,
+                variantTotal: v.totalMinutes,
+                variantPrep: v.prepMinutes,
+                variantCook: v.cookMinutes,
+              ),
             ),
           );
     }
@@ -92,7 +143,11 @@ class PlanRepository {
           id: r.id,
           title: r.title,
           servings: r.servings,
-          totalMinutes: r.totalMinutes,
+          totalMinutes: effectiveTotalMinutes(
+            r.totalMinutes,
+            r.prepMinutes,
+            r.cookMinutes,
+          ),
           effort: r.effort,
           mealSlots: {
             for (final t in tags[r.id] ?? const <Tag>[])
@@ -116,8 +171,35 @@ class PlanRepository {
               ? null
               : Day.of(r.lastCookedAt!.toLocal()),
           variants: variants[r.id] ?? const [],
+          perishables: perishablesOf(lines[r.id] ?? const []),
+          fridgeDays: r.fridgeDays,
         ),
     ];
+  }
+
+  /// Each recipe's perishables (D-048), by recipe id, kept up to date: the
+  /// calendar and the meal sheet say what to freeze from them.
+  Stream<Map<String, List<Perishable>>> watchPerishables() {
+    final i = _db.recipeIngredients;
+    final q = _db.select(i)
+      ..orderBy([
+        (t) => OrderingTerm(expression: t.recipeId),
+        (t) => OrderingTerm(expression: t.position),
+      ]);
+    return q.watch().map((rows) {
+      final lines = <String, List<StorageLine>>{};
+      for (final l in rows) {
+        lines.putIfAbsent(l.recipeId, () => []).add((
+          name: l.name,
+          unit: l.unit,
+          optional: l.optional,
+        ));
+      }
+      return {
+        for (final MapEntry(:key, :value) in lines.entries)
+          key: perishablesOf(value),
+      };
+    });
   }
 
   /// Meals in [period] that a new plan keeps (D-032): locked ones, made or
@@ -162,8 +244,9 @@ class PlanRepository {
   // Saving a plan.
 
   /// Saves a generated plan: the meals it would replace go (soft delete),
-  /// [meals] are added, leftovers point at the meal they come from, and
-  /// [settings] become the "Last used" preset. Meals at [locked] (the
+  /// [meals] are added, leftovers point at the meal they come from, days
+  /// of [period] without a shopping period get one, and [settings] become
+  /// the "Last used" preset. Meals at [locked] (the
   /// owner locked or picked them before saving) are saved locked, so
   /// planning the week again keeps them. Returns the plan's id.
   Future<String> savePlan({
@@ -175,12 +258,31 @@ class PlanRepository {
     required List<PlannedMealDraft> meals,
     Set<MealKey> locked = const {},
   }) => _db.transaction(() async {
-    final now = DateTime.now();
+    final now = _now();
     final replaced = [
       for (final m in await _liveIn(period.start, period.end))
         if (!_kept(m)) m.id,
     ];
     await _softDelete(replaced, now);
+
+    // Every planned meal is on a shopping list: days no period covers get
+    // periods of their own (D-040).
+    final periods = [
+      for (final r in await (_db.select(
+        _db.shoppingPeriods,
+      )..where((p) => p.deletedAt.isNull())).get())
+        ShoppingPeriod(r.id, r.startDay, r.endDay),
+    ];
+    for (final gap in gapsIn(periods, period)) {
+      await _db
+          .into(_db.shoppingPeriods)
+          .insert(
+            ShoppingPeriodsCompanion.insert(
+              startDay: gap.start,
+              endDay: gap.end,
+            ),
+          );
+    }
 
     final json = jsonEncode(settings.toJson());
     final plan = await _db
@@ -214,11 +316,14 @@ class PlanRepository {
               m.leftoverOf == null ? null : ids[m.leftoverOf!],
             ),
             planId: Value(plan.id),
+            createdAt: Value(now),
+            updatedAt: Value(now),
           ),
       ]);
     });
 
-    await _rememberSettings(json, now);
+    // "Last used" is a preset: no rules for single dates (D-009).
+    await _rememberSettings(jsonEncode(settings.withoutDates.toJson()), now);
     if (presetId != null) {
       await (_db.update(_db.planPresets)..where((p) => p.id.equals(presetId)))
           .write(PlanPresetsCompanion(lastUsedAt: Value(now)));
@@ -319,6 +424,7 @@ class PlanRepository {
     required int servings,
     required int people,
   }) async {
+    final now = _now();
     final row = await _db
         .into(_db.plannedMeals)
         .insertReturning(
@@ -332,6 +438,8 @@ class PlanRepository {
             title: Value(title),
             servings: servings,
             people: people,
+            createdAt: Value(now),
+            updatedAt: Value(now),
           ),
         );
     return row.id;
@@ -351,16 +459,69 @@ class PlanRepository {
   }
 
   /// Moves a meal to another day or meal. It's then locked: the owner put
-  /// it there, so planning the week again keeps it.
-  Future<void> moveMeal(String id, Day day, MealSlot slot) async => _write(
-    id,
-    PlannedMealsCompanion(
-      day: Value(day),
-      slot: Value(slot),
-      position: Value(await _nextPosition(day, slot)),
-      locked: const Value(true),
-    ),
-  );
+  /// it there, so planning again keeps it. Its leftovers move by as many
+  /// days (locked too), so they still come after it; those whose new day
+  /// is in no shopping period stay where they are. Returns where every
+  /// moved meal was, for Undo ([putBack]).
+  Future<List<MealSpot>> moveMeal(
+    String id,
+    Day day,
+    MealSlot slot,
+  ) => _db.transaction(() async {
+    final meal = await _meal(id);
+    final spots = [MealSpot.of(meal)];
+    await _write(
+      id,
+      PlannedMealsCompanion(
+        day: Value(day),
+        slot: Value(slot),
+        position: Value(await _nextPosition(day, slot)),
+        locked: const Value(true),
+      ),
+    );
+    final shift = day.difference(meal.day);
+    if (shift == 0) return spots;
+    final leftovers = await (_db.select(
+      _db.plannedMeals,
+    )..where((m) => m.leftoverOfId.equals(id) & m.deletedAt.isNull())).get();
+    if (leftovers.isEmpty) return spots;
+    final periods = await (_db.select(
+      _db.shoppingPeriods,
+    )..where((p) => p.deletedAt.isNull())).get();
+    for (final l in leftovers) {
+      final to = l.day.add(shift);
+      if (!periods.any(
+        (p) => !to.isBefore(p.startDay) && !to.isAfter(p.endDay),
+      )) {
+        continue;
+      }
+      spots.add(MealSpot.of(l));
+      await _write(
+        l.id,
+        PlannedMealsCompanion(
+          day: Value(to),
+          position: Value(await _nextPosition(to, l.slot)),
+          locked: const Value(true),
+        ),
+      );
+    }
+    return spots;
+  });
+
+  /// Undoes [moveMeal].
+  Future<void> putBack(List<MealSpot> spots) => _db.transaction(() async {
+    for (final s in spots) {
+      await _write(
+        s.id,
+        PlannedMealsCompanion(
+          day: Value(s.day),
+          slot: Value(s.slot),
+          position: Value(s.position),
+          locked: Value(s.locked),
+        ),
+      );
+    }
+  });
 
   /// Another recipe for a meal (and for its leftovers). Locked, as above.
   /// Leftovers given another recipe become a meal of their own, cooked for
@@ -474,18 +635,34 @@ class PlanRepository {
   /// Deletes a meal and the leftovers made from it. Returns every id
   /// deleted, for Undo ([restoreMeals]). Deleting leftovers alone makes
   /// the meal they came from for fewer.
-  Future<List<String>> deleteMeal(String id) => _db.transaction(() async {
-    final meal = await _meal(id);
-    final leftovers = await (_db.select(
-      _db.plannedMeals,
-    )..where((m) => m.leftoverOfId.equals(id) & m.deletedAt.isNull())).get();
-    final ids = [id, for (final m in leftovers) m.id];
-    if (meal.mode == MealMode.leftovers) {
-      await _shareServings(meal, -meal.people);
-    }
-    await _softDelete(ids, DateTime.now());
-    return ids;
-  });
+  Future<List<String>> deleteMeal(String id) => deleteMeals([id]);
+
+  /// [deleteMeal] for several meals at once (a selection, a period's
+  /// days). Leftovers whose meal is deleted too don't change it.
+  Future<List<String>> deleteMeals(Iterable<String> ids) =>
+      _db.transaction(() async {
+        final chosen = await (_db.select(
+          _db.plannedMeals,
+        )..where((m) => m.id.isIn(ids) & m.deletedAt.isNull())).get();
+        if (chosen.isEmpty) return const <String>[];
+        final chosenIds = [for (final m in chosen) m.id];
+        final leftovers =
+            await (_db.select(_db.plannedMeals)..where(
+                  (m) =>
+                      m.leftoverOfId.isIn(chosenIds) &
+                      m.id.isNotIn(chosenIds) &
+                      m.deletedAt.isNull(),
+                ))
+                .get();
+        final all = [...chosenIds, for (final m in leftovers) m.id];
+        for (final m in chosen) {
+          if (m.mode == MealMode.leftovers && !all.contains(m.leftoverOfId)) {
+            await _shareServings(m, -m.people);
+          }
+        }
+        await _softDelete(all, DateTime.now());
+        return all;
+      });
 
   /// Undoes [deleteMeal]: leftovers that come back alone make the meal
   /// they come from for more again.
@@ -571,14 +748,16 @@ class PlanRepository {
         .insertReturning(
           PlanPresetsCompanion.insert(
             name: clean,
-            settings: jsonEncode(settings.toJson()),
+            settings: jsonEncode(settings.withoutDates.toJson()),
           ),
         );
   }
 
   Future<void> updatePreset(String id, PlanSettings settings) => _writePreset(
     id,
-    PlanPresetsCompanion(settings: Value(jsonEncode(settings.toJson()))),
+    PlanPresetsCompanion(
+      settings: Value(jsonEncode(settings.withoutDates.toJson())),
+    ),
   );
 
   /// False if another preset already has the name (any case).

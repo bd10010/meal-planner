@@ -6,7 +6,6 @@ import '../../domain/planner/plan_enums.dart';
 import '../../domain/shopping/aisles.dart';
 import '../../domain/shopping/shopping_key.dart';
 import '../../domain/shopping/shopping_list.dart';
-import '../../domain/shopping/trips.dart';
 import '../db/database.dart';
 
 /// The shopping list (1d, D-036): what the planned meals need, and what
@@ -63,22 +62,8 @@ class ShoppingRepository {
     unit: ing.unit,
     factor: recipe.servings <= 0 ? 1 : meal.servings / recipe.servings,
     optional: ing.optional,
+    addedOn: Day.of(meal.createdAt.toLocal()),
   );
-
-  /// Saved plans as shopping trips, those that end on or after [from].
-  Stream<List<ShoppingTrip>> watchPlanTrips(Day from) {
-    final q = _db.select(_db.mealPlans)
-      ..where(
-        (p) => p.deletedAt.isNull() & p.endDay.isBiggerOrEqualValue(from.iso),
-      )
-      ..orderBy([(p) => OrderingTerm.asc(p.shoppingDay)]);
-    return q.watch().map(
-      (plans) => [
-        for (final p in plans)
-          ShoppingTrip(p.shoppingDay, PlanPeriod(p.startDay, p.endDay)),
-      ],
-    );
-  }
 
   // ---------------------------------------------------------------------
   // Ticks and items added by hand.

@@ -7,6 +7,7 @@ import '../ingredients/scaler.dart';
 import '../ingredients/units.dart';
 import '../planner/day.dart';
 import '../planner/plan_enums.dart';
+import '../storage/shelf_life.dart';
 import 'aisles.dart';
 import 'shopping_key.dart';
 
@@ -37,10 +38,15 @@ class ShoppingSource {
     this.unit,
     this.factor = 1,
     this.optional = false,
+    this.addedOn,
   });
 
   final String mealId;
   final Day day;
+
+  /// The day its meal was put on the plan: food for a meal planned after
+  /// the shop is bought then ([foodBoughtOn], D-050). Null: before it.
+  final Day? addedOn;
   final MealSlot slot;
   final String recipeTitle;
 
@@ -173,6 +179,26 @@ class ShoppingLine {
   /// The recipes that need it, once each, by day.
   List<String> get recipeTitles => [
     ...{for (final s in sources) s.recipeTitle},
+  ];
+
+  /// Whether what's bought for [s] must go in the freezer to keep until
+  /// its meal (D-048): bought on [shoppingDay], or on the day its meal was
+  /// planned when that's later (D-050).
+  bool mustFreeze(ShoppingSource s, Day shoppingDay) {
+    final life = shelfLifeFor(key, unitKeys: [s.unit], name: s.name);
+    final bought = switch (s.addedOn) {
+      final added? => foodBoughtOn(shoppingDay, added),
+      null => shoppingDay,
+    };
+    return life != null && life.freezes && life.days < s.day.difference(bought);
+  }
+
+  /// The days of the meals it must be frozen for, once each, in order.
+  List<Day> freezeDays(Day shoppingDay) => [
+    ...{
+      for (final s in sources)
+        if (mustFreeze(s, shoppingDay)) s.day,
+    },
   ];
 }
 

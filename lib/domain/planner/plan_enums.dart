@@ -2,15 +2,25 @@
 /// rename one.
 library;
 
+import 'day.dart';
+
 /// The meals of a day, in the order they're eaten.
 enum MealSlot {
-  breakfast('Breakfast'),
-  lunch('Lunch'),
-  dinner('Dinner'),
-  snack('Snack');
+  breakfast('Breakfast', 8),
+  lunch('Lunch', 12),
+  dinner('Dinner', 18),
+  snack('Snack', 15);
 
-  const MealSlot(this.label);
+  const MealSlot(this.label, this.usualHour);
   final String label;
+
+  /// When the meal is usually eaten (8:00, 12:00, 18:00, 15:00): the
+  /// planner checks against it that prep ahead can still start in time
+  /// (D-051). Prep reminders (1e) are meant to start from it too.
+  final int usualHour;
+
+  /// When this meal on [day] is usually eaten, in local time.
+  DateTime timeOn(Day day) => DateTime(day.year, day.month, day.day, usualHour);
 
   /// The slot a meal-type tag stands for ("Dinner" → dinner), if any.
   static MealSlot? fromTagName(String name) {

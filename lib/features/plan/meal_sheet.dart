@@ -6,6 +6,7 @@ import '../../app/router.dart';
 import '../../data/providers.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
+import '../../domain/storage/shelf_life.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import 'plan_format.dart';
@@ -13,6 +14,27 @@ import 'plan_pickers.dart';
 import 'plan_providers.dart';
 
 enum _MealAction { open, another, move, delete }
+
+/// Moves a meal (by the sheet's Move, or by dragging it) and says where,
+/// with Undo.
+Future<void> moveMealInteractive(
+  ScaffoldMessengerState messenger, {
+  required PlanRepository repo,
+  required PlannedMeal meal,
+  required Day day,
+  required MealSlot slot,
+  required Day today,
+}) async {
+  final spots = await repo.moveMeal(meal.id, day, slot);
+  showSnackOn(
+    messenger,
+    spots.length > 1
+        ? 'Moved to ${mealName(day, slot, today)}, with its leftovers'
+        : 'Moved to ${mealName(day, slot, today)}',
+    actionLabel: 'Undo',
+    onAction: () => repo.putBack(spots),
+  );
+}
 
 /// A calendar meal's sheet (D-033): planned, made or skipped; people and
 /// servings; lock; open the recipe, another recipe, move or delete it.
@@ -55,8 +77,14 @@ Future<void> showMealSheet(
         slot: meal.slot,
       );
       if (to == null || to == (meal.day, meal.slot)) return;
-      await repo.moveMeal(meal.id, to.$1, to.$2);
-      showSnackOn(messenger, 'Moved to ${mealName(to.$1, to.$2, today)}');
+      await moveMealInteractive(
+        messenger,
+        repo: repo,
+        meal: meal,
+        day: to.$1,
+        slot: to.$2,
+        today: today,
+      );
     case _MealAction.delete:
       final ids = await repo.deleteMeal(meal.id);
       showSnackOn(
@@ -91,6 +119,29 @@ class _MealSheet extends ConsumerWidget {
     void close(_MealAction a) => Navigator.pop(context, a);
     const tilePadding = EdgeInsets.zero;
 
+    // What keeping its fresh food takes, from the day it's bought: its
+    // period's shopping day, or the day it was planned if later (D-048,
+    // D-050). Only for a meal still to be cooked.
+    final today = Day.of(ref.watch(clockProvider)());
+    final shop = (ref.watch(periodsProvider).value ?? const [])
+        .where((p) => p.contains(meal.day))
+        .firstOrNull
+        ?.shoppingDay;
+    final bought = shop == null
+        ? null
+        : foodBoughtOn(shop, Day.of(meal.createdAt.toLocal()));
+    final recipeId = meal.recipeId;
+    final storage =
+        bought == null ||
+            recipeId == null ||
+            meal.mode != MealMode.cook ||
+            meal.status != MealStatus.planned
+        ? const Storage()
+        : storageFor(
+            ref.watch(perishablesProvider).value?[recipeId] ?? const [],
+            meal.day.difference(bought),
+          );
+
     return SheetScaffold(
       title: view.title,
       child: Column(
@@ -102,6 +153,16 @@ class _MealSheet extends ConsumerWidget {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+          for (final line in storageSentences(
+            storage,
+            day: meal.day,
+            today: today,
+            boughtOn: bought,
+          ))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(line, style: theme.textTheme.bodyMedium),
+            ),
           const SizedBox(height: 16),
           SegmentedButton<MealStatus>(
             showSelectedIcon: false,

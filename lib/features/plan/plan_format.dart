@@ -1,8 +1,11 @@
 import 'package:intl/intl.dart';
 
+import '../../domain/format/durations.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/plan_settings.dart';
+import '../../domain/recipes/recipe_enums.dart';
+import '../../domain/storage/shelf_life.dart';
 
 /// "Tue 15 Dec".
 String shortDay(Day d) => DateFormat('EEE d MMM').format(d.localMidnight);
@@ -65,21 +68,142 @@ String describeSettings(PlanSettings s) {
     1 => meals.single,
     _ => '${meals.take(meals.length - 1).join(', ')} and ${meals.last}',
   };
+
   final left =
       s.excludedRecipeIds.length +
       s.excludedTagIds.length +
       s.excludedIngredients.length;
   final target = s.leftovers.targetFor(s.meals);
+  final planned = [
+    for (var w = 1; w <= 7; w++)
+      if (s.days[w]?.meals?.isEmpty != true) w,
+  ];
+  // Days off show as the list of weekdays; anything else a day asks for
+  // (limits, other meals, leftovers, tags) as "options by day".
+  bool special(DayRule r) => !r.isPlain && r.meals?.isEmpty != true;
   final parts = [
-    '${mealText[0].toUpperCase()}${mealText.substring(1)}',
-    if (s.weekdays.length < 7)
-      ([...s.weekdays]..sort()).map(shortWeekday).join(', '),
+    _capitalized(mealText),
+    if (planned.length < 7) planned.map(shortWeekday).join(', '),
     plural(s.people, 'person', 'people'),
     target == null
         ? 'no leftovers'
         : "leftovers for the next day's ${target.label.toLowerCase()}",
-    if (s.maxMinutes.isNotEmpty || s.maxEffort.isNotEmpty) 'busy days',
+    if (s.days.values.any(special) || s.dates.values.any(special))
+      'options by day',
     if (left > 0) '$left left out',
   ];
   return parts.join(' · ');
+}
+
+String _capitalized(String s) =>
+    s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
+
+/// Whether [day] follows a rule for its weekday ("every Monday") rather
+/// than one of its own.
+bool followsWeekday(PlanSettings s, Day day) =>
+    s.dates[day] == null && s.days[day.weekday] != null;
+
+/// "Easy only", "Up to medium effort".
+String effortLimit(Effort e) =>
+    e == Effort.easy ? 'Easy only' : 'Up to ${e.label.toLowerCase()} effort';
+
+/// One day of a plan on the settings screen (D-046): "Dinner · up to
+/// 30 min", "Lunch from leftovers, dinner · no oven · every Monday",
+/// "Nothing planned". [tagNames]: tag id → name as it reads in a sentence.
+String describeDay(
+  PlanSettings s,
+  Day day, {
+  Map<String, String> tagNames = const {},
+}) {
+  final rule = s.ruleFor(day);
+  final meals = s.mealsOn(day);
+  final every = followsWeekday(s, day)
+      ? 'every ${weekdayName(day.weekday)}'
+      : null;
+  if (meals.isEmpty) return ['Nothing planned', ?every].join(' · ');
+  final mealText = [
+    for (final m in MealSlot.values)
+      if (meals.contains(m))
+        rule.leftovers.contains(m)
+            ? '${m.label.toLowerCase()} from leftovers'
+            : m.label.toLowerCase(),
+  ].join(', ');
+  final tags = [for (final id in rule.excludedTagIds) ?tagNames[id]]..sort();
+  return [
+    _capitalized(mealText),
+    if (rule.maxMinutes case final m?) 'up to ${formatMinutes(m)}',
+    if (rule.maxEffort case final e?) effortLimit(e).toLowerCase(),
+    if (tags.isNotEmpty) 'no ${tags.join(', ')}',
+    ?every,
+  ].join(' · ');
+}
+
+/// What keeping a cooked meal's fresh food takes, in a few words for a
+/// proposed meal's row (D-048): "Freeze the salmon fillets when you shop",
+/// "The cucumber may not keep until then".
+List<String> storageHints(Storage s) => [
+  if (s.freeze.isNotEmpty)
+    'Freeze ${perishableNames(s.freeze, the: true)} when you shop',
+  if (s.spoils.isNotEmpty)
+    '${_capitalized(perishableNames(s.spoils, the: true))} '
+        'may not keep until then',
+];
+
+/// The same in full sentences for a meal's sheet, with the day to thaw
+/// (the day before [day]). [boughtOn]: the day its food is bought
+/// (`foodBoughtOn`); once that's past, the sentences say to keep it frozen
+/// and when to thaw it, not to freeze it when you shop (D-050). Null: not
+/// bought yet (a proposed plan).
+List<String> storageSentences(
+  Storage s, {
+  required Day day,
+  required Day today,
+  Day? boughtOn,
+}) {
+  final thaw = day.add(-1);
+  final shopped = boughtOn != null && today.isAfter(boughtOn);
+  final frozen = perishableNames(s.freeze, the: true);
+  final least = s.spoils.isEmpty
+      ? 0
+      : s.spoils.map((p) => p.life.days).reduce((a, b) => a < b ? a : b);
+  final thawOn = thaw == today ? 'today' : 'on ${shortDay(thaw)}';
+  return [
+    if (s.freeze.isNotEmpty)
+      if (!shopped)
+        thaw.isBefore(today)
+            ? 'Freeze $frozen when you shop.'
+            : 'Freeze $frozen when you shop; thaw in the fridge $thawOn.'
+      else if (thaw.isAfter(today))
+        'Keep $frozen in the freezer; thaw in the fridge $thawOn.'
+      else if (thaw == today)
+        'Thaw $frozen in the fridge today.',
+    if (s.spoils.isNotEmpty)
+      '${_capitalized(perishableNames(s.spoils, the: true))} may not keep '
+          'until then: about ${plural(least, 'day')} from the shop.',
+  ];
+}
+
+/// A calendar meal's few words about its fresh food (D-048, D-050), one
+/// line each: "Freeze when you shop" until its food is bought ([boughtOn]),
+/// then "Frozen · thaw Wed 23", and "Thaw today" the day before (nothing
+/// on the day); "Cucumber may not keep". Null when there's nothing to say.
+String? storageNote(
+  Storage s, {
+  required Day day,
+  required Day boughtOn,
+  required Day today,
+}) {
+  final thaw = day.add(-1);
+  final lines = [
+    if (s.freeze.isNotEmpty && !thaw.isBefore(today))
+      if (thaw == today)
+        'Thaw today'
+      else if (!today.isAfter(boughtOn))
+        'Freeze when you shop'
+      else
+        'Frozen · thaw ${thaw.difference(today) == 1 ? 'tomorrow' : dayChip(thaw, today)}',
+    if (s.spoils.isNotEmpty)
+      '${_capitalized(perishableNames(s.spoils))} may not keep',
+  ];
+  return lines.isEmpty ? null : lines.join('\n');
 }

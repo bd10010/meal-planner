@@ -8,6 +8,7 @@ import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/planner/planner.dart';
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+import 'package:meal_planner/domain/storage/shelf_life.dart';
 
 late AppDatabase db;
 late RecipeRepository recipes;
@@ -121,6 +122,65 @@ void main() {
     expect((await meals()).single.cuisine, 'Italian');
   });
 
+  test('the planner sees the times the recipe page shows: prep + cook when '
+      'there is no total, and a variant\'s own times over the recipe\'s '
+      '(L-054)', () async {
+    final id = await recipes.saveRecipe(
+      RecipeDraft(
+        title: 'Chicken tikka masala',
+        prepMinutes: 20,
+        cookMinutes: 35,
+        variants: [
+          VariantDraft(id: newId(), name: 'Stovetop'),
+          VariantDraft(id: newId(), name: 'Pressure cooker', cookMinutes: 10),
+        ],
+      ),
+    );
+    final r = (await plans.plannerRecipes()).singleWhere((r) => r.id == id);
+    expect(r.totalMinutes, 55);
+    expect(r.variants.map((v) => v.totalMinutes), [55, 30]);
+
+    // A 30-minute day gets the quick way; a 15-minute day, nothing.
+    expect(wayToCook(r, 30), (fits: true, variantId: r.variants[1].id));
+    expect(wayToCook(r, 15).fits, isFalse);
+  });
+
+  test(
+    'the planner sees what fresh food a recipe needs and how long its '
+    'dish keeps; optional lines and the pantry don\'t count (D-048)',
+    () async {
+      final id = await recipes.saveRecipe(
+        RecipeDraft(
+          title: 'Chicken salad',
+          fridgeDays: 2,
+          ingredients: ingredientDraftsFromText(
+            '1 lb boneless chicken thighs, cut into pieces\n'
+            '1 cucumber, diced\n'
+            '2 tbsp olive oil\n'
+            '1 can chickpeas\n'
+            '1/2 cup sour cream (optional)',
+            newId: newId,
+          ),
+        ),
+      );
+      final plain = await recipe('Toast', ingredients: '2 slices bread');
+      final seen = {for (final r in await plans.plannerRecipes()) r.id: r};
+      const expected = [
+        Perishable('chicken thighs', ShelfLife(1, freezes: true)),
+        Perishable('cucumber', ShelfLife(4)),
+      ];
+      expect(seen[id]!.perishables, expected);
+      expect(seen[id]!.leftoversKeep, 2);
+      expect(seen[plain]!.leftoversKeep, defaultFridgeDays);
+
+      final byRecipe = await plans.watchPerishables().first;
+      expect(byRecipe[id], expected);
+      expect(byRecipe[plain], [
+        const Perishable('bread', ShelfLife(14, freezes: true)),
+      ]);
+    },
+  );
+
   test('a saved plan is on the calendar, leftovers point at the meal they '
       'come from, the shopping day is kept, and the settings become '
       '"Last used"', () async {
@@ -216,7 +276,7 @@ void main() {
   test('hand edits: added meals go after the slot\'s others; moving or '
       'changing a meal locks it; a new recipe reaches its leftovers', () async {
     final a = await recipe('Chili');
-    await planWeek(settings: const PlanSettings(weekdays: {1, 2}));
+    await planWeek(settings: const PlanSettings().onlyOn({1, 2}));
     final b = await recipe('Soup');
     var views = await meals();
     expect(
@@ -258,7 +318,7 @@ void main() {
     'both back; a deleted recipe\'s meals hide until it\'s restored',
     () async {
       final a = await recipe('Chili');
-      await planWeek(settings: const PlanSettings(weekdays: {1, 2}));
+      await planWeek(settings: const PlanSettings().onlyOn({1, 2}));
       final cooked = (await meals()).first.meal;
 
       final gone = await plans.deleteMeal(cooked.id);
@@ -274,11 +334,72 @@ void main() {
     },
   );
 
+  test('moving a cooked meal moves its leftovers by as many days, both '
+      'locked, but only onto days in a shopping period; a move within the '
+      'day leaves them; Undo puts everything back', () async {
+    await recipe('Chili');
+    await planWeek(settings: const PlanSettings().onlyOn({1, 2}));
+    // Saving the plan made the period Mon 21 – Sun 27 for it.
+    final periods = await db.select(db.shoppingPeriods).get();
+    expect(periods.map((p) => (p.startDay, p.endDay)), [
+      (week.start, week.end),
+    ]);
+    final [cooked, leftovers] = [for (final v in await meals()) v.meal];
+    final before = [
+      '2026-12-21 dinner cook Chili ×2',
+      '2026-12-22 dinner leftovers Chili ×1',
+    ];
+    Future<List<bool>> locks() async => [
+      for (final v in await meals()) v.meal.locked,
+    ];
+    expect(lines(await meals()), before);
+    expect(await locks(), [false, false]);
+
+    // Monday → Thursday: the leftovers go from Tuesday to Friday.
+    var spots = await plans.moveMeal(
+      cooked.id,
+      week.start.add(3),
+      MealSlot.dinner,
+    );
+    expect(spots.map((s) => s.id), [cooked.id, leftovers.id]);
+    expect(lines(await meals()), [
+      '2026-12-24 dinner cook Chili ×2',
+      '2026-12-25 dinner leftovers Chili ×1',
+    ]);
+    expect(await locks(), [true, true]);
+    await plans.putBack(spots);
+    expect(lines(await meals()), before);
+    expect(await locks(), [false, false]);
+
+    // Monday → Sunday 27: the leftovers' Monday 28 is in no period, so
+    // they stay on Tuesday (and aren't part of the Undo).
+    spots = await plans.moveMeal(cooked.id, week.end, MealSlot.dinner);
+    expect(spots.map((s) => s.id), [cooked.id]);
+    expect(lines(await meals()), [
+      '2026-12-22 dinner leftovers Chili ×1',
+      '2026-12-27 dinner cook Chili ×2',
+    ]);
+    expect(await locks(), [false, true]);
+    await plans.putBack(spots);
+    expect(lines(await meals()), before);
+
+    // Monday's dinner → Monday's lunch: same day, the leftovers stay.
+    spots = await plans.moveMeal(cooked.id, week.start, MealSlot.lunch);
+    expect(spots.map((s) => s.id), [cooked.id]);
+    expect(lines(await meals()), [
+      '2026-12-21 lunch cook Chili ×2',
+      '2026-12-22 dinner leftovers Chili ×1',
+    ]);
+    await plans.putBack(spots);
+    expect(lines(await meals()), before);
+    expect(await locks(), [false, false]);
+  });
+
   test('leftovers: given another recipe they become a meal of their own; '
       'deleted alone, the meal they came from is made for fewer, and Undo '
       'puts that back; people change the servings with them', () async {
     await recipe('Chili');
-    await planWeek(settings: const PlanSettings(weekdays: {1, 2, 3, 4}));
+    await planWeek(settings: const PlanSettings().onlyOn({1, 2, 3, 4}));
     final soup = await recipe('Soup');
     Future<List<String>> now() async => lines(await meals());
     expect(await now(), [
@@ -323,7 +444,7 @@ void main() {
   test('meals locked before saving are saved locked; kept meals carry '
       'their titles', () async {
     await recipe('Chili');
-    const settings = PlanSettings(weekdays: {1, 2, 3});
+    final settings = const PlanSettings().onlyOn({1, 2, 3});
     final result = generatePlan(
       settings: settings,
       period: week,
@@ -359,7 +480,7 @@ void main() {
   test('marking a cooked meal made counts as cooking the recipe; undoing it '
       'takes the count back; leftovers don\'t count', () async {
     final a = await recipe('Chili');
-    await planWeek(settings: const PlanSettings(weekdays: {1, 2}));
+    await planWeek(settings: const PlanSettings().onlyOn({1, 2}));
     final [cooked, leftovers] = [for (final v in await meals()) v.meal];
 
     Future<Recipe> chili() =>

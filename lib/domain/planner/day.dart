@@ -65,6 +65,27 @@ const weekdayNames = [
 /// "Monday" for [DateTime.monday].
 String weekdayName(int weekday) => weekdayNames[weekday - 1];
 
+const _monthNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/// "Mon 21 Dec": a day in the planner's messages, which can't use the
+/// app's date formats (pure Dart). The same text as the screens' own.
+String shortDate(Day d) =>
+    '${weekdayName(d.weekday).substring(0, 3)} ${d.day} '
+    '${_monthNames[d.month - 1]}';
+
 /// The days a plan covers, [start] to [end] inclusive.
 class PlanPeriod {
   PlanPeriod(this.start, this.end) : assert(!end.isBefore(start));
@@ -87,21 +108,4 @@ class PlanPeriod {
 
   @override
   String toString() => '$start..$end';
-}
-
-/// The first day on or after [today] that is a [shoppingDay] (a weekday).
-Day nextShoppingDay(Day today, int shoppingDay) =>
-    today.add((shoppingDay - today.weekday) % 7);
-
-/// The rest of the current shopping week: from [today] to the next shopping
-/// day. Shopping on Sunday covers Monday to Sunday (D-030), so on a
-/// Tuesday this is Tuesday to Sunday, and on a Sunday just that Sunday.
-PlanPeriod currentPeriod(Day today, int shoppingDay) =>
-    PlanPeriod(today, nextShoppingDay(today, shoppingDay));
-
-/// The week the next shopping trip covers: the day after the next shopping
-/// day, for seven days.
-PlanPeriod nextPeriod(Day today, int shoppingDay) {
-  final start = nextShoppingDay(today, shoppingDay).add(1);
-  return PlanPeriod(start, start.add(6));
 }

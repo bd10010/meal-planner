@@ -181,3 +181,25 @@ int? effectiveTotalMinutes(int? total, int? prep, int? cook) {
   if (prep != null && cook != null) return prep + cook;
   return prep ?? cook;
 }
+
+/// Total time of one way to cook a recipe: the recipe's own (no variant
+/// times given) or a variant's. A variant's own times win; what it leaves
+/// blank comes from the recipe. The recipe's explicit total only counts when
+/// the variant has no times of its own (it was written for the default way).
+/// The recipe page and the planner both use this, so a time limit and the
+/// time shown always agree.
+int? wayTotalMinutes({
+  int? total,
+  int? prep,
+  int? cook,
+  int? variantTotal,
+  int? variantPrep,
+  int? variantCook,
+}) {
+  final variantHasTimes = (variantPrep ?? variantCook ?? variantTotal) != null;
+  return effectiveTotalMinutes(
+    variantTotal ?? (variantHasTimes ? null : total),
+    variantPrep ?? prep,
+    variantCook ?? cook,
+  );
+}

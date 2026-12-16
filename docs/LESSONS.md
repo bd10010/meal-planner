@@ -150,7 +150,7 @@ Entry format:
 **Root cause:** `late final _search = TextEditingController(text: ref.read(…))` runs its initializer on first use. With an empty library, `build` shows the empty state and never touches `_search`, so the first use was `_search.dispose()` in `dispose()`, where Riverpod forbids `ref`. The exception stopped the unmount halfway, so other widgets' `dispose()` never ran either. One was `KeyboardFocusGuard`, which stayed registered as a `WidgetsBindingObserver`. The next test's `pumpApp` changes the screen size, which called the dead guard's `didChangeMetrics` and failed or hung there (the symptom L-019 describes).
 **Fix:** Create the controller in `initState()`. `KeyboardFocusGuard.didChangeMetrics` now starts with `if (!mounted) return;`.
 **Rule:**
-- In a `ConsumerState`, never initialize a field that reads `ref` lazily (`late final x = … ref …`). Do it in `initState()`.
+- In a `ConsumerState`, never initialize a field that reads `ref` lazily (`late final x = … ref …`). Do it in `initState()`. The same goes for anything else that looks up the widget tree, such as `createTicker` (session 12: a lazy `late final _dragTicker = createTicker(…)`, first touched in `dispose()` when nothing had been dragged, failed every Plan-tab test with "Looking up a deactivated widget's ancestor is unsafe").
 - When `flutter test` hangs, run the first failing test alone (`--plain-name "…"`, wrapped in `timeout`) and read its first exception. A hang is usually the aftermath of an earlier failure.
 - Drift inside widget tests works with `NativeDatabase.memory()` plus `closeStreamsSynchronously: true` (`test/helpers.dart`); no `runAsync` is needed.
 
@@ -333,3 +333,111 @@ Entry format:
 **Rule:**
 - When a design turns a habit into a rule (a shopping day, a week length, a meal time), ask how it varies in real life ("is it always Sunday? ever a few days or two weeks?") before building on it, and record the answer in the decision.
 - Get the owner's try of a sub-phase that others build on before stacking more than one more on top of it; when a try is slow to come, say plainly which next step depends on it.
+
+## L-046 (2026-12-15) Two design questions came back "don't understand"
+**Symptom:** Asked about D-040's choices before 1c2's screens, the owner answered two of four with "dont understand question": "can meals go on days that aren't in any shopping period?" and "per-day options (meals, time/effort limits, leftovers, tags to skip): for a date, or a weekday?". Asked again with a concrete case ("you're away on Sun 27: should you be able to plan a meal on Sun 27?"; "Monday: only quick meals: just that Monday, or every Monday?"), both were answered at once.
+**Root cause:** The first wording used the design's own terms (gap days, per-day options, presets) and lists of settings, which only make sense to someone who has read D-040. The two questions that worked described something the owner could picture doing.
+**Rule:** Phrase every product question as a small scene with real dates and one example ("say you're away on Sun 27…"), not in the design's vocabulary. Name the app in each question (other sessions ask the owner things too), and keep each option's description to what the owner would see or do.
+
+## L-047 (2026-12-15) A test for "no Shopping badge" found the bottom bar's Shopping tab
+**Symptom:** The new calendar test's `expect(find.text('Shopping'), findsNothing)` failed with one match, although no day had a badge.
+**Root cause:** The bottom navigation bar's tab labels ("Plan", "Library", "Shopping", "Pantry", "More") are on screen in every widget test, and the calendar's 🛒 badge uses the same word.
+**Fix:** Look inside the list only: `find.descendant(of: find.byType(ListView)/CustomScrollView, matching: find.text('Shopping', skipOffstage: false))` (`inList` in `test/features/plan_test.dart`); the existing tests already scope the badge to a day's row (`dayRow`).
+**Rule:** A finder for a word that is also a tab name, a screen title or a button elsewhere must be scoped to the widget it's about (`find.descendant`), especially when expecting `findsNothing`.
+
+## L-048 (2026-12-15) `find.byTooltip` found the Tooltip, so reading the button failed
+**Symptom:** `tester.widget<IconButton>(find.byTooltip('Next period'))` threw "type 'Tooltip' is not a subtype of type 'IconButton'". In the same run, a check for Monday's "2 servings" found nothing after the test had scrolled to Tuesday.
+**Root cause:** `find.byTooltip` matches the `Tooltip` widget the button builds inside itself, not the `IconButton`. Separately, the Plan tab's lists build lazily: once Tuesday was scrolled into view, Monday had left the cache area and wasn't built (L-030, L-036).
+**Fix:** `find.ancestor(of: find.byTooltip('Next period'), matching: find.byType(IconButton))`; check each day's rows before scrolling past them, scoped to that day (`find.ancestor(of: find.text('Mon 21 Dec'), matching: find.byType(Column)).first`).
+**Rule:** To read a button's state (`onPressed`), find the button type itself (`find.widgetWithIcon`, or an ancestor of `byTooltip`). In a lazily built list, assert on a row while it's on screen; never expect rows above the last scroll to still be found.
+
+## L-049 (2026-12-15) One sheet for "new" and "change" used the new-item rule for both
+**Symptom:** Checking the new-period sheet on the emulator (moving its first day moved the whole week, as meant) raised the question of what the same move does in Change dates. Reading the code: on Tue 15 – Sun 20, setting the first day to Mon 14 would have made it "Mon 14 – Sat 19" and offered to delete Sunday's meals. The widget tests passed: they only used the length chips.
+**Root cause:** The period sheet serves both a new period and Change dates. "A new first day keeps the length" is right for a new period (the week moves), but an existing period has meals at its end, so moving its start shouldn't move its end. The rule was written with the new period in mind, and the tests never picked a date.
+**Fix:** `pickPeriodDates(keepLastDay: true)` for Change dates (D-042); a widget test that taps the real date picker (`find.text('14')`, then `OK`) for both cases, which fails without the fix.
+**Rule:** When one sheet or form serves both "create" and "edit", walk through the edit case with real data on screen: for each control, what happens to what's already there (meals, ticks, dates)? Test at least one control in each mode, including date pickers (they're easy to drive: the day's number, then OK).
+
+## L-050 (2026-12-15) A dragged tile stops reporting once a lazy list disposes it
+**Symptom (foreseen while building 1c2 step 3, from the SDK source; not yet seen on a device):** auto-scrolling while dragging a dish was going to be driven from the tile's `LongPressDraggable.onDragUpdate`. Once the list scrolls the tile far enough away, the lazily built list disposes it, and from then on `onDragUpdate` is never called, so scrolling would stop halfway.
+**Root cause:** `_DraggableState._startDrag` (flutter `widgets/drag_target.dart`) calls `widget.onDragUpdate` only `if (mounted)`. `onDraggableCanceled` and `onDragCompleted` are still called after dispose (so ending a drag is safe), and the drag itself carries on.
+**Fix:** a `Listener` wraps the Plan tab's `CustomScrollView`: it got the pointer-down, so it keeps receiving that pointer's moves for the whole gesture. Its `onPointerMove` feeds `EdgeDraggingAutoScroller` (global coordinates) and measures how far the finger went; the tile only reports start and end (`_PlanScreenState._dragStarted` / `_dragEnded`).
+**Rule:** In a lazily built list, anything that must keep running during a drag (auto-scroll, distance) belongs above the list (a `Listener`, the screen's state), never in the dragged item's own callbacks. Read the SDK's `drag_target.dart` / `reorderable_list.dart` before building drag features.
+
+
+## L-051 (2026-12-15) Dragging to the list's edge scrolled 20 dp, then the drop did nothing
+**Symptom:** On the emulator (session 12), a dish held at the bottom edge of the Plan tab scrolled the list by 20 dp and stopped; letting go there did nothing (no move, no snack, no error in logcat). Also, the day under the finger was lit up, but only a thin band of it showed: the dragged copy covered the rest, and the tint was faint. All widget tests passed: none drove a drag to an edge.
+**Root cause:** Three things, all in the SDK (`widgets/scrollable_helpers.dart`, `scroll_activity.dart`, `scrollable.dart`, `drag_target.dart`):
+- `EdgeDraggingAutoScroller` only learns where the finger is from `startAutoScrollIfNecessary`. Without an `onScrollViewScrolled` that calls it again, it scrolls by the overshoot (at most 20 dp) once and stops.
+- It scrolls with `animateTo`, a `DrivenScrollActivity`, whose `shouldIgnorePointer` is true; `Scrollable.setIgnorePointer` switches the list's `IgnorePointer` on **at once**. The screen's `Listener` gets each pointer move before the drag does (the hit-test path's targets come before the gesture router), so it started the scroll, and then the drag's own hit test in the same event found no `DragTarget`.
+- `Draggable` only looks for targets on a pointer move (`_DragAvatar.updateDrag`), not when it ends (`end` → `finishDrag`) and not when the list scrolls under a still finger. So a drop uses whatever target was found at the last move: none here, and in general one that may have scrolled away.
+**Fix:** D-044: the screen hit-tests `MetaData` spots itself (on moves, every frame while dragging, and at the end), and scrolls near the edges with `jumpTo` from a `Ticker` (no pointer-ignoring); a stronger day outline drawn outside the cards.
+**Rule:**
+- For drag and drop inside a scrolling list, don't rely on `DragTarget` + auto-scroll: work out the target from the finger's position yourself, again after every scroll, and scroll with `jumpTo` (anything that animates the list makes it ignore pointers).
+- Check any drag feature on a device by holding at both edges and letting go without moving, and look at the highlight with the dragged copy on top of it (screenshot mid-drag with `input motionevent DOWN/MOVE`, `sleep`, `screencap`, then `UP`, in one `adb shell` command).
+- A widget test of a drag should also hold at an edge and drop after the list scrolled.
+
+## L-052 (2026-12-15) After the edge-scrolling fix, three drops still did nothing or showed nothing
+**Symptom:** On the emulator (session 13, the D-044 build): a dish held at the bottom edge until the list reached its end was let go there and nothing happened; a meal group under the finger showed only its blue "Dinner" label, while an outline faded on the meal passed a moment before. Writing the test for the first case found a third: with the snack of the move just made on screen, the day under the finger wasn't found either. All 280 tests passed before.
+**Root cause:**
+- The list ends with 96 dp of padding (room for the "Plan a week" button). Edge scrolling takes the list to its end, so a finger held at the bottom edge always ends up over that padding, which was no day.
+- The meal group's highlight was a border on its own `Card`. The dragged copy is exactly as wide as the card and sits on it, so the border was covered; and `Material` animates shape changes (200 ms), so borders faded in and out behind the finger.
+- `_spotAt` hit-tested the whole window. The floating snack bar is drawn over the list's bottom edge while dragging (the button it normally floats above is hidden), so the hit test stopped at the snack.
+**Fix:** D-045: the padding is a drop spot for the last day; meal groups use the day's tint-and-outline 8 dp outside the card; `_spotAt` hit-tests only the list's render box. The edge test holds to the end with the snack up; it fails without either of the two drop fixes.
+**Rule:**
+- In a scrolling list with drop targets, give the padding at both ends to the nearest item: an edge-scrolled finger always ends up there.
+- Find drop targets by hit-testing the list's own render box, never the window: snacks, buttons and sheets drawn over it must not hide its targets.
+- A drop highlight must show outside the dragged copy's footprint (the copy covers the target's middle and often its whole width). Don't toggle a `Card`'s shape for it: `Material` animates the change.
+- On the emulator, read tap and drag coordinates from a screenshot taken after the app (re)starts: a relaunch scrolls the list back to today (L-038).
+
+## L-053 (2026-12-15) A backup copy in `scratch/` made `flutter analyze` fail
+**Symptom:** Mid-change (session 13), `flutter analyze` reported dozens of errors (unresolved imports, undefined classes) as if the real change were broken. They were all in `scratch/plan_screen.fixed.dart`, a backup copy of a screen.
+**Root cause:** `flutter analyze` checks every `.dart` file in the project, git-ignored ones included: `scratch/` was ignored by git, not by the analyzer, and the copy's relative imports don't resolve from there.
+**Fix:** `analysis_options.yaml` excludes `scratch/**` (checked with a deliberately broken file there).
+**Rule:**
+- Keep backup copies of source files in the session's scratchpad (outside the repo), or use `git stash`; `scratch/` is excluded from analysis, but nothing else is.
+- When analyze reports errors, read the file paths before reading the messages.
+
+## L-054 (2026-12-15) The planner ignored a time limit for recipes that give only prep and cook
+**Symptom:** On the emulator (session 14, step 4c), Mon 21 was set to "Up to 30 min", and the plan put Chicken tikka masala there (prep 20 + cook 35 = 55 min, as its recipe page says). The widget tests had passed: their recipes had no times at all.
+**Root cause:** `PlanRepository.plannerRecipes` passed the raw `recipes.totalMinutes` column to the planner. That column is empty when a recipe gives only prep and cook (every sample, and the importers store a total only when it differs from prep + cook), and the planner treats an unknown time as "fits any limit". The library's filter (`coalesce` in SQL) and the recipe page (`effectiveTotalMinutes`) already worked the total out; the planner was the one place that didn't. It had been wrong since 1c, unseen because "busy days" were rarely set.
+**Fix:** `wayTotalMinutes` in `domain/recipes/recipe_draft.dart` (the recipe page's rule for a variant: its own times win, blanks come from the recipe, the recipe's explicit total only when the variant has no times). The recipe page and `plannerRecipes` both use it; the recipe's own way uses `effectiveTotalMinutes`. Tests in `scaler_test.dart` and `plan_repository_test.dart` (`c2befff`).
+**Rule:**
+- Never read `totalMinutes` (or any column with a "worked out" fallback) raw: go through `effectiveTotalMinutes` / `wayTotalMinutes`, the same function the screen that shows the value uses. Grep for the column name when adding a new reader.
+- On the emulator, check one planned meal against the rule that should have shaped it, with the recipe's real numbers (open the recipe page or the sample's source). A plan that "looks fine" doesn't prove a limit was applied.
+- Test fixtures for limits need recipes shaped like the real data (prep + cook, no total), not only recipes with no times or a total.
+
+## L-055 (2026-12-16) The same food under two shopping keys: list what the owner sees once, by its shown name
+**Symptom:** A new test (session 15) listed "chicken thighs" twice among a recipe's perishables: one line said "boneless, skinless chicken thighs", another "chicken thigh".
+**Root cause:** `perishablesOf` skipped a line whose shopping key it had seen already, but `shoppingKeys` keeps words like "boneless" and "skinless" (they aren't prep words in `shopping_key.dart`), so the two lines had different keys ("boneless skinless chicken thigh" vs "chicken thigh") even though they're shown the same.
+**Fix:** `perishablesOf` builds the shown name first (cleaned, without the cut words) and dedupes on that name's key.
+**Rule:** When a list shows the owner names, dedupe by the name as shown, not by an internal key that keeps words the display drops. Test with two spellings of the same food.
+
+## L-056 (2026-12-16) "boneless, skinless chicken thighs" parses as an ingredient called "boneless"
+**Symptom:** Found in session 15 while writing a repository test: an ingredient line "1 lb boneless, skinless chicken thighs" came out of the parser with name "boneless" and note "skinless chicken thighs". So its shopping row is "Boneless", its aisle is Other, and food storage doesn't see the chicken.
+**Root cause:** `parseIngredientLine` (`domain/ingredients/ingredient_line_parser.dart`) takes everything after the first comma as the prep note. That's right for "1 onion, diced", wrong when the words before the comma only describe the food ("boneless, skinless …", "skinless, boneless …", "fresh, …"). None of the 25 samples writes it that way (they say "boneless chicken thighs, cut into pieces"), so the sample calibration (L-040) never showed it; recipe sites often do.
+**Fix (session 17, `57d9f96`):** the name ends at the first comma that follows a real word; a comma after describing words only (`_describingWords`: boneless, skinless, bone-in, skin-on, lean, raw, fresh, frozen, cooked, ripe, large, small, chopped, sliced…, joined by and/or) stays in the name. "1 lb boneless, skinless chicken thighs" → name "boneless, skinless chicken thighs" (shown as written; shopping row "Boneless skinless chicken thighs" in Meat & fish, frozen when needed: D-036 keeps "boneless" as a different thing to buy). The same bug gave "1 large, ripe avocado" and "1 cup fresh, chopped parsley" empty shopping keys. The 25 samples' 246 parsed lines were dumped before and after: identical.
+**Rule:** Anything that splits recipe text at punctuation needs a test with descriptive words before the comma. Before changing the parser, diff the samples' and the imported recipes' parsed lines and shopping list before and after (L-040, L-042).
+
+## L-057 (2026-12-16) A fallback that was rarely used became the normal path, and its random choice showed
+**Symptom:** The diff of the samples' plans before and after food storage (session 16, step 5.4) showed a two-week lunch-and-dinner plan with Spaghetti aglio e olio on Dec 29 dinner, Dec 30 lunch, Dec 31 dinner and Jan 1 lunch. Every test passed, and 7-day dinner plans looked fine.
+**Root cause:** The planner's "repeats" fallback picked any recipe that fitted, at random. Before food storage it was only reached with a tiny library, so how it chose never mattered. Food storage leaves about six samples for the last days of a long period, so the fallback became the normal path there, and random picks cluster.
+**Fix:** D-049: a repeat is the recipe planned longest ago. A planner test checks it over 20 seeds and fails without the fix.
+**Rule:**
+- When a new filter narrows the candidates, look at what the fallbacks then choose, not only that they fall back; test the fallback's choice over many seeds.
+- Dump long periods (two weeks, lunch and dinner) as well as 7-day dinner plans when checking planner changes on the samples (L-040): the edges of the rules only show at the end of a long period.
+- For a before/after diff of plans, give the samples stable ids first (rename them by title in the throwaway test with `PRAGMA foreign_keys = OFF` and `UPDATE … SET recipe_id`): the planner sorts candidates by id, and random UUIDs change every run (L-033).
+
+## L-058 (2026-12-16) Undoing a test mutation with `git checkout` wiped the session's uncommitted edits
+**Symptom:** For L-044's habit (a test must fail with its line of code taken out), session 16 mutated a line, ran the test, then restored the file with `git checkout -q <file>`. In step 5.3 that was fine (`lib/` had no uncommitted changes). In the next round, `lib/` held an hour of uncommitted work: each `git checkout` put four files back to the last commit. A later mutation then "failed" in 2 seconds because the reverted files no longer compiled, which looked like a pass of the check.
+**Root cause:** `git checkout -- <file>` restores the committed version, not the version before the mutation. Nothing warns.
+**Fix:** `lib/` had been copied to the scratchpad right before the mutations; the four files were copied back (`diff -r` with the copy came out empty) and the checks were redone, restoring from the copy.
+**Rule:**
+- Before mutating code to check a test, either commit first or copy the files (`cp -r lib "$TEMP/lib_backup"`), and restore from the copy (`cp`), never with `git checkout`, unless `git status` shows the file clean.
+- After the mutations, `diff -r` the copy against `lib/` before going on.
+- Read why a mutation run failed (the assertion, or `Error:` lines) before counting it: a compile error also "fails".
+
+## L-059 (2026-12-16) A plan made at noon put a 12-hour marinade on tonight's dinner
+**Symptom:** Session 16, the emulator check of step 5 (the build from `45383c9`, Wed 16 Dec at 12:41): Plan meals → Generate (Wed 16 – Sun 27) put Chicken tikka masala on tonight's dinner. Its recipe says "Start 12 h ahead: marinate the chicken in the fridge, at least 4 hours, overnight is best", so it can't be ready tonight. Every test passed.
+**Root cause:** The planner works in whole days, with no time of day. The only lead-time check is the setting "may pick recipes that need prep ahead" (`allowAdvancePrep`; off means such recipes are never picked). "Plan meals" plans from today (D-040), so the first day is partly over when the plan is made, and nothing asks whether the prep could still start in time. D-050 was the same blind spot (food for a meal planned after the shop is bought the day it's planned).
+**Fix (session 17):** D-051: usual meal times per slot, and `generatePlan(now:)` keeps a recipe off a meal whose prep should have started; `PlanEditor` reads the app clock at each call. Tests in `planner_test.dart`, `plan_editor_test.dart` and `plan_week_test.dart`, each failing with its line of code taken out.
+**Rule:** For every planner rule that looks ahead from a meal's day (food bought, prep started, thawing), ask what happens when that day is today and it's already afternoon, and add a test for day one of a plan made at noon. Check "Plan meals" on the emulator in the middle of the day, not only for periods that start tomorrow.

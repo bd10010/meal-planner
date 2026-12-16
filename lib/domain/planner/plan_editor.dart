@@ -1,12 +1,13 @@
 import 'dart:math';
 
+import '../storage/shelf_life.dart';
 import 'day.dart';
 import 'plan_enums.dart';
 import 'plan_settings.dart';
 import 'planner.dart';
 
 /// A proposed plan that the owner tweaks before saving it (the result
-/// screen of "Plan a week", 1c). Nothing here is saved: the screen hands
+/// screen of "Plan meals", 1c). Nothing here is saved: the screen hands
 /// [meals] and [locked] to `PlanRepository.savePlan`.
 ///
 /// What the owner can do:
@@ -22,8 +23,11 @@ class PlanEditor {
     required this.recipes,
     this.kept = const [],
     this.recentMeals = const [],
+    this.shoppingDay,
+    DateTime Function()? now,
     required int seed,
-  }) : _seed = seed {
+  }) : _now = now,
+       _seed = seed {
     regenerate(seed);
   }
 
@@ -40,6 +44,14 @@ class PlanEditor {
   /// (day, recipe id) of the meals before the plan, for the no-repeat
   /// window.
   final List<(Day, String)> recentMeals;
+
+  /// The shopping period's first day, for food storage (D-048); null: the
+  /// plan's first day.
+  final Day? shoppingDay;
+
+  /// The app's clock: a recipe that needs prep ahead goes only on a meal
+  /// whose prep can still start (D-051). Null: no check.
+  final DateTime Function()? _now;
 
   late final Map<String, PlannerRecipe> _byId = {
     for (final r in recipes) r.id: r,
@@ -70,10 +82,10 @@ class PlanEditor {
   /// has a draft, or is empty (removed, or nothing fitted).
   List<MealKey> get slots => [
     for (final day in period.days)
-      if (settings.weekdays.contains(day.weekday))
-        for (final slot in MealSlot.values)
-          if (settings.meals.contains(slot) && !_keptAt.contains((day, slot)))
-            (day, slot),
+      for (final slot in MealSlot.values)
+        if (settings.mealsOn(day).contains(slot) &&
+            !_keptAt.contains((day, slot)))
+          (day, slot),
   ];
 
   PlannedMealDraft? draftAt(MealKey key) =>
@@ -85,6 +97,19 @@ class PlanEditor {
   bool isRemoved(MealKey key) => _removed.contains(key);
 
   PlannerRecipe? recipe(String? id) => id == null ? null : _byId[id];
+
+  Day get _shop => shoppingDay ?? period.start;
+
+  /// What keeping the fresh food for the cooked meal at [key] takes: what
+  /// to freeze when you shop, what may not keep (D-048). Leftovers and
+  /// empty meals need nothing.
+  Storage storageAt(MealKey key) {
+    final m = draftAt(key);
+    if (m == null || m.mode != MealMode.cook) return const Storage();
+    final r = recipe(m.recipeId);
+    if (r == null) return const Storage();
+    return storageFor(r.perishables, m.day.difference(_shop));
+  }
 
   /// New picks for every meal that isn't locked or removed.
   void regenerate(int seed) {
@@ -110,6 +135,8 @@ class PlanEditor {
           KeptMeal(day: day, slot: slot, mode: MealMode.skip),
       ],
       recentMeals: recentMeals,
+      shoppingDay: _shop,
+      now: _now?.call(),
       seed: seed,
     );
     _meals = [...keep, ...result.meals]..sort(_byTime);
@@ -139,10 +166,13 @@ class PlanEditor {
     final offered = _offered.putIfAbsent(key, () => {});
     if (current?.recipeId case final id?) offered.add(id);
 
+    // That one meal, cooked, with the day's limits and tags.
+    final rule = settings
+        .ruleFor(key.$1)
+        .copyWith(meals: () => {key.$2}, leftovers: const {});
     PlannedMealDraft? attempt() => generatePlan(
       settings: settings.copyWith(
-        meals: {key.$2},
-        weekdays: {key.$1.weekday},
+        dates: {...settings.dates, key.$1: rule},
         leftovers: LeftoverRule.off,
         excludedRecipeIds: {...settings.excludedRecipeIds, ...offered},
       ),
@@ -156,6 +186,8 @@ class PlanEditor {
           if (m.key != key && m.leftoverOf != key && m.recipeId != null)
             (m.day, m.recipeId!),
       ],
+      shoppingDay: _shop,
+      now: _now?.call(),
       seed: seed,
     ).meals.firstOrNull;
 
@@ -180,7 +212,7 @@ class PlanEditor {
     final r = _byId[recipeId];
     final variantId = r == null
         ? null
-        : wayToCook(r, settings.maxMinutes[key.$1.weekday]).variantId;
+        : wayToCook(r, settings.ruleFor(key.$1).maxMinutes).variantId;
     _replaceRecipe(key, recipeId, variantId);
     for (final m in _group(key)) {
       _locked.add(m.key);

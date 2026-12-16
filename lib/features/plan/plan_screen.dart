@@ -1,21 +1,32 @@
+import 'dart:math';
+import 'dart:ui' show lerpDouble;
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show BoxHitTestResult, RenderMetaData;
+import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 import '../../data/providers.dart';
 import '../../domain/planner/day.dart';
+import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_enums.dart';
+import '../../domain/storage/shelf_life.dart';
 import '../common/recipe_photo.dart';
+import '../common/snack.dart';
 import '../shopping/shopping_providers.dart';
 import 'add_meal.dart';
 import 'meal_sheet.dart';
+import 'period_sheets.dart';
 import 'plan_format.dart';
 import 'plan_providers.dart';
 
-/// The Plan tab: the calendar (D-033). Each day from today through next
-/// week (or the last planned day) with its meals, how many people it
-/// feeds, and the shopping day.
+/// The Plan tab: one shopping period at a time (D-040). A bar under the
+/// app bar switches periods; each day shows its dishes by meal, how many
+/// people it feeds, and the shopping day (the period's first).
 class PlanScreen extends ConsumerStatefulWidget {
   const PlanScreen({super.key});
 
@@ -23,16 +34,25 @@ class PlanScreen extends ConsumerStatefulWidget {
   ConsumerState<PlanScreen> createState() => _PlanScreenState();
 }
 
-class _PlanScreenState extends ConsumerState<PlanScreen> {
+class _PlanScreenState extends ConsumerState<PlanScreen>
+    with SingleTickerProviderStateMixin {
   /// "Today" moves on when the app comes back the next day.
   late final AppLifecycleListener _life;
+
+  /// Runs every frame while a dish is dragged: see [_tick]. Made in
+  /// [initState], not lazily: first touched in [dispose], a ticker looks
+  /// up an ancestor that's already gone (L-020, L-051).
+  late final Ticker _dragTicker;
 
   @override
   void initState() {
     super.initState();
+    _dragTicker = createTicker(_tick);
     _life = AppLifecycleListener(
       onResume: () {
-        if (mounted) setState(() {});
+        if (!mounted) return;
+        ref.invalidate(shownPeriodProvider);
+        setState(() {});
       },
     );
   }
@@ -40,74 +60,601 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   @override
   void dispose() {
     _life.dispose();
+    _dragTicker.dispose();
     super.dispose();
+  }
+
+  Day get _today => Day.of(ref.read(clockProvider)());
+
+  // A dish being dragged (D-040, D-044). The list's own pointer events
+  // track the finger: they keep coming even after the dragged tile has
+  // scrolled away and been disposed (L-050). Where the finger first
+  // pressed and the farthest it has gone since: let go without moving, the
+  // press selects instead. [_hover] is the day or meal under the finger.
+  MealView? _dragged;
+  Offset _pressedAt = Offset.zero;
+  Offset _finger = Offset.zero;
+  double _dragDistance = 0;
+  bool _cancelled = false;
+  _DropSpot? _hover;
+  ScrollableState? _scrollable;
+  Duration _lastTick = Duration.zero;
+
+  /// Near the list's top or bottom edge (this close, in dp), a drag
+  /// scrolls it: slowly at first, faster towards the edge (dp a second).
+  static const _edge = 48.0;
+  static const _slowest = 150.0;
+  static const _fastest = 1200.0;
+
+  void _dragStarted(MealView view, BuildContext tileContext) {
+    _dragged = view;
+    _scrollable = Scrollable.of(tileContext);
+    _lastTick = Duration.zero;
+    if (!_dragTicker.isActive) _dragTicker.start();
+    ref.read(planDraggingProvider.notifier).set(true);
+  }
+
+  void _dragEnded(MealView view) {
+    _dragTicker.stop();
+    final moved = _dragDistance >= kTouchSlop;
+    // Where it lands is worked out here, from the finger, not by drag
+    // targets: they only look again when the finger moves, so after the
+    // list scrolled under a still finger they'd be out of date (L-051).
+    final spot = mounted && moved && !_cancelled
+        ? _spotAt(_finger, view.meal)
+        : null;
+    _dragged = null;
+    _scrollable = null;
+    if (!mounted) return;
+    setState(() => _hover = null);
+    ref.read(planDraggingProvider.notifier).set(false);
+    if (_cancelled) return;
+    if (!moved) {
+      ref.read(planSelectionProvider.notifier).toggle(view.meal.id);
+    } else if (spot != null) {
+      _drop(view, spot.day, spot.slot ?? view.meal.slot);
+    }
+  }
+
+  void _pointerMoved(PointerMoveEvent e) {
+    _finger = e.position;
+    _dragDistance = max(_dragDistance, (e.position - _pressedAt).distance);
+    _hoverAt(_finger);
+  }
+
+  /// Each frame of a drag: what's under the finger now (the list may have
+  /// scrolled under a still finger), then a little scrolling if the finger
+  /// is near the list's top or bottom edge. `jumpTo`, not an animation: an
+  /// animating list ignores pointers, so nothing would be under the finger
+  /// (L-051).
+  void _tick(Duration elapsed) {
+    final seconds = (elapsed - _lastTick).inMicroseconds / 1e6;
+    _lastTick = elapsed;
+    _hoverAt(_finger);
+    final scrollable = _scrollable;
+    if (scrollable == null || !scrollable.mounted) return;
+    final box = scrollable.context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final bottom = top + box.size.height;
+    final y = _finger.dy;
+    final depth = y < top + _edge
+        ? -(top + _edge - y) / _edge
+        : y > bottom - _edge
+        ? (y - bottom + _edge) / _edge
+        : 0.0;
+    if (depth == 0) return;
+    final speed = lerpDouble(_slowest, _fastest, min(depth.abs(), 1))!;
+    final position = scrollable.position;
+    final to = (position.pixels + depth.sign * speed * seconds).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (to != position.pixels) position.jumpTo(to);
+  }
+
+  /// Lights up the day or meal under the finger, with a tick on the phone.
+  void _hoverAt(Offset finger) {
+    final dragged = _dragged;
+    if (dragged == null || !mounted) return;
+    final spot = _spotAt(finger, dragged.meal);
+    if (spot == _hover) return;
+    setState(() => _hover = spot);
+    if (spot != null) HapticFeedback.selectionClick();
+  }
+
+  /// The innermost day or meal under [finger] that would take [meal]
+  /// somewhere new: a meal group ("Breakfast") before its day. Only the
+  /// list is searched, so an Undo snack or a button over it doesn't hide
+  /// the day underneath (D-045).
+  _DropSpot? _spotAt(Offset finger, PlannedMeal meal) {
+    final box = _scrollable?.context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    final hits = BoxHitTestResult();
+    box.hitTest(hits, position: box.globalToLocal(finger));
+    for (final hit in hits.path) {
+      if (hit.target case RenderMetaData(
+        metaData: final _DropSpot spot,
+      ) when spot.takes(meal)) {
+        return spot;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _drop(MealView view, Day day, MealSlot slot) =>
+      moveMealInteractive(
+        ScaffoldMessenger.of(context),
+        repo: ref.read(planRepositoryProvider),
+        meal: view.meal,
+        day: day,
+        slot: slot,
+        today: _today,
+      );
+
+  /// Deletes the picked dishes at once, with Undo (D-022).
+  Future<void> _deleteSelected(Set<String> picked) async {
+    final plans = ref.read(planRepositoryProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    ref.read(planSelectionProvider.notifier).clear();
+    final ids = await plans.deleteMeals(picked);
+    final n = picked.length;
+    showSnackOn(
+      messenger,
+      ids.length > n
+          ? 'Deleted ${plural(n, 'meal')} and '
+                '${n == 1 ? 'its' : 'their'} leftovers'
+          : 'Deleted ${plural(n, 'meal')}',
+      actionLabel: 'Undo',
+      onAction: () => plans.restoreMeals(ids),
+    );
+  }
+
+  AppBar _selectionBar(
+    Set<String> picked,
+    List<MealView> meals,
+    PreferredSizeWidget? bottom,
+  ) {
+    final notifier = ref.read(planSelectionProvider.notifier);
+    return AppBar(
+      leading: IconButton(
+        tooltip: 'Cancel selection',
+        icon: const Icon(Icons.close),
+        onPressed: notifier.clear,
+      ),
+      title: Text('${picked.length} selected'),
+      actions: [
+        if (picked.length < meals.length)
+          IconButton(
+            tooltip: 'Select all',
+            icon: const Icon(Icons.select_all),
+            onPressed: () => notifier.selectAll(meals.map((m) => m.meal.id)),
+          ),
+        IconButton(
+          tooltip: 'Delete',
+          icon: const Icon(Icons.delete_outline),
+          onPressed: picked.isEmpty ? null : () => _deleteSelected(picked),
+        ),
+      ],
+      bottom: bottom,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final today = Day.of(ref.watch(clockProvider)());
-    final settings = ref.watch(startingSettingsProvider);
-    final range = (today, today.add(59));
-    final meals = ref.watch(calendarProvider(range)).value;
-    final plans = ref.watch(plansProvider(range)).value ?? const [];
+    final periods = ref.watch(periodsProvider).value;
+    final shown = ref.watch(shownPeriodProvider);
+    final meals = shown == null
+        ? null
+        : ref.watch(calendarProvider((shown.start, shown.end))).value;
 
-    var last = nextPeriod(today, settings.shoppingDay).end;
-    if (meals != null &&
-        meals.isNotEmpty &&
-        meals.last.meal.day.isAfter(last)) {
-      last = meals.last.meal.day;
+    final selection = ref.watch(planSelectionProvider);
+    // Another period drops the selection, so Delete never hits dishes
+    // that are off screen.
+    ref.listen(
+      shownPeriodProvider.select((p) => p?.id),
+      (_, _) => ref.read(planSelectionProvider.notifier).clear(),
+    );
+    final picked = {
+      for (final m in meals ?? const <MealView>[])
+        if (selection.contains(m.meal.id)) m.meal.id,
+    };
+
+    ShoppingPeriod? step(int by) {
+      if (periods == null || shown == null) return null;
+      final i = periods.indexWhere((p) => p.id == shown.id) + by;
+      return i >= 0 && i < periods.length ? periods[i] : null;
     }
-    final days = [for (var d = today; !d.isAfter(last); d = d.add(1)) d];
-    final byDay = <Day, List<MealView>>{};
-    for (final m in meals ?? const <MealView>[]) {
-      byDay.putIfAbsent(m.meal.day, () => []).add(m);
-    }
-    final shopping = {for (final p in plans) p.shoppingDay};
-    final intro = meals != null && meals.isEmpty;
+
+    final PreferredSizeWidget? periodBar = shown == null
+        ? null
+        : PreferredSize(
+            preferredSize: const Size.fromHeight(48),
+            child: _PeriodBar(
+              shown: shown,
+              before: step(-1),
+              after: step(1),
+              onGo: (p) => ref.read(pickedPeriodProvider.notifier).pick(p.id),
+              onList: () => _choosePeriod(periods!, shown),
+            ),
+          );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Meal plan')),
-      body: meals == null
-          ? const SizedBox.shrink()
-          : ListView.builder(
-              // Room at the bottom for the "Plan a week" button.
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-              itemCount: days.length + (intro ? 1 : 0),
-              itemBuilder: (context, i) {
-                if (intro && i == 0) return const _Intro();
-                final day = days[intro ? i - 1 : i];
-                return _DaySection(
-                  day: day,
-                  today: today,
-                  meals: byDay[day] ?? const [],
-                  shopping:
-                      shopping.contains(day) ||
-                      day.weekday == settings.shoppingDay,
-                  // The list of what that day's shop buys (D-038).
-                  onShopping: () {
-                    ref.read(pickedTripProvider.notifier).pick(day);
-                    StatefulNavigationShell.of(context).goBranch(2);
-                  },
-                  onAdd: () => addMealInteractive(
-                    context,
-                    repo: ref.read(planRepositoryProvider),
-                    today: today,
-                    day: day,
+      appBar: selection.isNotEmpty && meals != null
+          ? _selectionBar(picked, meals, periodBar)
+          : AppBar(
+              title: const Text('Meal plan'),
+              actions: [
+                if (shown != null)
+                  PopupMenuButton<void>(
+                    tooltip: 'Period options',
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        onTap: () => _changeDates(shown, meals ?? const []),
+                        child: const Text('Change dates'),
+                      ),
+                      PopupMenuItem(
+                        enabled: meals != null && meals.isNotEmpty,
+                        onTap: () => _clearMeals(shown, meals!),
+                        child: const Text('Clear all meals'),
+                      ),
+                      PopupMenuItem(
+                        onTap: () => _deletePeriod(shown, meals ?? const []),
+                        child: const Text('Delete period'),
+                      ),
+                    ],
                   ),
-                  onMeal: (view) => showMealSheet(
-                    context,
-                    repo: ref.read(planRepositoryProvider),
-                    view: view,
-                    today: today,
-                  ),
-                );
-              },
+              ],
+              bottom: periodBar,
             ),
+      body: periods == null
+          ? const SizedBox.shrink()
+          : shown == null
+          ? _NoPeriods(onNew: _newPeriod)
+          : meals == null
+          ? const SizedBox.shrink()
+          : _days(shown, meals, today, selection),
+    );
+  }
+
+  /// The period's days. In the period under way the list starts at today;
+  /// the days before it are above, a scroll away.
+  Widget _days(
+    ShoppingPeriod shown,
+    List<MealView> meals,
+    Day today,
+    Set<String> selection,
+  ) {
+    final byDay = <Day, List<MealView>>{};
+    for (final m in meals) {
+      byDay.putIfAbsent(m.meal.day, () => []).add(m);
+    }
+    final days = shown.days;
+    final split = shown.contains(today) ? days.indexOf(today) : 0;
+    final earlier = days.sublist(0, split).reversed.toList();
+    final later = days.sublist(split);
+    final selector = ref.read(planSelectionProvider.notifier);
+    // What to freeze, what may not keep, for the tiles (D-048, D-050).
+    final perishables = ref.watch(perishablesProvider).value ?? const {};
+    String? storageNoteOf(MealView view) {
+      final m = view.meal;
+      final id = m.recipeId;
+      if (id == null ||
+          m.mode != MealMode.cook ||
+          m.status != MealStatus.planned) {
+        return null;
+      }
+      final bought = foodBoughtOn(
+        shown.shoppingDay,
+        Day.of(m.createdAt.toLocal()),
+      );
+      return storageNote(
+        storageFor(perishables[id] ?? const [], m.day.difference(bought)),
+        day: m.day,
+        boughtOn: bought,
+        today: today,
+      );
+    }
+
+    final actions = _DishActions(
+      selection: selection,
+      storageNote: storageNoteOf,
+      onMenu: (view) => showMealSheet(
+        context,
+        repo: ref.read(planRepositoryProvider),
+        view: view,
+        today: today,
+      ),
+      onToggle: (view) => selector.toggle(view.meal.id),
+      onToggleAll: selector.toggleAll,
+      onDragStart: _dragStarted,
+      onDragEnd: _dragEnded,
+      hover: _hover,
+    );
+
+    Widget section(Day day) => _DaySection(
+      day: day,
+      today: today,
+      meals: byDay[day] ?? const [],
+      shopping: day == shown.shoppingDay,
+      // The list of what that day's shop buys (D-038).
+      onShopping: () {
+        ref.read(pickedTripProvider.notifier).pick(day);
+        StatefulNavigationShell.of(context).goBranch(2);
+      },
+      onAdd: () => addMealInteractive(
+        context,
+        repo: ref.read(planRepositoryProvider),
+        today: today,
+        day: day,
+      ),
+      actions: actions,
+    );
+
+    const center = ValueKey('from-today');
+    final list = CustomScrollView(
+      key: ValueKey(shown.id),
+      center: center,
+      slivers: [
+        // Grows upwards from today (slivers before the center are laid out
+        // in reverse), so the nearest earlier day is just above today.
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverList.builder(
+            itemCount: earlier.length,
+            itemBuilder: (context, i) => section(earlier[i]),
+          ),
+        ),
+        SliverPadding(
+          key: center,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverList.list(
+            children: [
+              if (shown.end.isBefore(today))
+                _PastPeriod(onNew: _newPeriod)
+              else if (meals.isEmpty)
+                const _Intro(),
+              for (final day in later) section(day),
+              // Room at the bottom for the "Plan meals" button. A dish
+              // let go there goes to the last day: held at the bottom
+              // edge, the list scrolls to its end and the finger ends up
+              // below the last day (D-045).
+              MetaData(
+                metaData: _DropSpot(later.last),
+                behavior: HitTestBehavior.translucent,
+                child: const SizedBox(height: 96),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    return Listener(
+      onPointerDown: (e) {
+        _pressedAt = _finger = e.position;
+        _dragDistance = 0;
+        _cancelled = false;
+      },
+      onPointerMove: _pointerMoved,
+      // These come before the dragged dish hears of them (L-051).
+      onPointerUp: (e) => _finger = e.position,
+      onPointerCancel: (_) => _cancelled = true,
+      child: list,
+    );
+  }
+
+  Future<void> _newPeriod() async {
+    final period = await newPeriodInteractive(
+      context,
+      repo: ref.read(periodRepositoryProvider),
+      today: _today,
+    );
+    if (period != null && mounted) {
+      ref.read(pickedPeriodProvider.notifier).pick(period.id);
+    }
+  }
+
+  Future<void> _choosePeriod(
+    List<ShoppingPeriod> periods,
+    ShoppingPeriod shown,
+  ) async {
+    final choice = await pickShownPeriod(
+      context,
+      periods: periods,
+      shownId: shown.id,
+      today: _today,
+    );
+    if (choice == null || !mounted) return;
+    if (choice == newPeriodChoice) return _newPeriod();
+    ref.read(pickedPeriodProvider.notifier).pick(choice);
+  }
+
+  Future<void> _changeDates(ShoppingPeriod p, List<MealView> meals) =>
+      changeDatesInteractive(
+        context,
+        repo: ref.read(periodRepositoryProvider),
+        period: p,
+        mealDays: [for (final m in meals) m.meal.day],
+        today: _today,
+      );
+
+  Future<void> _deletePeriod(ShoppingPeriod p, List<MealView> meals) async {
+    final repo = ref.read(periodRepositoryProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final picked = ref.read(pickedPeriodProvider.notifier);
+    final edit = await repo.deletePeriod(p.id);
+    final n = edit.mealIds.length;
+    showSnackOn(
+      messenger,
+      n == 0
+          ? 'Deleted ${periodRange(p.range)}'
+          : 'Deleted ${periodRange(p.range)} and ${plural(n, 'meal')}',
+      actionLabel: 'Undo',
+      onAction: () async {
+        if (await undoPeriodEdit(repo, edit, messenger)) picked.pick(p.id);
+      },
+    );
+  }
+
+  Future<void> _clearMeals(ShoppingPeriod p, List<MealView> meals) async {
+    final plans = ref.read(planRepositoryProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final ids = await plans.deleteMeals([for (final m in meals) m.meal.id]);
+    showSnackOn(
+      messenger,
+      'Cleared ${plural(ids.length, 'meal')}',
+      actionLabel: 'Undo',
+      onAction: () => plans.restoreMeals(ids),
     );
   }
 }
 
-/// Shown above the days while nothing is planned at all.
+/// ‹ "Sun 20 – Sat 26" ›: the arrows go to the period before or after;
+/// the dates list every period (and "New shopping period").
+class _PeriodBar extends StatelessWidget {
+  const _PeriodBar({
+    required this.shown,
+    required this.before,
+    required this.after,
+    required this.onGo,
+    required this.onList,
+  });
+
+  final ShoppingPeriod shown;
+  final ShoppingPeriod? before;
+  final ShoppingPeriod? after;
+  final ValueChanged<ShoppingPeriod> onGo;
+  final VoidCallback onList;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final range = periodRange(shown.range);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Previous period',
+            icon: const Icon(Icons.chevron_left),
+            onPressed: before == null ? null : () => onGo(before!),
+          ),
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: 'Shopping period $range. Show all',
+              excludeSemantics: true,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: onList,
+                child: SizedBox(
+                  height: 40,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          range,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                      const Icon(Icons.arrow_drop_down),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Next period',
+            icon: const Icon(Icons.chevron_right),
+            onPressed: after == null ? null : () => onGo(after!),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// No shopping periods at all: what they are, and the way to make one.
+class _NoPeriods extends StatelessWidget {
+  const _NoPeriods({required this.onNew});
+
+  final VoidCallback onNew;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+      children: [
+        Card.filled(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Plan by shopping period',
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'A shopping period is the days one shop is for: a few days, '
+                  'a week or two. You shop on its first day. Make one, then '
+                  'fill its days with meals.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: onNew,
+                  icon: const Icon(Icons.add),
+                  label: const Text('New shopping period'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Above the days of a period that's over: the way to the next one.
+class _PastPeriod extends StatelessWidget {
+  const _PastPeriod({required this.onNew});
+
+  final VoidCallback onNew;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'This shopping period is over.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          TextButton(onPressed: onNew, child: const Text('New period')),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shown above the days while nothing is planned in the period.
 class _Intro extends StatelessWidget {
   const _Intro();
 
@@ -124,7 +671,7 @@ class _Intro extends StatelessWidget {
             Text('Nothing planned yet', style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
-              'Tap Plan a week to fill the days from your recipes. Or add '
+              'Tap Plan meals to fill the days from your recipes. Or add '
               'meals one at a time: + on a day, or Add to plan on a recipe.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -137,6 +684,66 @@ class _Intro extends StatelessWidget {
   }
 }
 
+/// Where a dragged dish can land: a day (it keeps its meal: "Wednesday's
+/// dinner" → Thursday's dinner) or one of the day's meals ([slot]). Day
+/// sections and meal groups carry one in a `MetaData`, which the screen
+/// finds under the finger (D-044).
+@immutable
+class _DropSpot {
+  const _DropSpot(this.day, [this.slot]);
+
+  final Day day;
+  final MealSlot? slot;
+
+  /// Whether dropping [meal] here moves it: not onto its own day, or its
+  /// own meal.
+  bool takes(PlannedMeal meal) =>
+      meal.day != day || (slot != null && slot != meal.slot);
+
+  @override
+  bool operator ==(Object other) =>
+      other is _DropSpot && other.day == day && other.slot == slot;
+
+  @override
+  int get hashCode => Object.hash(day, slot);
+}
+
+/// What a day's dishes can do (D-040): open their sheet; be picked for a
+/// bulk delete; be dragged to another day or meal.
+class _DishActions {
+  const _DishActions({
+    required this.selection,
+    required this.storageNote,
+    required this.onMenu,
+    required this.onToggle,
+    required this.onToggleAll,
+    required this.onDragStart,
+    required this.onDragEnd,
+    required this.hover,
+  });
+
+  final Set<String> selection;
+  bool get selecting => selection.isNotEmpty;
+
+  /// "Frozen · thaw Wed 23", "Cucumber may not keep" for a dish, or null
+  /// ([storageNote]).
+  final String? Function(MealView view) storageNote;
+  final ValueChanged<MealView> onMenu;
+  final ValueChanged<MealView> onToggle;
+  final ValueChanged<List<String>> onToggleAll;
+
+  /// A press held long enough: the dish is picked up ([tileContext] is
+  /// inside the list, for scrolling near its edges).
+  final void Function(MealView view, BuildContext tileContext) onDragStart;
+
+  /// Let go (or cancelled): the screen moves it to [hover]'s spot, or
+  /// selects it if the finger didn't move.
+  final ValueChanged<MealView> onDragEnd;
+
+  /// The day or meal under a dragged dish, lit up.
+  final _DropSpot? hover;
+}
+
 class _DaySection extends StatelessWidget {
   const _DaySection({
     required this.day,
@@ -145,7 +752,7 @@ class _DaySection extends StatelessWidget {
     required this.shopping,
     required this.onShopping,
     required this.onAdd,
-    required this.onMeal,
+    required this.actions,
   });
 
   final Day day;
@@ -154,13 +761,16 @@ class _DaySection extends StatelessWidget {
   final bool shopping;
   final VoidCallback onShopping;
   final VoidCallback onAdd;
-  final ValueChanged<MealView> onMeal;
+  final _DishActions actions;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final isToday = day == today;
+    final selecting = actions.selecting;
+    final ids = [for (final m in meals) m.meal.id];
+    final allPicked = ids.isNotEmpty && ids.every(actions.selection.contains);
     // People fed that day: the most at any of its meals (D-033).
     var people = 0;
     for (final m in meals) {
@@ -171,68 +781,220 @@ class _DaySection extends StatelessWidget {
       }
     }
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    final heading = Text(
+      dayHeading(day, today),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.titleSmall?.copyWith(
+        fontWeight: FontWeight.bold,
+        color: isToday
+            ? theme.colorScheme.primary
+            : (day.isBefore(today) ? muted : null),
+      ),
+    );
+
+    // Dropped anywhere on the day but on one of its meals: the same meal
+    // that day ("Wednesday's dinner" → Thursday's dinner).
+    final spot = _DropSpot(day);
+    return MetaData(
+      metaData: spot,
+      behavior: HitTestBehavior.translucent,
+      child: _DropHighlight(
+        on: actions.hover == spot,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
+              Row(
+                children: [
+                  Expanded(
+                    // While selecting, the heading picks the day's dishes.
+                    child: selecting && ids.isNotEmpty
+                        ? GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => actions.onToggleAll(ids),
+                            child: heading,
+                          )
+                        : heading,
+                  ),
+                  if (people > 0)
+                    _Badge(
+                      icon: Icons.person_outline,
+                      text: '$people',
+                      label: 'Feeds ${plural(people, 'person', 'people')}',
+                      color: muted,
+                    ),
+                  if (shopping)
+                    _Badge(
+                      icon: Icons.shopping_cart_outlined,
+                      text: 'Shopping',
+                      label: 'Shopping day',
+                      color: theme.colorScheme.primary,
+                      onTap: selecting ? null : onShopping,
+                    ),
+                  if (selecting && ids.isNotEmpty)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: allPicked
+                          ? "Unselect ${weekdayName(day.weekday)}'s meals"
+                          : "Select ${weekdayName(day.weekday)}'s meals",
+                      icon: Icon(
+                        allPicked
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
+                        color: allPicked ? theme.colorScheme.primary : null,
+                      ),
+                      onPressed: () => actions.onToggleAll(ids),
+                    )
+                  else
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Add a meal on ${weekdayName(day.weekday)}',
+                      icon: const Icon(Icons.add),
+                      onPressed: selecting ? null : onAdd,
+                    ),
+                ],
+              ),
+              if (meals.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    'Nothing planned',
+                    style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                  ),
+                )
+              else
+                for (final (slot, dishes) in _bySlot(meals))
+                  _MealGroup(
+                    day: day,
+                    slot: slot,
+                    dishes: dishes,
+                    actions: actions,
+                  ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The day's dishes by meal, in meal order (they come sorted).
+  static List<(MealSlot, List<MealView>)> _bySlot(List<MealView> meals) {
+    final groups = <MealSlot, List<MealView>>{};
+    for (final m in meals) {
+      groups.putIfAbsent(m.meal.slot, () => []).add(m);
+    }
+    return [
+      for (final slot in MealSlot.values)
+        if (groups[slot] case final dishes?) (slot, dishes),
+    ];
+  }
+}
+
+/// One meal of a day: its label ("Dinner") and its dishes. A dish dropped
+/// on it joins them.
+class _MealGroup extends StatelessWidget {
+  const _MealGroup({
+    required this.day,
+    required this.slot,
+    required this.dishes,
+    required this.actions,
+  });
+
+  final Day day;
+  final MealSlot slot;
+  final List<MealView> dishes;
+  final _DishActions actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final spot = _DropSpot(day, slot);
+    final hovered = actions.hover == spot;
+    return MetaData(
+      metaData: spot,
+      behavior: HitTestBehavior.translucent,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        // Lit up like a day, outside the card: the dragged copy is as wide
+        // as the card and would hide a border on it (D-045).
+        child: _DropHighlight(
+          on: hovered,
+          top: -4,
+          bottom: -4,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 4),
                 child: Text(
-                  dayHeading(day, today),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: isToday ? theme.colorScheme.primary : null,
+                  slot.label,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: hovered
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
-              if (people > 0)
-                _Badge(
-                  icon: Icons.person_outline,
-                  text: '$people',
-                  label: 'Feeds ${plural(people, 'person', 'people')}',
-                  color: muted,
+              Card.filled(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    for (final m in dishes)
+                      _MealTile(view: m, actions: actions),
+                  ],
                 ),
-              if (shopping)
-                _Badge(
-                  icon: Icons.shopping_cart_outlined,
-                  text: 'Shopping',
-                  label: 'Shopping day',
-                  color: theme.colorScheme.primary,
-                  onTap: onShopping,
-                ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: 'Add a meal on ${weekdayName(day.weekday)}',
-                icon: const Icon(Icons.add),
-                onPressed: onAdd,
               ),
             ],
           ),
-          if (meals.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(
-                'Nothing planned',
-                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-              ),
-            )
-          else
-            Card.filled(
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  for (final m in meals)
-                    _MealTile(view: m, onMenu: () => onMeal(m)),
-                ],
-              ),
-            ),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+/// A day or meal lit up while a dish is dragged over it: a tint, and an
+/// outline a little outside its cards, so it shows on both sides of the
+/// dragged copy (which covers the middle). Nothing in it moves (D-044).
+/// [top] and [bottom] place the outline's edges (negative: outside).
+class _DropHighlight extends StatelessWidget {
+  const _DropHighlight({
+    required this.on,
+    required this.child,
+    this.top = 4,
+    this.bottom = 0,
+  });
+
+  final bool on;
+  final Widget child;
+  final double top;
+  final double bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: -8,
+          right: -8,
+          top: top,
+          bottom: bottom,
+          child: DecoratedBox(
+            decoration: on
+                ? BoxDecoration(
+                    color: primary.withValues(alpha: 0.10),
+                    border: Border.all(color: primary, width: 2),
+                    borderRadius: BorderRadius.circular(16),
+                  )
+                : const BoxDecoration(),
+          ),
+        ),
+        child,
+      ],
     );
   }
 }
@@ -294,13 +1056,81 @@ class _Badge extends StatelessWidget {
   }
 }
 
-/// A meal on the calendar. Tap opens its recipe; long press or ⋮ opens
-/// its sheet.
+/// A dish on the calendar (D-040). Tap opens its recipe, ⋮ its sheet.
+/// Press and hold picks it up to drag onto another day or meal; let go
+/// without moving, it starts selecting. While selecting, a tap (or a
+/// press) picks it or drops it.
 class _MealTile extends StatelessWidget {
-  const _MealTile({required this.view, required this.onMenu});
+  const _MealTile({required this.view, required this.actions});
 
   final MealView view;
-  final VoidCallback onMenu;
+  final _DishActions actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final selecting = actions.selecting;
+    final recipe = view.recipe;
+    final note = actions.storageNote(view);
+    final row = _MealRow(
+      view: view,
+      note: note,
+      selecting: selecting,
+      selected: actions.selection.contains(view.meal.id),
+      onMenu: selecting ? null : () => actions.onMenu(view),
+      onTap: selecting
+          ? () => actions.onToggle(view)
+          : recipe == null
+          ? () => actions.onMenu(view)
+          : () => context.push(Paths.recipe(recipe.id)),
+      onLongPress: selecting ? () => actions.onToggle(view) : null,
+    );
+    final theme = Theme.of(context);
+    return LongPressDraggable<MealView>(
+      data: view,
+      // Off while selecting: a press picks the dish instead.
+      maxSimultaneousDrags: selecting ? 0 : 1,
+      onDragStarted: () => actions.onDragStart(view, context),
+      // Nothing accepts a dish as a drag target: the screen works out where
+      // it lands (D-044), so every drag ends here.
+      onDraggableCanceled: (_, _) => actions.onDragEnd(view),
+      feedback: Material(
+        elevation: 6,
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          width: MediaQuery.sizeOf(context).width - 32,
+          child: _MealRow(view: view, note: note),
+        ),
+      ),
+      childWhenDragging: Opacity(opacity: 0.4, child: row),
+      child: row,
+    );
+  }
+}
+
+/// How a dish looks: photo, title and what differs from the usual
+/// (leftovers, the way to cook it, servings, made or skipped).
+class _MealRow extends StatelessWidget {
+  const _MealRow({
+    required this.view,
+    this.note,
+    this.selecting = false,
+    this.selected = false,
+    this.onMenu,
+    this.onTap,
+    this.onLongPress,
+  });
+
+  final MealView view;
+
+  /// About its fresh food, one line each: "Frozen · thaw Wed 23".
+  final String? note;
+  final bool selecting;
+  final bool selected;
+  final VoidCallback? onMenu;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -309,8 +1139,8 @@ class _MealTile extends StatelessWidget {
     final made = meal.status == MealStatus.made;
     final skipped =
         meal.status == MealStatus.skipped || meal.mode == MealMode.skip;
+    // The meal itself is the group's label above (D-040).
     final details = [
-      meal.slot.label,
       if (meal.mode != MealMode.cook) meal.mode.label,
       ?view.variantName,
       if (meal.mode == MealMode.cook && meal.servings != meal.people)
@@ -318,11 +1148,19 @@ class _MealTile extends StatelessWidget {
       if (made) 'Made',
       if (meal.status == MealStatus.skipped) 'Skipped',
     ];
+    // The storage note on lines of its own, so a date never wraps apart.
+    final subtitle = [
+      if (details.isNotEmpty) details.join(' · '),
+      ?note,
+    ].join('\n');
     final recipe = view.recipe;
 
     return Opacity(
       opacity: skipped ? 0.6 : 1,
       child: ListTile(
+        selected: selected,
+        selectedTileColor: theme.colorScheme.secondaryContainer,
+        selectedColor: theme.colorScheme.onSecondaryContainer,
         contentPadding: const EdgeInsets.only(left: 12, right: 4),
         leading: SizedBox.square(
           dimension: 48,
@@ -349,7 +1187,13 @@ class _MealTile extends StatelessWidget {
                         ),
                 ),
               ),
-              if (made)
+              if (selecting)
+                Positioned(
+                  left: -6,
+                  top: -6,
+                  child: _SelectMark(selected: selected),
+                )
+              else if (made)
                 Positioned(
                   right: -4,
                   bottom: -4,
@@ -376,7 +1220,7 @@ class _MealTile extends StatelessWidget {
               ? const TextStyle(decoration: TextDecoration.lineThrough)
               : null,
         ),
-        subtitle: Text(details.join(' · ')),
+        subtitle: subtitle.isEmpty ? null : Text(subtitle),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -387,6 +1231,7 @@ class _MealTile extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
                 semanticLabel: 'Locked',
               ),
+            // Off while selecting, so a tap there picks the dish.
             IconButton(
               tooltip: 'Meal options',
               icon: const Icon(Icons.more_vert),
@@ -394,10 +1239,32 @@ class _MealTile extends StatelessWidget {
             ),
           ],
         ),
-        onTap: recipe == null
-            ? onMenu
-            : () => context.push(Paths.recipe(recipe.id)),
-        onLongPress: onMenu,
+        onTap: onTap,
+        onLongPress: onLongPress,
+      ),
+    );
+  }
+}
+
+/// The round tick on a dish's photo while selecting.
+class _SelectMark extends StatelessWidget {
+  const _SelectMark({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: selected ? colors.surface : Colors.black26,
+      ),
+      child: Icon(
+        selected ? Icons.check_circle : Icons.circle_outlined,
+        size: 24,
+        color: selected ? colors.primary : Colors.white,
+        semanticLabel: selected ? 'Selected' : 'Not selected',
       ),
     );
   }

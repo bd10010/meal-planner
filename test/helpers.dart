@@ -71,12 +71,14 @@ Future<String> addRecipe(
   List<String> steps = const [],
   int servings = 4,
   int? minutes,
+  int? leadMinutes,
   Set<String> tagIds = const {},
 }) => RecipeRepository(db).saveRecipe(
   RecipeDraft(
     title: title,
     servings: servings,
     totalMinutes: minutes,
+    leadTimeMinutes: leadMinutes,
     tagIds: tagIds,
     ingredients: ingredientDraftsFromText(ingredients, newId: newId),
     steps: [for (final s in steps) StepDraft(id: newId(), text: s)],

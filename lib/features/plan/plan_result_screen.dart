@@ -14,7 +14,6 @@ import '../common/sheets.dart';
 import '../common/snack.dart';
 import 'plan_format.dart';
 import 'plan_pickers.dart';
-import 'plan_providers.dart';
 import 'plan_week.dart';
 
 /// The proposed plan, to look over and tweak before saving: lock a meal,
@@ -109,6 +108,15 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              for (final line in storageSentences(
+                _e.storageAt(key),
+                day: key.$1,
+                today: today,
+              ))
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(line, style: theme.textTheme.bodyMedium),
+                ),
               const SizedBox(height: 8),
               if (draft != null)
                 _e.isLocked(key)
@@ -186,9 +194,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
     if (plan == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(
-          child: Text('Plan the week again from the Plan tab.'),
-        ),
+        body: const Center(child: Text('Plan meals again from the Plan tab.')),
       );
     }
     final today = Day.of(ref.watch(clockProvider)());
@@ -214,8 +220,10 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
           Text(
-            '${plan.week.label}. Tap a meal to lock it, swap it or remove '
-            'it, or ask for new suggestions at the top.',
+            '${plural(_e.period.length, 'day')}'
+            '${_e.period.start == today ? ' from today' : ''}. Tap a meal '
+            'to lock it, swap it or remove it, or ask for new suggestions at '
+            'the top.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -295,6 +303,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                 .firstOrNull
                 ?.name,
             locked: _e.isLocked(key),
+            storage: storageHints(_e.storageAt(key)),
             onTap: () => _mealSheet(key, today),
             onLock: () => setState(() => _e.toggleLock(key)),
             onAnother: () => _another(key, today),
@@ -325,6 +334,7 @@ class _DraftRow extends StatelessWidget {
     required this.title,
     required this.variant,
     required this.locked,
+    this.storage = const [],
     required this.onTap,
     required this.onLock,
     required this.onAnother,
@@ -334,6 +344,9 @@ class _DraftRow extends StatelessWidget {
   final String title;
   final String? variant;
   final bool locked;
+
+  /// What to freeze, what may not keep ([storageHints]), each on a line.
+  final List<String> storage;
   final VoidCallback onTap;
   final VoidCallback onLock;
   final VoidCallback onAnother;
@@ -351,7 +364,7 @@ class _DraftRow extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsets.only(left: 16, right: 4),
       title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text(details.join(' · ')),
+      subtitle: Text([details.join(' · '), ...storage].join('\n')),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

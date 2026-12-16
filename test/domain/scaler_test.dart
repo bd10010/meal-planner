@@ -108,5 +108,21 @@ void main() {
       expect(effectiveTotalMinutes(null, 10, null), 10);
       expect(effectiveTotalMinutes(null, null, null), isNull);
     });
+
+    test('wayTotalMinutes: a variant\'s own times win, the rest comes from '
+        'the recipe', () {
+      // No variant: the recipe's own time.
+      expect(wayTotalMinutes(prep: 20, cook: 35), 55);
+      expect(wayTotalMinutes(total: 60, prep: 20, cook: 35), 60);
+      // A variant with its own cook time: the recipe's prep, not its total.
+      expect(
+        wayTotalMinutes(total: 60, prep: 20, cook: 35, variantCook: 10),
+        30,
+      );
+      expect(wayTotalMinutes(total: 60, variantTotal: 25), 25);
+      // A variant with no times of its own is the recipe's way.
+      expect(wayTotalMinutes(total: 60, prep: 20, cook: 35), 60);
+      expect(wayTotalMinutes(), isNull);
+    });
   });
 }

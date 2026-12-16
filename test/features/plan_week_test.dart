@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
-import 'package:meal_planner/features/plan/plan_providers.dart';
+import 'package:meal_planner/domain/planner/day.dart';
+import 'package:meal_planner/domain/planner/periods.dart';
 import 'package:meal_planner/features/plan/plan_result_screen.dart';
 import 'package:meal_planner/features/plan/plan_settings_screen.dart';
 
@@ -10,18 +13,29 @@ import '../helpers.dart';
 /// Tuesday 15 December 2026, noon.
 final clock = clockProvider.overrideWithValue(() => DateTime(2026, 12, 15, 12));
 
-/// Chili for dinners, and Soup tagged Breakfast, which the planner never
-/// picks for dinner but the recipe picker offers.
-Future<AppDatabase> pumpWithRecipes(WidgetTester tester) async {
+Day dec(int day) => Day(2026, 12, day);
+
+Future<ShoppingPeriod> addPeriod(AppDatabase db, Day from, Day to) =>
+    PeriodRepository(db, PlanRepository(db)).addPeriod(from, to);
+
+/// Chili for lunches and dinners, and Soup tagged Breakfast, which the
+/// planner never picks for dinner but the recipe picker offers; and a
+/// shopping period [from]…[to].
+Future<AppDatabase> pumpWithRecipes(
+  WidgetTester tester, {
+  required Day from,
+  required Day to,
+}) async {
   final db = await pumpApp(tester, overrides: [clock]);
   await addRecipe(db, 'Chili');
   await addRecipe(db, 'Soup', tagIds: {await tagId(db, 'Breakfast')});
+  await addPeriod(db, from, to);
   await tester.pumpAndSettle();
   return db;
 }
 
 Future<void> openPlanSheet(WidgetTester tester) async {
-  await tester.tap(find.text('Plan a week'));
+  await tester.tap(find.text('Plan meals'));
   await tester.pumpAndSettle();
 }
 
@@ -30,12 +44,63 @@ Future<void> tapText(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+/// Text in the bottom sheet on top (the screen behind has some of the same
+/// words, "Lunch").
+Finder inSheet(String text) => find.descendant(
+  of: find.byType(BottomSheet).last,
+  matching: find.text(text),
+);
+
+/// Taps [finder] after scrolling it into view (chips wrap far more in
+/// tests than on the phone, L-025).
+Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// Scrolls the screen's list up until [finder] shows (`scrollTo` only
+/// scrolls down; rows above it aren't built any more, L-048).
+Future<void> scrollUp(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    -200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+}
+
+/// A day's row on the settings screen, by its heading.
+Finder dayRow(String heading) => find.widgetWithText(ListTile, heading);
+
+/// On the settings screen: scrolls to a day's row and opens its sheet.
+Future<void> openDay(WidgetTester tester, String heading) async {
+  await scrollTo(tester, find.text(heading));
+  await tester.tap(find.text(heading));
+  await tester.pumpAndSettle();
+}
+
+bool everyWeekday(WidgetTester tester, String weekday) => tester
+    .widget<SwitchListTile>(
+      find.widgetWithText(SwitchListTile, 'Every $weekday'),
+    )
+    .value;
+
+Map<String, Object?> json(String settings) =>
+    jsonDecode(settings) as Map<String, Object?>;
+
 void main() {
-  testWidgets('with an empty library, Generate says to add recipes first', (
-    tester,
-  ) async {
-    await pumpApp(tester, overrides: [clock]);
+  testWidgets('with no shopping period, Plan meals makes one first; an '
+      'empty library says to add recipes', (tester) async {
+    final db = await pumpApp(tester, overrides: [clock]);
     await openPlanSheet(tester);
+    // The new-period sheet, from today, a week long.
+    expect(find.text('Create'), findsOneWidget);
+    expect(find.text('7 days: Tue 15 – Mon 21'), findsOneWidget);
+    await tapText(tester, 'Create');
+
+    expect(find.text('7 days · shopping today'), findsOneWidget);
     expect(
       find.text(
         'Dinners · 1 person · leftovers for the next day\'s '
@@ -49,22 +114,25 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(PlanResultScreen), findsNothing);
+    final periods = await db.select(db.shoppingPeriods).get();
+    expect(
+      [periods.single.startDay, periods.single.endDay],
+      [dec(15), dec(21)],
+    );
   });
 
-  testWidgets('Plan a week: the rest of this week, Generate, tweak, Save', (
-    tester,
-  ) async {
-    final db = await pumpWithRecipes(tester);
+  testWidgets('Plan meals fills the shown period from today on: Generate, '
+      'tweak, Save', (tester) async {
+    final db = await pumpWithRecipes(tester, from: dec(14), to: dec(20));
     await openPlanSheet(tester);
-    final rest = find.widgetWithText(
-      ChoiceChip,
-      'Rest of this week · Tue 15 – Sun 20',
-    );
-    expect(tester.widget<ChoiceChip>(rest).selected, isTrue);
+    expect(inSheet('Tue 15 – Sun 20'), findsOneWidget);
+    expect(find.text('6 days left · shopped Mon 14 Dec'), findsOneWidget);
+    expect(find.textContaining('Already planned'), findsNothing);
     await tapText(tester, 'Generate');
 
     expect(find.byType(PlanResultScreen), findsOneWidget);
     expect(find.text('Tue 15 – Sun 20'), findsOneWidget);
+    expect(find.textContaining('6 days from today.'), findsOneWidget);
     expect(find.textContaining('avoid repeats'), findsOneWidget);
     expect(find.text('Dinner · 2 servings'), findsWidgets);
     expect(find.text('Dinner · Leftovers'), findsWidgets);
@@ -103,17 +171,30 @@ void main() {
     expect(find.text('Soup'), findsNWidgets(2));
     expect(find.byIcon(Icons.lock_outline), findsNWidgets(2));
 
+    // Today to the period's end, shopped on its first day; no new period.
+    final plan = (await db.select(db.mealPlans).get()).single;
+    expect(
+      [plan.startDay, plan.endDay, plan.shoppingDay],
+      [dec(15), dec(20), dec(14)],
+    );
+    final meals = await (db.select(
+      db.plannedMeals,
+    )..where((m) => m.deletedAt.isNull())).get();
+    expect(meals, hasLength(6));
+    expect(
+      meals.every((m) => !m.day.isBefore(dec(15)) && !m.day.isAfter(dec(20))),
+      isTrue,
+    );
+    expect(await db.select(db.shoppingPeriods).get(), hasLength(1));
     final presets = await db.select(db.planPresets).get();
     expect(presets.single.name, PlanRepository.lastUsedName);
 
-    // The rest of this week is planned now: next week is offered first.
     await openPlanSheet(tester);
-    final next = find.widgetWithText(ChoiceChip, 'Next week · Mon 21 – Sun 27');
-    expect(tester.widget<ChoiceChip>(next).selected, isTrue);
+    expect(find.textContaining('Already planned'), findsOneWidget);
   });
 
   testWidgets('back from the proposed plan saves nothing', (tester) async {
-    final db = await pumpWithRecipes(tester);
+    final db = await pumpWithRecipes(tester, from: dec(14), to: dec(20));
     await openPlanSheet(tester);
     await tapText(tester, 'Generate');
     expect(find.byType(PlanResultScreen), findsOneWidget);
@@ -121,14 +202,135 @@ void main() {
     expect(find.byType(PlanResultScreen), findsNothing);
     expect(find.text('Nothing planned yet'), findsOneWidget);
     expect(await db.select(db.planPresets).get(), isEmpty);
+    expect(await db.select(db.mealPlans).get(), isEmpty);
+    expect(await db.select(db.shoppingPeriods).get(), hasLength(1));
+  });
+
+  testWidgets('food storage (D-048): fish planned days after the shop is to '
+      'be frozen when you shop, and its sheet says when to thaw it', (
+    tester,
+  ) async {
+    final db = await pumpApp(tester, overrides: [clock]);
+    await addRecipe(db, 'Salmon', ingredients: '2 salmon fillets');
+    await addPeriod(db, dec(13), dec(19)); // shopped Sun 13
+    await tester.pumpAndSettle();
+    await openPlanSheet(tester);
+    await tapText(tester, 'Generate');
+    expect(find.byType(PlanResultScreen), findsOneWidget);
+
+    // Planned today, after Sunday's shop: the food is bought today (D-050).
+    // Cooked Tue 15 and Thu 17, eaten again the next day, and Sat 19: only
+    // Tuesday's salmon keeps.
+    const frozen =
+        'Dinner · 2 servings\nFreeze the salmon fillets when you shop';
+    expect(find.text('Dinner · 2 servings'), findsOneWidget);
+    expect(find.text('Dinner · Leftovers'), findsWidgets);
+    expect(find.text(frozen), findsWidgets);
+    await tester.ensureVisible(find.text(frozen).first);
+    await tester.pumpAndSettle();
+    await tapText(tester, frozen);
+    expect(find.text('Thu 17 Dec · Dinner'), findsOneWidget);
+    expect(
+      find.text(
+        'Freeze the salmon fillets when you shop; thaw in the fridge on '
+        'Wed 16 Dec.',
+      ),
+      findsOneWidget,
+    );
+    await pressBack(tester);
+
+    // On the calendar too, Thursday's salmon is still to be frozen.
+    await tapText(tester, 'Save plan');
+    await scrollTo(tester, find.text('Thu 17 Dec'));
+    final thursday = find
+        .ancestor(of: find.text('Thu 17 Dec'), matching: find.byType(Column))
+        .first;
+    expect(
+      find.descendant(
+        of: thursday,
+        matching: find.text('2 servings\nFreeze when you shop'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('planned at noon, a 12-hour marinade is not tonight\'s dinner '
+      'but tomorrow\'s (D-051, L-059)', (tester) async {
+    final db = await pumpApp(tester, overrides: [clock]);
+    await addRecipe(db, 'Tikka masala', leadMinutes: 720);
+    await addPeriod(db, dec(14), dec(17));
+    await tester.pumpAndSettle();
+    await openPlanSheet(tester);
+    await tapText(tester, 'Generate');
+
+    expect(find.byType(PlanResultScreen), findsOneWidget);
+    expect(
+      find.textContaining('Nothing fits dinner on Tue 15 Dec.'),
+      findsOneWidget,
+    );
+    // Today's dinner is empty: between today's heading and tomorrow's.
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(
+      top('Nothing planned'),
+      allOf(
+        greaterThan(top('Today · Tue 15 Dec')),
+        lessThan(top('Tomorrow · Wed 16 Dec')),
+      ),
+    );
+    // Wednesday's dinner, and its leftovers on Thursday.
+    expect(find.text('Tikka masala'), findsNWidgets(2));
+    expect(find.text('Dinner · 2 servings'), findsOneWidget);
+    expect(find.text('Dinner · Leftovers'), findsOneWidget);
+  });
+
+  testWidgets('on a period that is over, Plan meals plans the one under way; '
+      'with none, it makes one first', (tester) async {
+    final db = await pumpApp(tester, overrides: [clock]);
+    await addPeriod(db, dec(7), dec(13));
+    final now = await addPeriod(db, dec(14), dec(20));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Previous period'));
+    await tester.pumpAndSettle();
+    expect(find.text('This shopping period is over.'), findsOneWidget);
+
+    await openPlanSheet(tester);
+    expect(find.text('Create'), findsNothing);
+    expect(find.text('6 days left · shopped Mon 14 Dec'), findsOneWidget);
+    await pressBack(tester);
+    // The tab shows the period being planned.
+    expect(find.text('Mon 14 – Sun 20'), findsOneWidget);
+
+    await PeriodRepository(db, PlanRepository(db)).deletePeriod(now.id);
+    await tester.pumpAndSettle();
+    expect(find.text('This shopping period is over.'), findsOneWidget);
+    await openPlanSheet(tester);
+    expect(find.text('7 days: Tue 15 – Mon 21'), findsOneWidget);
+    await tapText(tester, 'Create');
+    expect(find.text('7 days · shopping today'), findsOneWidget);
+  });
+
+  testWidgets('the sheet\'s dates open Change dates', (tester) async {
+    await pumpWithRecipes(tester, from: dec(14), to: dec(20));
+    await openPlanSheet(tester);
+    await tapText(tester, '6 days left · shopped Mon 14 Dec');
+    expect(find.text('Change dates'), findsOneWidget);
+    await tapVisible(tester, find.widgetWithText(ChoiceChip, '2 weeks'));
+    await tapText(tester, 'Save');
+
+    expect(find.text('13 days left · shopped Mon 14 Dec'), findsOneWidget);
+    expect(inSheet('Tue 15 – Sun 27'), findsOneWidget);
+    await tapText(tester, 'Generate');
+    expect(find.text('Tue 15 – Sun 27'), findsOneWidget);
   });
 
   testWidgets('Adjust: settings for this plan, saved as a preset that can be '
-      'made the default', (tester) async {
-    final db = await pumpWithRecipes(tester);
+      'made the default; a custom Variety', (tester) async {
+    final db = await pumpWithRecipes(tester, from: dec(21), to: dec(27));
     await openPlanSheet(tester);
+    expect(find.text('7 days · shopping Mon 21 Dec'), findsOneWidget);
     await tapText(tester, 'Adjust');
     expect(find.byType(PlanSettingsScreen), findsOneWidget);
+    expect(find.textContaining('7 days: Mon 21 – Sun 27.'), findsOneWidget);
 
     // The screen's list builds lazily: scroll until it's there (L-025).
     // Not `.first`: it throws while nothing is found yet.
@@ -139,14 +341,24 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tapChip('Next week · Mon 21 – Sun 27');
     await tapChip('Lunch');
     await tester.tap(find.byTooltip('More people'));
     await tester.pumpAndSettle();
-    await tapChip('Monday');
-    await tapText(tester, 'Up to 30 min');
+
+    // Monday 21 only: quick meals.
+    await openDay(tester, 'Mon 21 Dec');
+    await tapVisible(tester, inSheet('Up to 30 min'));
     await tapText(tester, 'Done');
-    expect(find.text('Up to 30 min'), findsOneWidget);
+    expect(find.text('Lunch, dinner · up to 30 min'), findsOneWidget);
+
+    await tapChip('Custom…');
+    await tester.enterText(find.byType(TextField), '21');
+    await tapText(tester, 'Set');
+    expect(
+      tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '21 days')),
+      isA<ChoiceChip>().having((c) => c.selected, 'selected', isTrue),
+    );
+
     await tapChip('Ingredient…');
     await tester.enterText(find.byType(TextField), 'Mushrooms');
     await tapText(tester, 'Add');
@@ -176,7 +388,8 @@ void main() {
     await pressBack(tester);
     expect(visibleTitle('Meal plan'), findsOneWidget);
 
-    // The preset is there; make it the default.
+    // The preset is there; make it the default. Monday 21's limit was for
+    // that date: presets don't keep it.
     await openPlanSheet(tester);
     await tester.longPress(find.text('Exam week'));
     await tester.pumpAndSettle();
@@ -186,13 +399,129 @@ void main() {
     expect(
       find.text(
         'Lunches and dinners · 2 people · leftovers for the next day\'s '
-        'lunch · busy days · 1 left out',
+        'lunch · 1 left out',
       ),
       findsOneWidget,
     );
     final settings = await PlanRepository(db).startingSettings();
     expect(settings.people, 2);
-    expect(settings.maxMinutes, {DateTime.monday: 30});
+    expect(settings.days, isEmpty);
+    expect(settings.dates, isEmpty);
     expect(settings.excludedIngredients, ['mushrooms']);
+    expect(settings.noRepeatDays, 21);
+  });
+
+  testWidgets('a day\'s options are for its date, unless "Every Monday" is '
+      'on', (tester) async {
+    // Two weeks: Mon 21 and Mon 28.
+    final db = await pumpWithRecipes(
+      tester,
+      from: dec(21),
+      to: Day(2027, 1, 3),
+    );
+    await openPlanSheet(tester);
+    await tapText(tester, 'Adjust');
+
+    await openDay(tester, 'Mon 21 Dec');
+    expect(everyWeekday(tester, 'Monday'), isFalse);
+    expect(inSheet('Only Mon 21 Dec'), findsOneWidget);
+    await tapVisible(tester, inSheet('Up to 30 min'));
+    await tapText(tester, 'Done');
+    expect(find.text('Dinner · up to 30 min'), findsOneWidget);
+
+    // Every Monday: Mon 28 shows it, Mon 21 keeps its own.
+    await openDay(tester, 'Mon 28 Dec');
+    await tapVisible(tester, inSheet('Easy only'));
+    await tapVisible(
+      tester,
+      find.widgetWithText(SwitchListTile, 'Every Monday'),
+    );
+    expect(everyWeekday(tester, 'Monday'), isTrue);
+    await tapText(tester, 'Done');
+    await scrollTo(tester, find.text('Mon 28 Dec'));
+    expect(find.text('Dinner · easy only · every Monday'), findsOneWidget);
+    await scrollUp(tester, find.text('Mon 21 Dec'));
+    expect(find.text('Dinner · up to 30 min'), findsOneWidget);
+
+    // Opened again, the switch is on; off, Mon 28 gets a copy of its own
+    // and every other Monday keeps the rule. As usual on Mon 28, then.
+    await openDay(tester, 'Mon 28 Dec');
+    expect(everyWeekday(tester, 'Monday'), isTrue);
+    await tapVisible(
+      tester,
+      find.widgetWithText(SwitchListTile, 'Every Monday'),
+    );
+    await tapVisible(tester, inSheet('Any'));
+    await tapText(tester, 'Done');
+    await scrollTo(tester, find.text('Mon 28 Dec'));
+    expect(
+      find.descendant(of: dayRow('Mon 28 Dec'), matching: find.text('Dinner')),
+      findsOneWidget,
+    );
+
+    // A preset keeps the weekday's rule only.
+    await tester.tap(find.byTooltip('Save as a preset'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Save as a new preset…');
+    await tester.enterText(find.byType(TextField), 'Mondays');
+    await tapText(tester, 'Save');
+    final preset = (await db.select(db.planPresets).get()).single;
+    expect(json(preset.settings)['days'], {
+      '1': {'maxEffort': 'easy'},
+    });
+    expect(json(preset.settings)['dates'], isEmpty);
+
+    // The plan keeps both; "Last used" only the weekday's.
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Save plan');
+    final plan = (await db.select(db.mealPlans).get()).single;
+    expect(json(plan.settings)['days'], {
+      '1': {'maxEffort': 'easy'},
+    });
+    expect(json(plan.settings)['dates'], {
+      '2026-12-21': {'maxMinutes': 30},
+      '2026-12-28': <String, Object?>{},
+    });
+    final lastUsed = (await db.select(db.planPresets).get()).singleWhere(
+      (p) => p.isLastUsed,
+    );
+    expect(json(lastUsed.settings)['dates'], isEmpty);
+    expect(json(lastUsed.settings)['days'], {
+      '1': {'maxEffort': 'easy'},
+    });
+  });
+
+  testWidgets('a day can ask for leftovers: an earlier meal is cooked for '
+      'more, or the plan says there is none', (tester) async {
+    await pumpWithRecipes(tester, from: dec(21), to: dec(27));
+    await openPlanSheet(tester);
+    await tapText(tester, 'Adjust');
+
+    for (final day in ['Mon 21 Dec', 'Tue 22 Dec']) {
+      await openDay(tester, day);
+      expect(inSheet('Lunch from leftovers'), findsNothing);
+      await tapVisible(tester, inSheet('Lunch'));
+      await tapVisible(tester, inSheet('Lunch from leftovers'));
+      await tapText(tester, 'Done');
+      expect(
+        find.descendant(
+          of: dayRow(day),
+          matching: find.text('Lunch from leftovers, dinner'),
+        ),
+        findsOneWidget,
+      );
+    }
+
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlanResultScreen), findsOneWidget);
+    // Tuesday's lunch is Monday's dinner, cooked for two; Monday's lunch
+    // has nothing before it in the plan.
+    expect(find.text('Lunch · Leftovers'), findsOneWidget);
+    expect(
+      find.textContaining('No meal before lunch on Mon 21 Dec'),
+      findsOneWidget,
+    );
   });
 }

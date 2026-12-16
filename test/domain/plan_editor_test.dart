@@ -4,6 +4,7 @@ import 'package:meal_planner/domain/planner/plan_editor.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/planner/planner.dart';
+import 'package:meal_planner/domain/storage/shelf_life.dart';
 
 /// Monday 21 to Sunday 27 December 2026.
 final week = PlanPeriod(Day(2026, 12, 21), Day(2026, 12, 27));
@@ -21,12 +22,14 @@ PlanEditor editor(
   List<PlannerRecipe> recipes, {
   PlanSettings settings = const PlanSettings(),
   List<KeptMeal> kept = const [],
+  Day? shop,
   int seed = 1,
 }) => PlanEditor(
   settings: settings,
   period: week,
   recipes: recipes,
   kept: kept,
+  shoppingDay: shop,
   seed: seed,
 );
 
@@ -106,7 +109,7 @@ void main() {
   });
 
   test('another suggestion fails only when no other recipe fits', () {
-    final e = editor(plain(1), settings: const PlanSettings(weekdays: {1}));
+    final e = editor(plain(1), settings: const PlanSettings().onlyOn({1}));
     expect(e.suggestAnother(mon, 1), isFalse);
     expect(e.draftAt(mon)!.recipeId, 'r00');
   });
@@ -136,10 +139,12 @@ void main() {
         PlannerVariant(id: 'air', name: 'Air fryer', totalMinutes: 25),
       ],
     );
-    final e = editor([
-      ...plain(10),
-      wings,
-    ], settings: const PlanSettings(maxMinutes: {DateTime.monday: 30}));
+    final e = editor(
+      [...plain(10), wings],
+      settings: const PlanSettings(
+        days: {DateTime.monday: DayRule(maxMinutes: 30)},
+      ),
+    );
     e.setRecipe(mon, 'wings');
     expect(e.draftAt(mon)!.variantId, 'air');
     expect(e.draftAt(tue)!.recipeId, 'wings');
@@ -195,6 +200,74 @@ void main() {
       e.suggestAnother(wed, i);
       expect(e.draftAt(wed)!.recipeId, isNot('r00'));
     }
+  });
+
+  test('storageAt: what to freeze when you shop, and what may not keep, '
+      'for a cooked meal; leftovers need nothing (D-048)', () {
+    const chicken = Perishable('chicken thighs', ShelfLife(1, freezes: true));
+    const cucumber = Perishable('cucumber', ShelfLife(4));
+    final recipes = [
+      ...plain(10),
+      const PlannerRecipe(id: 'chicken', title: 'C', perishables: [chicken]),
+      const PlannerRecipe(id: 'salad', title: 'S', perishables: [cucumber]),
+    ];
+    final fri = (week.start.add(4), MealSlot.dinner);
+    final thu = (week.start.add(3), MealSlot.dinner);
+
+    // Shopped the Sunday before.
+    final e = editor(recipes, shop: week.start.add(-1))
+      ..setRecipe(mon, 'chicken')
+      ..setRecipe(wed, 'chicken')
+      ..setRecipe(fri, 'salad');
+    expect(e.storageAt(mon).fresh, isTrue);
+    expect(e.storageAt(wed).freeze, [chicken]);
+    expect(e.storageAt(wed).spoils, isEmpty);
+    expect(e.storageAt(thu).fresh, isTrue); // Wednesday's leftovers
+    expect(e.storageAt(fri).spoils, [cucumber]);
+    expect(e.storageAt(fri).keeps, isFalse);
+
+    // Shopped on the period's first day: the cucumber keeps until Friday.
+    final onMonday = editor(recipes)..setRecipe(fri, 'salad');
+    expect(onMonday.storageAt(fri).fresh, isTrue);
+  });
+
+  test('a recipe that needs prep ahead stays off a meal whose prep should '
+      'have started, whatever is tapped; the clock is read each time '
+      '(D-051)', () {
+    var now = DateTime(2026, 12, 21, 12); // Mon 21 at noon.
+    final e = PlanEditor(
+      settings: const PlanSettings(leftovers: LeftoverRule.off),
+      period: week,
+      recipes: [
+        const PlannerRecipe(
+          id: 'tikka',
+          title: 'Tikka masala',
+          leadTimeMinutes: 720,
+        ),
+        ...plain(3),
+      ],
+      now: () => now,
+      seed: 1,
+    );
+    for (var seed = 1; seed <= 10; seed++) {
+      e.regenerate(seed);
+      expect(e.draftAt(mon)!.recipeId, isNot('tikka'), reason: 'seed $seed');
+    }
+    final offered = <String?>{};
+    for (var seed = 1; seed <= 8; seed++) {
+      expect(e.suggestAnother(mon, seed), isTrue);
+      offered.add(e.draftAt(mon)!.recipeId);
+    }
+    expect(offered, {'r00', 'r01', 'r02'});
+
+    // The night before, its marinade can still start in time.
+    now = DateTime(2026, 12, 20, 22);
+    final later = <String?>{};
+    for (var seed = 1; seed <= 8; seed++) {
+      expect(e.suggestAnother(mon, seed), isTrue);
+      later.add(e.draftAt(mon)!.recipeId);
+    }
+    expect(later, contains('tikka'));
   });
 
   test('wayToCook: its own way, a quicker variant, or not at all', () {

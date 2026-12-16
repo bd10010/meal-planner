@@ -97,6 +97,38 @@ void main() {
       );
     });
 
+    test('a comma after describing words only stays in the name (L-056)', () {
+      final a = ing('1 lb boneless, skinless chicken thighs');
+      expect(
+        (a.quantity, a.unit, a.name, a.note),
+        (1, 'lb', 'boneless, skinless chicken thighs', null),
+      );
+      final b = ing(
+        '2 boneless, skinless chicken breasts, cut into 1-inch pieces',
+      );
+      expect(
+        (b.quantity, b.name, b.note),
+        (2, 'boneless, skinless chicken breasts', 'cut into 1-inch pieces'),
+      );
+      expect(
+        ing('4 bone-in or boneless, skin-on chicken thighs').name,
+        'bone-in or boneless, skin-on chicken thighs',
+      );
+      final c = ing('1 large, ripe avocado, pitted and diced');
+      expect((c.name, c.note), ('large, ripe avocado', 'pitted and diced'));
+      final d = ing('fresh, cracked black pepper to taste');
+      expect((d.name, d.note), ('fresh, cracked black pepper', 'to taste'));
+      // Near misses (L-029): a food before the comma still ends the name.
+      final e = ing('2 large eggs, beaten');
+      expect((e.name, e.note), ('large eggs', 'beaten'));
+      final f = ing('1 lb chicken, cut into pieces');
+      expect((f.name, f.note), ('chicken', 'cut into pieces'));
+      final g = ing('Salt, to taste');
+      expect((g.name, g.note), ('Salt', 'to taste'));
+      // Describing words alone: nothing is lost.
+      expect(ing('fresh, chopped').name, 'fresh, chopped');
+    });
+
     test('package size in parentheses after the quantity', () {
       final a = ing('1 (14.5 oz) can diced tomatoes');
       expect(

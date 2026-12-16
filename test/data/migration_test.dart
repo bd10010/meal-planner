@@ -1,10 +1,13 @@
+import 'package:drift/drift.dart';
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/db/database.dart';
+import 'package:meal_planner/domain/planner/day.dart';
 
 import '../generated_migrations/schema.dart';
 import '../generated_migrations/schema_v1.dart' as v1;
 import '../generated_migrations/schema_v2.dart' as v2;
+import '../generated_migrations/schema_v3.dart' as v3;
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
 /// After a schema change: bump `schemaVersion`, add the step, then
@@ -75,6 +78,76 @@ void main() {
     expect(meal.day.iso, '2026-12-21');
     expect(await db.select(db.shoppingItems).get(), isEmpty);
     expect(await db.select(db.shoppingPrefs).get(), isEmpty);
+    await db.close();
+  });
+
+  test('v3 → v4 makes shopping periods from the plans, meals and list '
+      '(D-040)', () async {
+    final schema = await verifier.schemaAt(3);
+    final old = v3.DatabaseAtV3(schema.newConnection());
+    const at = "'2026-12-15T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
+      "VALUES ('me', $at, $at, 'Me', 1)",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, owner_id, title) '
+      "VALUES ('r1', $at, $at, 'me', 'Chili')",
+    );
+    // The default preset shops on Saturday (6).
+    await sql(
+      'INSERT INTO plan_presets (id, created_at, updated_at, name, settings, '
+      "is_default) VALUES ('p1', $at, $at, 'School week', "
+      '\'{"shoppingDay":6}\', 1)',
+    );
+    // A plan for the rest of the week, Tue 15 – Sun 20, shopped Tue 15,
+    // with a meal; a plan saved again for the same days (it overlaps).
+    for (final id in ['plan1', 'plan2']) {
+      await sql(
+        'INSERT INTO meal_plans (id, created_at, updated_at, start_day, '
+        'end_day, shopping_day, settings, seed) '
+        "VALUES ('$id', $at, $at, '2026-12-15', '2026-12-20', "
+        "'2026-12-15', '{}', 1)",
+      );
+    }
+    Future<void> meal(String id, String day, {String? deleted}) => sql(
+      'INSERT INTO planned_meals (id, created_at, updated_at, deleted_at, '
+      'day, slot, mode, recipe_id, servings, people) '
+      "VALUES ('$id', $at, $at, ${deleted ?? 'NULL'}, '$day', 'dinner', "
+      "'cook', 'r1', 2, 1)",
+    );
+    await meal('m1', '2026-12-16');
+    // Added by hand next Tuesday, outside any plan.
+    await meal('m2', '2026-12-22');
+    // A deleted meal makes no period.
+    await meal('m3', '2027-01-12', deleted: at);
+    // A tick on the plan's list.
+    await sql(
+      'INSERT INTO shopping_items (id, created_at, updated_at, trip_end, '
+      "item_key, checked_at) VALUES ('t1', $at, $at, '2026-12-20', "
+      "'onion', $at)",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 4);
+
+    final periods = await (db.select(
+      db.shoppingPeriods,
+    )..orderBy([(p) => OrderingTerm.asc(p.startDay)])).get();
+    expect(
+      [for (final p in periods) '${p.startDay}..${p.endDay}'],
+      // The plan's days, then the weekly trip (shop Saturday: Sunday to
+      // Saturday) around the meal added by hand, from the plan's end.
+      ['2026-12-15..2026-12-20', '2026-12-21..2026-12-26'],
+    );
+    expect(periods.every((p) => p.deletedAt == null), isTrue);
+    // Everything else is as it was; the tick still ends the first period.
+    expect(await db.select(db.plannedMeals).get(), hasLength(3));
+    final tick = await db.select(db.shoppingItems).getSingle();
+    expect(tick.tripEnd, Day(2026, 12, 20));
+    expect(tick.tripEnd, periods.first.endDay);
     await db.close();
   });
 }
