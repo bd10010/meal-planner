@@ -14,6 +14,8 @@ class PlannerRecipe {
     required this.title,
     this.servings = 4,
     this.totalMinutes,
+    this.prepMinutes,
+    this.cookMinutes,
     this.effort,
     this.mealSlots = const {},
     this.sideOnly = false,
@@ -36,6 +38,10 @@ class PlannerRecipe {
 
   /// The whole time it takes, when known.
   final int? totalMinutes;
+
+  /// Its prep and cooking times, when known (D-057).
+  final int? prepMinutes;
+  final int? cookMinutes;
   final Effort? effort;
 
   /// From its meal-type tags. Empty: it can be lunch or dinner.
@@ -78,13 +84,23 @@ class PlannerRecipe {
 }
 
 class PlannerVariant {
-  const PlannerVariant({required this.id, this.name, this.totalMinutes});
+  const PlannerVariant({
+    required this.id,
+    this.name,
+    this.totalMinutes,
+    this.prepMinutes,
+    this.cookMinutes,
+  });
 
   final String id;
 
   /// "Air fryer", for showing a proposed meal.
   final String? name;
   final int? totalMinutes;
+
+  /// Its own, else the recipe's (as `wayTotalMinutes` takes them).
+  final int? prepMinutes;
+  final int? cookMinutes;
 }
 
 /// Course tags that aren't a lunch or dinner by themselves (D-035).
@@ -98,14 +114,26 @@ bool isSideOnly(Iterable<String> courseNames) =>
     courseNames.isNotEmpty &&
     courseNames.every((c) => sideCourses.contains(c.trim().toLowerCase()));
 
-/// How to cook [r] within [limitMinutes] (null: no limit): its own way
-/// (`fits` and no variant), a quicker variant, or not at all. A recipe
-/// with no known time fits any limit.
-({bool fits, String? variantId}) wayToCook(PlannerRecipe r, int? limitMinutes) {
-  bool within(int? minutes) =>
-      limitMinutes == null || minutes == null || minutes <= limitMinutes;
-  if (within(r.totalMinutes)) return (fits: true, variantId: null);
-  final variant = r.variants.where((v) => within(v.totalMinutes)).firstOrNull;
+/// How to cook [r] within [limits] (total, prep and cook): its own way
+/// (`fits` and no variant), the first variant whose times all fit, or not
+/// at all. A time a recipe doesn't give fits any limit.
+({bool fits, String? variantId}) wayToCook(PlannerRecipe r, TimeLimits limits) {
+  if (limits.allows(
+    total: r.totalMinutes,
+    prep: r.prepMinutes,
+    cook: r.cookMinutes,
+  )) {
+    return (fits: true, variantId: null);
+  }
+  final variant = r.variants
+      .where(
+        (v) => limits.allows(
+          total: v.totalMinutes,
+          prep: v.prepMinutes,
+          cook: v.cookMinutes,
+        ),
+      )
+      .firstOrNull;
   return (fits: variant != null, variantId: variant?.id);
 }
 
@@ -235,7 +263,13 @@ const _staples = {
 /// order, the recipes that pass the hard filters are weighted and one is
 /// picked at random from [seed], so the same seed gives the same plan.
 /// Each day's rule ([PlanSettings.ruleFor]) says which meals to plan, its
-/// time and effort limits and the tags it leaves out.
+/// time and effort limits (else the plan's: [PlanSettings.limitsOn]) and
+/// the tags it leaves out.
+///
+/// Must include (D-057): each of [PlanSettings.includedRecipeIds] goes on
+/// one open meal it fits, picked at random before the rest is planned,
+/// unless a kept meal already has it; with none, a warning. Other meals
+/// never get it.
 ///
 /// Leftovers: a meal a day's rule asks to be leftovers comes from the
 /// latest lunch or dinner before it still to be cooked, at most
@@ -339,6 +373,88 @@ PlanResult generatePlan({
       if (byId[k.recipeId]?.ingredientNames case final names?) ...names,
   }..removeAll(_staples);
 
+  /// The recipes of [pool] that may go in the meal at [key], with that
+  /// day's limits and left-out tags (see [_candidates]).
+  List<(PlannerRecipe, String?)> candidates(
+    List<PlannerRecipe> pool,
+    MealKey key, {
+    required bool repeatsOk,
+    int? keepFor,
+    int? daysAfterShop,
+    bool included = false,
+  }) {
+    final (day, slot) = key;
+    return _candidates(
+      pool,
+      settings,
+      day,
+      slot,
+      settings.limitsOn(day),
+      settings.effortOn(day),
+      {...settings.excludedTagIds, ...settings.ruleFor(day).excludedTagIds},
+      repeatsOk: repeatsOk,
+      used: used,
+      keepFor: keepFor,
+      daysAfterShop: daysAfterShop,
+      prepMinutes: now == null
+          ? null
+          : slot.timeOn(day).difference(now).inMinutes,
+      included: included,
+    );
+  }
+
+  // Must include: one open meal each, before anything else is planned.
+  final included = settings.includedRecipeIds;
+  final reserved = <MealKey, _Choice>{};
+  for (final id in [...included]..sort()) {
+    final recipe = byId[id];
+    if (recipe == null ||
+        kept.any((k) => k.recipeId == id && period.contains(k.day))) {
+      continue;
+    }
+    List<(MealKey, String?)> fitting({required bool storage}) => [
+      for (final key in slots)
+        if (!keptAt.contains(key) &&
+            !reserved.containsKey(key) &&
+            !wanted.contains(key))
+          for (final (_, variantId) in candidates(
+            [recipe],
+            key,
+            repeatsOk: true,
+            keepFor: feeds[key]?.$1.difference(key.$1),
+            daysAfterShop: storage ? afterShop(key.$1) : null,
+            included: true,
+          ))
+            (key, variantId),
+    ];
+    var storageRelaxed = false;
+    var options = fitting(storage: true);
+    if (options.isEmpty) {
+      storageRelaxed = true;
+      options = fitting(storage: false);
+    }
+    if (options.isEmpty) {
+      warnings.add(
+        "${recipe.title} didn't fit any meal of this plan (its meal type, "
+        "a time or effort limit, or what's left out).",
+      );
+      continue;
+    }
+    final (key, variantId) = options[random.nextInt(options.length)];
+    reserved[key] = (
+      recipe: recipe,
+      variantId: variantId,
+      storageRelaxed: storageRelaxed,
+    );
+    planned.addAll(recipe.ingredientNames.difference(_staples));
+  }
+  final others = included.isEmpty
+      ? recipes
+      : [
+          for (final r in recipes)
+            if (!included.contains(r.id)) r,
+        ];
+
   var warnedRepeats = false;
 
   for (final (day, slot) in slots) {
@@ -359,89 +475,90 @@ PlanResult generatePlan({
       continue;
     }
 
-    final rule = settings.ruleFor(day);
-    final limitMinutes = rule.maxMinutes;
-    final limitEffort = rule.maxEffort;
-    final excludedTags = {...settings.excludedTagIds, ...rule.excludedTagIds};
     final daysAfter = afterShop(day);
-    // A meal some later day asked to have as leftovers: its dish must
-    // keep until then.
-    final asked = feeds[(day, slot)];
-    final keepFor = asked?.$1.difference(day);
-    final prepMinutes = now == null
-        ? null
-        : slot.timeOn(day).difference(now).inMinutes;
-
-    var options = const <(PlannerRecipe, String?)>[];
-    var relaxed = _tiers.first;
-    for (final tier in _tiers) {
-      if (tier.leftovers && keepFor == null) continue;
-      options = _candidates(
-        recipes,
-        settings,
-        day,
-        slot,
-        limitMinutes,
-        limitEffort,
-        excludedTags,
-        repeatsOk: tier.repeats,
-        used: used,
-        keepFor: tier.leftovers ? null : keepFor,
-        daysAfterShop: tier.storage ? null : daysAfter,
-        prepMinutes: prepMinutes,
-      );
-      relaxed = tier;
-      if (options.isNotEmpty) break;
-    }
-    if (options.isNotEmpty && relaxed.repeats) {
-      if (!warnedRepeats) {
-        warnedRepeats = true;
+    final _Choice choice;
+    if (reserved[(day, slot)] case final r?) {
+      choice = r;
+    } else {
+      // A meal some later day asked to have as leftovers: its dish must
+      // keep until then.
+      final asked = feeds[(day, slot)];
+      final keepFor = asked?.$1.difference(day);
+      var options = const <(PlannerRecipe, String?)>[];
+      var relaxed = _tiers.first;
+      for (final tier in _tiers) {
+        if (tier.leftovers && keepFor == null) continue;
+        options = candidates(
+          others,
+          (day, slot),
+          repeatsOk: tier.repeats,
+          keepFor: tier.leftovers ? null : keepFor,
+          daysAfterShop: tier.storage ? null : daysAfter,
+        );
+        relaxed = tier;
+        if (options.isNotEmpty) break;
+      }
+      if (options.isNotEmpty && relaxed.repeats) {
+        if (!warnedRepeats) {
+          warnedRepeats = true;
+          warnings.add(
+            'Not enough recipes to avoid repeats: some come up more than '
+            'once.',
+          );
+        }
+        // Repeat what was planned longest ago, not any recipe at random
+        // (D-049): late in a long period, food storage leaves few recipes.
+        int gap((PlannerRecipe, String?) o) => (used[o.$1.id] ?? const <Day>[])
+            .map((d) => d.difference(day).abs())
+            .fold(1 << 30, min);
+        final longest = options.map(gap).reduce(max);
+        options = [
+          for (final o in options)
+            if (gap(o) == longest) o,
+        ];
+      }
+      if (options.isNotEmpty && relaxed.leftovers) {
+        // Nothing keeps that long: the asked-for meal is cooked fresh.
+        feeds.remove((day, slot));
         warnings.add(
-          'Not enough recipes to avoid repeats: some come up more than once.',
+          'Nothing for ${_mealOn((day, slot))} keeps $keepFor days: '
+          "${_mealOn(asked!)} is cooked fresh, not leftovers.",
         );
       }
-      // Repeat what was planned longest ago, not any recipe at random
-      // (D-049): late in a long period, food storage leaves few recipes.
-      int gap((PlannerRecipe, String?) o) => (used[o.$1.id] ?? const <Day>[])
-          .map((d) => d.difference(day).abs())
-          .fold(1 << 30, min);
-      final longest = options.map(gap).reduce(max);
-      options = [
-        for (final o in options)
-          if (gap(o) == longest) o,
-      ];
-    }
-    if (options.isNotEmpty && relaxed.leftovers) {
-      // Nothing keeps that long: the asked-for meal is cooked fresh.
-      feeds.remove((day, slot));
-      warnings.add(
-        'Nothing for ${_mealOn((day, slot))} keeps $keepFor days: '
-        "${_mealOn(asked!)} is cooked fresh, not leftovers.",
+      if (options.isEmpty) {
+        final limits = settings.limitsOn(day);
+        final effort = settings.effortOn(day);
+        final said = [
+          if (limits.total case final m?) '$m-minute limit',
+          if (limits.prep case final m?) '$m-minute prep',
+          if (limits.cook case final m?) '$m-minute cook',
+          if (effort != null) '${effort.label.toLowerCase()} only',
+        ];
+        warnings.add(
+          'Nothing fits ${_mealOn((day, slot))}'
+          '${said.isEmpty ? '' : ' (${said.join(', ')})'}.',
+        );
+        continue;
+      }
+      final (recipe, variantId) = _pick(
+        options,
+        settings,
+        period,
+        planned,
+        daysAfter,
+        random,
       );
-    }
-    if (options.isEmpty) {
-      final limits = [
-        if (limitMinutes != null) '$limitMinutes-minute limit',
-        if (limitEffort != null) '${limitEffort.label.toLowerCase()} only',
-      ];
-      warnings.add(
-        'Nothing fits ${_mealOn((day, slot))}'
-        '${limits.isEmpty ? '' : ' (${limits.join(', ')})'}.',
+      choice = (
+        recipe: recipe,
+        variantId: variantId,
+        storageRelaxed: relaxed.storage,
       );
-      continue;
     }
 
-    final (recipe, variantId) = _pick(
-      options,
-      settings,
-      period,
-      planned,
-      daysAfter,
-      random,
-    );
+    final (:recipe, :variantId, :storageRelaxed) = choice;
     use(recipe.id, day);
     planned.addAll(recipe.ingredientNames.difference(_staples));
-    if (relaxed.storage) {
+    if (storageRelaxed) {
       final spoils = storageFor(recipe.perishables, daysAfter).spoils;
       if (spoils.isNotEmpty) {
         final least = spoils.map((p) => p.life.days).reduce(min);
@@ -467,6 +584,7 @@ PlanResult generatePlan({
       if (key != null &&
           period.contains(next) &&
           !keptAt.contains(key) &&
+          !reserved.containsKey(key) &&
           !claimed.containsKey(key) &&
           !wanted.contains(key) &&
           !feeds.containsKey(key)) {
@@ -489,6 +607,14 @@ PlanResult generatePlan({
   return PlanResult(meals, warnings);
 }
 
+/// A recipe chosen for a meal, the way to cook it, and whether it went
+/// there although its fresh food may not keep that long.
+typedef _Choice = ({
+  PlannerRecipe recipe,
+  String? variantId,
+  bool storageRelaxed,
+});
+
 /// The rules the planner gives in on, in order, when nothing fits a meal
 /// (D-048): repeats are harmless, an extra meal to cook is a bother, and
 /// food that may have spoiled is the worst.
@@ -504,17 +630,19 @@ const _tiers = [
 ];
 
 /// The recipes that may go in this meal, each with the way to cook it
-/// (null: its own) that fits the day's time limit. [keepFor]: the dish
+/// (null: its own) that fits the day's time limits. [keepFor]: the dish
 /// must keep that many days as leftovers. [daysAfterShop]: its fresh
 /// ingredients must keep that long after the shop (null: no check).
 /// [prepMinutes]: the time left until the meal, for recipes that need prep
-/// ahead (D-051; null: no check).
+/// ahead (D-051; null: no check). [included]: Must include recipes, which
+/// may go in even if left out by name or not to be planned automatically
+/// (D-057).
 List<(PlannerRecipe, String?)> _candidates(
   List<PlannerRecipe> recipes,
   PlanSettings settings,
   Day day,
   MealSlot slot,
-  int? limitMinutes,
+  TimeLimits limits,
   Effort? limitEffort,
   Set<String> excludedTags, {
   required bool repeatsOk,
@@ -522,6 +650,7 @@ List<(PlannerRecipe, String?)> _candidates(
   int? keepFor,
   int? daysAfterShop,
   int? prepMinutes,
+  bool included = false,
 }) {
   final words = [
     for (final w in settings.excludedIngredients)
@@ -529,7 +658,10 @@ List<(PlannerRecipe, String?)> _candidates(
   ];
   final out = <(PlannerRecipe, String?)>[];
   for (final r in recipes) {
-    if (!r.autoPlan || settings.excludedRecipeIds.contains(r.id)) continue;
+    if (!included &&
+        (!r.autoPlan || settings.excludedRecipeIds.contains(r.id))) {
+      continue;
+    }
     if (r.tagIds.any(excludedTags.contains)) continue;
     if (r.ingredientNames.any((n) => words.any(n.contains))) continue;
     if (r.cuisineIds.isNotEmpty &&
@@ -562,7 +694,7 @@ List<(PlannerRecipe, String?)> _candidates(
       continue;
     }
 
-    final way = wayToCook(r, limitMinutes);
+    final way = wayToCook(r, limits);
     if (!way.fits) continue;
     out.add((r, way.variantId));
   }

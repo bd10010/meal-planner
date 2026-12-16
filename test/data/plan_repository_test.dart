@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,7 @@ import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/planner/planner.dart';
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 import 'package:meal_planner/domain/storage/shelf_life.dart';
 
 late AppDatabase db;
@@ -139,10 +142,20 @@ void main() {
     final r = (await plans.plannerRecipes()).singleWhere((r) => r.id == id);
     expect(r.totalMinutes, 55);
     expect(r.variants.map((v) => v.totalMinutes), [55, 30]);
+    // Prep and cook too (D-057): a variant's own, else the recipe's.
+    expect((r.prepMinutes, r.cookMinutes), (20, 35));
+    expect(r.variants.map((v) => (v.prepMinutes, v.cookMinutes)), [
+      (20, 35),
+      (20, 10),
+    ]);
 
     // A 30-minute day gets the quick way; a 15-minute day, nothing.
-    expect(wayToCook(r, 30), (fits: true, variantId: r.variants[1].id));
-    expect(wayToCook(r, 15).fits, isFalse);
+    final quick = (fits: true, variantId: r.variants[1].id);
+    expect(wayToCook(r, const TimeLimits(total: 30)), quick);
+    expect(wayToCook(r, const TimeLimits(total: 15)).fits, isFalse);
+    // Cook up to 15 min: the pressure cooker; prep up to 15: nothing.
+    expect(wayToCook(r, const TimeLimits(cook: 15)), quick);
+    expect(wayToCook(r, const TimeLimits(prep: 15)).fits, isFalse);
   });
 
   test(
@@ -556,5 +569,40 @@ void main() {
       PlanRepository.settingsOf(broken).toJson(),
       const PlanSettings().toJson(),
     );
+  });
+
+  test('Must include and single dates stay with the plan; "Last used" and '
+      'presets keep the rest, the switch included (D-057)', () async {
+    final chili = await recipe('Chili');
+    await recipe('Soup');
+    final settings = PlanSettings(
+      maxMinutes: 30,
+      maxEffort: Effort.easy,
+      perDay: true,
+      days: const {2: DayRule(maxPrepMinutes: 10)},
+      dates: {week.start: const DayRule(maxMinutes: DayRule.anyTime)},
+      includedRecipeIds: {chili},
+    );
+    await planWeek(settings: settings);
+
+    final plan = (await db.select(db.mealPlans).get()).single;
+    final saved = PlanSettings.fromJson(
+      jsonDecode(plan.settings) as Map<String, Object?>,
+    );
+    expect(saved.includedRecipeIds, {chili});
+    expect(saved.dates, settings.dates);
+
+    final lastUsed = await plans.startingSettings();
+    expect(lastUsed.includedRecipeIds, isEmpty);
+    expect(lastUsed.dates, isEmpty);
+    expect(lastUsed.days, settings.days);
+    expect(lastUsed.perDay, isTrue);
+    expect(lastUsed.limits, const TimeLimits(total: 30));
+    expect(lastUsed.maxEffort, Effort.easy);
+
+    final preset = (await plans.addPreset('Quick', settings))!;
+    final kept = PlanRepository.settingsOf(preset);
+    expect(kept.includedRecipeIds, isEmpty);
+    expect(kept.toJson(), settings.forPreset.toJson());
   });
 }

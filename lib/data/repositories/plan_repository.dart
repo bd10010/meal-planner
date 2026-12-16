@@ -112,6 +112,7 @@ class PlanRepository {
 
     // Times as the recipe page shows them (wayTotalMinutes), so a recipe
     // that gives only prep and cook still meets a day's time limit or not.
+    // A variant's prep and cook are its own, else the recipe's (D-057).
     final byId = {for (final r in recipes) r.id: r};
     final variants = <String, List<PlannerVariant>>{};
     for (final v in await (_db.select(
@@ -133,6 +134,8 @@ class PlanRepository {
                 variantPrep: v.prepMinutes,
                 variantCook: v.cookMinutes,
               ),
+              prepMinutes: v.prepMinutes ?? r.prepMinutes,
+              cookMinutes: v.cookMinutes ?? r.cookMinutes,
             ),
           );
     }
@@ -148,6 +151,8 @@ class PlanRepository {
             r.prepMinutes,
             r.cookMinutes,
           ),
+          prepMinutes: r.prepMinutes,
+          cookMinutes: r.cookMinutes,
           effort: r.effort,
           mealSlots: {
             for (final t in tags[r.id] ?? const <Tag>[])
@@ -322,8 +327,9 @@ class PlanRepository {
       ]);
     });
 
-    // "Last used" is a preset: no rules for single dates (D-009).
-    await _rememberSettings(jsonEncode(settings.withoutDates.toJson()), now);
+    // "Last used" is a preset: no rules for single dates, no Must include
+    // (D-009, D-057).
+    await _rememberSettings(jsonEncode(settings.forPreset.toJson()), now);
     if (presetId != null) {
       await (_db.update(_db.planPresets)..where((p) => p.id.equals(presetId)))
           .write(PlanPresetsCompanion(lastUsedAt: Value(now)));
@@ -748,7 +754,7 @@ class PlanRepository {
         .insertReturning(
           PlanPresetsCompanion.insert(
             name: clean,
-            settings: jsonEncode(settings.withoutDates.toJson()),
+            settings: jsonEncode(settings.forPreset.toJson()),
           ),
         );
   }
@@ -756,7 +762,7 @@ class PlanRepository {
   Future<void> updatePreset(String id, PlanSettings settings) => _writePreset(
     id,
     PlanPresetsCompanion(
-      settings: Value(jsonEncode(settings.withoutDates.toJson())),
+      settings: Value(jsonEncode(settings.forPreset.toJson())),
     ),
   );
 

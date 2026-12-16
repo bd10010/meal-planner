@@ -108,6 +108,86 @@ void main() {
     expect(later.take(3).toSet(), others);
   });
 
+  test('another suggestion stays on the meal asked for, with day rules off '
+      '(D-057): never a lunch recipe on a dinner', () {
+    const sandwich = PlannerRecipe(
+      id: 'sandwich',
+      title: 'Sandwich',
+      mealSlots: {MealSlot.lunch},
+    );
+    final stews = [
+      for (var i = 0; i < 4; i++)
+        PlannerRecipe(
+          id: 'stew$i',
+          title: 'Stew $i',
+          mealSlots: const {MealSlot.dinner},
+        ),
+    ];
+    final e = editor(
+      [sandwich, ...stews],
+      settings: const PlanSettings(
+        meals: {MealSlot.lunch, MealSlot.dinner},
+        leftovers: LeftoverRule.off,
+        noRepeatDays: 0,
+      ),
+    );
+    expect(e.settings.perDay, isFalse);
+    for (var seed = 1; seed <= 6; seed++) {
+      expect(e.suggestAnother(mon, seed), isTrue);
+      expect(e.draftAt(mon)!.recipeId, startsWith('stew'));
+      expect(e.draftAt((week.start, MealSlot.lunch))!.recipeId, 'sandwich');
+    }
+  });
+
+  test('another suggestion for the Must include meal brings another recipe, '
+      'never it again; New suggestions plan it once more (D-057)', () {
+    final e = editor([
+      ...plain(10),
+      const PlannerRecipe(id: 'chili', title: 'Chili'),
+    ], settings: const PlanSettings(includedRecipeIds: {'chili'}));
+    bool isChili(PlannedMealDraft m) =>
+        m.recipeId == 'chili' && m.mode == MealMode.cook;
+    final key = e.meals.singleWhere(isChili).key;
+    for (var seed = 1; seed <= 5; seed++) {
+      expect(e.suggestAnother(key, seed), isTrue);
+      expect(e.draftAt(key)!.recipeId, isNot('chili'));
+    }
+    expect(e.meals.where(isChili), isEmpty);
+    e.regenerate(9);
+    expect(e.meals.where(isChili), hasLength(1));
+  });
+
+  test("the owner's pick under a prep limit is cooked the way whose prep "
+      'fits (D-057)', () {
+    const pie = PlannerRecipe(
+      id: 'pie',
+      title: 'Pie',
+      prepMinutes: 40,
+      cookMinutes: 30,
+      variants: [
+        PlannerVariant(
+          id: 'homemade',
+          name: 'Homemade crust',
+          prepMinutes: 40,
+          cookMinutes: 30,
+        ),
+        PlannerVariant(
+          id: 'bought',
+          name: 'Bought crust',
+          prepMinutes: 10,
+          cookMinutes: 30,
+        ),
+      ],
+    );
+    final e = editor([
+      ...plain(10),
+      pie,
+    ], settings: const PlanSettings(maxPrepMinutes: 15));
+    e.setRecipe(mon, 'pie');
+    expect(e.draftAt(mon)!.variantId, 'bought');
+    expect(e.locked, contains(mon));
+  });
+
   test('another suggestion fails only when no other recipe fits', () {
     final e = editor(plain(1), settings: const PlanSettings().onlyOn({1}));
     expect(e.suggestAnother(mon, 1), isFalse);
@@ -142,6 +222,7 @@ void main() {
     final e = editor(
       [...plain(10), wings],
       settings: const PlanSettings(
+        perDay: true,
         days: {DateTime.monday: DayRule(maxMinutes: 30)},
       ),
     );
@@ -270,17 +351,56 @@ void main() {
     expect(later, contains('tikka'));
   });
 
-  test('wayToCook: its own way, a quicker variant, or not at all', () {
+  test('wayToCook: its own way, the first variant whose total, prep and '
+      'cook times all fit, or not at all (D-057)', () {
     const r = PlannerRecipe(
       id: 'r',
       title: 'R',
       totalMinutes: 60,
-      variants: [PlannerVariant(id: 'quick', totalMinutes: 20)],
+      prepMinutes: 15,
+      cookMinutes: 45,
+      variants: [
+        PlannerVariant(
+          id: 'quick',
+          totalMinutes: 20,
+          prepMinutes: 15,
+          cookMinutes: 5,
+        ),
+        PlannerVariant(
+          id: 'prepped',
+          totalMinutes: 50,
+          prepMinutes: 5,
+          cookMinutes: 45,
+        ),
+      ],
     );
-    expect(wayToCook(r, null), (fits: true, variantId: null));
-    expect(wayToCook(r, 60), (fits: true, variantId: null));
-    expect(wayToCook(r, 30), (fits: true, variantId: 'quick'));
-    expect(wayToCook(r, 10), (fits: false, variantId: null));
-    expect(wayToCook(const PlannerRecipe(id: 'x', title: 'X'), 5).fits, isTrue);
+    const own = (fits: true, variantId: null);
+    const none = (fits: false, variantId: null);
+    expect(wayToCook(r, TimeLimits.none), own);
+    expect(wayToCook(r, const TimeLimits(total: 60)), own);
+    expect(wayToCook(r, const TimeLimits(total: 30)), (
+      fits: true,
+      variantId: 'quick',
+    ));
+    expect(wayToCook(r, const TimeLimits(total: 10)), none);
+    expect(wayToCook(r, const TimeLimits(prep: 10)), (
+      fits: true,
+      variantId: 'prepped',
+    ));
+    expect(wayToCook(r, const TimeLimits(cook: 10)), (
+      fits: true,
+      variantId: 'quick',
+    ));
+    expect(wayToCook(r, const TimeLimits(prep: 10, cook: 10)), none);
+    expect(wayToCook(r, const TimeLimits(prep: 15, cook: 45)), own);
+    // A time a recipe doesn't give fits any limit.
+    const unknown = PlannerRecipe(id: 'x', title: 'X');
+    const cookOnly = PlannerRecipe(id: 'y', title: 'Y', cookMinutes: 40);
+    expect(
+      wayToCook(unknown, const TimeLimits(total: 5, prep: 5, cook: 5)).fits,
+      isTrue,
+    );
+    expect(wayToCook(cookOnly, const TimeLimits(prep: 5)).fits, isTrue);
+    expect(wayToCook(cookOnly, const TimeLimits(cook: 30)).fits, isFalse);
   });
 }

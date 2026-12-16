@@ -56,8 +56,17 @@ const _mealPlurals = {
 /// "Mon", for [DateTime.monday].
 String shortWeekday(int weekday) => weekdayName(weekday).substring(0, 3);
 
+/// A plan's or a day's time limits in a few words: "up to 30 min",
+/// "prep up to 10 min", "cook up to 20 min".
+List<String> limitWords(TimeLimits l) => [
+  if (l.total case final m?) 'up to ${formatMinutes(m)}',
+  if (l.prep case final m?) 'prep up to ${formatMinutes(m)}',
+  if (l.cook case final m?) 'cook up to ${formatMinutes(m)}',
+];
+
 /// One line about a plan's settings: "Dinners · 1 person · leftovers for
-/// the next day's dinner".
+/// the next day's dinner · up to 30 min · easy only". The days of the week
+/// and "options by day" only show while day rules apply (D-057).
 String describeSettings(PlanSettings s) {
   final meals = [
     for (final m in MealSlot.values)
@@ -76,11 +85,12 @@ String describeSettings(PlanSettings s) {
   final target = s.leftovers.targetFor(s.meals);
   final planned = [
     for (var w = 1; w <= 7; w++)
-      if (s.days[w]?.meals?.isEmpty != true) w,
+      if (!s.perDay || s.days[w]?.meals?.isEmpty != true) w,
   ];
   // Days off show as the list of weekdays; anything else a day asks for
   // (limits, other meals, leftovers, tags) as "options by day".
   bool special(DayRule r) => !r.isPlain && r.meals?.isEmpty != true;
+  final effort = s.maxEffort == Effort.hard ? null : s.maxEffort;
   final parts = [
     _capitalized(mealText),
     if (planned.length < 7) planned.map(shortWeekday).join(', '),
@@ -88,7 +98,9 @@ String describeSettings(PlanSettings s) {
     target == null
         ? 'no leftovers'
         : "leftovers for the next day's ${target.label.toLowerCase()}",
-    if (s.days.values.any(special) || s.dates.values.any(special))
+    ...limitWords(s.limits),
+    if (effort != null) effortLimit(effort).toLowerCase(),
+    if (s.perDay && (s.days.values.any(special) || s.dates.values.any(special)))
       'options by day',
     if (left > 0) '$left left out',
   ];
@@ -107,9 +119,11 @@ bool followsWeekday(PlanSettings s, Day day) =>
 String effortLimit(Effort e) =>
     e == Effort.easy ? 'Easy only' : 'Up to ${e.label.toLowerCase()} effort';
 
-/// One day of a plan on the settings screen (D-046): "Dinner · up to
+/// One day of a plan on the settings screen (D-046, D-057), with the
+/// limits that apply that day, its own or the plan's: "Dinner · up to
 /// 30 min", "Lunch from leftovers, dinner · no oven · every Monday",
-/// "Nothing planned". [tagNames]: tag id → name as it reads in a sentence.
+/// "Dinner · any time" (the day lifts the plan's limits), "Nothing
+/// planned". [tagNames]: tag id → name as it reads in a sentence.
 String describeDay(
   PlanSettings s,
   Day day, {
@@ -129,10 +143,17 @@ String describeDay(
             : m.label.toLowerCase(),
   ].join(', ');
   final tags = [for (final id in rule.excludedTagIds) ?tagNames[id]]..sort();
+  final limits = s.limitsOn(day);
+  final effort = s.effortOn(day);
+  final planEffort = s.maxEffort == Effort.hard ? null : s.maxEffort;
   return [
     _capitalized(mealText),
-    if (rule.maxMinutes case final m?) 'up to ${formatMinutes(m)}',
-    if (rule.maxEffort case final e?) effortLimit(e).toLowerCase(),
+    ...limitWords(limits),
+    if (limits.isNone && !s.limits.isNone) 'any time',
+    if (effort != null)
+      effortLimit(effort).toLowerCase()
+    else if (planEffort != null)
+      'any effort',
     if (tags.isNotEmpty) 'no ${tags.join(', ')}',
     ?every,
   ].join(' · ');

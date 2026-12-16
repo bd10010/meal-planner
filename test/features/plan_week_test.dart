@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/periods.dart';
+import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/features/plan/plan_result_screen.dart';
 import 'package:meal_planner/features/plan/plan_settings_screen.dart';
 
@@ -78,6 +79,39 @@ Finder dayRow(String heading) => find.widgetWithText(ListTile, heading);
 Future<void> openDay(WidgetTester tester, String heading) async {
   await scrollTo(tester, find.text(heading));
   await tester.tap(find.text(heading));
+  await tester.pumpAndSettle();
+}
+
+/// Scrolls the screen's list back to the top, then down to [finder]
+/// (which may be above or below what shows).
+Future<void> scrollFromTop(WidgetTester tester, Finder finder) async {
+  final position = tester
+      .state<ScrollableState>(find.byType(Scrollable).first)
+      .position;
+  position.jumpTo(position.minScrollExtent);
+  await tester.pumpAndSettle();
+  await scrollTo(tester, finder);
+}
+
+/// On the settings screen: switches "Set each day on its own" (on: the
+/// days are listed, D-057).
+Future<void> setEachDay(WidgetTester tester) async {
+  final toggle = find.widgetWithText(SwitchListTile, 'Set each day on its own');
+  await scrollFromTop(tester, toggle);
+  await tester.tap(toggle);
+  await tester.pumpAndSettle();
+}
+
+/// Picks [choice] ("Up to 30 min", "Any time") from a time row's menu:
+/// [kind] is Total, Prep or Cook. The day sheet's rows, when it's open.
+Future<void> pickTime(WidgetTester tester, String kind, String choice) async {
+  final row = find.byTooltip('$kind time').last;
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  await tester.tap(row);
+  await tester.pumpAndSettle();
+  // The menu is on top of everything.
+  await tester.tap(find.text(choice).last);
   await tester.pumpAndSettle();
 }
 
@@ -346,8 +380,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // Monday 21 only: quick meals.
+    await setEachDay(tester);
     await openDay(tester, 'Mon 21 Dec');
-    await tapVisible(tester, inSheet('Up to 30 min'));
+    await pickTime(tester, 'Total', 'Up to 30 min');
     await tapText(tester, 'Done');
     expect(find.text('Lunch, dinner · up to 30 min'), findsOneWidget);
 
@@ -421,11 +456,12 @@ void main() {
     );
     await openPlanSheet(tester);
     await tapText(tester, 'Adjust');
+    await setEachDay(tester);
 
     await openDay(tester, 'Mon 21 Dec');
     expect(everyWeekday(tester, 'Monday'), isFalse);
     expect(inSheet('Only Mon 21 Dec'), findsOneWidget);
-    await tapVisible(tester, inSheet('Up to 30 min'));
+    await pickTime(tester, 'Total', 'Up to 30 min');
     await tapText(tester, 'Done');
     expect(find.text('Dinner · up to 30 min'), findsOneWidget);
 
@@ -497,6 +533,7 @@ void main() {
     await pumpWithRecipes(tester, from: dec(21), to: dec(27));
     await openPlanSheet(tester);
     await tapText(tester, 'Adjust');
+    await setEachDay(tester);
 
     for (final day in ['Mon 21 Dec', 'Tue 22 Dec']) {
       await openDay(tester, day);
@@ -523,5 +560,133 @@ void main() {
       find.textContaining('No meal before lunch on Mon 21 Dec'),
       findsOneWidget,
     );
+  });
+
+  /// The live cooked meals of [recipeId] saved in the database.
+  Future<List<PlannedMeal>> cooked(AppDatabase db, String recipeId) async => [
+    for (final m in await db.select(db.plannedMeals).get())
+      if (m.recipeId == recipeId &&
+          m.mode == MealMode.cook &&
+          m.deletedAt == null)
+        m,
+  ];
+
+  testWidgets('a time limit for the whole plan: Generate keeps to it '
+      '(D-057)', (tester) async {
+    final db = await pumpApp(tester, overrides: [clock]);
+    final chili = await addRecipe(db, 'Chili', minutes: 60);
+    await addRecipe(db, 'Quesadillas', minutes: 15);
+    await addPeriod(db, dec(21), dec(27));
+    await tester.pumpAndSettle();
+    await openPlanSheet(tester);
+    await tapText(tester, 'Adjust');
+
+    await scrollTo(tester, find.byTooltip('Cook time'));
+    expect(find.text('Any time'), findsNWidgets(3));
+    await pickTime(tester, 'Total', 'Up to 30 min');
+    expect(find.text('Up to 30 min'), findsOneWidget);
+    // No days listed while each day isn't set on its own.
+    expect(find.text('Mon 21 Dec'), findsNothing);
+    expect(find.text('Every day as above'), findsOneWidget);
+
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Save plan');
+    expect(await cooked(db, chili), isEmpty);
+    final saved = (await db.select(db.mealPlans).get()).single;
+    expect(json(saved.settings)['maxMinutes'], 30);
+  });
+
+  testWidgets('Must include Chili: planned on exactly one day; a recipe is '
+      'never both included and left out (D-057)', (tester) async {
+    final db = await pumpApp(tester, overrides: [clock]);
+    final chili = await addRecipe(db, 'Chili');
+    await addRecipe(db, 'Quesadillas');
+    await addPeriod(db, dec(21), dec(27));
+    await tester.pumpAndSettle();
+    await openPlanSheet(tester);
+    await tapText(tester, 'Adjust');
+
+    Future<void> pick(String title) async {
+      await scrollFromTop(tester, find.byTooltip(title));
+      await tapVisible(tester, find.byTooltip(title));
+      expect(inSheet(title), findsOneWidget);
+      await tapVisible(tester, inSheet('Chili'));
+    }
+
+    // Left out first, then included: it moves.
+    await pick('Leave out a recipe');
+    final chip = find.widgetWithText(InputChip, 'Chili', skipOffstage: false);
+    expect(chip, findsOneWidget);
+    await pick('Must include a recipe');
+    expect(chip, findsOneWidget);
+    await tester.ensureVisible(chip);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(chip).dy,
+      lessThan(tester.getTopLeft(find.text('Leave out')).dy),
+    );
+
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Save plan');
+    expect(await cooked(db, chili), hasLength(1));
+    // For this plan only.
+    final lastUsed = await PlanRepository(db).startingSettings();
+    expect(lastUsed.includedRecipeIds, isEmpty);
+  });
+
+  testWidgets('"Set each day on its own" off hides the days, and their '
+      'options stop applying until it is on again (D-057)', (tester) async {
+    final db = await pumpWithRecipes(tester, from: dec(21), to: dec(27));
+    await openPlanSheet(tester);
+    await tapText(tester, 'Adjust');
+
+    // Nothing on Monday 21.
+    await setEachDay(tester);
+    await openDay(tester, 'Mon 21 Dec');
+    await tapVisible(tester, inSheet('Dinner'));
+    await tapText(tester, 'Done');
+    expect(
+      find.descendant(
+        of: dayRow('Mon 21 Dec'),
+        matching: find.text('Nothing planned'),
+      ),
+      findsOneWidget,
+    );
+
+    // Off: the days go, the option is kept for later.
+    await setEachDay(tester);
+    expect(find.text('Mon 21 Dec'), findsNothing);
+    expect(
+      find.text(
+        'Every day as above; days set on their own are kept for when this '
+        'is on',
+      ),
+      findsOneWidget,
+    );
+    await setEachDay(tester);
+    await scrollTo(tester, dayRow('Mon 21 Dec'));
+    expect(
+      find.descendant(
+        of: dayRow('Mon 21 Dec'),
+        matching: find.text('Nothing planned'),
+      ),
+      findsOneWidget,
+    );
+    await setEachDay(tester);
+
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Save plan');
+    final meals = await (db.select(
+      db.plannedMeals,
+    )..where((m) => m.deletedAt.isNull())).get();
+    expect(meals.map((m) => m.day), contains(dec(21)));
+    final saved = (await db.select(db.mealPlans).get()).single;
+    expect(json(saved.settings)['perDay'], isFalse);
+    expect(json(saved.settings)['dates'], {
+      '2026-12-21': {'meals': <String>[]},
+    });
   });
 }

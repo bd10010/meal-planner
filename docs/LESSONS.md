@@ -469,3 +469,20 @@ Entry format:
 **Symptom:** To check the Refresh test (D-054), `ref.invalidate(shoppingTripsProvider)` was taken out of `_refresh`. The test still passed, which looked like a weak test.
 **Root cause:** `shoppingTripsProvider` depends on `periodsProvider`, which `_refresh` also invalidates, so the trips were recomputed anyway. With both lines removed, the test failed as it should (2 ChoiceChips still shown).
 **Rule:** When a mutation check passes, look for another line that does the same work before rewriting the test: remove both, see it fail, then decide whether the duplicate is worth keeping (here it is: it says what Refresh is meant to re-read).
+
+## L-064 (2026-12-16) A switch in front of day rules would have broken "Another suggestion", which used the rules as a back door
+**Symptom:** Found while designing D-057 (session 18) and confirmed by a test in session 19: with "Set each day on its own" off, "Another suggestion" on a dinner put a lunch recipe there. Separately, 5 existing tests and every preset with day rules would have stopped applying their rules the moment `ruleFor` started checking the switch.
+**Root cause:** `PlanEditor.suggestAnother` plans one meal by writing a rule for that date into `settings.dates` and calling the planner, relying on `ruleFor` to read it. Once `ruleFor` ignores day rules while the switch is off, the one-day plan planned all the day's meals and returned the first (lunch), whose recipe went on the dinner. Test fixtures and old JSON used `days`/`dates` without any switch, because there was none.
+**Fix:** `suggestAnother` passes `perDay: true` (and no Must include, which would have brought the same recipe back); `onlyOn` turns the switch on; old JSON with day rules reads as on; the tests that set rules directly now say `perDay: true`. A test plans lunch and dinner with the switch off and checks "Another suggestion" on the dinner never gives the lunch recipe (it fails without the fix).
+**Rule:**
+- Before adding a condition to a shared accessor (`ruleFor`, a filter, a getter), grep for every place that **writes** the data it reads (`dates:`, `days:`), not only the places that call it. Each writer that uses the data as a way to steer the accessor needs the condition set too.
+- A new on/off switch in front of saved behaviour needs a rule for old data: decide what a missing value means (here: on when there's anything to apply), and test old JSON both ways.
+
+## L-065 (2026-12-16) Widget tests on the long settings screen: lazily built rows, and two identical "Recipe…" chips
+**Symptom:** The three new settings-screen tests (session 19) failed at first: "Any time" found 0 times (the Time rows weren't built yet), `find.text('Recipe…').at(1)` had only one match, and turning the switch off again couldn't find it ("Bad state: No element" in `scrollUntilVisible`).
+**Root cause:** The settings screen is a lazily built `ListView`, and test text is much wider than on the phone (L-025), so rows below the first screenful don't exist until scrolled to, and rows scrolled past are dropped. `scrollTo` in `helpers.dart` only scrolls down, so a control above the visible part (the switch, after opening a day further down) is never reached. Must include and Leave out each have a "Recipe…" chip, so which one `.at(i)` finds depends on what's built.
+**Fix:** `scrollFromTop` (jump the list to the top, then `scrollTo`) in `plan_week_test.dart`; each "Recipe…" chip has a tooltip naming its list, which the tests find it by (and TalkBack reads).
+**Rule:**
+- On a long, lazily built screen, scroll before every find; when the target may be above, scroll from the top. Never count widgets that may not be built yet.
+- Two identical controls on one screen get a tooltip or label that says which is which. Then tests don't depend on order, and screen readers can tell them apart.
+- Limit fixtures need times (L-054): a recipe with no time fits any limit, so a "5-minute limit" test with time-less recipes passes nothing through the filter (hit again in session 19).
