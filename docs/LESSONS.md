@@ -512,3 +512,28 @@ Entry format:
 **Rule:**
 - If an adb command on the emulator hangs for more than 2 minutes, check that the guest is alive (`adb shell cat /proc/uptime` twice, a few seconds apart). If it's stalled, don't wait and don't `adb reboot`: stop your own Gradle daemon, then `emu kill` and cold-boot with `-no-snapshot-load`. Ask the owner first, and tell the other sessions: they share the emulator.
 - `adb install -r` keeps the app's data across an emulator restart; check `firstInstallTime` to be sure.
+
+## L-069 (2026-12-16) Scripted emulator gestures that quietly did something else
+**Symptom:** Session 21, four times, a scripted adb step reported no error but didn't do what was meant:
+1. A dish dropped on today's "Dinner +" at y = 1870 px landed on Fri 18's lunch.
+2. `input text pad` into the Must include picker typed nothing.
+3. Swiping Meal Planner out of Recents with `input swipe 540 1000 540 100 300` left it there (the task and the process stayed), so a "removed from Recents" check would have tested nothing.
+4. `adb shell screencap -p /sdcard/u7.png` (unquoted, in Git Bash) printed screencap's usage, and the next `adb pull` found no file.
+
+**Root cause:**
+1. The target was inside the plan list's 48 dp bottom edge zone (`_edge` in `plan_screen.dart`), so the list kept scrolling under the finger until UP. The edge scroll was doing its job.
+2. The search field had no focus until it was tapped.
+3. A slow swipe ending mid-screen reads as a scroll of the Recents carousel, not a fling that dismisses.
+4. Git Bash rewrote the unquoted `/sdcard/…` argument to a Windows path. PROGRESS's note covered only `adb pull` and `adb shell rm`.
+
+**Fix:**
+1. Dragged the dish back to the right meal.
+2. Tapped the field, then typed.
+3. A fast swipe starting on the card, `input swipe 540 1000 540 50 150`, removed it. Checked with `dumpsys activity recents | grep 'Recent #'` and `pidof com.personal.meal_planner` (empty).
+4. `export MSYS_NO_PATHCONV=1` at the start of the command.
+
+**Rule:**
+- In a list that scrolls at its edges, aim a scripted drop at least 150 px (about 55 dp) inside the list's top and bottom (the Plan tab's list spans y ≈ 362–1980 px), and screenshot before UP to see where it will land.
+- Tap a text field before `input text`.
+- After any gesture whose result a check depends on (removed from Recents, dismissed, dropped), confirm it from `dumpsys` or a screenshot before going on.
+- Start every Git Bash command that drives adb with `export MSYS_NO_PATHCONV=1;`.
