@@ -7,6 +7,7 @@ import '../../data/providers.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../common/recipe_photo.dart';
+import '../shopping/shopping_providers.dart';
 import 'add_meal.dart';
 import 'meal_sheet.dart';
 import 'plan_format.dart';
@@ -82,6 +83,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   shopping:
                       shopping.contains(day) ||
                       day.weekday == settings.shoppingDay,
+                  // The list of what that day's shop buys (D-038).
+                  onShopping: () {
+                    ref.read(pickedTripProvider.notifier).pick(day);
+                    StatefulNavigationShell.of(context).goBranch(2);
+                  },
                   onAdd: () => addMealInteractive(
                     context,
                     repo: ref.read(planRepositoryProvider),
@@ -137,6 +143,7 @@ class _DaySection extends StatelessWidget {
     required this.today,
     required this.meals,
     required this.shopping,
+    required this.onShopping,
     required this.onAdd,
     required this.onMeal,
   });
@@ -145,6 +152,7 @@ class _DaySection extends StatelessWidget {
   final Day today;
   final List<MealView> meals;
   final bool shopping;
+  final VoidCallback onShopping;
   final VoidCallback onAdd;
   final ValueChanged<MealView> onMeal;
 
@@ -194,8 +202,7 @@ class _DaySection extends StatelessWidget {
                   text: 'Shopping',
                   label: 'Shopping day',
                   color: theme.colorScheme.primary,
-                  // The shopping list is the Shopping tab.
-                  onTap: () => StatefulNavigationShell.of(context).goBranch(2),
+                  onTap: onShopping,
                 ),
               IconButton(
                 visualDensity: VisualDensity.compact,

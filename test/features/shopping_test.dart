@@ -417,16 +417,91 @@ void main() {
 
   testWidgets("the calendar's Shopping badge opens the list", (tester) async {
     await pumpApp(tester, overrides: [clock]);
-    await scrollTo(tester, find.text('Sun 20 Dec'));
-    await tester.tap(
-      find.descendant(
-        of: find
-            .ancestor(of: find.text('Sun 20 Dec'), matching: find.byType(Row))
-            .first,
-        matching: find.text('Shopping'),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await tapBadge(tester, 'Sun 20 Dec');
     expect(visibleTitle('Shopping list'), findsOneWidget);
+    expect(chip(tester, 'Mon 21 – Sun 27').selected, isTrue);
   });
+
+  testWidgets("a shopping day's badge opens what that day's shop buys, "
+      'whichever trip was picked before (D-038)', (tester) async {
+    // As on the emulator: a plan for the rest of the week, shopped today.
+    final db = await pumpApp(tester, overrides: [clock]);
+    final chili = await addRecipe(db, 'Chili', ingredients: chiliIngredients);
+    final plans = PlanRepository(db);
+    final today = Day(2026, 12, 15);
+    await plans.savePlan(
+      period: PlanPeriod(today, Day(2026, 12, 20)),
+      shoppingDay: today,
+      settings: const PlanSettings(),
+      seed: 1,
+      meals: const [],
+    );
+    await plans.addMeal(
+      day: thursday,
+      slot: MealSlot.dinner,
+      recipeId: chili,
+      servings: 4,
+      people: 1,
+    );
+    await tester.tap(navTab('Shopping'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mon 21 – Sun 27'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing to buy yet'), findsOneWidget);
+
+    // Today's badge: today's trip, not the one picked last.
+    await tester.tap(navTab('Plan'));
+    await tester.pumpAndSettle();
+    await tapBadge(tester, 'Today · Tue 15 Dec');
+    expect(chip(tester, 'Tue 15 – Sun 20').selected, isTrue);
+    expect(find.text('Shopping day: today · 3 to buy'), findsOneWidget);
+
+    await tester.tap(navTab('Plan'));
+    await tester.pumpAndSettle();
+    await tapBadge(tester, 'Sun 20 Dec');
+    expect(chip(tester, 'Mon 21 – Sun 27').selected, isTrue);
+
+    // The last Sunday on the calendar: a trip the chips don't usually
+    // offer gets a chip of its own while it's picked.
+    await tester.tap(navTab('Plan'));
+    await tester.pumpAndSettle();
+    await tapBadge(tester, 'Sun 27 Dec');
+    expect(find.byType(ChoiceChip), findsNWidgets(3));
+    expect(chip(tester, 'Mon 28 – Sun 3').selected, isTrue);
+    expect(find.text('Shopping day: Sun 27'), findsOneWidget);
+    await tester.tap(find.text('Tue 15 – Sun 20'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChoiceChip), findsNWidgets(2));
+    expect(find.text('Garlic'), findsOneWidget);
+  });
+
+  testWidgets('only items added by hand: a line says no meals are planned, '
+      'and names get a capital', (tester) async {
+    final db = await pumpApp(tester, overrides: [clock]);
+    await ShoppingRepository(db).addItem(Day(2026, 12, 20), 'paper towels');
+    await tester.tap(navTab('Shopping'));
+    await tester.pumpAndSettle();
+    expect(chip(tester, 'Mon 21 – Sun 27').selected, isTrue);
+    expect(find.text('Nothing to buy yet'), findsNothing);
+    expect(find.text('Paper towels'), findsOneWidget);
+    expect(find.text('No meals planned for these days yet.'), findsOneWidget);
+
+    await tester.tap(find.text('Go to the plan'));
+    await tester.pumpAndSettle();
+    expect(visibleTitle('Meal plan'), findsOneWidget);
+  });
+}
+
+/// Taps the 🛒 Shopping badge in the calendar's day [heading].
+Future<void> tapBadge(WidgetTester tester, String heading) async {
+  await scrollTo(tester, find.text(heading));
+  await tester.tap(
+    find.descendant(
+      of: find
+          .ancestor(of: find.text(heading), matching: find.byType(Row))
+          .first,
+      matching: find.text('Shopping'),
+    ),
+  );
+  await tester.pumpAndSettle();
 }

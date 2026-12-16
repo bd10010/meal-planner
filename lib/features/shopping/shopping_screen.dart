@@ -92,6 +92,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                 else if (rows.isEmpty)
                   _Empty(period: trip.period)
                 else ...[
+                  if (rows.nothingPlanned) const _NoMeals(),
                   for (final (aisle, list) in rows.byAisle)
                     _AisleSection(
                       key: ValueKey(aisle),
@@ -301,7 +302,7 @@ class _Header extends ConsumerWidget {
                   label: Text(periodRange(t.period)),
                   selected: t == shown,
                   onSelected: (_) =>
-                      ref.read(pickedTripProvider.notifier).pick(t),
+                      ref.read(pickedTripProvider.notifier).pick(t.shoppingDay),
                 ),
             ],
           ),
@@ -343,6 +344,36 @@ class _Empty extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           FilledButton.tonal(
+            onPressed: () => context.go(Paths.plan),
+            child: const Text('Go to the plan'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Above a list of hand-added items only (carried over, D-036): no meals
+/// planned for the trip yet, and the way to plan them (D-038).
+class _NoMeals extends StatelessWidget {
+  const _NoMeals();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'No meals planned for these days yet.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          TextButton(
             onPressed: () => context.go(Paths.plan),
             child: const Text('Go to the plan'),
           ),

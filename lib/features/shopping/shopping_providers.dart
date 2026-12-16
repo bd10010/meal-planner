@@ -43,29 +43,44 @@ final shoppingPrefsProvider =
       (ref) => ref.watch(shoppingRepositoryProvider).watchPrefs(),
     );
 
-/// The trip the owner picked with the chips; null: the usual choice.
-final pickedTripProvider = NotifierProvider<PickedTrip, ShoppingTrip?>(
-  PickedTrip.new,
-);
+/// The shopping day of the trip the owner picked, with the chips or a
+/// shopping day's 🛒 on the calendar (D-038); null: the usual choice. A
+/// day rather than a trip, so the calendar can ask for a day's trip
+/// without working the trips out itself.
+final pickedTripProvider = NotifierProvider<PickedTrip, Day?>(PickedTrip.new);
 
-class PickedTrip extends Notifier<ShoppingTrip?> {
+class PickedTrip extends Notifier<Day?> {
   @override
-  ShoppingTrip? build() => null;
+  Day? build() => null;
 
-  void pick(ShoppingTrip? trip) => state = trip;
+  void pick(Day? shoppingDay) => state = shoppingDay;
 }
 
 /// The trips the chips offer: the current and the next one. On the day a
 /// trip is shopped for they're the same, so then it and the one after.
-/// Null while loading.
+/// A later trip picked on the calendar is offered too (D-038). Null while
+/// loading.
 final tripChoicesProvider = Provider.autoDispose<List<ShoppingTrip>?>((ref) {
   final trips = ref.watch(shoppingTripsProvider);
   final plans = ref.watch(planTripsProvider).value;
   if (trips == null || plans == null) return null;
   final (:current, :next) = trips;
-  if (current != next) return [current, next];
   final weekday = ref.watch(startingSettingsProvider).shoppingDay;
-  return [next, ?tripAfter(next, weekday, plans)];
+  final usual = current != next
+      ? [current, next]
+      : [next, ?tripAfter(next, weekday, plans)];
+
+  final picked = ref.watch(pickedTripProvider);
+  final today = Day.of(ref.watch(clockProvider)());
+  if (picked == null ||
+      picked.isBefore(today) ||
+      usual.any((t) => t.shoppingDay == picked)) {
+    return usual;
+  }
+  final later = tripsAround(picked, weekday, plans).next;
+  if (later.shoppingDay != picked) return usual;
+  return [...usual, later]
+    ..sort((a, b) => a.shoppingDay.compareTo(b.shoppingDay));
 });
 
 /// The trip the list shows: the one picked, else the next trip, unless
@@ -77,7 +92,9 @@ final shownTripProvider = Provider.autoDispose<ShoppingTrip?>((ref) {
   if (trips == null || choices == null) return null;
   final (:current, :next) = trips;
   final picked = ref.watch(pickedTripProvider);
-  if (picked != null && choices.contains(picked)) return picked;
+  for (final t in choices) {
+    if (t.shoppingDay == picked) return t;
+  }
   if (current == next) return next;
   final nextNeeds = ref.watch(shoppingSourcesProvider(next.period)).value;
   final currentNeeds = ref.watch(shoppingSourcesProvider(current.period)).value;
@@ -127,8 +144,16 @@ class ShoppingRow {
   /// The shopping key: ticks, staples and aisles are stored by it.
   String get key => line?.key ?? added!.itemKey;
 
-  /// "Garlic"; an item added by hand as typed ("2 lemons").
-  String get name => line?.name ?? added!.name!;
+  /// "Garlic"; an item added by hand as typed, with a capital like the
+  /// others ("Paper towels", "2 lemons").
+  String get name {
+    if (line case final l?) return l.name;
+    final typed = added!.name!;
+    return typed.isEmpty ? typed : typed[0].toUpperCase() + typed.substring(1);
+  }
+
+  /// An item the planned meals need, not one added by hand.
+  bool get planned => line != null;
 
   bool get staple => line?.staple ?? false;
 
@@ -187,6 +212,10 @@ class ShoppingRows {
   late final List<ShoppingRow> staples;
 
   bool get isEmpty => toBuy.isEmpty && staples.isEmpty;
+
+  /// Only items added by hand: no meals planned for the trip yet.
+  bool get nothingPlanned =>
+      !toBuy.any((r) => r.planned) && !staples.any((r) => r.planned);
 
   /// How many items are still to buy (staples aside).
   int get left => toBuy.where((r) => !r.ticked).length;
