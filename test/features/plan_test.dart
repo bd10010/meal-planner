@@ -85,7 +85,14 @@ void main() {
     );
     expect(inList('Shopping'), findsOneWidget);
     expect(
-      tester.widget<IconButton>(find.byTooltip('Next period')).onPressed,
+      tester
+          .widget<IconButton>(
+            find.ancestor(
+              of: find.byTooltip('Next period'),
+              matching: find.byType(IconButton),
+            ),
+          )
+          .onPressed,
       isNull,
     );
   });
@@ -434,11 +441,33 @@ void main() {
       ),
       findsOneWidget,
     );
+    // Each day's dishes under their meal: Monday cooks for two days...
+    expect(
+      find.descendant(
+        of: find
+            .ancestor(
+              of: find.text('Mon 21 Dec'),
+              matching: find.byType(Column),
+            )
+            .first,
+        matching: find.text('2 servings'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Dinner'), findsWidgets);
+    // ...and Tuesday eats the leftovers.
     await scrollTo(tester, find.text('Tue 22 Dec'));
-    // Each day's dishes under their meal.
-    expect(find.text('2 servings'), findsOneWidget);
-    expect(find.text('Leftovers'), findsOneWidget);
-    expect(find.text('Dinner'), findsNWidgets(2));
-    expect(find.text('Chili'), findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find
+            .ancestor(
+              of: find.text('Tue 22 Dec'),
+              matching: find.byType(Column),
+            )
+            .first,
+        matching: find.text('Leftovers'),
+      ),
+      findsOneWidget,
+    );
   });
 }

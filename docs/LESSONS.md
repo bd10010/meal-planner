@@ -345,3 +345,9 @@ Entry format:
 **Fix:** Look inside the list only: `find.descendant(of: find.byType(ListView)/CustomScrollView, matching: find.text('Shopping', skipOffstage: false))` (`inList` in `test/features/plan_test.dart`); the existing tests already scope the badge to a day's row (`dayRow`).
 **Rule:** A finder for a word that is also a tab name, a screen title or a button elsewhere must be scoped to the widget it's about (`find.descendant`), especially when expecting `findsNothing`.
 
+## L-048 (2026-12-15) `find.byTooltip` found the Tooltip, so reading the button failed
+**Symptom:** `tester.widget<IconButton>(find.byTooltip('Next period'))` threw "type 'Tooltip' is not a subtype of type 'IconButton'". In the same run, a check for Monday's "2 servings" found nothing after the test had scrolled to Tuesday.
+**Root cause:** `find.byTooltip` matches the `Tooltip` widget the button builds inside itself, not the `IconButton`. Separately, the Plan tab's lists build lazily: once Tuesday was scrolled into view, Monday had left the cache area and wasn't built (L-030, L-036).
+**Fix:** `find.ancestor(of: find.byTooltip('Next period'), matching: find.byType(IconButton))`; check each day's rows before scrolling past them, scoped to that day (`find.ancestor(of: find.text('Mon 21 Dec'), matching: find.byType(Column)).first`).
+**Rule:** To read a button's state (`onPressed`), find the button type itself (`find.widgetWithIcon`, or an ancestor of `byTooltip`). In a lazily built list, assert on a row while it's on screen; never expect rows above the last scroll to still be found.
+
