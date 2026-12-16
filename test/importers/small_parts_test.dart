@@ -67,6 +67,17 @@ void main() {
     test('siteName drops www', () {
       expect(siteName(Uri.parse('https://www.food.com/x')), 'food.com');
     });
+
+    test('withHttps upgrades http and leaves the rest', () {
+      expect(
+        withHttps(Uri.parse('http://site.example/a?b=1')),
+        Uri.parse('https://site.example/a?b=1'),
+      );
+      expect(
+        withHttps(Uri.parse('https://site.example/a')),
+        Uri.parse('https://site.example/a'),
+      );
+    });
   });
 
   group('cleanText', () {

@@ -15,9 +15,14 @@ import '../photos/photo_store.dart';
 
 /// Why an import failed, worded for the owner.
 class ImportFailure implements Exception {
-  const ImportFailure(this.message);
+  const ImportFailure(this.message, {this.browsable = false});
 
   final String message;
+
+  /// Opening the page in the in-app browser might still get the recipe
+  /// (D-028): the site refused the app, or its recipe wasn't in the page
+  /// as sent. False when the page is missing or the phone is offline.
+  final bool browsable;
 
   @override
   String toString() => message;
@@ -50,6 +55,7 @@ class RecipeImporter {
     required http.Client client,
     required PhotoStore photos,
     RecipeParser? parser,
+    this.photoAnswerTimeout = const Duration(seconds: 10),
   }) : _client = client,
        _photos = photos,
        _parser = parser ?? WebRecipeParser(newId: newId);
@@ -57,6 +63,10 @@ class RecipeImporter {
   final http.Client _client;
   final PhotoStore _photos;
   final RecipeParser _parser;
+
+  /// How long a photo server gets to start answering. One that hasn't by
+  /// then usually never will, and the owner is waiting (L-032).
+  final Duration photoAnswerTimeout;
 
   /// The app says honestly what it is. Sites that refuse apps (Allrecipes,
   /// Food Network, Cloudflare checks) get a clear message and the "Type it
@@ -70,6 +80,8 @@ class RecipeImporter {
   };
 
   static const _pageTimeout = Duration(seconds: 20);
+
+  /// For downloading the photo once the server has answered.
   static const _photoTimeout = Duration(seconds: 30);
 
   /// Bigger photos are skipped rather than filling the phone.
@@ -81,8 +93,33 @@ class RecipeImporter {
     final page = await _fetchPage(url);
     final found = _parser.parse(page, pageUrl: url);
     if (found == null) {
-      throw const ImportFailure("Couldn't find a recipe on that page.");
+      throw const ImportFailure(
+        "Couldn't find a recipe on that page.",
+        browsable: true,
+      );
     }
+    return _finish(found, url, tags);
+  }
+
+  /// Imports from a page the owner opened in the in-app browser (D-028):
+  /// [html] is the page as the browser shows it, and [url] its address.
+  /// Only a whole recipe counts here (ingredients or steps): null when the
+  /// page has none, so the owner can go to the recipe and try again.
+  Future<ImportResult?> importFromPage(
+    String html,
+    Uri url, {
+    required List<Tag> tags,
+  }) async {
+    final found = _parser.parse(html, pageUrl: url);
+    if (found == null || !found.complete) return null;
+    return _finish(found, url, tags);
+  }
+
+  Future<ImportResult> _finish(
+    ImportedRecipe found,
+    Uri url,
+    List<Tag> tags,
+  ) async {
     final imageUrl = found.imageUrl;
     final photo = imageUrl == null
         ? null
@@ -102,10 +139,10 @@ class RecipeImporter {
     final http.Response res;
     try {
       res = await _client
-          .get(_secure(url), headers: _headers)
+          .get(withHttps(url), headers: _headers)
           .timeout(_pageTimeout);
     } on TimeoutException {
-      throw ImportFailure('$site took too long to answer.');
+      throw ImportFailure('$site took too long to answer.', browsable: true);
     } on IOException {
       throw ImportFailure(
         "Couldn't reach $site. Check the internet connection and the link.",
@@ -123,13 +160,16 @@ class RecipeImporter {
     }
     if (code == 401 || code == 403 || code == 429 || code == 503) {
       throw ImportFailure(
-        "$site doesn't let apps read its pages (error $code). Type the "
-        'recipe in instead: you can paste the ingredients and steps from '
-        'the page.',
+        "$site doesn't let apps read its pages (error $code). Open the page "
+        'here instead, then tap Get recipe.',
+        browsable: true,
       );
     }
     if (code < 200 || code >= 300) {
-      throw ImportFailure('$site answered with an error ($code).');
+      throw ImportFailure(
+        '$site answered with an error ($code).',
+        browsable: true,
+      );
     }
     return decodeBody(res);
   }
@@ -137,20 +177,21 @@ class RecipeImporter {
   /// Null when the photo can't be had; the recipe imports without it.
   Future<String?> _downloadPhoto(Uri url, {required Uri page}) async {
     try {
-      final res = await _client
-          .get(
-            _secure(url),
-            headers: {
-              ..._headers,
-              // No AVIF: Flutter can't show it on every Android version.
-              'Accept': 'image/webp,image/png,image/jpeg,*/*;q=0.5',
-              // Some photo servers only serve their own site's pages.
-              'Referer': page.toString(),
-            },
-          )
-          .timeout(_photoTimeout);
-      final bytes = res.bodyBytes;
-      if (res.statusCode != 200 || bytes.length > _maxPhotoBytes) return null;
+      final request = http.Request('GET', withHttps(url))
+        ..headers.addAll({
+          ..._headers,
+          // No AVIF: Flutter can't show it on every Android version.
+          'Accept': 'image/webp,image/png,image/jpeg,*/*;q=0.5',
+          // Some photo servers only serve their own site's pages.
+          'Referer': page.toString(),
+        });
+      final res = await _client.send(request).timeout(photoAnswerTimeout);
+      if (res.statusCode != 200 || (res.contentLength ?? 0) > _maxPhotoBytes) {
+        res.stream.listen(null).cancel();
+        return null;
+      }
+      final bytes = await res.stream.toBytes().timeout(_photoTimeout);
+      if (bytes.length > _maxPhotoBytes) return null;
       final ext = imageExtension(bytes);
       return ext == null ? null : _photos.saveBytes(bytes, ext);
     } on Exception {
@@ -158,11 +199,6 @@ class RecipeImporter {
     }
   }
 }
-
-/// Android (target SDK 28+) refuses plain-http connections, and almost
-/// every site serves https too, so http links are fetched over https.
-Uri _secure(Uri url) =>
-    url.scheme == 'http' ? url.replace(scheme: 'https') : url;
 
 /// The page's text. `http` reads a page without a declared charset as
 /// Latin-1, which garbles "½" and "–" on the many UTF-8 pages that only

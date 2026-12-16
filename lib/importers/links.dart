@@ -21,6 +21,11 @@ Uri? firstWebLink(String text) {
   return uri.fragment.startsWith(':~:') ? uri.removeFragment() : uri;
 }
 
+/// Android refuses plain-http pages (target SDK 28+), and almost every
+/// site serves https too, so http links are opened over https.
+Uri withHttps(Uri url) =>
+    url.scheme == 'http' ? url.replace(scheme: 'https') : url;
+
 /// [text] without its web links, for telling a shared link from shared
 /// recipe text.
 String withoutLinks(String text) =>

@@ -6,7 +6,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-15 (start of session 5)
+## Status as of 2026-12-15 (session 5)
 
 | Phase | State |
 |---|---|
@@ -14,7 +14,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | 0b. Flutter project, signing, app shell | ✅ Done, pushed (commit `3613868`) |
 | 1a. Recipe library | ✅ Done, on the phone, merged into `main` (`429d204`, session 3). |
 | 1b. Link import | ✅ **Merged into `main` as `dbb1931`** (session 5, at the owner's say-so). On the phone since `aae097a`. Includes recipes from shared or copied text (D-026) and no duplicate names (D-027). |
-| 1b2. In-app browser | 🟡 **Next** (D-028): for sites that refuse apps. Branch `phase-1b2-in-app-browser`. See "Next steps" §1. |
+| 1b2. In-app browser (+ tag rename/delete, D-031) | 🟡 **Built on branch `phase-1b2-in-app-browser`, pushed (`7ed1835` + docs), checked on the emulator against Food Network.** Not yet on the phone (it dropped off adb before the install). See "Next steps" §1. Not merged. |
 | 1c. Planner + calendar | After 1b2 (D-028). |
 | 1d–1g, 2–5 | Not started. |
 
@@ -33,6 +33,31 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - Installed on the **phone** (`aae097a`, over 1a, data kept) and on the **emulator** (`05dfec9`).
 
 ---
+
+### Done in session 5 (1b2: the in-app browser, D-028, D-029)
+Branch `phase-1b2-in-app-browser` from `main` `e99f36b`.
+
+| File | What it is |
+|---|---|
+| `features/import/browser_page.dart` | `BrowserPage` interface (`view`, `open`, `html`, `address`, `back`); `WebBrowserPage` (a `WebViewController`: JavaScript on, its own User-Agent, only http/https navigation); `browserPageProvider` (a factory taking `BrowserEvents` = `(onProgress, onAddress)`; widget tests override it); `isWebAddress`; `javaScriptString` (Android returns `runJavaScriptReturningResult` strings JSON-quoted). |
+| `features/import/recipe_browser.dart` | `RecipeBrowser(url, read)`: app bar with ✕ (tooltip "Close"), the site name and a loading bar; the page; a "Get recipe" bar at the bottom. `PopScope(canPop: false)`: back goes back in the page, then `context.pop()`. Snacks for "still loading" and "No recipe on this page…". |
+| `features/import/import_screen.dart` | `_browsable` (from `ImportFailure.browsable`) shows "Open the page"; `_browsing` shows `RecipeBrowser`; `_readPage` → `importFromPage` → `_result` → the editor. The notice names the site of the draft's source link. |
+| `data/import/recipe_importer.dart` | `ImportFailure.browsable`; `importFromPage(html, url, tags:)` (null without ingredients or steps); `_finish` (photo + tags) shared with `importFrom`. The refusal message now says "Open the page here instead, then tap Get recipe." |
+| `pubspec.yaml` | `webview_flutter: ^4.14.1` (android 4.12.0). |
+
+**Tests (11 new, 166 in all):** `test/features/browser_test.dart` (`FakeBrowserPage` with a history; refused link → Open the page → Get recipe → editor → Save, back goes to the Library; "still loading" and "No recipe" snacks, a followed link is what's read, back in the page then out, Discard; back on the first page and ✕ close; a 404 offers no browser; `javaScriptString`, `isWebAddress`) `samePage`; and 3 in `test/data/recipe_importer_test.dart` (`importFromPage`; which failures are browsable; a photo server that never answers), 1 in `small_parts_test.dart` (`withHttps`).
+
+**Later commits:** `f94dd5a` http links open over https (`withHttps` in `importers/links.dart`, shared with the importer; only main-frame navigations are redirected). `ba1ecfe` photo downloads get 10 s to start answering (`photoAnswerTimeout`), then 30 s (L-032). `953f766` back on the first page leaves the browser even when the page added history entries (`samePage`; Food Network does).
+
+**Build:** `flutter build apk --release` from `953f766`: 60.5 MB, signer digest `fc952658…77de` (unchanged).
+
+**Checked on the emulator** (release build, Food Network's Ina Garten "Perfect Roast Chicken" shared as a link): the refusal screen with "Open the page" / Try again / Type it in instead; the page loads in the browser (site name in the bar, "Get recipe" clear of the 3-button bar); Get recipe → editor in under a second: name, description, 8 servings, prep 20 / cook 90 / total 130 min, Main + Gluten-free tags, all ingredients and steps; "The photo couldn't be downloaded" (Food Network's image server answers the app with 403, L-032); Save → the recipe page. Followed a link to the "Chicken Recipes" list → Get recipe → "No recipe on this page…" snack; back → the recipe page; back → closed. Selecting text in the browser shows "Add recipe" in the ⋮ of the selection menu, and it reaches the app (one word → "Share a recipe's link, or select its text first"); Android leaves that menu open afterwards (cosmetic).
+
+**Tags (D-031), also on this branch** (`7ed1835`): the owner left a note in their Reminders app, relayed by a Reminders session: "I added a tag but now I can't delete it". `TagRepository.deleteTag`/`restoreTag`/`renameTag`/`recipeCount`; `addTag` brings back a deleted tag of the same name. `tag_picker.dart`: `TagChip` (a `FilterChip` in a `GestureDetector(onLongPress:)`), `TagHint`, `editTagInteractive` (dialog: count, Cancel / Rename / Delete). Used in `showTagPicker` and the editor's tag sections. Tests: 2 in `recipe_repository_test.dart`, 2 in `test/features/tags_test.dart`. Checked on the emulator: the dialog on the Cuisine sheet (all three buttons on one row). The tags table has `UNIQUE(kind, name)` (deleted rows too), so `renameTag` renames a deleted tag with the exact name out of the way first.
+
+**Build:** from `7ed1835` (browser + tags), 60.6 MB.
+
+**Not checked:** the phone; the browser in dark mode (the page is the site's own); a page that needs a sign-in or a cookie banner.
 
 ### Done in session 4 (Phase 1b: import a recipe from a link)
 The owner picked link import over timers at the start. Decisions: **D-025**. Lessons: **L-027** (honest User-Agent), **L-028** (Riverpod 3 pauses unlistened StreamProviders).
@@ -156,14 +181,36 @@ All code is formatted and analyze-clean. Decisions made along the way: **D-021**
 
 ## Next steps (start here in a new session)
 
-### 1. Build the in-app browser (1b2, D-028)
-Branch `phase-1b2-in-app-browser` from `main` (`dbb1931`). What the owner agreed to:
-- The refusal screen (`ImportScreen`'s failure view) gets **"Open the page"**. The page opens inside the app in a WebView (a real browser the owner is looking at, so it's the honest route D-025 and L-027 point to; the WebView keeps its own User-Agent, never a changed one).
-- A **"Get recipe"** button reads the page's HTML from the WebView and runs it through the same `WebRecipeParser`, so the photo, groups and tags come too. The photo is downloaded with the app's own client; if the image server refuses, the editor's notice says the photo couldn't be downloaded.
-- Then the same editor review as a link import (D-004).
-- `webview_flutter` is a native plugin: build the APK in the same session (L-008), and check on the emulator with a Food Network link.
+### 1. Put 1b2 on the phone, then merge (D-028, D-029)
+Built and checked on the emulator (see "Done in session 5"). Left to do:
+1. Ask the owner to plug in the phone with **Auto Blocker off** (L-013); `adb devices` shows `R5GL40DL5CR`. Ask a Reminders session first if one is busy (it may want the phone too).
+2. `git checkout phase-1b2-in-app-browser`, `flutter build apk --release`, check the signer digest (`fc952658…77de`), `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-release.apk`.
+3. The owner tries it: share a Food Network recipe link to Meal Planner → "Open the page" → "Get recipe" → Save.
+4. When they say it works: write the message below to `scratch/merge_msg.txt`, then `git checkout main && git pull --ff-only origin main && git merge --no-ff phase-1b2-in-app-browser -F scratch/merge_msg.txt && git push origin main`.
 
-The session-5 build notes go under "Done in session 5" once written.
+```
+Phase 1b2: in-app browser for sites that refuse apps
+
+- When a link import fails in a way a browser might fix (the site
+  refuses apps, like Food Network; the page had no recipe data; a
+  timeout or server error), the failure screen offers "Open the page".
+- The page opens inside the app (a WebView with its own User-Agent:
+  the owner is the one viewing it, D-025, D-029). Scroll, close pop-ups,
+  follow links; back goes back in the page, ✕ closes.
+- "Get recipe" reads the page as it is and fills in the editor like any
+  link import: name, photo, servings, times, ingredients, steps, tags.
+  On a page without a recipe it says so and stays open.
+- Photo servers get 10 s to answer (L-032). Food Network's refuses the
+  app, so its recipes come without a photo.
+- New dependency: webview_flutter 4.14.1.
+- Tags can be renamed and deleted (D-031, the owner's report "I added
+  a tag but now I can't delete it"): press and hold a tag in the editor
+  or a Library filter sheet.
+
+Tests: 170 (15 new). Checked on the emulator and on the phone.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+```
 
 ### 2. Then the meal planner and calendar (1c)
 Ask nothing first: the owner chose it (D-028). The routine (D-023): `git checkout main && git pull`, branch `phase-1c-planner`, build with widget tests through `pumpApp`, `dart format lib test`, `flutter analyze` clean, `flutter test` green, commit as you go (Bash heredoc, L-003), build the APK, check on the emulator (ask a busy session first), push, install on the phone, the owner tries it, merge.
