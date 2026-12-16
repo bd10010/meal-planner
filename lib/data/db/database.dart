@@ -10,6 +10,7 @@ import '../../domain/planner/plan_settings.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/shopping/aisles.dart';
 import '../seed/tags.dart';
+import 'old_sample_costs.dart';
 import 'tables.dart';
 
 export 'tables.dart' show newId;
@@ -45,7 +46,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -54,23 +55,43 @@ class AppDatabase extends _$AppDatabase {
       await _seed();
     },
     onUpgrade: (m, from, to) async {
+      // Each step runs when the upgrade passes its version. The migration
+      // tests stop at older versions ([to] < [schemaVersion]), so a step
+      // must not run past [to] (L-087).
+      bool step(int version) => from < version && version <= to;
+
       // v2 (1c): meal plans.
-      if (from < 2) {
+      if (step(2)) {
         await m.createTable(planPresets);
         await m.createTable(mealPlans);
         await m.createTable(plannedMeals);
         await m.createIndex(plannedMealsDay);
       }
       // v3 (1d): the shopping list's ticks, hand-added items and choices.
-      if (from < 3) {
+      if (step(3)) {
         await m.createTable(shoppingItems);
         await m.createTable(shoppingPrefs);
         await m.createIndex(shoppingItemsTrip);
       }
       // v4 (1c2): shopping periods, made from what was planned so far.
-      if (from < 4) {
+      if (step(4)) {
         await m.createTable(shoppingPeriods);
         await _periodsFromHistory();
+      }
+      // v5 (1h): a recipe's own nutrition per serving (D-083, D-085); the
+      // samples' guessed costs go (D-080). Plain SQL, so later changes to
+      // the table can't break this step (D-041).
+      if (step(5)) {
+        for (final column in [
+          'calories_per_serving REAL NULL',
+          'protein_grams_per_serving REAL NULL',
+          'fat_grams_per_serving REAL NULL',
+          'carbs_grams_per_serving REAL NULL',
+          'nutrition_source TEXT NULL',
+        ]) {
+          await customStatement('ALTER TABLE recipes ADD COLUMN $column');
+        }
+        await _clearSampleCosts();
       }
     },
     beforeOpen: (details) async {
@@ -133,6 +154,20 @@ class AppDatabase extends _$AppDatabase {
           ShoppingPeriodsCompanion.insert(startDay: p.start, endDay: p.end),
       ]);
     });
+  }
+
+  /// Clears each sample recipe's cost while it's still the one it was saved
+  /// with ([oldSampleCostCents]); a cost the owner changed stays.
+  Future<void> _clearSampleCosts() async {
+    for (final MapEntry(key: title, value: cents)
+        in oldSampleCostCents.entries) {
+      await customStatement(
+        'UPDATE recipes SET cost_per_serving_cents = NULL '
+        "WHERE source_type = 'sample' AND title = ? "
+        'AND cost_per_serving_cents = ?',
+        [title, cents],
+      );
+    }
   }
 
   /// The owner's profile and the starter tags.

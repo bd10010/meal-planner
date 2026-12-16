@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
+import 'package:meal_planner/domain/nutrition/serving_nutrition.dart';
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
@@ -152,6 +153,34 @@ void main() {
       expect(await titles(), ['Carrot soup']);
     },
   );
+
+  test('nutrition per serving and its source are saved and loaded '
+      '(D-085)', () async {
+    Future<RecipeDraft> roundTrip(RecipeDraft d) async =>
+        (await repo.loadRecipe(await repo.saveRecipe(d)))!.toDraft();
+
+    const site = ServingNutrition(kcal: 350.63, protein: 21.43, fat: 18.85);
+    final imported = await roundTrip(
+      const RecipeDraft(
+        title: 'Ramen stir fry',
+        nutrition: site,
+        nutritionSource: NutritionSource.site,
+      ),
+    );
+    expect(imported.nutrition, site);
+    expect(imported.nutritionSource, NutritionSource.site);
+
+    // Numbers with no source were typed in; no numbers, no source.
+    final typed = await roundTrip(
+      const RecipeDraft(title: 'Typed', nutrition: ServingNutrition(kcal: 500)),
+    );
+    expect(typed.nutritionSource, NutritionSource.manual);
+    final none = await roundTrip(
+      const RecipeDraft(title: 'None', nutritionSource: NutritionSource.site),
+    );
+    expect(none.nutrition.isEmpty, isTrue);
+    expect(none.nutritionSource, isNull);
+  });
 
   test('the same ingredient name shares one canonical ingredient', () async {
     await repo.saveRecipe(draft('A', ingredients: '1 Onion'));

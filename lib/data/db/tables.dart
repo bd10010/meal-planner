@@ -73,6 +73,18 @@ class Recipes extends Table with SyncedRow {
   )();
   TextColumn get sourceUrl => text().nullable()();
   TextColumn get notes => text().nullable()();
+
+  // Added in schema v5, so they come last, as the upgrade adds them.
+
+  /// The recipe's own nutrition per serving, from its site or typed in;
+  /// null = the estimate (D-083, D-085).
+  RealColumn get caloriesPerServing => real().nullable()();
+  RealColumn get proteinGramsPerServing => real().nullable()();
+  RealColumn get fatGramsPerServing => real().nullable()();
+  RealColumn get carbsGramsPerServing => real().nullable()();
+
+  /// Null when there are no numbers of its own.
+  TextColumn get nutritionSource => textEnum<NutritionSource>().nullable()();
 }
 
 class Tags extends Table with SyncedRow {

@@ -1,3 +1,4 @@
+import '../domain/nutrition/serving_nutrition.dart';
 import '../domain/recipes/ingredient_text.dart';
 import '../domain/recipes/recipe_draft.dart';
 import '../domain/recipes/recipe_enums.dart';
@@ -41,6 +42,7 @@ ImportedRecipe recipeFromSchema(
   final total = durationMinutes(read.str(r['totalTime']));
   // The draft only keeps a total that says something prep + cook don't.
   final computed = effectiveTotalMinutes(null, prep, cook);
+  final nutrition = read.nutrition(r['nutrition']);
 
   return ImportedRecipe(
     draft: RecipeDraft(
@@ -54,6 +56,9 @@ ImportedRecipe recipeFromSchema(
       prepMinutes: prep,
       cookMinutes: cook,
       totalMinutes: total != null && total != computed ? total : null,
+      // The site's own numbers win over the estimate (D-080).
+      nutrition: nutrition,
+      nutritionSource: nutrition.isEmpty ? null : NutritionSource.site,
       sourceType: RecipeSource.url,
       sourceUrl: pageUrl.toString(),
       ingredients: ingredients,
@@ -90,6 +95,42 @@ int? servingsFrom(Iterable<String> texts) {
     if (n != null && n > 0) return n.clamp(1, 100);
   }
   return null;
+}
+
+/// A schema.org nutrition amount, per serving, as a number: "146 kcal",
+/// "380 calories", "16.08 grams fat", "12,5 g", "1,250 kcal". With
+/// [energy], kilojoules become kcal ("1500 kJ"; a kcal number next to it
+/// wins); otherwise milligrams become grams. Null when there's no number,
+/// or one too big for a serving (over 5,000 kcal or 1,000 g).
+double? nutritionAmount(String? text, {bool energy = false}) {
+  if (text == null) return null;
+  final t = text.toLowerCase();
+  const number = r'(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?)';
+  double? value(RegExpMatch? m) {
+    if (m == null) return null;
+    final s = m[1]!;
+    // "1,250" is a thousand and more; "12,5" is twelve and a half.
+    return double.tryParse(
+      RegExp(r'^\d{1,3}(,\d{3})+(\.\d+)?$').hasMatch(s)
+          ? s.replaceAll(',', '')
+          : s.replaceAll(',', '.'),
+    );
+  }
+
+  double? amount;
+  if (energy) {
+    amount = value(RegExp('$number\\s*(?:kcal|kilocal|cal)').firstMatch(t));
+    if (amount == null) {
+      final kj = value(RegExp('$number\\s*(?:kj|kilojoule)').firstMatch(t));
+      if (kj != null) amount = kj / 4.184;
+    }
+  } else {
+    final mg = value(RegExp('$number\\s*(?:mg|milligram)').firstMatch(t));
+    if (mg != null) amount = mg / 1000;
+  }
+  amount ??= value(RegExp(number).firstMatch(t));
+  if (amount == null) return null;
+  return amount > (energy ? 5000 : 1000) ? null : amount;
 }
 
 /// The `@type`s of a node, without any "http://schema.org/" prefix.
@@ -166,6 +207,19 @@ class _Reader {
       for (final name in (text(item) ?? '').split(RegExp(r'[,\n]')))
         if (name.trim().isNotEmpty) name.trim(),
   ];
+
+  /// `nutrition`, a `NutritionInformation`: calories and grams of
+  /// protein, fat and carbs per serving. Empty when there's none.
+  ServingNutrition nutrition(Object? v) {
+    final n = list(v).whereType<Map<Object?, Object?>>().firstOrNull;
+    if (n == null) return const ServingNutrition();
+    return ServingNutrition(
+      kcal: nutritionAmount(str(n['calories']), energy: true),
+      protein: nutritionAmount(str(n['proteinContent'])),
+      fat: nutritionAmount(str(n['fatContent'])),
+      carbs: nutritionAmount(str(n['carbohydrateContent'])),
+    );
+  }
 
   /// `recipeYield` as servings: see [servingsFrom].
   int? servings(Object? v) =>

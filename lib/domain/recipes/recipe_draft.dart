@@ -1,3 +1,4 @@
+import '../nutrition/serving_nutrition.dart';
 import 'recipe_enums.dart';
 
 /// A complete recipe as the editor (and, from Phase 1b, the importers)
@@ -23,6 +24,8 @@ class RecipeDraft {
     this.freezeInstructions,
     this.reheatInstructions,
     this.costPerServingCents,
+    this.nutrition = const ServingNutrition(),
+    this.nutritionSource,
     this.autoPlan = true,
     this.sourceType = RecipeSource.manual,
     this.sourceUrl,
@@ -59,6 +62,13 @@ class RecipeDraft {
   final String? reheatInstructions;
   final int? costPerServingCents;
 
+  /// The recipe's own nutrition per serving, from its site or typed in;
+  /// empty = the estimate (D-083, D-085).
+  final ServingNutrition nutrition;
+
+  /// Where [nutrition] came from; null when it's empty.
+  final NutritionSource? nutritionSource;
+
   /// False = "don't auto-plan": kept in the library, never picked by the
   /// planner (D-009).
   final bool autoPlan;
@@ -91,6 +101,8 @@ class RecipeDraft {
         freezeInstructions: freezeInstructions,
         reheatInstructions: reheatInstructions,
         costPerServingCents: costPerServingCents,
+        nutrition: nutrition,
+        nutritionSource: nutritionSource,
         autoPlan: autoPlan,
         sourceType: sourceType,
         sourceUrl: sourceUrl,

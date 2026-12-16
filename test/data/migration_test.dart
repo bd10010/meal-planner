@@ -1,13 +1,15 @@
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/db/database.dart';
 import 'package:meal_planner/domain/planner/day.dart';
+import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 
 import '../generated_migrations/schema.dart';
 import '../generated_migrations/schema_v1.dart' as v1;
 import '../generated_migrations/schema_v2.dart' as v2;
 import '../generated_migrations/schema_v3.dart' as v3;
+import '../generated_migrations/schema_v4.dart' as v4;
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
 /// After a schema change: bump `schemaVersion`, add the step, then
@@ -148,6 +150,68 @@ void main() {
     final tick = await db.select(db.shoppingItems).getSingle();
     expect(tick.tripEnd, Day(2026, 12, 20));
     expect(tick.tripEnd, periods.first.endDay);
+    await db.close();
+  });
+
+  test('v4 → v5 adds nutrition per serving and clears the samples\' '
+      'guessed costs (D-080, D-083)', () async {
+    final schema = await verifier.schemaAt(4);
+    final old = v4.DatabaseAtV4(schema.newConnection());
+    const at = "'2026-12-16T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
+      "VALUES ('me', $at, $at, 'Me', 1)",
+    );
+    Future<void> recipe(String id, String title, String source, int? cents) =>
+        sql(
+          'INSERT INTO recipes (id, created_at, updated_at, owner_id, title, '
+          'source_type, cost_per_serving_cents) '
+          "VALUES ('$id', $at, $at, 'me', '$title', '$source', "
+          "${cents ?? 'NULL'})",
+        );
+    // A sample still at its seed cost: cleared.
+    await recipe('r1', 'Chili con carne', 'sample', 230);
+    // A sample whose cost the owner changed: kept.
+    await recipe('r2', 'Beef tacos', 'sample', 300);
+    // The owner's own recipe that happens to share a sample's name and
+    // cost: kept.
+    await recipe('r3', 'Greek salad', 'manual', 230);
+    // An import with a cost typed in: kept.
+    await recipe('r4', 'Lasagna', 'url', 410);
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 5);
+
+    final rows = {for (final r in await db.select(db.recipes).get()) r.id: r};
+    expect(rows['r1']!.costPerServingCents, isNull);
+    expect(rows['r2']!.costPerServingCents, 300);
+    expect(rows['r3']!.costPerServingCents, 230);
+    expect(rows['r4']!.costPerServingCents, 410);
+    for (final r in rows.values) {
+      expect(r.caloriesPerServing, isNull);
+      expect(r.proteinGramsPerServing, isNull);
+      expect(r.fatGramsPerServing, isNull);
+      expect(r.carbsGramsPerServing, isNull);
+      expect(r.nutritionSource, isNull);
+    }
+
+    // The new columns take numbers and a source.
+    await (db.update(db.recipes)..where((r) => r.id.equals('r4'))).write(
+      const RecipesCompanion(
+        caloriesPerServing: Value(448),
+        proteinGramsPerServing: Value(30),
+        fatGramsPerServing: Value(21),
+        carbsGramsPerServing: Value(37.5),
+        nutritionSource: Value(NutritionSource.site),
+      ),
+    );
+    final lasagna = await (db.select(
+      db.recipes,
+    )..where((r) => r.id.equals('r4'))).getSingle();
+    expect(lasagna.carbsGramsPerServing, 37.5);
+    expect(lasagna.nutritionSource, NutritionSource.site);
     await db.close();
   });
 }

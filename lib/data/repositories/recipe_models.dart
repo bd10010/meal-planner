@@ -1,3 +1,4 @@
+import '../../domain/nutrition/serving_nutrition.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../db/database.dart';
@@ -105,6 +106,15 @@ class RecipeDetail {
     recipe.cookMinutes,
   );
 
+  /// The recipe's own nutrition per serving (from its site or typed in);
+  /// empty when it has none and the estimate shows (D-085).
+  ServingNutrition get ownNutrition => ServingNutrition(
+    kcal: recipe.caloriesPerServing,
+    protein: recipe.proteinGramsPerServing,
+    fat: recipe.fatGramsPerServing,
+    carbs: recipe.carbsGramsPerServing,
+  );
+
   List<Tag> tagsOf(TagKind kind) => [
     for (final t in tags)
       if (t.kind == kind) t,
@@ -139,6 +149,8 @@ class RecipeDetail {
     freezeInstructions: recipe.freezeInstructions,
     reheatInstructions: recipe.reheatInstructions,
     costPerServingCents: recipe.costPerServingCents,
+    nutrition: ownNutrition,
+    nutritionSource: recipe.nutritionSource,
     autoPlan: recipe.autoPlan,
     sourceType: recipe.sourceType,
     sourceUrl: recipe.sourceUrl,

@@ -47,6 +47,15 @@ void main() {
     );
   });
 
+  test('no sample has a cost or nutrition of its own: the estimate shows '
+      '(D-080)', () async {
+    await loadSampleRecipes(recipes, tags);
+    for (final d in await loadAll()) {
+      expect(d.recipe.costPerServingCents, isNull, reason: d.recipe.title);
+      expect(d.ownNutrition.isEmpty, isTrue, reason: d.recipe.title);
+    }
+  });
+
   test('every sample has a meal type and is marked as a sample', () async {
     await loadSampleRecipes(recipes, tags);
     for (final d in await loadAll()) {

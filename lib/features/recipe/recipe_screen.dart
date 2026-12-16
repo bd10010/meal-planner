@@ -206,6 +206,8 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                 if (estimate != null)
                   NutritionFacts(
                     estimate: estimate,
+                    own: d.ownNutrition,
+                    source: r.nutritionSource,
                     ownCents: r.costPerServingCents,
                   ),
                 if (r.leadTimeMinutes != null || r.advancePrepNotes != null)

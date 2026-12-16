@@ -236,6 +236,16 @@ class RecipeRepository {
       freezeInstructions: Value(_blankToNull(d.freezeInstructions)),
       reheatInstructions: Value(_blankToNull(d.reheatInstructions)),
       costPerServingCents: Value(d.costPerServingCents),
+      caloriesPerServing: Value(d.nutrition.kcal),
+      proteinGramsPerServing: Value(d.nutrition.protein),
+      fatGramsPerServing: Value(d.nutrition.fat),
+      carbsGramsPerServing: Value(d.nutrition.carbs),
+      // No numbers, no source; numbers with none were typed in.
+      nutritionSource: Value(
+        d.nutrition.isEmpty
+            ? null
+            : d.nutritionSource ?? NutritionSource.manual,
+      ),
       autoPlan: Value(d.autoPlan),
       sourceType: Value(d.sourceType),
       sourceUrl: Value(_blankToNull(d.sourceUrl)),

@@ -738,6 +738,59 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _caloriesPerServingMeta =
+      const VerificationMeta('caloriesPerServing');
+  @override
+  late final GeneratedColumn<double> caloriesPerServing =
+      GeneratedColumn<double>(
+        'calories_per_serving',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _proteinGramsPerServingMeta =
+      const VerificationMeta('proteinGramsPerServing');
+  @override
+  late final GeneratedColumn<double> proteinGramsPerServing =
+      GeneratedColumn<double>(
+        'protein_grams_per_serving',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _fatGramsPerServingMeta =
+      const VerificationMeta('fatGramsPerServing');
+  @override
+  late final GeneratedColumn<double> fatGramsPerServing =
+      GeneratedColumn<double>(
+        'fat_grams_per_serving',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _carbsGramsPerServingMeta =
+      const VerificationMeta('carbsGramsPerServing');
+  @override
+  late final GeneratedColumn<double> carbsGramsPerServing =
+      GeneratedColumn<double>(
+        'carbs_grams_per_serving',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+      );
+  @override
+  late final GeneratedColumnWithTypeConverter<NutritionSource?, String>
+  nutritionSource = GeneratedColumn<String>(
+    'nutrition_source',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  ).withConverter<NutritionSource?>($RecipesTable.$converternutritionSourcen);
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -769,6 +822,11 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
     sourceType,
     sourceUrl,
     notes,
+    caloriesPerServing,
+    proteinGramsPerServing,
+    fatGramsPerServing,
+    carbsGramsPerServing,
+    nutritionSource,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -975,6 +1033,42 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
         notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
       );
     }
+    if (data.containsKey('calories_per_serving')) {
+      context.handle(
+        _caloriesPerServingMeta,
+        caloriesPerServing.isAcceptableOrUnknown(
+          data['calories_per_serving']!,
+          _caloriesPerServingMeta,
+        ),
+      );
+    }
+    if (data.containsKey('protein_grams_per_serving')) {
+      context.handle(
+        _proteinGramsPerServingMeta,
+        proteinGramsPerServing.isAcceptableOrUnknown(
+          data['protein_grams_per_serving']!,
+          _proteinGramsPerServingMeta,
+        ),
+      );
+    }
+    if (data.containsKey('fat_grams_per_serving')) {
+      context.handle(
+        _fatGramsPerServingMeta,
+        fatGramsPerServing.isAcceptableOrUnknown(
+          data['fat_grams_per_serving']!,
+          _fatGramsPerServingMeta,
+        ),
+      );
+    }
+    if (data.containsKey('carbs_grams_per_serving')) {
+      context.handle(
+        _carbsGramsPerServingMeta,
+        carbsGramsPerServing.isAcceptableOrUnknown(
+          data['carbs_grams_per_serving']!,
+          _carbsGramsPerServingMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1106,6 +1200,28 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
         DriftSqlType.string,
         data['${effectivePrefix}notes'],
       ),
+      caloriesPerServing: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}calories_per_serving'],
+      ),
+      proteinGramsPerServing: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}protein_grams_per_serving'],
+      ),
+      fatGramsPerServing: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}fat_grams_per_serving'],
+      ),
+      carbsGramsPerServing: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}carbs_grams_per_serving'],
+      ),
+      nutritionSource: $RecipesTable.$converternutritionSourcen.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}nutrition_source'],
+        ),
+      ),
     );
   }
 
@@ -1124,6 +1240,14 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
       JsonTypeConverter2.asNullable($convertereffort);
   static JsonTypeConverter2<RecipeSource, String, String> $convertersourceType =
       const EnumNameConverter<RecipeSource>(RecipeSource.values);
+  static JsonTypeConverter2<NutritionSource, String, String>
+  $converternutritionSource = const EnumNameConverter<NutritionSource>(
+    NutritionSource.values,
+  );
+  static JsonTypeConverter2<NutritionSource?, String?, String?>
+  $converternutritionSourcen = JsonTypeConverter2.asNullable(
+    $converternutritionSource,
+  );
 }
 
 class Recipe extends DataClass implements Insertable<Recipe> {
@@ -1158,6 +1282,16 @@ class Recipe extends DataClass implements Insertable<Recipe> {
   final RecipeSource sourceType;
   final String? sourceUrl;
   final String? notes;
+
+  /// The recipe's own nutrition per serving, from its site or typed in;
+  /// null = the estimate (D-083, D-085).
+  final double? caloriesPerServing;
+  final double? proteinGramsPerServing;
+  final double? fatGramsPerServing;
+  final double? carbsGramsPerServing;
+
+  /// Null when there are no numbers of its own.
+  final NutritionSource? nutritionSource;
   const Recipe({
     required this.id,
     required this.createdAt,
@@ -1188,6 +1322,11 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     required this.sourceType,
     this.sourceUrl,
     this.notes,
+    this.caloriesPerServing,
+    this.proteinGramsPerServing,
+    this.fatGramsPerServing,
+    this.carbsGramsPerServing,
+    this.nutritionSource,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1267,6 +1406,25 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     if (!nullToAbsent || notes != null) {
       map['notes'] = Variable<String>(notes);
     }
+    if (!nullToAbsent || caloriesPerServing != null) {
+      map['calories_per_serving'] = Variable<double>(caloriesPerServing);
+    }
+    if (!nullToAbsent || proteinGramsPerServing != null) {
+      map['protein_grams_per_serving'] = Variable<double>(
+        proteinGramsPerServing,
+      );
+    }
+    if (!nullToAbsent || fatGramsPerServing != null) {
+      map['fat_grams_per_serving'] = Variable<double>(fatGramsPerServing);
+    }
+    if (!nullToAbsent || carbsGramsPerServing != null) {
+      map['carbs_grams_per_serving'] = Variable<double>(carbsGramsPerServing);
+    }
+    if (!nullToAbsent || nutritionSource != null) {
+      map['nutrition_source'] = Variable<String>(
+        $RecipesTable.$converternutritionSourcen.toSql(nutritionSource),
+      );
+    }
     return map;
   }
 
@@ -1337,6 +1495,21 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       notes: notes == null && nullToAbsent
           ? const Value.absent()
           : Value(notes),
+      caloriesPerServing: caloriesPerServing == null && nullToAbsent
+          ? const Value.absent()
+          : Value(caloriesPerServing),
+      proteinGramsPerServing: proteinGramsPerServing == null && nullToAbsent
+          ? const Value.absent()
+          : Value(proteinGramsPerServing),
+      fatGramsPerServing: fatGramsPerServing == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fatGramsPerServing),
+      carbsGramsPerServing: carbsGramsPerServing == null && nullToAbsent
+          ? const Value.absent()
+          : Value(carbsGramsPerServing),
+      nutritionSource: nutritionSource == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nutritionSource),
     );
   }
 
@@ -1387,6 +1560,21 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       ),
       sourceUrl: serializer.fromJson<String?>(json['sourceUrl']),
       notes: serializer.fromJson<String?>(json['notes']),
+      caloriesPerServing: serializer.fromJson<double?>(
+        json['caloriesPerServing'],
+      ),
+      proteinGramsPerServing: serializer.fromJson<double?>(
+        json['proteinGramsPerServing'],
+      ),
+      fatGramsPerServing: serializer.fromJson<double?>(
+        json['fatGramsPerServing'],
+      ),
+      carbsGramsPerServing: serializer.fromJson<double?>(
+        json['carbsGramsPerServing'],
+      ),
+      nutritionSource: $RecipesTable.$converternutritionSourcen.fromJson(
+        serializer.fromJson<String?>(json['nutritionSource']),
+      ),
     );
   }
   @override
@@ -1428,6 +1616,15 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       ),
       'sourceUrl': serializer.toJson<String?>(sourceUrl),
       'notes': serializer.toJson<String?>(notes),
+      'caloriesPerServing': serializer.toJson<double?>(caloriesPerServing),
+      'proteinGramsPerServing': serializer.toJson<double?>(
+        proteinGramsPerServing,
+      ),
+      'fatGramsPerServing': serializer.toJson<double?>(fatGramsPerServing),
+      'carbsGramsPerServing': serializer.toJson<double?>(carbsGramsPerServing),
+      'nutritionSource': serializer.toJson<String?>(
+        $RecipesTable.$converternutritionSourcen.toJson(nutritionSource),
+      ),
     };
   }
 
@@ -1461,6 +1658,11 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     RecipeSource? sourceType,
     Value<String?> sourceUrl = const Value.absent(),
     Value<String?> notes = const Value.absent(),
+    Value<double?> caloriesPerServing = const Value.absent(),
+    Value<double?> proteinGramsPerServing = const Value.absent(),
+    Value<double?> fatGramsPerServing = const Value.absent(),
+    Value<double?> carbsGramsPerServing = const Value.absent(),
+    Value<NutritionSource?> nutritionSource = const Value.absent(),
   }) => Recipe(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -1501,6 +1703,21 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     sourceType: sourceType ?? this.sourceType,
     sourceUrl: sourceUrl.present ? sourceUrl.value : this.sourceUrl,
     notes: notes.present ? notes.value : this.notes,
+    caloriesPerServing: caloriesPerServing.present
+        ? caloriesPerServing.value
+        : this.caloriesPerServing,
+    proteinGramsPerServing: proteinGramsPerServing.present
+        ? proteinGramsPerServing.value
+        : this.proteinGramsPerServing,
+    fatGramsPerServing: fatGramsPerServing.present
+        ? fatGramsPerServing.value
+        : this.fatGramsPerServing,
+    carbsGramsPerServing: carbsGramsPerServing.present
+        ? carbsGramsPerServing.value
+        : this.carbsGramsPerServing,
+    nutritionSource: nutritionSource.present
+        ? nutritionSource.value
+        : this.nutritionSource,
   );
   Recipe copyWithCompanion(RecipesCompanion data) {
     return Recipe(
@@ -1567,6 +1784,21 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           : this.sourceType,
       sourceUrl: data.sourceUrl.present ? data.sourceUrl.value : this.sourceUrl,
       notes: data.notes.present ? data.notes.value : this.notes,
+      caloriesPerServing: data.caloriesPerServing.present
+          ? data.caloriesPerServing.value
+          : this.caloriesPerServing,
+      proteinGramsPerServing: data.proteinGramsPerServing.present
+          ? data.proteinGramsPerServing.value
+          : this.proteinGramsPerServing,
+      fatGramsPerServing: data.fatGramsPerServing.present
+          ? data.fatGramsPerServing.value
+          : this.fatGramsPerServing,
+      carbsGramsPerServing: data.carbsGramsPerServing.present
+          ? data.carbsGramsPerServing.value
+          : this.carbsGramsPerServing,
+      nutritionSource: data.nutritionSource.present
+          ? data.nutritionSource.value
+          : this.nutritionSource,
     );
   }
 
@@ -1601,7 +1833,12 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           ..write('lastCookedAt: $lastCookedAt, ')
           ..write('sourceType: $sourceType, ')
           ..write('sourceUrl: $sourceUrl, ')
-          ..write('notes: $notes')
+          ..write('notes: $notes, ')
+          ..write('caloriesPerServing: $caloriesPerServing, ')
+          ..write('proteinGramsPerServing: $proteinGramsPerServing, ')
+          ..write('fatGramsPerServing: $fatGramsPerServing, ')
+          ..write('carbsGramsPerServing: $carbsGramsPerServing, ')
+          ..write('nutritionSource: $nutritionSource')
           ..write(')'))
         .toString();
   }
@@ -1637,6 +1874,11 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     sourceType,
     sourceUrl,
     notes,
+    caloriesPerServing,
+    proteinGramsPerServing,
+    fatGramsPerServing,
+    carbsGramsPerServing,
+    nutritionSource,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1670,7 +1912,12 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           other.lastCookedAt == this.lastCookedAt &&
           other.sourceType == this.sourceType &&
           other.sourceUrl == this.sourceUrl &&
-          other.notes == this.notes);
+          other.notes == this.notes &&
+          other.caloriesPerServing == this.caloriesPerServing &&
+          other.proteinGramsPerServing == this.proteinGramsPerServing &&
+          other.fatGramsPerServing == this.fatGramsPerServing &&
+          other.carbsGramsPerServing == this.carbsGramsPerServing &&
+          other.nutritionSource == this.nutritionSource);
 }
 
 class RecipesCompanion extends UpdateCompanion<Recipe> {
@@ -1703,6 +1950,11 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
   final Value<RecipeSource> sourceType;
   final Value<String?> sourceUrl;
   final Value<String?> notes;
+  final Value<double?> caloriesPerServing;
+  final Value<double?> proteinGramsPerServing;
+  final Value<double?> fatGramsPerServing;
+  final Value<double?> carbsGramsPerServing;
+  final Value<NutritionSource?> nutritionSource;
   final Value<int> rowid;
   const RecipesCompanion({
     this.id = const Value.absent(),
@@ -1734,6 +1986,11 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     this.sourceType = const Value.absent(),
     this.sourceUrl = const Value.absent(),
     this.notes = const Value.absent(),
+    this.caloriesPerServing = const Value.absent(),
+    this.proteinGramsPerServing = const Value.absent(),
+    this.fatGramsPerServing = const Value.absent(),
+    this.carbsGramsPerServing = const Value.absent(),
+    this.nutritionSource = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RecipesCompanion.insert({
@@ -1766,6 +2023,11 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     this.sourceType = const Value.absent(),
     this.sourceUrl = const Value.absent(),
     this.notes = const Value.absent(),
+    this.caloriesPerServing = const Value.absent(),
+    this.proteinGramsPerServing = const Value.absent(),
+    this.fatGramsPerServing = const Value.absent(),
+    this.carbsGramsPerServing = const Value.absent(),
+    this.nutritionSource = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : ownerId = Value(ownerId),
        title = Value(title);
@@ -1799,6 +2061,11 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     Expression<String>? sourceType,
     Expression<String>? sourceUrl,
     Expression<String>? notes,
+    Expression<double>? caloriesPerServing,
+    Expression<double>? proteinGramsPerServing,
+    Expression<double>? fatGramsPerServing,
+    Expression<double>? carbsGramsPerServing,
+    Expression<String>? nutritionSource,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1832,6 +2099,15 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
       if (sourceType != null) 'source_type': sourceType,
       if (sourceUrl != null) 'source_url': sourceUrl,
       if (notes != null) 'notes': notes,
+      if (caloriesPerServing != null)
+        'calories_per_serving': caloriesPerServing,
+      if (proteinGramsPerServing != null)
+        'protein_grams_per_serving': proteinGramsPerServing,
+      if (fatGramsPerServing != null)
+        'fat_grams_per_serving': fatGramsPerServing,
+      if (carbsGramsPerServing != null)
+        'carbs_grams_per_serving': carbsGramsPerServing,
+      if (nutritionSource != null) 'nutrition_source': nutritionSource,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1866,6 +2142,11 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     Value<RecipeSource>? sourceType,
     Value<String?>? sourceUrl,
     Value<String?>? notes,
+    Value<double?>? caloriesPerServing,
+    Value<double?>? proteinGramsPerServing,
+    Value<double?>? fatGramsPerServing,
+    Value<double?>? carbsGramsPerServing,
+    Value<NutritionSource?>? nutritionSource,
     Value<int>? rowid,
   }) {
     return RecipesCompanion(
@@ -1898,6 +2179,12 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
       sourceType: sourceType ?? this.sourceType,
       sourceUrl: sourceUrl ?? this.sourceUrl,
       notes: notes ?? this.notes,
+      caloriesPerServing: caloriesPerServing ?? this.caloriesPerServing,
+      proteinGramsPerServing:
+          proteinGramsPerServing ?? this.proteinGramsPerServing,
+      fatGramsPerServing: fatGramsPerServing ?? this.fatGramsPerServing,
+      carbsGramsPerServing: carbsGramsPerServing ?? this.carbsGramsPerServing,
+      nutritionSource: nutritionSource ?? this.nutritionSource,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1998,6 +2285,27 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     if (notes.present) {
       map['notes'] = Variable<String>(notes.value);
     }
+    if (caloriesPerServing.present) {
+      map['calories_per_serving'] = Variable<double>(caloriesPerServing.value);
+    }
+    if (proteinGramsPerServing.present) {
+      map['protein_grams_per_serving'] = Variable<double>(
+        proteinGramsPerServing.value,
+      );
+    }
+    if (fatGramsPerServing.present) {
+      map['fat_grams_per_serving'] = Variable<double>(fatGramsPerServing.value);
+    }
+    if (carbsGramsPerServing.present) {
+      map['carbs_grams_per_serving'] = Variable<double>(
+        carbsGramsPerServing.value,
+      );
+    }
+    if (nutritionSource.present) {
+      map['nutrition_source'] = Variable<String>(
+        $RecipesTable.$converternutritionSourcen.toSql(nutritionSource.value),
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2036,6 +2344,11 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
           ..write('sourceType: $sourceType, ')
           ..write('sourceUrl: $sourceUrl, ')
           ..write('notes: $notes, ')
+          ..write('caloriesPerServing: $caloriesPerServing, ')
+          ..write('proteinGramsPerServing: $proteinGramsPerServing, ')
+          ..write('fatGramsPerServing: $fatGramsPerServing, ')
+          ..write('carbsGramsPerServing: $carbsGramsPerServing, ')
+          ..write('nutritionSource: $nutritionSource, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -10240,6 +10553,11 @@ typedef $$RecipesTableCreateCompanionBuilder =
       Value<RecipeSource> sourceType,
       Value<String?> sourceUrl,
       Value<String?> notes,
+      Value<double?> caloriesPerServing,
+      Value<double?> proteinGramsPerServing,
+      Value<double?> fatGramsPerServing,
+      Value<double?> carbsGramsPerServing,
+      Value<NutritionSource?> nutritionSource,
       Value<int> rowid,
     });
 typedef $$RecipesTableUpdateCompanionBuilder =
@@ -10273,6 +10591,11 @@ typedef $$RecipesTableUpdateCompanionBuilder =
       Value<RecipeSource> sourceType,
       Value<String?> sourceUrl,
       Value<String?> notes,
+      Value<double?> caloriesPerServing,
+      Value<double?> proteinGramsPerServing,
+      Value<double?> fatGramsPerServing,
+      Value<double?> carbsGramsPerServing,
+      Value<NutritionSource?> nutritionSource,
       Value<int> rowid,
     });
 
@@ -10600,6 +10923,32 @@ class $$RecipesTableFilterComposer
   ColumnFilters<String> get notes => $composableBuilder(
     column: $table.notes,
     builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get caloriesPerServing => $composableBuilder(
+    column: $table.caloriesPerServing,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get proteinGramsPerServing => $composableBuilder(
+    column: $table.proteinGramsPerServing,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get fatGramsPerServing => $composableBuilder(
+    column: $table.fatGramsPerServing,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get carbsGramsPerServing => $composableBuilder(
+    column: $table.carbsGramsPerServing,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<NutritionSource?, NutritionSource, String>
+  get nutritionSource => $composableBuilder(
+    column: $table.nutritionSource,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   $$ProfilesTableFilterComposer get ownerId {
@@ -10975,6 +11324,31 @@ class $$RecipesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get caloriesPerServing => $composableBuilder(
+    column: $table.caloriesPerServing,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get proteinGramsPerServing => $composableBuilder(
+    column: $table.proteinGramsPerServing,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get fatGramsPerServing => $composableBuilder(
+    column: $table.fatGramsPerServing,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get carbsGramsPerServing => $composableBuilder(
+    column: $table.carbsGramsPerServing,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nutritionSource => $composableBuilder(
+    column: $table.nutritionSource,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ProfilesTableOrderingComposer get ownerId {
     final $$ProfilesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -11127,6 +11501,32 @@ class $$RecipesTableAnnotationComposer
 
   GeneratedColumn<String> get notes =>
       $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<double> get caloriesPerServing => $composableBuilder(
+    column: $table.caloriesPerServing,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get proteinGramsPerServing => $composableBuilder(
+    column: $table.proteinGramsPerServing,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get fatGramsPerServing => $composableBuilder(
+    column: $table.fatGramsPerServing,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get carbsGramsPerServing => $composableBuilder(
+    column: $table.carbsGramsPerServing,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<NutritionSource?, String>
+  get nutritionSource => $composableBuilder(
+    column: $table.nutritionSource,
+    builder: (column) => column,
+  );
 
   $$ProfilesTableAnnotationComposer get ownerId {
     final $$ProfilesTableAnnotationComposer composer = $composerBuilder(
@@ -11420,6 +11820,11 @@ class $$RecipesTableTableManager
                 Value<RecipeSource> sourceType = const Value.absent(),
                 Value<String?> sourceUrl = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
+                Value<double?> caloriesPerServing = const Value.absent(),
+                Value<double?> proteinGramsPerServing = const Value.absent(),
+                Value<double?> fatGramsPerServing = const Value.absent(),
+                Value<double?> carbsGramsPerServing = const Value.absent(),
+                Value<NutritionSource?> nutritionSource = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecipesCompanion(
                 id: id,
@@ -11451,6 +11856,11 @@ class $$RecipesTableTableManager
                 sourceType: sourceType,
                 sourceUrl: sourceUrl,
                 notes: notes,
+                caloriesPerServing: caloriesPerServing,
+                proteinGramsPerServing: proteinGramsPerServing,
+                fatGramsPerServing: fatGramsPerServing,
+                carbsGramsPerServing: carbsGramsPerServing,
+                nutritionSource: nutritionSource,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -11484,6 +11894,11 @@ class $$RecipesTableTableManager
                 Value<RecipeSource> sourceType = const Value.absent(),
                 Value<String?> sourceUrl = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
+                Value<double?> caloriesPerServing = const Value.absent(),
+                Value<double?> proteinGramsPerServing = const Value.absent(),
+                Value<double?> fatGramsPerServing = const Value.absent(),
+                Value<double?> carbsGramsPerServing = const Value.absent(),
+                Value<NutritionSource?> nutritionSource = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecipesCompanion.insert(
                 id: id,
@@ -11515,6 +11930,11 @@ class $$RecipesTableTableManager
                 sourceType: sourceType,
                 sourceUrl: sourceUrl,
                 notes: notes,
+                caloriesPerServing: caloriesPerServing,
+                proteinGramsPerServing: proteinGramsPerServing,
+                fatGramsPerServing: fatGramsPerServing,
+                carbsGramsPerServing: carbsGramsPerServing,
+                nutritionSource: nutritionSource,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
