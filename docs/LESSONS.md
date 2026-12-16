@@ -425,3 +425,12 @@ Entry format:
 - When a new filter narrows the candidates, look at what the fallbacks then choose, not only that they fall back; test the fallback's choice over many seeds.
 - Dump long periods (two weeks, lunch and dinner) as well as 7-day dinner plans when checking planner changes on the samples (L-040): the edges of the rules only show at the end of a long period.
 - For a before/after diff of plans, give the samples stable ids first (rename them by title in the throwaway test with `PRAGMA foreign_keys = OFF` and `UPDATE … SET recipe_id`): the planner sorts candidates by id, and random UUIDs change every run (L-033).
+
+## L-058 (2026-12-16) Undoing a test mutation with `git checkout` wiped the session's uncommitted edits
+**Symptom:** For L-044's habit (a test must fail with its line of code taken out), session 16 mutated a line, ran the test, then restored the file with `git checkout -q <file>`. In step 5.3 that was fine (`lib/` had no uncommitted changes). In the next round, `lib/` held an hour of uncommitted work: each `git checkout` put four files back to the last commit. A later mutation then "failed" in 2 seconds because the reverted files no longer compiled, which looked like a pass of the check.
+**Root cause:** `git checkout -- <file>` restores the committed version, not the version before the mutation. Nothing warns.
+**Fix:** `lib/` had been copied to the scratchpad right before the mutations; the four files were copied back (`diff -r` with the copy came out empty) and the checks were redone, restoring from the copy.
+**Rule:**
+- Before mutating code to check a test, either commit first or copy the files (`cp -r lib "$TEMP/lib_backup"`), and restore from the copy (`cp`), never with `git checkout`, unless `git status` shows the file clean.
+- After the mutations, `diff -r` the copy against `lib/` before going on.
+- Read why a mutation run failed (the assertion, or `Error:` lines) before counting it: a compile error also "fails".

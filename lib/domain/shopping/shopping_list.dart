@@ -38,10 +38,15 @@ class ShoppingSource {
     this.unit,
     this.factor = 1,
     this.optional = false,
+    this.addedOn,
   });
 
   final String mealId;
   final Day day;
+
+  /// The day its meal was put on the plan: food for a meal planned after
+  /// the shop is bought then ([foodBoughtOn], D-050). Null: before it.
+  final Day? addedOn;
   final MealSlot slot;
   final String recipeTitle;
 
@@ -176,13 +181,16 @@ class ShoppingLine {
     ...{for (final s in sources) s.recipeTitle},
   ];
 
-  /// Whether what's bought for [s] must go in the freezer when you shop
-  /// on [shoppingDay], to keep until its meal (D-048).
+  /// Whether what's bought for [s] must go in the freezer to keep until
+  /// its meal (D-048): bought on [shoppingDay], or on the day its meal was
+  /// planned when that's later (D-050).
   bool mustFreeze(ShoppingSource s, Day shoppingDay) {
     final life = shelfLifeFor(key, unitKeys: [s.unit], name: s.name);
-    return life != null &&
-        life.freezes &&
-        life.days < s.day.difference(shoppingDay);
+    final bought = switch (s.addedOn) {
+      final added? => foodBoughtOn(shoppingDay, added),
+      null => shoppingDay,
+    };
+    return life != null && life.freezes && life.days < s.day.difference(bought);
   }
 
   /// The days of the meals it must be frozen for, once each, in order.

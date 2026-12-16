@@ -150,44 +150,60 @@ List<String> storageHints(Storage s) => [
 ];
 
 /// The same in full sentences for a meal's sheet, with the day to thaw
-/// (the day before [day], unless that's gone).
+/// (the day before [day]). [boughtOn]: the day its food is bought
+/// (`foodBoughtOn`); once that's past, the sentences say to keep it frozen
+/// and when to thaw it, not to freeze it when you shop (D-050). Null: not
+/// bought yet (a proposed plan).
 List<String> storageSentences(
   Storage s, {
   required Day day,
   required Day today,
+  Day? boughtOn,
 }) {
   final thaw = day.add(-1);
+  final shopped = boughtOn != null && today.isAfter(boughtOn);
+  final frozen = perishableNames(s.freeze, the: true);
   final least = s.spoils.isEmpty
       ? 0
       : s.spoils.map((p) => p.life.days).reduce((a, b) => a < b ? a : b);
+  final thawOn = thaw == today ? 'today' : 'on ${shortDay(thaw)}';
   return [
     if (s.freeze.isNotEmpty)
-      thaw.isBefore(today)
-          ? 'Freeze ${perishableNames(s.freeze, the: true)} when you shop.'
-          : 'Freeze ${perishableNames(s.freeze, the: true)} when you shop; '
-                'thaw in the fridge ${thaw == today ? 'today' : 'on ${shortDay(thaw)}'}.',
+      if (!shopped)
+        thaw.isBefore(today)
+            ? 'Freeze $frozen when you shop.'
+            : 'Freeze $frozen when you shop; thaw in the fridge $thawOn.'
+      else if (thaw.isAfter(today))
+        'Keep $frozen in the freezer; thaw in the fridge $thawOn.'
+      else if (thaw == today)
+        'Thaw $frozen in the fridge today.',
     if (s.spoils.isNotEmpty)
       '${_capitalized(perishableNames(s.spoils, the: true))} may not keep '
           'until then: about ${plural(least, 'day')} from the shop.',
   ];
 }
 
-/// A calendar meal's few words about frozen food (D-048): "Freeze when
-/// you shop · thaw Wed 23" until the shop, "Frozen · thaw Wed 23" after it,
-/// "Thaw today" the day before; null on the day and after, or when
-/// nothing needs freezing.
-String? freezeNote(
+/// A calendar meal's few words about its fresh food (D-048, D-050), one
+/// line each: "Freeze when you shop" until its food is bought ([boughtOn]),
+/// then "Frozen · thaw Wed 23", and "Thaw today" the day before (nothing
+/// on the day); "Cucumber may not keep". Null when there's nothing to say.
+String? storageNote(
   Storage s, {
   required Day day,
-  required Day shoppingDay,
+  required Day boughtOn,
   required Day today,
 }) {
-  if (s.freeze.isEmpty) return null;
   final thaw = day.add(-1);
-  if (thaw.isBefore(today)) return null;
-  if (thaw == today) return 'Thaw today';
-  final when = 'thaw ${dayChip(thaw, today)}';
-  return today.isAfter(shoppingDay)
-      ? 'Frozen · $when'
-      : 'Freeze when you shop · $when';
+  final lines = [
+    if (s.freeze.isNotEmpty && !thaw.isBefore(today))
+      if (thaw == today)
+        'Thaw today'
+      else if (!today.isAfter(boughtOn))
+        'Freeze when you shop'
+      else
+        'Frozen · thaw ${thaw.difference(today) == 1 ? 'tomorrow' : dayChip(thaw, today)}',
+    if (s.spoils.isNotEmpty)
+      '${_capitalized(perishableNames(s.spoils))} may not keep',
+  ];
+  return lines.isEmpty ? null : lines.join('\n');
 }

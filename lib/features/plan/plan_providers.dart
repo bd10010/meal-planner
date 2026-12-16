@@ -5,9 +5,6 @@ import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/storage/shelf_life.dart';
 
-/// What time it is. Widget tests override it, so "today" is a known day.
-final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
-
 /// The meals of a range of days (first, last), in day and meal order.
 final calendarProvider = StreamProvider.autoDispose
     .family<List<MealView>, (Day, Day)>(

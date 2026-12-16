@@ -5,7 +5,6 @@ import 'package:meal_planner/app/share_receiver.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
-import 'package:meal_planner/features/plan/plan_providers.dart';
 
 import '../helpers.dart';
 
@@ -43,7 +42,8 @@ Future<AppDatabase> pumpShopping(
   if (periods) await addPeriods(db, [(14, 20), (21, 27)]);
   if (day != null) {
     final chili = await addRecipe(db, 'Chili', ingredients: chiliIngredients);
-    await PlanRepository(db).addMeal(
+    // Planned on Sun 13, before the first period's shop (D-050).
+    await PlanRepository(db, now: () => DateTime(2026, 12, 13, 18)).addMeal(
       day: day,
       slot: MealSlot.dinner,
       recipeId: chili,

@@ -335,9 +335,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     final earlier = days.sublist(0, split).reversed.toList();
     final later = days.sublist(split);
     final selector = ref.read(planSelectionProvider.notifier);
-    // What to freeze, for the tiles (D-048).
+    // What to freeze, what may not keep, for the tiles (D-048, D-050).
     final perishables = ref.watch(perishablesProvider).value ?? const {};
-    String? freezeNoteOf(MealView view) {
+    String? storageNoteOf(MealView view) {
       final m = view.meal;
       final id = m.recipeId;
       if (id == null ||
@@ -345,20 +345,21 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           m.status != MealStatus.planned) {
         return null;
       }
-      return freezeNote(
-        storageFor(
-          perishables[id] ?? const [],
-          m.day.difference(shown.shoppingDay),
-        ),
+      final bought = foodBoughtOn(
+        shown.shoppingDay,
+        Day.of(m.createdAt.toLocal()),
+      );
+      return storageNote(
+        storageFor(perishables[id] ?? const [], m.day.difference(bought)),
         day: m.day,
-        shoppingDay: shown.shoppingDay,
+        boughtOn: bought,
         today: today,
       );
     }
 
     final actions = _DishActions(
       selection: selection,
-      freezeNote: freezeNoteOf,
+      storageNote: storageNoteOf,
       onMenu: (view) => showMealSheet(
         context,
         repo: ref.read(planRepositoryProvider),
@@ -712,7 +713,7 @@ class _DropSpot {
 class _DishActions {
   const _DishActions({
     required this.selection,
-    required this.freezeNote,
+    required this.storageNote,
     required this.onMenu,
     required this.onToggle,
     required this.onToggleAll,
@@ -724,8 +725,9 @@ class _DishActions {
   final Set<String> selection;
   bool get selecting => selection.isNotEmpty;
 
-  /// "Freeze when you shop · thaw Wed 23" for a dish, or null ([freezeNote]).
-  final String? Function(MealView view) freezeNote;
+  /// "Frozen · thaw Wed 23", "Cucumber may not keep" for a dish, or null
+  /// ([storageNote]).
+  final String? Function(MealView view) storageNote;
   final ValueChanged<MealView> onMenu;
   final ValueChanged<MealView> onToggle;
   final ValueChanged<List<String>> onToggleAll;
@@ -1068,7 +1070,7 @@ class _MealTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final selecting = actions.selecting;
     final recipe = view.recipe;
-    final note = actions.freezeNote(view);
+    final note = actions.storageNote(view);
     final row = _MealRow(
       view: view,
       note: note,
@@ -1122,7 +1124,7 @@ class _MealRow extends StatelessWidget {
 
   final MealView view;
 
-  /// About frozen food: "Freeze when you shop · thaw Wed 23".
+  /// About its fresh food, one line each: "Frozen · thaw Wed 23".
   final String? note;
   final bool selecting;
   final bool selected;
@@ -1145,8 +1147,12 @@ class _MealRow extends StatelessWidget {
         plural(meal.servings, 'serving'),
       if (made) 'Made',
       if (meal.status == MealStatus.skipped) 'Skipped',
-      ?note,
     ];
+    // The storage note on lines of its own, so a date never wraps apart.
+    final subtitle = [
+      if (details.isNotEmpty) details.join(' · '),
+      ?note,
+    ].join('\n');
     final recipe = view.recipe;
 
     return Opacity(
@@ -1214,7 +1220,7 @@ class _MealRow extends StatelessWidget {
               ? const TextStyle(decoration: TextDecoration.lineThrough)
               : null,
         ),
-        subtitle: details.isEmpty ? null : Text(details.join(' · ')),
+        subtitle: subtitle.isEmpty ? null : Text(subtitle),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

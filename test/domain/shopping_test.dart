@@ -17,6 +17,7 @@ ShoppingSource src(
   String recipe = 'Chili',
   Day? day,
   MealSlot slot = MealSlot.dinner,
+  Day? addedOn,
 }) => ShoppingSource(
   mealId: '$recipe-${day ?? _tue}',
   day: day ?? _tue,
@@ -28,6 +29,7 @@ ShoppingSource src(
   unit: unit,
   factor: factor,
   optional: optional,
+  addedOn: addedOn,
 );
 
 ShoppingLine line(List<ShoppingLine> lines, String key) =>
@@ -179,6 +181,20 @@ void main() {
   });
 
   group('buildShoppingLines', () {
+    test('meat for a meal days after the shop is frozen, counted from the '
+        'day the meal was planned when that came later (D-048, D-050)', () {
+      final mon = Day(2026, 12, 14), thu = Day(2026, 12, 17);
+      ShoppingLine beef(Day? addedOn) => buildShoppingLines([
+        src('ground beef', q: 1, unit: 'lb', day: thu, addedOn: addedOn),
+      ]).single;
+      expect(beef(null).mustFreeze(beef(null).sources.single, mon), isTrue);
+      final before = beef(Day(2026, 12, 13));
+      expect(before.freezeDays(mon), [thu]);
+      // Planned Wed 16, the day before: bought then, it keeps.
+      final after = beef(Day(2026, 12, 16));
+      expect(after.freezeDays(mon), isEmpty);
+    });
+
     test('adds up counts, scaled, and rounds them up to whole ones', () {
       final lines = buildShoppingLines([
         src('eggs', q: 2),

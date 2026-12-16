@@ -50,9 +50,14 @@ class MealSpot {
 
 /// Meal plans, the calendar's meals and plan presets (1c, D-032).
 class PlanRepository {
-  PlanRepository(this._db);
+  /// [now] is the app's clock (`clockProvider`): a meal's `createdAt` is
+  /// the day it was put on the plan, which decides when its food is bought
+  /// (D-050), so tests set it.
+  PlanRepository(this._db, {DateTime Function()? now})
+    : _now = now ?? DateTime.now;
 
   final AppDatabase _db;
+  final DateTime Function() _now;
 
   static const lastUsedName = 'Last used';
 
@@ -253,7 +258,7 @@ class PlanRepository {
     required List<PlannedMealDraft> meals,
     Set<MealKey> locked = const {},
   }) => _db.transaction(() async {
-    final now = DateTime.now();
+    final now = _now();
     final replaced = [
       for (final m in await _liveIn(period.start, period.end))
         if (!_kept(m)) m.id,
@@ -311,6 +316,8 @@ class PlanRepository {
               m.leftoverOf == null ? null : ids[m.leftoverOf!],
             ),
             planId: Value(plan.id),
+            createdAt: Value(now),
+            updatedAt: Value(now),
           ),
       ]);
     });
@@ -417,6 +424,7 @@ class PlanRepository {
     required int servings,
     required int people,
   }) async {
+    final now = _now();
     final row = await _db
         .into(_db.plannedMeals)
         .insertReturning(
@@ -430,6 +438,8 @@ class PlanRepository {
             title: Value(title),
             servings: servings,
             people: people,
+            createdAt: Value(now),
+            updatedAt: Value(now),
           ),
         );
     return row.id;

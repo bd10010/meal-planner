@@ -16,7 +16,6 @@ import '../common/recipe_photo.dart';
 import '../common/screen_awake.dart';
 import '../common/snack.dart';
 import '../plan/add_meal.dart';
-import '../plan/plan_providers.dart';
 import 'recipe_parts.dart';
 
 /// One recipe: photo, times, variants, ingredients scaled to the chosen

@@ -10,6 +10,7 @@ import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_editor.dart';
 import '../../domain/planner/plan_settings.dart';
+import '../../domain/storage/shelf_life.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import 'period_sheets.dart';
@@ -38,7 +39,8 @@ class NewPlan {
   final PlanEditor editor;
 
   /// Saved with the plan: its shopping period's first day (D-040), even
-  /// when the plan starts later (from today).
+  /// when the plan starts later (from today). The editor counts food
+  /// storage from the day the food is bought instead (D-050).
   final Day shoppingDay;
   final String? presetId;
 }
@@ -60,7 +62,9 @@ Future<NewPlan?> makePlan(
     recipes: recipes,
     kept: await repo.keptMeals(days),
     recentMeals: await repo.recentMeals(days.start, settings.noRepeatDays),
-    shoppingDay: shoppingDay,
+    // Planned after the shop, its food is bought now: the first day
+    // planned is today then (D-047, D-050).
+    shoppingDay: foodBoughtOn(shoppingDay, days.start),
     seed: Random().nextInt(1 << 31),
   );
   return NewPlan(editor: editor, shoppingDay: shoppingDay, presetId: presetId);

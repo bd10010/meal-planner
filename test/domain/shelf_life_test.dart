@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/shopping/shopping_key.dart';
 import 'package:meal_planner/domain/storage/shelf_life.dart';
 
@@ -130,6 +131,14 @@ void main() {
       expect(day4.freeze.map((x) => x.name), ['chicken thighs']);
       expect(day4.spoils.map((x) => x.name), ['heavy cream']);
       expect(day4.keeps, isFalse);
+    });
+
+    test('food is bought on the shopping day, or the day the meal was '
+        'planned when later (D-050)', () {
+      final mon = Day(2026, 12, 14);
+      expect(foodBoughtOn(mon, Day(2026, 12, 13)), mon);
+      expect(foodBoughtOn(mon, mon), mon);
+      expect(foodBoughtOn(mon, Day(2026, 12, 16)), Day(2026, 12, 16));
     });
 
     test('names in a sentence', () {

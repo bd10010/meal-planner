@@ -14,7 +14,6 @@ import '../common/sheets.dart';
 import '../common/snack.dart';
 import 'plan_format.dart';
 import 'plan_pickers.dart';
-import 'plan_providers.dart';
 import 'plan_week.dart';
 
 /// The proposed plan, to look over and tweak before saving: lock a meal,

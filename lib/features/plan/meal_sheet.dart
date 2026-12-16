@@ -119,23 +119,27 @@ class _MealSheet extends ConsumerWidget {
     void close(_MealAction a) => Navigator.pop(context, a);
     const tilePadding = EdgeInsets.zero;
 
-    // What keeping its fresh food takes, from its period's shopping day
-    // (D-048). Only for a meal still to be cooked.
+    // What keeping its fresh food takes, from the day it's bought: its
+    // period's shopping day, or the day it was planned if later (D-048,
+    // D-050). Only for a meal still to be cooked.
     final today = Day.of(ref.watch(clockProvider)());
     final shop = (ref.watch(periodsProvider).value ?? const [])
         .where((p) => p.contains(meal.day))
         .firstOrNull
         ?.shoppingDay;
+    final bought = shop == null
+        ? null
+        : foodBoughtOn(shop, Day.of(meal.createdAt.toLocal()));
     final recipeId = meal.recipeId;
     final storage =
-        shop == null ||
+        bought == null ||
             recipeId == null ||
             meal.mode != MealMode.cook ||
             meal.status != MealStatus.planned
         ? const Storage()
         : storageFor(
             ref.watch(perishablesProvider).value?[recipeId] ?? const [],
-            meal.day.difference(shop),
+            meal.day.difference(bought),
           );
 
     return SheetScaffold(
@@ -153,6 +157,7 @@ class _MealSheet extends ConsumerWidget {
             storage,
             day: meal.day,
             today: today,
+            boughtOn: bought,
           ))
             Padding(
               padding: const EdgeInsets.only(top: 8),

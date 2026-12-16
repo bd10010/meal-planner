@@ -13,7 +13,6 @@ import '../../domain/planner/periods.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../plan/plan_format.dart';
-import '../plan/plan_providers.dart';
 import 'shopping_providers.dart';
 
 /// The Shopping tab (D-036): everything the next shopping period's meals

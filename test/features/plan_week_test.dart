@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/periods.dart';
-import 'package:meal_planner/features/plan/plan_providers.dart';
 import 'package:meal_planner/features/plan/plan_result_screen.dart';
 import 'package:meal_planner/features/plan/plan_settings_screen.dart';
 
@@ -213,14 +212,15 @@ void main() {
   ) async {
     final db = await pumpApp(tester, overrides: [clock]);
     await addRecipe(db, 'Salmon', ingredients: '2 salmon fillets');
-    await addPeriod(db, dec(14), dec(20));
+    await addPeriod(db, dec(13), dec(19)); // shopped Sun 13
     await tester.pumpAndSettle();
     await openPlanSheet(tester);
     await tapText(tester, 'Generate');
     expect(find.byType(PlanResultScreen), findsOneWidget);
 
-    // Cooked Tue 15, Thu 17 and Sat 19, eaten again the next day: only
-    // Tuesday's salmon keeps from Monday's shop.
+    // Planned today, after Sunday's shop: the food is bought today (D-050).
+    // Cooked Tue 15 and Thu 17, eaten again the next day, and Sat 19: only
+    // Tuesday's salmon keeps.
     const frozen =
         'Dinner · 2 servings\nFreeze the salmon fillets when you shop';
     expect(find.text('Dinner · 2 servings'), findsOneWidget);
@@ -234,6 +234,21 @@ void main() {
       find.text(
         'Freeze the salmon fillets when you shop; thaw in the fridge on '
         'Wed 16 Dec.',
+      ),
+      findsOneWidget,
+    );
+    await pressBack(tester);
+
+    // On the calendar too, Thursday's salmon is still to be frozen.
+    await tapText(tester, 'Save plan');
+    await scrollTo(tester, find.text('Thu 17 Dec'));
+    final thursday = find
+        .ancestor(of: find.text('Thu 17 Dec'), matching: find.byType(Column))
+        .first;
+    expect(
+      find.descendant(
+        of: thursday,
+        matching: find.text('2 servings\nFreeze when you shop'),
       ),
       findsOneWidget,
     );

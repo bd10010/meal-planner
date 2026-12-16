@@ -23,6 +23,7 @@
 /// counter; the chart only gives ripe ones in the fridge, 1–2 days).
 library;
 
+import '../planner/day.dart';
 import '../shopping/shopping_key.dart';
 
 /// How long an ingredient keeps in the fridge once bought.
@@ -377,6 +378,13 @@ List<Perishable> perishablesOf(Iterable<StorageLine> lines) {
   }
   return out;
 }
+
+/// The day the food for a meal is bought (D-050): its shopping period's
+/// first day ([shoppingDay]), or the day the meal was put on the plan
+/// ([addedOn]) when that's later. A meal planned after the shop needs its
+/// food bought then, so it's fresh from that day.
+Day foodBoughtOn(Day shoppingDay, Day addedOn) =>
+    addedOn.isAfter(shoppingDay) ? addedOn : shoppingDay;
 
 /// What it takes to keep a recipe's [perishables] until a meal
 /// [daysAfterShopping] days after the shop.

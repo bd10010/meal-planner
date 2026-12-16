@@ -57,8 +57,14 @@ final tagRepositoryProvider = Provider<TagRepository>(
   (ref) => TagRepository(ref.watch(databaseProvider)),
 );
 
+/// What time it is. Widget tests override it, so "today" is a known day.
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
 final planRepositoryProvider = Provider<PlanRepository>(
-  (ref) => PlanRepository(ref.watch(databaseProvider)),
+  (ref) => PlanRepository(
+    ref.watch(databaseProvider),
+    now: ref.watch(clockProvider),
+  ),
 );
 
 final periodRepositoryProvider = Provider<PeriodRepository>(

@@ -62,6 +62,7 @@ class ShoppingRepository {
     unit: ing.unit,
     factor: recipe.servings <= 0 ? 1 : meal.servings / recipe.servings,
     optional: ing.optional,
+    addedOn: Day.of(meal.createdAt.toLocal()),
   );
 
   // ---------------------------------------------------------------------
