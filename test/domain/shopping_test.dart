@@ -180,6 +180,28 @@ void main() {
       expect(line(lines, 'red onion').amountText, '1');
     });
 
+    test('a unit behind a size word is the unit, not part of the name', () {
+      // The parser only takes a unit straight after the number.
+      final lines = buildShoppingLines([
+        src('large bunch fresh thyme', q: 1),
+        src('thyme', q: 1, unit: 'bunch', recipe: 'Soup'),
+        src('small heads garlic', q: 2),
+        src('garlic', q: 3, unit: 'clove'),
+        src('Large Bunch of Cilantro', q: 1),
+        src('large eggs', q: 2),
+        src('medium can (15 oz) black beans', q: 1),
+        src('large bunch', q: 1), // nothing after it: left alone
+      ]);
+      expect(line(lines, 'thyme').amountText, '2 bunches');
+      expect(line(lines, 'thyme').sources.first.amountText, '1 bunch');
+      expect(line(lines, 'garlic').amountText, '2 heads + 3 cloves');
+      expect(line(lines, 'cilantro').amountText, '1 bunch');
+      expect(line(lines, 'egg').amountText, '2');
+      expect(line(lines, 'black bean').amountText, '1 can');
+      expect(line(lines, 'black bean').aisle, Aisle.pantry);
+      expect(line(lines, 'bunch').amountText, '1');
+    });
+
     test('weights and volumes convert; counts stay apart', () {
       final lines = buildShoppingLines([
         src('butter', q: 3, unit: 'tbsp'),
@@ -323,6 +345,23 @@ void main() {
       final t = tripsAround(_tue.add(1), sunday, [nextWeek, rest]);
       expect(t.current, rest);
       expect(t.next, nextWeek);
+    });
+
+    test('the trip after: on the day a trip is shopped for, the week '
+        'after stays in reach', () {
+      final rest = trip(_tue, _tue, sun20);
+      final weekAfter = trip(sun20, sun20.add(1), sun20.add(7));
+      expect(tripAfter(rest, sunday, [rest]), weekAfter);
+      final planned = trip(sun20, sun20.add(1), sun20.add(3));
+      expect(tripAfter(rest, sunday, [rest, planned]), planned);
+      expect(
+        tripAfter(weekAfter, sunday, const []),
+        trip(sun20.add(7), sun20.add(8), sun20.add(14)),
+      );
+      // A one-day trip shopped on its own day has nothing after it to
+      // tell apart.
+      final today = trip(sun20, sun20, sun20);
+      expect(tripAfter(today, sunday, [today]), isNull);
     });
 
     test('a weekly trip stops where a plan starts', () {

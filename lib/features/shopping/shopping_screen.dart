@@ -52,7 +52,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
   @override
   Widget build(BuildContext context) {
     final today = Day.of(ref.watch(clockProvider)());
-    final trips = ref.watch(shoppingTripsProvider);
+    final trips = ref.watch(tripChoicesProvider);
     final trip = ref.watch(shownTripProvider);
     final rows = trip == null ? null : ref.watch(shoppingRowsProvider(trip));
 
@@ -248,8 +248,8 @@ Future<void> _addItem(
   );
 }
 
-/// The trip's days (chips to switch when the current and next trips
-/// differ), its shopping day and how much is left.
+/// The trip's days (chips to switch when there's another to offer), its
+/// shopping day and how much is left.
 class _Header extends ConsumerWidget {
   const _Header({
     required this.trips,
@@ -258,7 +258,8 @@ class _Header extends ConsumerWidget {
     required this.rows,
   });
 
-  final ({ShoppingTrip current, ShoppingTrip next}) trips;
+  /// The trips to offer, [shown] among them.
+  final List<ShoppingTrip> trips;
   final ShoppingTrip shown;
   final Day today;
   final ShoppingRows? rows;
@@ -266,7 +267,6 @@ class _Header extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final (:current, :next) = trips;
     final shop = shown.shoppingDay;
     final day = switch (shop.difference(today)) {
       0 => 'Shopping day: today',
@@ -284,7 +284,7 @@ class _Header extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (current == next)
+        if (trips.length < 2)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
@@ -296,7 +296,7 @@ class _Header extends ConsumerWidget {
           Wrap(
             spacing: 8,
             children: [
-              for (final t in [current, next])
+              for (final t in trips)
                 ChoiceChip(
                   label: Text(periodRange(t.period)),
                   selected: t == shown,

@@ -55,15 +55,29 @@ class PickedTrip extends Notifier<ShoppingTrip?> {
   void pick(ShoppingTrip? trip) => state = trip;
 }
 
+/// The trips the chips offer: the current and the next one. On the day a
+/// trip is shopped for they're the same, so then it and the one after.
+/// Null while loading.
+final tripChoicesProvider = Provider.autoDispose<List<ShoppingTrip>?>((ref) {
+  final trips = ref.watch(shoppingTripsProvider);
+  final plans = ref.watch(planTripsProvider).value;
+  if (trips == null || plans == null) return null;
+  final (:current, :next) = trips;
+  if (current != next) return [current, next];
+  final weekday = ref.watch(startingSettingsProvider).shoppingDay;
+  return [next, ?tripAfter(next, weekday, plans)];
+});
+
 /// The trip the list shows: the one picked, else the next trip, unless
 /// nothing is planned in it yet and the current one has meals (D-036).
 /// Null while loading.
 final shownTripProvider = Provider.autoDispose<ShoppingTrip?>((ref) {
   final trips = ref.watch(shoppingTripsProvider);
-  if (trips == null) return null;
+  final choices = ref.watch(tripChoicesProvider);
+  if (trips == null || choices == null) return null;
   final (:current, :next) = trips;
   final picked = ref.watch(pickedTripProvider);
-  if (picked == current || picked == next) return picked;
+  if (picked != null && choices.contains(picked)) return picked;
   if (current == next) return next;
   final nextNeeds = ref.watch(shoppingSourcesProvider(next.period)).value;
   final currentNeeds = ref.watch(shoppingSourcesProvider(current.period)).value;

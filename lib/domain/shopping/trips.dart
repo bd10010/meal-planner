@@ -67,3 +67,16 @@ class ShoppingTrip {
       : weeklyNext;
   return (current: current, next: next);
 }
+
+/// The trip after [trip]: what the shop on (or before) its last day buys
+/// for. Offered on the day a trip is shopped for, when the current and
+/// next trips are the same one, so the week after stays in reach. Null
+/// when that trip wouldn't start after [trip] ends.
+ShoppingTrip? tripAfter(
+  ShoppingTrip trip,
+  int shoppingWeekday,
+  Iterable<ShoppingTrip> plans,
+) {
+  final after = tripsAround(trip.period.end, shoppingWeekday, plans).next;
+  return after.period.start.isAfter(trip.period.end) ? after : null;
+}

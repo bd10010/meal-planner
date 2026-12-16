@@ -5,6 +5,7 @@ import 'package:meal_planner/app/share_receiver.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
+import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/features/plan/plan_providers.dart';
 
 import '../helpers.dart';
@@ -130,6 +131,43 @@ void main() {
     expect(chip(tester, 'Mon 21 – Sun 27').selected, isTrue);
     expect(find.text('Shopping day: Sun 20 · 3 to buy'), findsOneWidget);
     expect(find.text('Garlic'), findsOneWidget);
+  });
+
+  testWidgets('on the shopping day of a plan for the rest of the week, its '
+      'list opens, and the week after is a chip away', (tester) async {
+    final db = await pumpApp(tester, overrides: [clock]);
+    final chili = await addRecipe(db, 'Chili', ingredients: chiliIngredients);
+    final soup = await addRecipe(db, 'Soup', ingredients: '2 carrots');
+    final plans = PlanRepository(db);
+    final today = Day(2026, 12, 15);
+    final rest = PlanPeriod(today, Day(2026, 12, 20));
+    await plans.savePlan(
+      period: rest,
+      shoppingDay: today,
+      settings: const PlanSettings(),
+      seed: 1,
+      meals: const [],
+    );
+    for (final (day, recipe) in [(thursday, chili), (nextTuesday, soup)]) {
+      await plans.addMeal(
+        day: day,
+        slot: MealSlot.dinner,
+        recipeId: recipe,
+        servings: 4,
+        people: 1,
+      );
+    }
+    await tester.tap(navTab('Shopping'));
+    await tester.pumpAndSettle();
+
+    expect(chip(tester, 'Tue 15 – Sun 20').selected, isTrue);
+    expect(find.text('Shopping day: today · 3 to buy'), findsOneWidget);
+    expect(find.text('Garlic'), findsOneWidget);
+    await tester.tap(find.text('Mon 21 – Sun 27'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shopping day: Sun 20 · 1 to buy'), findsOneWidget);
+    expect(find.text('Carrots'), findsOneWidget);
+    expect(find.text('Garlic'), findsNothing);
   });
 
   testWidgets('a tap ticks an item and moves it to the end of its aisle; '

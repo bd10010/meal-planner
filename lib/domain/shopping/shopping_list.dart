@@ -66,6 +66,43 @@ class ShoppingSource {
     unitKey: unit,
     factor: factor,
   );
+
+  ShoppingSource _withUnit(String unit, String name) => ShoppingSource(
+    mealId: mealId,
+    day: day,
+    slot: slot,
+    recipeTitle: recipeTitle,
+    name: name,
+    quantity: quantity,
+    quantityMax: quantityMax,
+    unit: unit,
+    factor: factor,
+    optional: optional,
+  );
+}
+
+/// Sizes written between a number and its unit ("1 large bunch").
+const _sizeWords = {'big', 'extra-large', 'jumbo', 'large', 'medium', 'small'};
+
+/// [s] with a unit the ingredient parser left in the name because a size
+/// came first: "1 large bunch fresh thyme" was read as 1 × "large bunch
+/// fresh thyme"; here it's 1 bunch of "fresh thyme", so it merges with
+/// "1 bunch thyme" and the list says "1 bunch". The size goes: it was
+/// the bunch's, not the thyme's. Anything else is returned as it is.
+ShoppingSource unitFromName(ShoppingSource s) {
+  if (s.unit != null || s.quantity == null) return s;
+  final words = s.name.trim().split(RegExp(r'\s+'));
+  var i = 0;
+  while (i < words.length && _sizeWords.contains(words[i].toLowerCase())) {
+    i++;
+  }
+  if (i == 0 || i >= words.length) return s;
+  final unit = unitFromWord(words[i]);
+  if (unit == null) return s;
+  var rest = i + 1;
+  if (rest < words.length && words[rest].toLowerCase() == 'of') rest++;
+  if (rest >= words.length) return s;
+  return s._withUnit(unit.key, words.sublist(rest).join(' '));
 }
 
 /// The owner's choices about an item, by shopping key.
@@ -144,7 +181,7 @@ List<ShoppingLine> buildShoppingLines(
 }) {
   final byKey = <String, List<ShoppingSource>>{};
   // By day and meal, else as given (Dart's sort isn't stable).
-  final indexed = sources.indexed.toList()
+  final indexed = sources.map(unitFromName).indexed.toList()
     ..sort((a, b) {
       final d = a.$2.day.compareTo(b.$2.day);
       if (d != 0) return d;
