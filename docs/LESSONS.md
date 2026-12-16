@@ -318,3 +318,11 @@ Entry format:
 **Root cause (most likely):** With no mock handler, the call goes on to the test engine. Its empty answer (which becomes `MissingPluginException`) arrives on the real event loop, outside the fake-async zone a widget test runs in, and `pumpAndSettle` doesn't wait for it. The app's start-up `takeShared` call has the same gap, but nothing waits on it.
 **Fix:** The test mocks the channel and throws `MissingPluginException()` from the handler for `shareText`. The caller gets the exception at once, as it would with no Android side.
 **Rule:** In widget tests, mock every platform channel that a tapped action awaits, including the "no platform side" case (throw `MissingPluginException` from the mock). A tap that awaits an unmocked channel looks as if the code after the await never runs.
+
+## L-044 (2026-12-15) A link into another tab opened whatever that tab showed last
+**Symptom:** On the emulator, after picking next week's chip on the Shopping tab, the 🛒 Shopping badge on today's heading in the calendar opened next week's empty list, not today's shopping. The widget test for the badge passed: it only checked that the Shopping tab opened.
+**Root cause:** The badge only switched tabs (`goBranch(2)`). Which trip the tab shows lives in `pickedTripProvider`, a global `Notifier` that keeps the last pick for the whole session, so the badge got whatever state the tab was left in.
+**Fix:** D-038: the pick is the trip's shopping day, and the badge sets it to its own day. The new test picks next week first, then taps today's badge; it fails without the fix (checked by taking the `pick` call out for one run).
+**Rule:**
+- A link from one screen into another carries what it points to (a day, an id), never only "open that screen".
+- Test such a link after leaving the target screen showing *something else*, and check that the right content opens, not only the right screen.
