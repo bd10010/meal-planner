@@ -284,3 +284,17 @@ Entry format:
 **Symptom:** Session 6's walkthrough tapped the recipe picker's search box at coordinates read off an earlier screenshot, and picked the first recipe instead. Later, choosing a chip in the busy-day sheet moved its Done button, and the next tap missed.
 **Root cause:** Sheets size to their content: the picker sheet opened taller than the one before it, and a selected `FilterChip`/`ChoiceChip` grows by its check mark, so the chips re-wrap and the sheet's height and buttons move.
 **Rule:** Take a screenshot after each step that opens a sheet or selects a chip, and read the next tap's coordinates from it. Don't chain several taps on a sheet in one command unless its layout can't change.
+
+## L-039 (2026-12-15) Drift named a table's row class the same as a domain class
+**Symptom:** After adding the `ShoppingPrefs` table (schema v3), `shopping_repository.dart` failed to analyze: "The name 'ShoppingPref' is defined in the libraries 'database.dart' and 'shopping_list.dart'".
+**Root cause:** Drift names a table's row class after the table without its trailing "s" (`ShoppingPrefs` → `ShoppingPref`), and the domain already had a `ShoppingPref` class for the same idea.
+**Fix:** `@DataClassName('ShoppingPrefRow')` on the table. The schema SQL doesn't change, so the snapshot and migration stayed valid.
+**Rule:** Before adding a table, check that its row class name (table name minus "s") isn't already used in `lib/domain/`; if it is, give the table a `@DataClassName` ending in `Row`. Run `flutter analyze` right after `build_runner`.
+
+## L-040 (2026-12-15) The shopping list's rounding only looked wrong on the real samples
+**Symptom:** All 16 synthetic shopping tests passed, but the list built from all 25 sample recipes showed "2⅞ tbsp ground cumin", "1⅛ cups cheddar" and "21 tbsp olive oil". The first rounding draft would also have turned 0.52 cup into "⅝ cup".
+**Root cause:** The tests checked amounts their author had worked out in advance. Only real recipe data showed which fractions come up, and how silly big spoon counts look on a shopping list. Separately, Dart's `List.sort` isn't stable, so lines from the same day could come out in a different order from run to run.
+**Fix:** Round up to ¼ ⅓ ½ ⅔ ¾ only, within 0.03 (as `formatQuantity` does); move teaspoons to tablespoons at 1 tbsp, tablespoons to cups at ½ cup, ounces to pounds at 1 lb; sort sources with their index as the tie-breaker. A test for each.
+**Rule:**
+- For anything that turns recipe data into text the owner reads (amounts, names, aisles), run it over all the sample recipes and read the output before calling it done (the L-037 rule, for the shopping list). A throwaway test that prints is the quickest way: `test/zz_dump_tmp_test.dart`, run with `--reporter expanded`, then deleted.
+- When the order of equal elements matters, sort with an explicit tie-breaker (the original index); Dart's sort may reorder them.
