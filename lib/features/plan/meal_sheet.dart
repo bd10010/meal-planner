@@ -14,6 +14,27 @@ import 'plan_providers.dart';
 
 enum _MealAction { open, another, move, delete }
 
+/// Moves a meal (by the sheet's Move, or by dragging it) and says where,
+/// with Undo.
+Future<void> moveMealInteractive(
+  ScaffoldMessengerState messenger, {
+  required PlanRepository repo,
+  required PlannedMeal meal,
+  required Day day,
+  required MealSlot slot,
+  required Day today,
+}) async {
+  final spots = await repo.moveMeal(meal.id, day, slot);
+  showSnackOn(
+    messenger,
+    spots.length > 1
+        ? 'Moved to ${mealName(day, slot, today)}, with its leftovers'
+        : 'Moved to ${mealName(day, slot, today)}',
+    actionLabel: 'Undo',
+    onAction: () => repo.putBack(spots),
+  );
+}
+
 /// A calendar meal's sheet (D-033): planned, made or skipped; people and
 /// servings; lock; open the recipe, another recipe, move or delete it.
 /// The first few change the meal in place (the sheet shows it live); the
@@ -55,8 +76,14 @@ Future<void> showMealSheet(
         slot: meal.slot,
       );
       if (to == null || to == (meal.day, meal.slot)) return;
-      await repo.moveMeal(meal.id, to.$1, to.$2);
-      showSnackOn(messenger, 'Moved to ${mealName(to.$1, to.$2, today)}');
+      await moveMealInteractive(
+        messenger,
+        repo: repo,
+        meal: meal,
+        day: to.$1,
+        slot: to.$2,
+        today: today,
+      );
     case _MealAction.delete:
       final ids = await repo.deleteMeal(meal.id);
       showSnackOn(

@@ -29,6 +29,23 @@ class MealView {
   String get title => recipe?.title ?? meal.title ?? meal.mode.label;
 }
 
+/// Where a meal was before [PlanRepository.moveMeal] moved it, so Undo
+/// ([PlanRepository.putBack]) can put it back.
+class MealSpot {
+  MealSpot.of(PlannedMeal m)
+    : id = m.id,
+      day = m.day,
+      slot = m.slot,
+      position = m.position,
+      locked = m.locked;
+
+  final String id;
+  final Day day;
+  final MealSlot slot;
+  final int position;
+  final bool locked;
+}
+
 /// Meal plans, the calendar's meals and plan presets (1c, D-032).
 class PlanRepository {
   PlanRepository(this._db);
@@ -372,16 +389,69 @@ class PlanRepository {
   }
 
   /// Moves a meal to another day or meal. It's then locked: the owner put
-  /// it there, so planning the week again keeps it.
-  Future<void> moveMeal(String id, Day day, MealSlot slot) async => _write(
-    id,
-    PlannedMealsCompanion(
-      day: Value(day),
-      slot: Value(slot),
-      position: Value(await _nextPosition(day, slot)),
-      locked: const Value(true),
-    ),
-  );
+  /// it there, so planning again keeps it. Its leftovers move by as many
+  /// days (locked too), so they still come after it; those whose new day
+  /// is in no shopping period stay where they are. Returns where every
+  /// moved meal was, for Undo ([putBack]).
+  Future<List<MealSpot>> moveMeal(
+    String id,
+    Day day,
+    MealSlot slot,
+  ) => _db.transaction(() async {
+    final meal = await _meal(id);
+    final spots = [MealSpot.of(meal)];
+    await _write(
+      id,
+      PlannedMealsCompanion(
+        day: Value(day),
+        slot: Value(slot),
+        position: Value(await _nextPosition(day, slot)),
+        locked: const Value(true),
+      ),
+    );
+    final shift = day.difference(meal.day);
+    if (shift == 0) return spots;
+    final leftovers = await (_db.select(
+      _db.plannedMeals,
+    )..where((m) => m.leftoverOfId.equals(id) & m.deletedAt.isNull())).get();
+    if (leftovers.isEmpty) return spots;
+    final periods = await (_db.select(
+      _db.shoppingPeriods,
+    )..where((p) => p.deletedAt.isNull())).get();
+    for (final l in leftovers) {
+      final to = l.day.add(shift);
+      if (!periods.any(
+        (p) => !to.isBefore(p.startDay) && !to.isAfter(p.endDay),
+      )) {
+        continue;
+      }
+      spots.add(MealSpot.of(l));
+      await _write(
+        l.id,
+        PlannedMealsCompanion(
+          day: Value(to),
+          position: Value(await _nextPosition(to, l.slot)),
+          locked: const Value(true),
+        ),
+      );
+    }
+    return spots;
+  });
+
+  /// Undoes [moveMeal].
+  Future<void> putBack(List<MealSpot> spots) => _db.transaction(() async {
+    for (final s in spots) {
+      await _write(
+        s.id,
+        PlannedMealsCompanion(
+          day: Value(s.day),
+          slot: Value(s.slot),
+          position: Value(s.position),
+          locked: Value(s.locked),
+        ),
+      );
+    }
+  });
 
   /// Another recipe for a meal (and for its leftovers). Locked, as above.
   /// Leftovers given another recipe become a meal of their own, cooked for

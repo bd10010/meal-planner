@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/library/library_screen.dart';
+import '../features/plan/plan_providers.dart';
 import '../features/plan/plan_week.dart';
 import '../features/shopping/shopping_screen.dart';
 
 /// Bottom navigation around the five tabs (D-006). The Plan tab is home:
 /// back on any other tab returns to Plan instead of closing the app (D-017),
-/// except that back on the Library first ends a selection (D-024).
+/// except that back on the Library or the Plan tab first ends a selection
+/// (D-024, D-040).
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key, required this.shell});
 
@@ -44,12 +46,18 @@ class HomeShell extends ConsumerWidget {
     final selecting =
         shell.currentIndex == 1 &&
         ref.watch(librarySelectionProvider).isNotEmpty;
+    final planSelecting =
+        onHomeTab && ref.watch(planSelectionProvider).isNotEmpty;
+    // Back leaves the app only from the Plan tab, and not while selecting.
+    final leaves = onHomeTab && !planSelecting;
     return PopScope(
-      canPop: onHomeTab,
+      canPop: leaves,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (selecting) {
           ref.read(librarySelectionProvider.notifier).clear();
+        } else if (planSelecting) {
+          ref.read(planSelectionProvider.notifier).clear();
         } else {
           shell.goBranch(0);
         }
@@ -59,12 +67,12 @@ class HomeShell extends ConsumerWidget {
         // back presses to Flutter while Flutter has said it handles them. A
         // tab's own navigator reports "can't pop" at its first page, and the
         // root navigator passes that on unchanged, since PopScope doesn't count
-        // as something to pop. So off the Plan tab, turn that report into
-        // "handled", or back would leave the app instead of going to Plan
-        // (L-014).
+        // as something to pop. So off the Plan tab (or while selecting on
+        // it), turn that report into "handled", or back would leave the app
+        // instead of going to Plan (L-014).
         body: NotificationListener<NavigationNotification>(
           onNotification: (notification) {
-            if (notification.canHandlePop || onHomeTab) return false;
+            if (notification.canHandlePop || leaves) return false;
             const NavigationNotification(canHandlePop: true).dispatch(context);
             return true;
           },
@@ -74,7 +82,7 @@ class HomeShell extends ConsumerWidget {
         // snackbars show in this outer Scaffold, and only a button in the
         // same Scaffold moves up out of their way.
         floatingActionButton: switch (shell.currentIndex) {
-          0 => const PlanFab(),
+          0 when !planSelecting => const PlanFab(),
           1 when !selecting => const LibraryFab(),
           2 => const ShoppingFab(),
           _ => null,

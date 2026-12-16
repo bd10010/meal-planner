@@ -76,3 +76,30 @@ final shownPeriodProvider = Provider.autoDispose<ShoppingPeriod?>((ref) {
   return periods.where((p) => p.id == id).firstOrNull ??
       periodShown(periods, Day.of(ref.watch(clockProvider)()));
 });
+
+/// The dishes picked on the Plan tab to delete at once (D-040): a press
+/// released without dragging starts it; empty means not selecting.
+/// `HomeShell` reads it too: back ends it, and the "+" hides meanwhile.
+final planSelectionProvider = NotifierProvider<PlanSelection, Set<String>>(
+  PlanSelection.new,
+);
+
+class PlanSelection extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const {};
+
+  void toggle(String id) =>
+      state = state.contains(id) ? ({...state}..remove(id)) : {...state, id};
+
+  /// Picks all of [ids], or drops them all if they're all picked already
+  /// (a day's heading).
+  void toggleAll(Iterable<String> ids) => state = ids.every(state.contains)
+      ? state.difference(ids.toSet())
+      : {...state, ...ids};
+
+  void selectAll(Iterable<String> ids) => state = {...ids};
+
+  void clear() {
+    if (state.isNotEmpty) state = const {};
+  }
+}

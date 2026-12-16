@@ -402,7 +402,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.longPress(find.text('Chili'));
+    await tester.tap(find.byTooltip('Meal options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Made'));
     await tester.pumpAndSettle();
