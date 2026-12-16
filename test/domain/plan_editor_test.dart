@@ -4,6 +4,7 @@ import 'package:meal_planner/domain/planner/plan_editor.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/planner/planner.dart';
+import 'package:meal_planner/domain/storage/shelf_life.dart';
 
 /// Monday 21 to Sunday 27 December 2026.
 final week = PlanPeriod(Day(2026, 12, 21), Day(2026, 12, 27));
@@ -21,12 +22,14 @@ PlanEditor editor(
   List<PlannerRecipe> recipes, {
   PlanSettings settings = const PlanSettings(),
   List<KeptMeal> kept = const [],
+  Day? shop,
   int seed = 1,
 }) => PlanEditor(
   settings: settings,
   period: week,
   recipes: recipes,
   kept: kept,
+  shoppingDay: shop,
   seed: seed,
 );
 
@@ -197,6 +200,35 @@ void main() {
       e.suggestAnother(wed, i);
       expect(e.draftAt(wed)!.recipeId, isNot('r00'));
     }
+  });
+
+  test('storageAt: what to freeze when you shop, and what may not keep, '
+      'for a cooked meal; leftovers need nothing (D-048)', () {
+    const chicken = Perishable('chicken thighs', ShelfLife(1, freezes: true));
+    const cucumber = Perishable('cucumber', ShelfLife(4));
+    final recipes = [
+      ...plain(10),
+      const PlannerRecipe(id: 'chicken', title: 'C', perishables: [chicken]),
+      const PlannerRecipe(id: 'salad', title: 'S', perishables: [cucumber]),
+    ];
+    final fri = (week.start.add(4), MealSlot.dinner);
+    final thu = (week.start.add(3), MealSlot.dinner);
+
+    // Shopped the Sunday before.
+    final e = editor(recipes, shop: week.start.add(-1))
+      ..setRecipe(mon, 'chicken')
+      ..setRecipe(wed, 'chicken')
+      ..setRecipe(fri, 'salad');
+    expect(e.storageAt(mon).fresh, isTrue);
+    expect(e.storageAt(wed).freeze, [chicken]);
+    expect(e.storageAt(wed).spoils, isEmpty);
+    expect(e.storageAt(thu).fresh, isTrue); // Wednesday's leftovers
+    expect(e.storageAt(fri).spoils, [cucumber]);
+    expect(e.storageAt(fri).keeps, isFalse);
+
+    // Shopped on the period's first day: the cucumber keeps until Friday.
+    final onMonday = editor(recipes)..setRecipe(fri, 'salad');
+    expect(onMonday.storageAt(fri).fresh, isTrue);
   });
 
   test('wayToCook: its own way, a quicker variant, or not at all', () {

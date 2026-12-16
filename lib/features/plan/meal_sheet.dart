@@ -6,6 +6,7 @@ import '../../app/router.dart';
 import '../../data/providers.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
+import '../../domain/storage/shelf_life.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import 'plan_format.dart';
@@ -118,6 +119,25 @@ class _MealSheet extends ConsumerWidget {
     void close(_MealAction a) => Navigator.pop(context, a);
     const tilePadding = EdgeInsets.zero;
 
+    // What keeping its fresh food takes, from its period's shopping day
+    // (D-048). Only for a meal still to be cooked.
+    final today = Day.of(ref.watch(clockProvider)());
+    final shop = (ref.watch(periodsProvider).value ?? const [])
+        .where((p) => p.contains(meal.day))
+        .firstOrNull
+        ?.shoppingDay;
+    final recipeId = meal.recipeId;
+    final storage =
+        shop == null ||
+            recipeId == null ||
+            meal.mode != MealMode.cook ||
+            meal.status != MealStatus.planned
+        ? const Storage()
+        : storageFor(
+            ref.watch(perishablesProvider).value?[recipeId] ?? const [],
+            meal.day.difference(shop),
+          );
+
     return SheetScaffold(
       title: view.title,
       child: Column(
@@ -129,6 +149,15 @@ class _MealSheet extends ConsumerWidget {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+          for (final line in storageSentences(
+            storage,
+            day: meal.day,
+            today: today,
+          ))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(line, style: theme.textTheme.bodyMedium),
+            ),
           const SizedBox(height: 16),
           SegmentedButton<MealStatus>(
             showSelectedIcon: false,

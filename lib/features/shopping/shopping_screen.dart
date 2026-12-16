@@ -659,7 +659,8 @@ class _ItemSheet extends StatelessWidget {
     );
   }
 
-  /// "Mon 21 · Chili · 2 cups", "Today · Tacos · 1 (optional)".
+  /// "Mon 21 · Chili · 2 cups", "Today · Tacos · 1 (optional)", "Sat 26 ·
+  /// Salmon · 2 · freeze it".
   String _sourceText(ShoppingSource s) {
     final amount = s.amountText;
     final text = [
@@ -667,6 +668,7 @@ class _ItemSheet extends StatelessWidget {
       s.recipeTitle,
       if (amount.isNotEmpty) amount,
     ].join(' · ');
-    return s.optional ? '$text (optional)' : text;
+    final optional = s.optional ? '$text (optional)' : text;
+    return row.freezes(s) ? '$optional · freeze it' : optional;
   }
 }

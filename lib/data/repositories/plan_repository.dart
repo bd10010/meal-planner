@@ -10,6 +10,7 @@ import '../../domain/planner/plan_settings.dart';
 import '../../domain/planner/planner.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
+import '../../domain/storage/shelf_life.dart';
 import '../db/database.dart';
 
 /// A meal on the calendar with what's needed to show it.
@@ -75,19 +76,33 @@ class PlanRepository {
           .add(row.readTable(_db.tags));
     }
 
-    final ingredientRows = await _db.select(_db.recipeIngredients).join([
-      leftOuterJoin(
-        _db.ingredients,
-        _db.ingredients.id.equalsExp(_db.recipeIngredients.ingredientId),
-      ),
-    ]).get();
+    final ingredientRows =
+        await (_db.select(_db.recipeIngredients).join([
+              leftOuterJoin(
+                _db.ingredients,
+                _db.ingredients.id.equalsExp(
+                  _db.recipeIngredients.ingredientId,
+                ),
+              ),
+            ])..orderBy([
+              OrderingTerm.asc(_db.recipeIngredients.recipeId),
+              OrderingTerm.asc(_db.recipeIngredients.position),
+            ]))
+            .get();
     final ingredients = <String, Set<String>>{};
+    final lines = <String, List<StorageLine>>{};
     for (final row in ingredientRows) {
       final line = row.readTable(_db.recipeIngredients);
       final name = row.readTableOrNull(_db.ingredients)?.name ?? line.name;
       ingredients
           .putIfAbsent(line.recipeId, () => {})
           .add(name.trim().toLowerCase());
+      // As the recipe wrote it, like the shopping list (D-048).
+      lines.putIfAbsent(line.recipeId, () => []).add((
+        name: line.name,
+        unit: line.unit,
+        optional: line.optional,
+      ));
     }
 
     // Times as the recipe page shows them (wayTotalMinutes), so a recipe
@@ -151,8 +166,35 @@ class PlanRepository {
               ? null
               : Day.of(r.lastCookedAt!.toLocal()),
           variants: variants[r.id] ?? const [],
+          perishables: perishablesOf(lines[r.id] ?? const []),
+          fridgeDays: r.fridgeDays,
         ),
     ];
+  }
+
+  /// Each recipe's perishables (D-048), by recipe id, kept up to date: the
+  /// calendar and the meal sheet say what to freeze from them.
+  Stream<Map<String, List<Perishable>>> watchPerishables() {
+    final i = _db.recipeIngredients;
+    final q = _db.select(i)
+      ..orderBy([
+        (t) => OrderingTerm(expression: t.recipeId),
+        (t) => OrderingTerm(expression: t.position),
+      ]);
+    return q.watch().map((rows) {
+      final lines = <String, List<StorageLine>>{};
+      for (final l in rows) {
+        lines.putIfAbsent(l.recipeId, () => []).add((
+          name: l.name,
+          unit: l.unit,
+          optional: l.optional,
+        ));
+      }
+      return {
+        for (final MapEntry(:key, :value) in lines.entries)
+          key: perishablesOf(value),
+      };
+    });
   }
 
   /// Meals in [period] that a new plan keeps (D-032): locked ones, made or

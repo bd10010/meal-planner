@@ -60,6 +60,7 @@ Future<NewPlan?> makePlan(
     recipes: recipes,
     kept: await repo.keptMeals(days),
     recentMeals: await repo.recentMeals(days.start, settings.noRepeatDays),
+    shoppingDay: shoppingDay,
     seed: Random().nextInt(1 << 31),
   );
   return NewPlan(editor: editor, shoppingDay: shoppingDay, presetId: presetId);

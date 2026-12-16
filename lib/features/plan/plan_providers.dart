@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
+import '../../domain/storage/shelf_life.dart';
 
 /// What time it is. Widget tests override it, so "today" is a known day.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
@@ -12,6 +13,13 @@ final calendarProvider = StreamProvider.autoDispose
     .family<List<MealView>, (Day, Day)>(
       (ref, range) =>
           ref.watch(planRepositoryProvider).watchDays(range.$1, range.$2),
+    );
+
+/// Every recipe's fresh ingredients that don't keep a whole period, by
+/// recipe id (D-048): what to freeze, what may not keep.
+final perishablesProvider =
+    StreamProvider.autoDispose<Map<String, List<Perishable>>>(
+      (ref) => ref.watch(planRepositoryProvider).watchPerishables(),
     );
 
 /// One meal, live, for its sheet; null once it's deleted.

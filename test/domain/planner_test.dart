@@ -4,6 +4,7 @@ import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/planner/planner.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
+import 'package:meal_planner/domain/storage/shelf_life.dart';
 
 /// Tuesday 15 December 2026.
 final tuesday = Day(2026, 12, 15);
@@ -23,6 +24,7 @@ PlanResult plan(
   PlanPeriod? period,
   List<KeptMeal> kept = const [],
   List<(Day, String)> recent = const [],
+  Day? shop,
   int seed = 1,
 }) => generatePlan(
   settings: settings,
@@ -30,8 +32,23 @@ PlanResult plan(
   recipes: recipes,
   kept: kept,
   recentMeals: recent,
+  shoppingDay: shop,
   seed: seed,
 );
+
+/// A salad with cucumber (keeps 4 days, doesn't freeze), salmon (1 day,
+/// freezes) and pasta with nothing fresh (D-048).
+const salad = PlannerRecipe(
+  id: 'salad',
+  title: 'Greek salad',
+  perishables: [Perishable('cucumber', ShelfLife(4))],
+);
+const salmon = PlannerRecipe(
+  id: 'salmon',
+  title: 'Salmon',
+  perishables: [Perishable('salmon', ShelfLife(1, freezes: true))],
+);
+const pasta = PlannerRecipe(id: 'pasta', title: 'Pasta');
 
 /// "Mon dinner cook r03 ×2"-style lines, for readable expectations.
 List<String> lines(PlanResult r) => [
@@ -537,6 +554,117 @@ void main() {
         'Sun dinner cook ×1',
       ]);
       expect(r.meals.map((m) => m.recipeId), isNot(contains('r00')));
+    });
+
+    test('food storage: a recipe goes only on a day its fresh food keeps '
+        'from the shop until; meat and fish freeze (D-048)', () {
+      // The ids picked for one day's dinner over 20 seeds.
+      Set<String?> picks(int weekday, {Day? shop}) => {
+        for (var seed = 0; seed < 20; seed++)
+          ...plan(
+            [salad, salmon],
+            settings: const PlanSettings(
+              leftovers: LeftoverRule.off,
+            ).onlyOn({weekday}),
+            shop: shop,
+            seed: seed,
+          ).meals.map((m) => m.recipeId),
+      };
+      // Shopped Monday 21: the cucumber keeps until Friday 25.
+      expect(picks(DateTime.friday), {'salad', 'salmon'});
+      expect(picks(DateTime.saturday), {'salmon'});
+      // Shopped the Sunday before: until Thursday 24.
+      final sunday = week.start.add(-1);
+      expect(picks(DateTime.thursday, shop: sunday), {'salad', 'salmon'});
+      expect(picks(DateTime.friday, shop: sunday), {'salmon'});
+      expect(
+        plan([
+          salad,
+          salmon,
+        ], settings: const PlanSettings().onlyOn({6})).warnings,
+        isEmpty,
+      );
+    });
+
+    test('when nothing fits, repeats come before food that spoils; with '
+        'only spoiling food, it is planned with a warning (D-048)', () {
+      final sunday = week.start.add(-1);
+      const settings = PlanSettings(leftovers: LeftoverRule.off);
+      final r = plan(
+        [salad, pasta],
+        settings: settings.onlyOn({5, 6}),
+        shop: sunday,
+      );
+      expect(r.meals.map((m) => m.recipeId), ['pasta', 'pasta']);
+      expect(r.warnings.single, contains('avoid repeats'));
+
+      final only = plan([salad], settings: settings.onlyOn({6}), shop: sunday);
+      expect(only.meals.single.recipeId, 'salad');
+      expect(only.warnings, [
+        'Nothing fits dinner on Sat 26 Dec with food that keeps: Greek '
+            "salad's cucumber keeps about 4 days from the shop.",
+      ]);
+    });
+
+    test("leftovers come only from a dish that keeps until they're eaten "
+        '(D-048)', () {
+      List<PlannerRecipe> keeping(int days, int n) => [
+        for (var i = 0; i < n; i++)
+          PlannerRecipe(
+            id: 'k$days-$i',
+            title: 'Keeps $days',
+            fridgeDays: days,
+          ),
+      ];
+      // A dish that doesn't keep a day makes no next-day leftovers.
+      final period = PlanPeriod(week.start, week.start.add(1));
+      expect(lines(plan(keeping(0, 3), period: period)), [
+        'Mon dinner cook ×1',
+        'Tue dinner cook ×1',
+      ]);
+      expect(lines(plan(keeping(1, 3), period: period)), [
+        'Mon dinner cook ×2',
+        'Tue dinner leftovers ×1',
+      ]);
+
+      // Thursday asks for Monday's leftovers: only a dish that keeps 3
+      // days can make them.
+      final thursday = PlanSettings(
+        dates: {
+          week.start.add(3): const DayRule(leftovers: {MealSlot.dinner}),
+        },
+      ).onlyOn({1, 4});
+      final mixed = plan([
+        ...keeping(2, 5),
+        ...keeping(4, 1),
+      ], settings: thursday);
+      expect(lines(mixed), ['Mon dinner cook ×2', 'Thu dinner leftovers ×1']);
+      expect(mixed.meals.first.recipeId, 'k4-0');
+      expect(mixed.warnings, isEmpty);
+
+      final none = plan(keeping(2, 5), settings: thursday);
+      expect(lines(none), ['Mon dinner cook ×1', 'Thu dinner cook ×1']);
+      expect(none.warnings, [
+        'Nothing for dinner on Mon 21 Dec keeps 3 days: dinner on Thu 24 '
+            'Dec is cooked fresh, not leftovers.',
+      ]);
+    });
+
+    test('food that spoils soon weighs more while it is fresh (D-048)', () {
+      const settings = PlanSettings();
+      double w(PlannerRecipe r, int? days) =>
+          recipeWeight(r, settings, week, const {}, daysAfterShop: days);
+      expect(w(salad, 1), 2 * w(salad, null));
+      expect(w(salad, 4), 2 * w(salad, null));
+      expect(w(salad, 5), w(salad, null));
+      expect(w(salmon, 0), 2 * w(salmon, null));
+      expect(w(pasta, 1), w(pasta, null));
+      const carrots = PlannerRecipe(
+        id: 'c',
+        title: 'Carrots',
+        perishables: [Perishable('carrot', ShelfLife(14))],
+      );
+      expect(w(carrots, 1), w(carrots, null));
     });
 
     test('favorites, ratings and shared ingredients weigh more; recently '

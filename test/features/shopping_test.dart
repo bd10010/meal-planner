@@ -130,6 +130,14 @@ void main() {
       find.descendant(of: row('Onion'), matching: find.text('Chili')),
       findsOneWidget,
     );
+    // Thursday is 3 days after the shop; ground beef keeps 1 (D-048).
+    expect(
+      find.descendant(
+        of: row('Ground beef'),
+        matching: find.text('Chili · Freeze it'),
+      ),
+      findsOneWidget,
+    );
     // Store order: produce before meat.
     expect(
       tester.getTopLeft(find.text('Onion')).dy,
@@ -372,7 +380,7 @@ void main() {
       '• Onion: 1\n'
       '\n'
       'Meat & fish\n'
-      '• Ground beef: 1 lb',
+      '• Ground beef: 1 lb (freeze it)',
     );
   });
 

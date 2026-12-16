@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../storage/shelf_life.dart';
 import 'day.dart';
 import 'plan_enums.dart';
 import 'plan_settings.dart';
@@ -22,6 +23,7 @@ class PlanEditor {
     required this.recipes,
     this.kept = const [],
     this.recentMeals = const [],
+    this.shoppingDay,
     required int seed,
   }) : _seed = seed {
     regenerate(seed);
@@ -40,6 +42,10 @@ class PlanEditor {
   /// (day, recipe id) of the meals before the plan, for the no-repeat
   /// window.
   final List<(Day, String)> recentMeals;
+
+  /// The shopping period's first day, for food storage (D-048); null: the
+  /// plan's first day.
+  final Day? shoppingDay;
 
   late final Map<String, PlannerRecipe> _byId = {
     for (final r in recipes) r.id: r,
@@ -86,6 +92,19 @@ class PlanEditor {
 
   PlannerRecipe? recipe(String? id) => id == null ? null : _byId[id];
 
+  Day get _shop => shoppingDay ?? period.start;
+
+  /// What keeping the fresh food for the cooked meal at [key] takes: what
+  /// to freeze when you shop, what may not keep (D-048). Leftovers and
+  /// empty meals need nothing.
+  Storage storageAt(MealKey key) {
+    final m = draftAt(key);
+    if (m == null || m.mode != MealMode.cook) return const Storage();
+    final r = recipe(m.recipeId);
+    if (r == null) return const Storage();
+    return storageFor(r.perishables, m.day.difference(_shop));
+  }
+
   /// New picks for every meal that isn't locked or removed.
   void regenerate(int seed) {
     _seed = seed;
@@ -110,6 +129,7 @@ class PlanEditor {
           KeptMeal(day: day, slot: slot, mode: MealMode.skip),
       ],
       recentMeals: recentMeals,
+      shoppingDay: _shop,
       seed: seed,
     );
     _meals = [...keep, ...result.meals]..sort(_byTime);
@@ -159,6 +179,7 @@ class PlanEditor {
           if (m.key != key && m.leftoverOf != key && m.recipeId != null)
             (m.day, m.recipeId!),
       ],
+      shoppingDay: _shop,
       seed: seed,
     ).meals.firstOrNull;
 

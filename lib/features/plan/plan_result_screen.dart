@@ -109,6 +109,15 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              for (final line in storageSentences(
+                _e.storageAt(key),
+                day: key.$1,
+                today: today,
+              ))
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(line, style: theme.textTheme.bodyMedium),
+                ),
               const SizedBox(height: 8),
               if (draft != null)
                 _e.isLocked(key)
@@ -295,6 +304,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                 .firstOrNull
                 ?.name,
             locked: _e.isLocked(key),
+            storage: storageHints(_e.storageAt(key)),
             onTap: () => _mealSheet(key, today),
             onLock: () => setState(() => _e.toggleLock(key)),
             onAnother: () => _another(key, today),
@@ -325,6 +335,7 @@ class _DraftRow extends StatelessWidget {
     required this.title,
     required this.variant,
     required this.locked,
+    this.storage = const [],
     required this.onTap,
     required this.onLock,
     required this.onAnother,
@@ -334,6 +345,9 @@ class _DraftRow extends StatelessWidget {
   final String title;
   final String? variant;
   final bool locked;
+
+  /// What to freeze, what may not keep ([storageHints]), each on a line.
+  final List<String> storage;
   final VoidCallback onTap;
   final VoidCallback onLock;
   final VoidCallback onAnother;
@@ -351,7 +365,7 @@ class _DraftRow extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsets.only(left: 16, right: 4),
       title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text(details.join(' · ')),
+      subtitle: Text([details.join(' · '), ...storage].join('\n')),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -7,6 +7,7 @@ import '../ingredients/scaler.dart';
 import '../ingredients/units.dart';
 import '../planner/day.dart';
 import '../planner/plan_enums.dart';
+import '../storage/shelf_life.dart';
 import 'aisles.dart';
 import 'shopping_key.dart';
 
@@ -173,6 +174,23 @@ class ShoppingLine {
   /// The recipes that need it, once each, by day.
   List<String> get recipeTitles => [
     ...{for (final s in sources) s.recipeTitle},
+  ];
+
+  /// Whether what's bought for [s] must go in the freezer when you shop
+  /// on [shoppingDay], to keep until its meal (D-048).
+  bool mustFreeze(ShoppingSource s, Day shoppingDay) {
+    final life = shelfLifeFor(key, unitKeys: [s.unit], name: s.name);
+    return life != null &&
+        life.freezes &&
+        life.days < s.day.difference(shoppingDay);
+  }
+
+  /// The days of the meals it must be frozen for, once each, in order.
+  List<Day> freezeDays(Day shoppingDay) => [
+    ...{
+      for (final s in sources)
+        if (mustFreeze(s, shoppingDay)) s.day,
+    },
   ];
 }
 

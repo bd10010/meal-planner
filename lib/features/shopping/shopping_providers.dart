@@ -102,7 +102,11 @@ final shoppingRowsProvider = Provider.autoDispose
       };
       return ShoppingRows([
         for (final line in buildShoppingLines(sources, prefs: prefs))
-          ShoppingRow.planned(line, ticked: ticks.contains(line.key)),
+          ShoppingRow.planned(
+            line,
+            ticked: ticks.contains(line.key),
+            shoppingDay: trip.shoppingDay,
+          ),
         for (final i in items)
           if (i.name != null)
             ShoppingRow.added(
@@ -115,18 +119,46 @@ final shoppingRowsProvider = Provider.autoDispose
 /// One row of the list: an item the planned meals need ([line]), or one
 /// the owner added by hand ([added]).
 class ShoppingRow {
-  ShoppingRow.planned(ShoppingLine this.line, {required this.ticked})
-    : added = null,
-      aisle = line.aisle;
+  ShoppingRow.planned(
+    ShoppingLine this.line, {
+    required this.ticked,
+    required Day this.shoppingDay,
+  }) : added = null,
+       aisle = line.aisle,
+       freezeDays = line.freezeDays(shoppingDay);
 
   ShoppingRow.added(ShoppingItem this.added, {required this.aisle})
     : line = null,
+      shoppingDay = null,
+      freezeDays = const [],
       ticked = added.checkedAt != null;
 
   final ShoppingLine? line;
   final ShoppingItem? added;
   final Aisle aisle;
   final bool ticked;
+
+  /// The period's shopping day (its first day), for a planned item.
+  final Day? shoppingDay;
+
+  /// The days of the meals it must be frozen for when you shop (D-048).
+  final List<Day> freezeDays;
+
+  /// Every meal it's for needs it frozen.
+  bool get freezeAll =>
+      freezeDays.isNotEmpty &&
+      line!.sources.every((s) => line!.mustFreeze(s, shoppingDay!));
+
+  /// Whether what's bought for [s] goes in the freezer.
+  bool freezes(ShoppingSource s) =>
+      shoppingDay != null && line!.mustFreeze(s, shoppingDay!);
+
+  /// "Freeze it", "Freeze what's for Sat 26 Dec", or null.
+  String? get freezeText {
+    if (freezeDays.isEmpty) return null;
+    if (freezeAll) return 'Freeze it';
+    return "Freeze what's for ${freezeDays.map(shortDate).join(', ')}";
+  }
 
   /// The shopping key: ticks, staples and aisles are stored by it.
   String get key => line?.key ?? added!.itemKey;
@@ -147,12 +179,14 @@ class ShoppingRow {
   /// "3 cloves", "4 slices + 1 cup", or "".
   String get amount => line?.amountText ?? '';
 
-  /// "Chili, Tacos", "Optional · Chili", "Added by you".
+  /// "Chili, Tacos", "Optional · Chili", "Salmon · Freeze it", "Added by
+  /// you".
   String get detail => switch (line) {
     null => 'Added by you',
     final l => [
       if (l.optional) 'Optional',
       l.recipeTitles.join(', '),
+      ?freezeText,
     ].join(' · '),
   };
 
@@ -160,12 +194,17 @@ class ShoppingRow {
   Aisle get guessedAisle =>
       aisleFor(key, unitKeys: [for (final s in line?.sources ?? []) s.unit]);
 
-  /// "Garlic: 3 cloves", "Parsley (optional)", "2 lemons".
+  /// "Garlic: 3 cloves", "Parsley (optional)", "Salmon: 2 (freeze it)",
+  /// "2 lemons".
   String get shareLine {
     final l = line;
     if (l == null) return name;
     final text = amount.isEmpty ? name : '$name: $amount';
-    return l.optional ? '$text (optional)' : text;
+    final notes = [
+      if (l.optional) 'optional',
+      if (freezeDays.isNotEmpty) freezeAll ? 'freeze it' : 'freeze some',
+    ];
+    return notes.isEmpty ? text : '$text (${notes.join(', ')})';
   }
 
   /// Stable across rebuilds, so a row keeps its own widget when it moves.

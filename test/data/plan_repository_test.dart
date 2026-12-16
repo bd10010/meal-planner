@@ -8,6 +8,7 @@ import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/planner/planner.dart';
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+import 'package:meal_planner/domain/storage/shelf_life.dart';
 
 late AppDatabase db;
 late RecipeRepository recipes;
@@ -143,6 +144,42 @@ void main() {
     expect(wayToCook(r, 30), (fits: true, variantId: r.variants[1].id));
     expect(wayToCook(r, 15).fits, isFalse);
   });
+
+  test(
+    'the planner sees what fresh food a recipe needs and how long its '
+    'dish keeps; optional lines and the pantry don\'t count (D-048)',
+    () async {
+      final id = await recipes.saveRecipe(
+        RecipeDraft(
+          title: 'Chicken salad',
+          fridgeDays: 2,
+          ingredients: ingredientDraftsFromText(
+            '1 lb boneless chicken thighs, cut into pieces\n'
+            '1 cucumber, diced\n'
+            '2 tbsp olive oil\n'
+            '1 can chickpeas\n'
+            '1/2 cup sour cream (optional)',
+            newId: newId,
+          ),
+        ),
+      );
+      final plain = await recipe('Toast', ingredients: '2 slices bread');
+      final seen = {for (final r in await plans.plannerRecipes()) r.id: r};
+      const expected = [
+        Perishable('chicken thighs', ShelfLife(1, freezes: true)),
+        Perishable('cucumber', ShelfLife(4)),
+      ];
+      expect(seen[id]!.perishables, expected);
+      expect(seen[id]!.leftoversKeep, 2);
+      expect(seen[plain]!.leftoversKeep, defaultFridgeDays);
+
+      final byRecipe = await plans.watchPerishables().first;
+      expect(byRecipe[id], expected);
+      expect(byRecipe[plain], [
+        const Perishable('bread', ShelfLife(14, freezes: true)),
+      ]);
+    },
+  );
 
   test('a saved plan is on the calendar, leftovers point at the meal they '
       'come from, the shopping day is kept, and the settings become '

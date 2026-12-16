@@ -5,6 +5,7 @@ import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/plan_settings.dart';
 import '../../domain/recipes/recipe_enums.dart';
+import '../../domain/storage/shelf_life.dart';
 
 /// "Tue 15 Dec".
 String shortDay(Day d) => DateFormat('EEE d MMM').format(d.localMidnight);
@@ -135,4 +136,58 @@ String describeDay(
     if (tags.isNotEmpty) 'no ${tags.join(', ')}',
     ?every,
   ].join(' · ');
+}
+
+/// What keeping a cooked meal's fresh food takes, in a few words for a
+/// proposed meal's row (D-048): "Freeze the salmon fillets when you shop",
+/// "The cucumber may not keep until then".
+List<String> storageHints(Storage s) => [
+  if (s.freeze.isNotEmpty)
+    'Freeze ${perishableNames(s.freeze, the: true)} when you shop',
+  if (s.spoils.isNotEmpty)
+    '${_capitalized(perishableNames(s.spoils, the: true))} '
+        'may not keep until then',
+];
+
+/// The same in full sentences for a meal's sheet, with the day to thaw
+/// (the day before [day], unless that's gone).
+List<String> storageSentences(
+  Storage s, {
+  required Day day,
+  required Day today,
+}) {
+  final thaw = day.add(-1);
+  final least = s.spoils.isEmpty
+      ? 0
+      : s.spoils.map((p) => p.life.days).reduce((a, b) => a < b ? a : b);
+  return [
+    if (s.freeze.isNotEmpty)
+      thaw.isBefore(today)
+          ? 'Freeze ${perishableNames(s.freeze, the: true)} when you shop.'
+          : 'Freeze ${perishableNames(s.freeze, the: true)} when you shop; '
+                'thaw in the fridge ${thaw == today ? 'today' : 'on ${shortDay(thaw)}'}.',
+    if (s.spoils.isNotEmpty)
+      '${_capitalized(perishableNames(s.spoils, the: true))} may not keep '
+          'until then: about ${plural(least, 'day')} from the shop.',
+  ];
+}
+
+/// A calendar meal's few words about frozen food (D-048): "Freeze when
+/// you shop · thaw Wed 23" until the shop, "Frozen · thaw Wed 23" after it,
+/// "Thaw today" the day before; null on the day and after, or when
+/// nothing needs freezing.
+String? freezeNote(
+  Storage s, {
+  required Day day,
+  required Day shoppingDay,
+  required Day today,
+}) {
+  if (s.freeze.isEmpty) return null;
+  final thaw = day.add(-1);
+  if (thaw.isBefore(today)) return null;
+  if (thaw == today) return 'Thaw today';
+  final when = 'thaw ${dayChip(thaw, today)}';
+  return today.isAfter(shoppingDay)
+      ? 'Frozen · $when'
+      : 'Freeze when you shop · $when';
 }

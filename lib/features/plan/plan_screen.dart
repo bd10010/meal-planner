@@ -14,6 +14,7 @@ import '../../data/providers.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_enums.dart';
+import '../../domain/storage/shelf_life.dart';
 import '../common/recipe_photo.dart';
 import '../common/snack.dart';
 import '../shopping/shopping_providers.dart';
@@ -334,8 +335,30 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     final earlier = days.sublist(0, split).reversed.toList();
     final later = days.sublist(split);
     final selector = ref.read(planSelectionProvider.notifier);
+    // What to freeze, for the tiles (D-048).
+    final perishables = ref.watch(perishablesProvider).value ?? const {};
+    String? freezeNoteOf(MealView view) {
+      final m = view.meal;
+      final id = m.recipeId;
+      if (id == null ||
+          m.mode != MealMode.cook ||
+          m.status != MealStatus.planned) {
+        return null;
+      }
+      return freezeNote(
+        storageFor(
+          perishables[id] ?? const [],
+          m.day.difference(shown.shoppingDay),
+        ),
+        day: m.day,
+        shoppingDay: shown.shoppingDay,
+        today: today,
+      );
+    }
+
     final actions = _DishActions(
       selection: selection,
+      freezeNote: freezeNoteOf,
       onMenu: (view) => showMealSheet(
         context,
         repo: ref.read(planRepositoryProvider),
@@ -689,6 +712,7 @@ class _DropSpot {
 class _DishActions {
   const _DishActions({
     required this.selection,
+    required this.freezeNote,
     required this.onMenu,
     required this.onToggle,
     required this.onToggleAll,
@@ -699,6 +723,9 @@ class _DishActions {
 
   final Set<String> selection;
   bool get selecting => selection.isNotEmpty;
+
+  /// "Freeze when you shop · thaw Wed 23" for a dish, or null ([freezeNote]).
+  final String? Function(MealView view) freezeNote;
   final ValueChanged<MealView> onMenu;
   final ValueChanged<MealView> onToggle;
   final ValueChanged<List<String>> onToggleAll;
@@ -1041,8 +1068,10 @@ class _MealTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final selecting = actions.selecting;
     final recipe = view.recipe;
+    final note = actions.freezeNote(view);
     final row = _MealRow(
       view: view,
+      note: note,
       selecting: selecting,
       selected: actions.selection.contains(view.meal.id),
       onMenu: selecting ? null : () => actions.onMenu(view),
@@ -1069,7 +1098,7 @@ class _MealTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
           width: MediaQuery.sizeOf(context).width - 32,
-          child: _MealRow(view: view),
+          child: _MealRow(view: view, note: note),
         ),
       ),
       childWhenDragging: Opacity(opacity: 0.4, child: row),
@@ -1083,6 +1112,7 @@ class _MealTile extends StatelessWidget {
 class _MealRow extends StatelessWidget {
   const _MealRow({
     required this.view,
+    this.note,
     this.selecting = false,
     this.selected = false,
     this.onMenu,
@@ -1091,6 +1121,9 @@ class _MealRow extends StatelessWidget {
   });
 
   final MealView view;
+
+  /// About frozen food: "Freeze when you shop · thaw Wed 23".
+  final String? note;
   final bool selecting;
   final bool selected;
   final VoidCallback? onMenu;
@@ -1112,6 +1145,7 @@ class _MealRow extends StatelessWidget {
         plural(meal.servings, 'serving'),
       if (made) 'Made',
       if (meal.status == MealStatus.skipped) 'Skipped',
+      ?note,
     ];
     final recipe = view.recipe;
 

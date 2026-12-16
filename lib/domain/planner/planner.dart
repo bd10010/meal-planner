@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../recipes/recipe_enums.dart';
+import '../storage/shelf_life.dart';
 import 'day.dart';
 import 'plan_enums.dart';
 import 'plan_settings.dart';
@@ -25,6 +26,8 @@ class PlannerRecipe {
     this.autoPlan = true,
     this.lastCooked,
     this.variants = const [],
+    this.perishables = const [],
+    this.fridgeDays,
   });
 
   final String id;
@@ -60,6 +63,18 @@ class PlannerRecipe {
 
   /// Other ways to cook it (oven, air fryer), each with its own time.
   final List<PlannerVariant> variants;
+
+  /// Its fresh ingredients that don't keep a whole shopping period
+  /// ([perishablesOf]): they decide the days it can be cooked (D-048).
+  final List<Perishable> perishables;
+
+  /// How long the cooked dish keeps in the fridge (the recipe's own
+  /// storage field); null: [defaultFridgeDays]. Leftovers are eaten within
+  /// it.
+  final int? fridgeDays;
+
+  /// How many days its leftovers keep.
+  int get leftoversKeep => fridgeDays ?? defaultFridgeDays;
 }
 
 class PlannerVariant {
@@ -186,9 +201,19 @@ class PlanResult {
   final List<String> warnings;
 }
 
-/// Leftovers are eaten at most this many days after the meal they come
-/// from (D-046; until recipes say how long they keep, step 5).
+/// A day's rule takes its leftovers from a meal at most this many days
+/// earlier (D-046), and only from a recipe whose dish keeps that long
+/// (D-048).
 const leftoverDays = 3;
+
+/// How long a cooked dish keeps in the fridge when its recipe doesn't
+/// say: FoodSafety.gov gives 3–4 days for leftovers, soups and stews.
+const defaultFridgeDays = 3;
+
+/// A recipe with a fresh ingredient that keeps at most this many days is
+/// favoured while it's still fresh (D-048), so what spoils first is eaten
+/// first and what keeps is left for the end of the period.
+const _shortLived = 4;
 
 /// Everyday ingredients nearly every recipe has: they don't make two
 /// recipes "share" anything worth buying once.
@@ -219,6 +244,16 @@ const _staples = {
 /// extra servings for the next day's lunch or dinner
 /// ([LeftoverRule.targetFor]) when that meal is planned and still open.
 ///
+/// Food storage (D-048): a recipe goes on a day only if its fresh
+/// ingredients keep from [shoppingDay] (null: the period's first day) until
+/// then, frozen if they freeze well; recipes with food that spoils soon
+/// are favoured while it's fresh. Leftovers come only from a recipe whose
+/// dish keeps until they're eaten ([PlannerRecipe.leftoversKeep]).
+///
+/// When nothing fits a meal, the planner gives in on repeats first, then
+/// on a day's leftovers (that meal is cooked fresh), then on food storage
+/// last, with a warning for each.
+///
 /// [kept] meals keep their slots; [recentMeals] (day, recipe id) are what
 /// was planned or cooked before, for the no-repeat window.
 PlanResult generatePlan({
@@ -227,12 +262,15 @@ PlanResult generatePlan({
   required List<PlannerRecipe> recipes,
   List<KeptMeal> kept = const [],
   List<(Day, String)> recentMeals = const [],
+  Day? shoppingDay,
   required int seed,
 }) {
   final random = Random(seed);
   final meals = <PlannedMealDraft>[];
   final warnings = <String>[];
   final byId = {for (final r in recipes) r.id: r};
+  final shop = shoppingDay ?? period.start;
+  int afterShop(Day day) => max(0, day.difference(shop));
 
   // Every meal of the period to plan, in order.
   final slots = [
@@ -319,18 +357,16 @@ PlanResult generatePlan({
     final limitMinutes = rule.maxMinutes;
     final limitEffort = rule.maxEffort;
     final excludedTags = {...settings.excludedTagIds, ...rule.excludedTagIds};
-    var options = _candidates(
-      recipes,
-      settings,
-      day,
-      slot,
-      limitMinutes,
-      limitEffort,
-      excludedTags,
-      repeatsOk: false,
-      used: used,
-    );
-    if (options.isEmpty) {
+    final daysAfter = afterShop(day);
+    // A meal some later day asked to have as leftovers: its dish must
+    // keep until then.
+    final asked = feeds[(day, slot)];
+    final keepFor = asked?.$1.difference(day);
+
+    var options = const <(PlannerRecipe, String?)>[];
+    var relaxed = _tiers.first;
+    for (final tier in _tiers) {
+      if (tier.leftovers && keepFor == null) continue;
       options = _candidates(
         recipes,
         settings,
@@ -339,15 +375,27 @@ PlanResult generatePlan({
         limitMinutes,
         limitEffort,
         excludedTags,
-        repeatsOk: true,
+        repeatsOk: tier.repeats,
         used: used,
+        keepFor: tier.leftovers ? null : keepFor,
+        daysAfterShop: tier.storage ? null : daysAfter,
       );
-      if (options.isNotEmpty && !warnedRepeats) {
-        warnedRepeats = true;
-        warnings.add(
-          'Not enough recipes to avoid repeats: some come up more than once.',
-        );
-      }
+      relaxed = tier;
+      if (options.isNotEmpty) break;
+    }
+    if (options.isNotEmpty && relaxed.repeats && !warnedRepeats) {
+      warnedRepeats = true;
+      warnings.add(
+        'Not enough recipes to avoid repeats: some come up more than once.',
+      );
+    }
+    if (options.isNotEmpty && relaxed.leftovers) {
+      // Nothing keeps that long: the asked-for meal is cooked fresh.
+      feeds.remove((day, slot));
+      warnings.add(
+        'Nothing for ${_mealOn((day, slot))} keeps $keepFor days: '
+        "${_mealOn(asked!)} is cooked fresh, not leftovers.",
+      );
     }
     if (options.isEmpty) {
       final limits = [
@@ -366,15 +414,31 @@ PlanResult generatePlan({
       settings,
       period,
       planned,
+      daysAfter,
       random,
     );
     use(recipe.id, day);
     planned.addAll(recipe.ingredientNames.difference(_staples));
+    if (relaxed.storage) {
+      final spoils = storageFor(recipe.perishables, daysAfter).spoils;
+      if (spoils.isNotEmpty) {
+        final least = spoils.map((p) => p.life.days).reduce(min);
+        warnings.add(
+          'Nothing fits ${_mealOn((day, slot))} with food that keeps: '
+          "${recipe.title}'s ${perishableNames(spoils)} "
+          '${spoils.length == 1 ? 'keeps' : 'keep'} about '
+          '${least == 1 ? '1 day' : '$least days'} from the shop.',
+        );
+      }
+    }
 
     // Extra servings for a meal that asked for leftovers; else, for a
-    // dinner, the next day's lunch or dinner if it's open.
+    // dinner, the next day's lunch or dinner if it's open and the dish
+    // keeps a day.
     var target = feeds[(day, slot)];
-    if (target == null && slot == MealSlot.dinner) {
+    if (target == null &&
+        slot == MealSlot.dinner &&
+        recipe.leftoversKeep >= 1) {
       final next = day.add(1);
       final nextSlot = settings.leftovers.targetFor(settings.mealsOn(next));
       final key = nextSlot == null ? null : (next, nextSlot);
@@ -403,8 +467,24 @@ PlanResult generatePlan({
   return PlanResult(meals, warnings);
 }
 
+/// The rules the planner gives in on, in order, when nothing fits a meal
+/// (D-048): repeats are harmless, an extra meal to cook is a bother, and
+/// food that may have spoiled is the worst.
+const _tiers = [
+  (repeats: false, leftovers: false, storage: false),
+  (repeats: true, leftovers: false, storage: false),
+  (repeats: false, leftovers: true, storage: false),
+  (repeats: true, leftovers: true, storage: false),
+  (repeats: false, leftovers: false, storage: true),
+  (repeats: true, leftovers: false, storage: true),
+  (repeats: false, leftovers: true, storage: true),
+  (repeats: true, leftovers: true, storage: true),
+];
+
 /// The recipes that may go in this meal, each with the way to cook it
-/// (null: its own) that fits the day's time limit.
+/// (null: its own) that fits the day's time limit. [keepFor]: the dish
+/// must keep that many days as leftovers. [daysAfterShop]: its fresh
+/// ingredients must keep that long after the shop (null: no check).
 List<(PlannerRecipe, String?)> _candidates(
   List<PlannerRecipe> recipes,
   PlanSettings settings,
@@ -415,6 +495,8 @@ List<(PlannerRecipe, String?)> _candidates(
   Set<String> excludedTags, {
   required bool repeatsOk,
   required Map<String, List<Day>> used,
+  int? keepFor,
+  int? daysAfterShop,
 }) {
   final words = [
     for (final w in settings.excludedIngredients)
@@ -446,6 +528,11 @@ List<(PlannerRecipe, String?)> _candidates(
         )) {
       continue;
     }
+    if (keepFor != null && r.leftoversKeep < keepFor) continue;
+    if (daysAfterShop != null &&
+        !storageFor(r.perishables, daysAfterShop).keeps) {
+      continue;
+    }
 
     final way = wayToCook(r, limitMinutes);
     if (!way.fits) continue;
@@ -465,10 +552,12 @@ String _mealOn(MealKey key) =>
   PlanSettings settings,
   PlanPeriod period,
   Set<String> planned,
+  int daysAfterShop,
   Random random,
 ) {
   final weights = [
-    for (final (r, _) in options) recipeWeight(r, settings, period, planned),
+    for (final (r, _) in options)
+      recipeWeight(r, settings, period, planned, daysAfterShop: daysAfterShop),
   ];
   final total = weights.fold(0.0, (a, b) => a + b);
   var at = random.nextDouble() * total;
@@ -480,12 +569,16 @@ String _mealOn(MealKey key) =>
 }
 
 /// How likely a recipe is to be picked, relative to others (D-008).
+/// [daysAfterShop] (null: not known) doubles the weight of a recipe with
+/// food that keeps only a few more days, so it's cooked while fresh
+/// (D-048).
 double recipeWeight(
   PlannerRecipe r,
   PlanSettings settings,
   PlanPeriod period,
-  Set<String> planned,
-) {
+  Set<String> planned, {
+  int? daysAfterShop,
+}) {
   var w = 1.0;
   if (settings.favoritesFirst) {
     if (r.isFavorite) w *= 2;
@@ -501,5 +594,11 @@ double recipeWeight(
   }
   final shared = r.ingredientNames.where(planned.contains).length;
   w *= 1 + 0.15 * min(shared, 5);
+  if (daysAfterShop case final n?
+      when r.perishables.any(
+        (p) => p.life.days <= _shortLived && p.life.days >= n,
+      )) {
+    w *= 2;
+  }
   return w;
 }
