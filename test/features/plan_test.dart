@@ -916,9 +916,16 @@ void main() {
         tester.widget<Text>(target).style?.color,
         Theme.of(tester.element(target)).colorScheme.primary,
       );
+      final landing = find.text("Move to today's ${meal.toLowerCase()}");
+      expect(landing, findsOneWidget);
+      // The copy has no lock or ⋮, so the line has room for "Move to
+      // Wednesday's breakfast" on the phone (D-058).
       expect(
-        find.text("Move to today's ${meal.toLowerCase()}"),
-        findsOneWidget,
+        find.descendant(
+          of: find.ancestor(of: landing, matching: find.byType(ListTile)),
+          matching: find.byTooltip('Meal options'),
+        ),
+        findsNothing,
       );
       await g.up();
       await tester.pumpAndSettle();

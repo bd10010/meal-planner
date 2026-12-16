@@ -1302,8 +1302,12 @@ class _MealTile extends StatelessWidget {
           width: MediaQuery.sizeOf(context).width - 32,
           child: ValueListenableBuilder<String?>(
             valueListenable: actions.landing,
-            builder: (_, landing, _) =>
-                _MealRow(view: view, note: note, landing: landing),
+            builder: (_, landing, _) => _MealRow(
+              view: view,
+              note: note,
+              landing: landing,
+              actions: false,
+            ),
           ),
         ),
       ),
@@ -1320,6 +1324,7 @@ class _MealRow extends StatelessWidget {
     required this.view,
     this.note,
     this.landing,
+    this.actions = true,
     this.selecting = false,
     this.selected = false,
     this.onMenu,
@@ -1336,6 +1341,11 @@ class _MealRow extends StatelessWidget {
   /// lunch"), in place of the details: the copy hides the meal under the
   /// finger (D-058).
   final String? landing;
+
+  /// The lock and ⋮ at the end. Off on the dragged copy: they can't be
+  /// tapped there, and without them [landing] fits on the phone ("Move to
+  /// Wednesday's breakfast" was cut off, D-058).
+  final bool actions;
   final bool selecting;
   final bool selected;
   final VoidCallback? onMenu;
@@ -1444,24 +1454,26 @@ class _MealRow extends StatelessWidget {
             : subtitle.isEmpty
             ? null
             : Text(subtitle),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (meal.locked)
-              Icon(
-                Icons.lock_outline,
-                size: 18,
-                color: theme.colorScheme.onSurfaceVariant,
-                semanticLabel: 'Locked',
+        trailing: !actions
+            ? null
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (meal.locked)
+                    Icon(
+                      Icons.lock_outline,
+                      size: 18,
+                      color: theme.colorScheme.onSurfaceVariant,
+                      semanticLabel: 'Locked',
+                    ),
+                  // Off while selecting, so a tap there picks the dish.
+                  IconButton(
+                    tooltip: 'Meal options',
+                    icon: const Icon(Icons.more_vert),
+                    onPressed: onMenu,
+                  ),
+                ],
               ),
-            // Off while selecting, so a tap there picks the dish.
-            IconButton(
-              tooltip: 'Meal options',
-              icon: const Icon(Icons.more_vert),
-              onPressed: onMenu,
-            ),
-          ],
-        ),
         onTap: onTap,
         onLongPress: onLongPress,
       ),
