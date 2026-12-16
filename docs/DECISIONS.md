@@ -332,3 +332,22 @@ Entry format:
 **Why:** The owner's answers, and CLAUDE.md's "deciding what to buy should take as little time and thought as possible".
 **Rejected:** a stored list made on request (PLAN.md's `shopping_lists` tables; it goes stale when the plan changes, which the owner didn't want); merging every name into the canonical `ingredients` table (its names are as written, "large onion"; the shopping key is a looser match only the list needs); the `share_plus` plugin (a native dependency for one call, L-008).
 **Revisit if:** merging joins things that aren't the same, or misses things that are (look at the actual names, add a synonym); the owner wants the amounts rounded to what shops sell (packs, cans); or pantry tracking (Phase 2) starts subtracting what's at home.
+
+## D-037 (2026-12-15) The Shopping screen (1d): choices made while building it
+**Decision:** Made by Claude in session 8, building on D-036; the owner hasn't seen them yet and can overrule any.
+- **Layout** (`features/shopping/shopping_screen.dart`): a header with the trip's days (chips when there's a choice), then "Shopping day: Sun 20 · 12 to buy" ("today", "tomorrow", "was Sun 13"; "all ticked"). Below it, the aisles in store order, each a heading and a card of rows: tick box, name, a muted line (the recipes; "Optional · …"; "Added by you"), the amount on the right (at most 132 dp, 2 lines). Staples come last, folded, in "You probably have · N", with their names as the subtitle.
+- **Tap** anywhere on a row ticks it; ticked rows are struck through and sink to the end of their aisle. **Press and hold** opens the item's sheet.
+- **Item sheet:** "4 cloves + 1 head in all" when several meals need it; "For" lines ("Thu 17 · Chili · 2 cloves (optional)"); "I always have this" (planned items only); aisle chips; Delete (hand-added items only). Every choice closes the sheet first, then shows a snack with Undo. A choice that matches what the defaults would give anyway stores null: a staple flag equal to the default list, or an aisle equal to the rules' guess. Later rule improvements then still reach that item.
+- **On a trip's own shopping day** (the current and next trips are the same one, e.g. a "rest of the week" plan made today), the chips offer that trip and **the one after it** (`tripAfter`, `tripChoicesProvider`), so next week's list can always be reached. A picked trip sticks only while it's still on offer.
+- **A hand-added item carried over** from an earlier trip moves to the trip it's ticked on (`setItemTicked(tripEnd:)`), so it stays on that list struck through instead of vanishing.
+- **Share** is disabled when nothing is left to buy. It sends the unticked non-staples by aisle; without a share sheet (no Android side) it copies the list ("Copied the list"). **⋮ → Untick all** with Undo ("Unticked 2 items").
+- **"+"** (`ShoppingFab`, in `HomeShell`) asks for one line. The calendar's 🛒 Shopping badge opens the tab.
+- **Rules for the shopping key, from the imported Food Network recipe** (L-042):
+  - A unit behind a size word ("1 large bunch fresh thyme") or at the start of a saved name ("bulb of fennel") is read as the unit (`unitFromName`). One-letter words never count ("t" means teaspoon).
+  - An instruction after the name with no comma ("carrots cut into 2-inch chunks", "oil for frying") is dropped from the key: everything from `cut`/`for`/`to`, unless it's the first word ("cut green beans"), then a dangling `and`/`or`/`then`/`with`.
+  - `bulb` is a new count unit.
+  - Fennel, chard, okra, parsnip, turnip, watercress and bok choy are Produce.
+  - The parser is unchanged for sizes, so the recipe page shows the line as written.
+**Why:** Speed and low effort (CLAUDE.md), and what the list looked like on the emulator with real data (L-037, L-040, L-042).
+**Rejected:** a confirmation for Untick all (Undo instead, D-022); taking the unit after a size word in the ingredient parser (the recipe page would show "1 bunch large fresh thyme"); `or` as an instruction word ("chicken or vegetable broth" would become chicken); oregano and tarragon as Produce (recipes mostly mean dried).
+**Revisit if:** the owner wants a hand-added item merged with a planned one of the same name (now two rows); made meals to drop off the list (D-036 counts them, so the list doesn't shrink mid-trip); or the FAB covering a row's amount while scrolling bothers them (the list has room at the bottom, so the last row clears it).

@@ -6,7 +6,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-15 (session 7)
+## Status as of 2026-12-15 (session 8)
 
 | Phase | State |
 |---|---|
@@ -16,7 +16,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | 1b. Link import | ✅ **Merged into `main` as `dbb1931`** (session 5, at the owner's say-so). On the phone since `aae097a`. Includes recipes from shared or copied text (D-026) and no duplicate names (D-027). |
 | 1b2. In-app browser (+ tag rename/delete, D-031) | 🟡 **On branch `phase-1b2-in-app-browser`, pushed. Installed on the phone** (session 5, 11:44, the APK built from `7ed1835`; data kept, first-install time unchanged). Checked on the emulator against Food Network. Since session 7 the phone has the 1c build, which contains 1b2 too. **Waiting for the owner to try it**, then merge ("Next steps" §1). |
 | 1c. Planner + calendar | 🟡 **Built on branch `phase-1c-planner`** (pushed), stacked on `phase-1b2-in-app-browser` (start: `347c244`). Engine (`0a2c9a0`), schema v2 + `PlanRepository` (`1e831cd`), and in session 6 the plan editor (`41efa96`), the Plan tab calendar (`a2bdd67`) and "Plan a week" with the settings screen and presets (`81fa598`), D-034. **Checked on the emulator** (session 6, part 2: the v1 → v2 upgrade kept every recipe; all screens work in light and dark). The four fixes from that check (D-035) are committed as `7478886` (session 7), pushed, and checked on the emulator. **Installed on the phone** (session 7, 19:08, the APK from `7478886`; data kept, first-install time unchanged). **Waiting for the owner to try it** (with 1b2), then merge both ("Next steps" §2, step 3). |
-| 1d. Shopping list | 🟡 **In progress on branch `phase-1d-shopping-list`** (pushed), stacked on `phase-1c-planner` (start: `1b727a9`). The owner's answers and the design: D-036. Done: the pure-Dart logic (`6b89034`), schema v3 + `ShoppingRepository` (`c9262c3`), the share-out channel and the providers (`6bf2bee`). **Next: the Shopping screen** ("Next steps" §3). Not on the emulator or phone yet. |
+| 1d. Shopping list | 🟡 **Built on branch `phase-1d-shopping-list`** (pushed), stacked on `phase-1c-planner` (start: `1b727a9`). D-036 (the owner's answers and the design), D-037 (the screen). Logic `6b89034`, schema v3 + `ShoppingRepository` `c9262c3`, share-out channel + providers `6bf2bee`; in session 8 the Shopping screen `fb116b2` and two rounds of fixes from the emulator check, `726e0ed` and `fc6de3d`. **Checked on the emulator** (session 8, the build from `726e0ed`, v2 → v3 upgrade with data kept). **Next:** a short emulator recheck of `fc6de3d`, then the phone, then merge ("Next steps" §3). |
 | 1e–1g, 2–5 | Not started. |
 
 **The owner's answers at the start of session 5** (D-028): merge 1b; build the in-app browser next as its own step; then the planner (1c) before timers; keep "Add recipe" in the selection menu for now (they'll decide later); drop the long-name report (they don't remember the recipe). Still open from the first try, for when they happen again: the library looking "cut off" and "Paste a recipe" not working (ask for a screenshot and which message showed, L-031).
@@ -34,6 +34,29 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - Installed on the **phone** (`aae097a`, over 1a, data kept) and on the **emulator** (`05dfec9`).
 
 ---
+
+### Done in session 8 (1d: the Shopping screen, D-037)
+The owner said "continue with app"; nothing new from them about 1b2/1c (still waiting, §1/§2). Every other Claude session was idle; the phone wasn't plugged in.
+
+| File | What it is |
+|---|---|
+| `features/shopping/shopping_screen.dart` | `ShoppingScreen` (a `ConsumerStatefulWidget`; refreshes the trips on resume): app bar with Share (`_share`: `ShareReceiver.shareText`, else the clipboard) and ⋮ Untick all (`_untickAll`); `_Header` (trip chips or the range, "Shopping day: … · N to buy"); `_Empty` ("Nothing to buy yet", "Go to the plan"); `_AisleSection`; `_Staples` (an `ExpansionTile` with a `PageStorageKey`); `_ItemTile`; `_ItemSheet` returning a sealed `_Choice` (`_SetStaple`, `_MoveTo`, `_Delete`), acted on in `_openItem`; `ShoppingFab` + `_addItem`. |
+| `features/shopping/shopping_providers.dart` | New: `tripChoicesProvider` (current + next, or next + `tripAfter` when they're the same), `shoppingRowsProvider(trip)` → `ShoppingRows` (`toBuy`, `staples`, `left`, `ticked`, `byAisle`, `shareText(period)`), `ShoppingRow` (`.planned(line)`/`.added(item)`; `key`, `name`, `detail`, `amount`, `guessedAisle`, `shareLine`, `id`). `shownTripProvider` honours a pick only while it's among the choices. |
+| `data/repositories/shopping_repository.dart` | `setItemTicked(id, ticked, {tripEnd})`: moves a carried-over item to the trip it's ticked on. |
+| `domain/shopping/trips.dart` | `tripAfter(trip, weekday, plans)`. |
+| `domain/shopping/shopping_list.dart` | `unitFromName(source)`, applied first in `buildShoppingLines`. |
+| `domain/shopping/shopping_key.dart` | `_clauseWords` (`cut`/`for`/`to`, not first) and `_danglingWords` in `cleanIngredientName`. |
+| `domain/ingredients/units.dart`, `domain/shopping/aisles.dart` | New count unit `bulb`; more Produce words (fennel, chard, okra, parsnip, turnip, watercress, bok choy). |
+| `app/home_shell.dart`, `features/plan/plan_screen.dart` | `2 => const ShoppingFab()`; `_Badge(onTap:)`, so the 🛒 Shopping badge calls `StatefulNavigationShell.of(context).goBranch(2)`. |
+
+- **Tests: 258** (241 + 13 in the new `test/features/shopping_test.dart` + 4 domain). The widget tests cover: empty; this week only; next week only; a plan shopped today with both chips; tick/untick (db checked with `get()`); "+" with Undo and Delete with Undo; a carried-over item ticked; the staple switch both ways; aisle chips; Share (mocked channel, exact text); Share falling back to the clipboard; Untick all + Undo; the calendar badge. `shopping_test.dart` passed 3 runs in a row.
+- **Emulator check** (release build from `726e0ed`, 62.2 MB, signer `fc952658…77de`, installed over the 1c build: `firstInstallTime` unchanged, the v2 → v3 upgrade kept everything, no Flutter errors in logcat). Checked in light mode: the list for the saved plan Tue 15 – Sun 20 (25 to buy over Produce, Meat & fish, Dairy & eggs, Bakery, Pantry, Baking & spices, Frozen, Other; "Garlic · 4 cloves + 1 head" over three recipes; staples folded with names); both trip chips; the item sheet (clears the 3-button bar; "Today · Shakshuka · 2 cloves" lines; switch; aisle chips in three rows); "I always have this" → snack; **Share opens Android's own sheet ("Sharing text", the list as text; Meal Planner not among the targets)**.
+- **Found and fixed on the way** (`726e0ed`, `fc6de3d`):
+  - The chips vanished on the plan's own shopping day, so next week was out of reach; now `tripAfter`.
+  - The imported roast chicken showed "Bunch thyme", "Bulb of fennel" and "Carrots cut into 2-inch chunks" (L-042); now the D-037 key rules. The samples' whole list is unchanged (diffed).
+- **Not yet checked on a device:** `fc6de3d` (Thyme/Fennel/Carrots in Produce, Other gone; the APK in `build/` is still the `726e0ed` one); dark mode; the "+" dialog with the keyboard; the empty state and the next-week chip; a hand-added item's sheet and Delete; Untick all; the badge on the calendar.
+- **Emulator state now:** the build from `726e0ed`. **Garlic is marked "I always have this"** there (an Undo tap missed, L-041): long-press Garlic under "You probably have" and switch it off before checking again. Thyme was ticked by mistake and unticked again.
+- **Lessons:** L-041 (snack taps on the emulator), L-042 (imported recipes, diff the samples), L-043 (mock every channel an action awaits).
 
 ### Done in session 7 (the D-035 fixes committed and checked)
 - `dart format` (no changes), `flutter analyze` clean, `flutter test` **217 pass** in about 50 s. The cuisine `subqueryExpression` with `tags.name.min()` works in drift as written. `plan_repository_test.dart` and `plan_week_test.dart` passed 3 runs in a row (L-033). Committed as `7478886` and pushed with the session 6 docs commits.
@@ -62,7 +85,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 - **Tests: 241** (217 + 17 domain in `test/domain/shopping_test.dart`, 6 in `test/data/shopping_repository_test.dart`, 1 migration v2 → v3). The repository tests passed 3 runs in a row (L-033). `flutter analyze` clean.
 - **Calibrated on the 25 samples** (L-040): every sample's ingredients through `buildShoppingLines`, read line by line. Merges and aisles look right (e.g. Garlic 39 cloves, Eggs 17, Cheddar "1¼ cups + 4 slices", Crushed tomatoes 3 cans in Pantry, Ground cumin in Baking & spices, Ground beef in Meat); staples: salt, black pepper, olive oil, vegetable oil, water.
-- **Careful:** `build/app/outputs/flutter-apk/app-release.apk` is now the 1d build (schema v3). Don't install it on the phone until 1d is ready; rebuild from the branch you mean to install.
+- **Careful:** `build/app/outputs/flutter-apk/app-release.apk` is a 1d build (schema v3; since session 8 from `726e0ed`). Don't install it on the phone until 1d is ready; always rebuild from the branch you mean to install.
 
 ### Done in session 6, part 2 (1c on the emulator; fixes committed in session 7)
 The emulator check of "Left to do (e)" step 1, with the release APK built from `81fa598` (61.6 MB, signer `fc952658…77de`):
@@ -335,24 +358,48 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Timers could also suggest a step's time from its text ("bake for 25 minutes"), for imported recipes, which never come with step timers.
 
 ### 3. The shopping list (1d), on `phase-1d-shopping-list`
-The owner's answers and every design choice are in **D-036**; what exists is in "Done in session 7, part 2". The branch is stacked on `phase-1c-planner`: merge 1b2, then 1c, then this one.
+The owner's answers and the design are in **D-036**, the screen's choices in **D-037**, and what exists in "Done in session 7, part 2" and "Done in session 8". Everything is built, tested (258) and pushed; the branch is stacked on `phase-1c-planner`, so merge 1b2, then 1c, then this one.
 
 **Left to do:**
-1. **`lib/features/shopping/shopping_screen.dart`** (replace the "Coming in Phase 1d" placeholder; it's a `ConsumerStatefulWidget`/`ConsumerWidget` on the Shopping tab, no route changes):
-   - Read `shownTripProvider` (null → empty `SizedBox` while loading), then `shoppingSourcesProvider(trip.period)`, `shoppingItemsProvider(trip.period.end)`, `shoppingPrefsProvider`; any null → loading. `lines = buildShoppingLines(sources, prefs:)`; ticked keys = items with `name == null && checkedAt != null`; hand-added = items with `name != null` (aisle: `prefs[key]?.aisle ?? aisleFor(key)`, never a staple).
-   - **Header:** when `shoppingTripsProvider`'s current ≠ next, two `ChoiceChip`s with `periodRange(...)` (selected = the shown trip; tap → `pickedTripProvider.notifier.pick(trip)`); else the range as a title. Under it, muted: "Shopping day: Sun 20 · 12 to buy" ("today"/"tomorrow" when so).
-   - **Rows by aisle** (`Aisle.values` order, a small heading per aisle that has rows): unticked first by name, then ticked. A row: `Checkbox`, the name (struck through and muted when ticked), a muted second line (recipe titles joined with ", ", "Optional · " first when optional; "Added by you" for hand-added), the amount on the right (`ConstrainedBox(maxWidth: ~140)`, right-aligned, up to 2 lines). Tap (row or box) toggles: `setTicked(trip.period.end, key, !ticked)` or `setItemTicked(id, …)`. Press and hold → the item sheet.
-   - **Staples** last, in an `ExpansionTile` "You probably have · N", collapsed; same rows inside.
-   - **Empty** (no sources and no hand-added items): cart icon, "Nothing to buy yet", "Plan the meals for <range> and everything they need shows up here, by aisle.", `FilledButton.tonal` "Go to the plan" → `context.go(Paths.plan)`. Keep the header so the chips still work.
-   - **App bar:** "Shopping list"; a share `IconButton` (tooltip "Share the list"; unticked non-staple rows only, by aisle: a "Shopping list · <range>" first line, then per aisle its label and "• Name: amount" lines, a hand-added item as typed; `ShareReceiver.shareText(text, subject:)`, and if that returns false, `Clipboard.setData` + snack "Copied the list"); ⋮ "Untick all" (enabled when something is ticked; `untickAll` → snack "Unticked N" with Undo → `retick`).
-   - **Item sheet** (`showAppSheet` + `SheetScaffold`, title = name): the total amount; "For": one line per source, "Mon 21 · Chili · 2 cups" (`shortDay`, `ShoppingSource.amountText`, "(optional)"); a `SwitchListTile` "I always have this" (planned items only); "Aisle" with a `Wrap` of `ChoiceChip`s for `Aisle.values`; for a hand-added item "Delete". Each choice **closes the sheet first** and then acts, with a snack and Undo (snacks show behind sheets, D-031): "Moved Olive oil to You probably have" / "Olive oil is back on the list" (Undo: `setStaple(key, previous pref)`), "Moved Tofu to Dairy & eggs" (Undo: `setAisle(key, previous pref)`), "Deleted Paper towels" (Undo: `restoreItem`).
-2. **`ShoppingFab`** (a plain "+" `FloatingActionButton`, tooltip "Add an item") in `HomeShell`'s `floatingActionButton` switch as `2 => const ShoppingFab()` (L-018). `askText(context, title: 'Add to the list', hint: '2 lemons, paper towels…')` → `addItem(shownTrip.period.end, text)` → snack "Added 2 lemons" with Undo (`deleteItem`).
-3. Nice to have: the calendar's 🛒 Shopping badge (`_Badge` in `plan_screen.dart`) opens the Shopping tab (`StatefulNavigationShell.of(context).goBranch(2)`).
-4. **Widget tests** `test/features/shopping_test.dart`, with `pumpApp(tester, overrides: [clock])` and the clock override from `plan_test.dart` (Tue 15 Dec 2026, noon; default shopping day Sunday, so with no plans the current trip is Mon 14 – Sun 20 and the next Mon 21 – Sun 27). Add meals with `PlanRepository(db).addMeal(...)` and recipes with `addRecipe(db, ...)`. Cases: empty → "Nothing to buy yet" and both chips; a meal only this week → the list opens on Mon 14 – Sun 20, rows in aisles, salt under "You probably have"; a meal next week → opens there, the chip switches; tap ticks (check `db.select(db.shoppingItems)` with `get()`, never a stream's `.first`, L-036) and again unticks; "+" → type → Add → "Added by you" row, Undo removes it; press and hold → "I always have this" → moves to the staples, Undo; aisle chip moves it; share: mock `ShareReceiver.channel` and check the `shareText` call's text (no staples, no ticked rows); Untick all + Undo. `ensureVisible` before tapping anything in a sheet or chip row (L-025).
-5. `dart format lib test`, `flutter analyze`, `flutter test` (expect about 250), commit, push.
-6. **Emulator** (L-037/L-040: read it as the owner would): the emulator has a saved plan for Tue 15 – Sun 20 and meals added by hand. Install over the 1c build (v2 → v3 upgrade, data kept), check the list for this week and next (plan next week first), light and dark, the item sheet clears the nav bar, the "+" dialog, **Share opens Android's share sheet without Meal Planner in it**, and the empty state. Then the phone (after 1b2/1c are approved, or together if the owner prefers), and merge with a message like 1c's: what it adds (D-036), schema v3, tests, checked on the emulator and the phone.
+1. **Emulator recheck of `fc6de3d`** (L-024: check `ListAgents` first): `git checkout phase-1d-shopping-list`, `flutter build apk --release`, check the signer, `adb -s emulator-5554 install -r …`. First switch Garlic back off ("You probably have" → long-press Garlic → the switch; L-041). Then check:
+   - Other is gone: Thyme "1 bunch", Fennel "1 bulb" and Carrots are in Produce.
+   - Dark mode (`cmd uimode night yes`, then back to `no`).
+   - The "+" dialog with the keyboard up → "Added …" → the row says "Added by you"; its sheet → Delete → Undo.
+   - ⋮ → Untick all → Undo.
+   - The Mon 21 – Sun 27 chip shows the empty state; "Go to the plan" works.
+   - On the Plan tab, the 🛒 Shopping badge opens the list.
+   Take a screenshot before each tap on a sheet or snack (L-038, L-041).
+2. **The phone**, together with 1b2/1c or after the owner approves those (they're waiting on the owner, §1/§2). Ask the owner to plug it in with Auto Blocker off (L-013), check `ListAgents`, build from this branch, check the signer, `adb -s R5GL40DL5CR install -r …`, check that `firstInstallTime` is unchanged (the v2 → v3 upgrade runs when the app opens). Tell the owner what to try: open Shopping; tick things; press and hold an item ("I always have this", aisles); "+"; Share to Messages or Keep; the chips.
+3. **Merge** once the owner says it works, after 1b2 and 1c: write the message below to `scratch/merge_msg.txt`, then `git checkout main && git pull --ff-only origin main && git merge --no-ff phase-1d-shopping-list -F scratch/merge_msg.txt && git push origin main`. Fill in the phone line to match what actually happened.
 
-**Later, if wanted:** amounts rounded to what shops sell (packs, cans); the pantry (Phase 2) subtracting what's at home; an "eat out"/"skip" button on the calendar (D-034) wouldn't affect the list (only cook meals count).
+```
+Phase 1d: shopping list
+
+- The Shopping tab lists everything the next shopping trip's meals
+  need, worked out from the plan each time, so it never goes stale
+  (D-036): one line per item, merged across recipes ("Garlic · 4
+  cloves + 1 head"), scaled to each meal's servings, rounded up to
+  what can be bought, by aisle in store order.
+- Trips: the meals the next shopping day buys for; chips switch
+  between this trip and the next (D-036, D-037).
+- Tap ticks an item (struck through, to the end of its aisle). Press
+  and hold: which meals need how much, "I always have this", the
+  aisle. Staples are folded under "You probably have".
+- "+" adds an item by hand; it carries over until ticked. Share sends
+  what's left through Android's share sheet. Untick all. Undo
+  everywhere.
+- The calendar's Shopping badge opens the list.
+- Reads units behind sizes ("1 large bunch thyme"), drops "cut into
+  chunks"-style notes from names, knows "bulb" (D-037).
+- Schema v3: shopping items and preferences, with a tested migration.
+
+Tests: 258 (41 new). Checked on the emulator (incl. the v2 → v3
+upgrade) and on the phone.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+```
+
+**Later, if wanted:** amounts rounded to what shops sell (packs, cans); the pantry (Phase 2) subtracting what's at home; merging a hand-added item with a planned one of the same name; an "eat out"/"skip" button on the calendar (D-034) wouldn't affect the list (only cook meals count).
 
 ### Unverified spots to watch
 - Imported photos aren't resized (sizes weren't measured; the cap is 15 MB, and the photo choice prefers about 1000 px when a site offers sizes). Worth a look before backup (1g) zips them.
@@ -378,9 +425,9 @@ Each sub-phase's merge into `main` carries what a PR description would have (D-0
 | File | What it is |
 |---|---|
 | `app/app.dart` | `MealPlannerApp(dynamicColor:)`, one `GoRouter` per instance, wallpaper seed color (fallback `0xFF3B7A57`), `buildTheme()`. |
-| `features/common/coming_soon.dart` | Placeholder body (Shopping, Pantry, More still use it). |
+| `features/common/coming_soon.dart` | Placeholder body (Pantry and More still use it). |
 | `data/db/tables.dart` | All tables, the `SyncedRow`/`RecipeChild` mixins, `newId()` (UUID v4). |
-| `data/db/database.dart` | `AppDatabase([QueryExecutor?])`: the default is the file `meal_planner`; tests pass an in-memory one. `schemaVersion` 2 (D-032), seeding, foreign keys. |
+| `data/db/database.dart` | `AppDatabase([QueryExecutor?])`: the default is the file `meal_planner`; tests pass an in-memory one. `schemaVersion` 3 (v2: D-032, v3: D-036), seeding, foreign keys. |
 | `data/db/database.g.dart` | Generated (committed). Row classes `Recipe`, `Tag`, `RecipeStep` (text in `body`), `RecipeIngredient`, `RecipeVariant`, `RecipeTool`, `Comment`, `Like`, `Profile`, `Ingredient`. |
 | `data/seed/tags.dart` | `seedTags`: kind → names. |
 | `data/repositories/recipe_models.dart` | `LibraryFilter`, `RecipeCard`, `RecipeDetail` (`totalMinutes`, `tagsOf`, `stepsFor(variantId)`, `toDraft()`). |
@@ -417,7 +464,7 @@ Each sub-phase's merge into `main` carries what a PR description would have (D-0
 9. Which app is in front: `adb shell dumpsys activity activities | grep -m1 topResumedActivity`.
 10. When the phone and the emulator are both connected, pass `-s R5GL40DL5CR` (phone) or `-s emulator-5554` to adb, and `-d` with the same ID to `flutter run`.
 
-The emulator has the 1c build (`7478886`, session 7; schema v2), with the samples, "Cheese toast", an imported "BEST Hummus", "Perfect Roast Chicken", "Two-Egg Omelette" from text, and a saved plan for Tue 15 – Sun 20 Dec 2026. The Reminders app is installed there too (with sample data), and its sessions use the emulator as well: don't uninstall it or clear its data, and ask a busy session before driving the emulator. Tap coordinates on a sheet: take a screenshot first (L-038). The Plan tab's "Plan a week" button is at about (830, 1856).
+The emulator has the 1d build (`726e0ed`, session 8; schema v3), with the samples, "Cheese toast", an imported "BEST Hummus", "Perfect Roast Chicken" (Food Network), "Two-Egg Omelette" from text, and a saved plan for Tue 15 – Sun 20 Dec 2026. Garlic is marked as a staple there (L-041; switch it off). The Reminders app is installed there too (with sample data), and its sessions use the emulator as well: don't uninstall it or clear its data, and ask a busy session before driving the emulator. Tap coordinates on a sheet: take a screenshot first (L-038). The Plan tab's "Plan a week" button is at about (830, 1856); the Shopping tab's share button at (877, 147).
 
 ## Environment notes
 - Windows 11. Flutter 3.38.7 at `B:\MoreApps\Flutter\flutter` (on PATH), Dart 3.10.7, Java 17 (Eclipse Adoptium), Android SDK at `%LOCALAPPDATA%\Android\Sdk` (platforms 34 and 36, build-tools 36.1.0). **Shared with Reminders: don't `flutter upgrade`.** The app targets SDK 36 (Android 16), so predictive back applies (L-014).

@@ -298,3 +298,23 @@ Entry format:
 **Rule:**
 - For anything that turns recipe data into text the owner reads (amounts, names, aisles), run it over all the sample recipes and read the output before calling it done (the L-037 rule, for the shopping list). A throwaway test that prints is the quickest way: `test/zz_dump_tmp_test.dart`, run with `--reporter expanded`, then deleted.
 - When the order of equal elements matters, sort with an explicit tie-breaker (the original index); Dart's sort may reorder them.
+
+## L-041 (2026-12-15) An Undo tap on the emulator ticked a row instead: the snack had already gone
+**Symptom:** On the emulator, "I always have this" on Garlic showed "Moved Garlic to You probably have · Undo". A later, separate adb command tapped Undo at the coordinates from that screenshot. The list then said "23 to buy" instead of 25: Garlic was still a staple, and Thyme (the row under the snack) was ticked.
+**Root cause:** A snack bar closes after about 4 s. Reading the screenshot and sending the next command took longer, so the tap hit whatever was underneath.
+**Fix:** Unticked Thyme by hand. Garlic was left as a staple on the emulator (PROGRESS.md notes it).
+**Rule:** Never tap a snack's action in a command after the one that showed it. Either chain it in the same command (`input tap <choice>; sleep 1; input tap <Undo>`), with the coordinates taken from an earlier screenshot of the same snack, or undo through the app's own controls. Before any tap aimed at something short-lived, screenshot in the same command and check it's still there (L-038).
+
+## L-042 (2026-12-15) The imported recipe broke shopping rules the samples never tested
+**Symptom:** The shopping list built from the 25 samples read well (L-040). On the emulator, the imported Food Network "Perfect Roast Chicken" showed "Bunch thyme · 1", and "Bulb of fennel" and "Carrots cut into 2-inch chunks" under Other.
+**Root cause:** The samples are written tidily ("1 bunch thyme"). Real sites put a size before the unit ("1 large bunch"), use units the app didn't know ("bulb"), and leave instructions in the name without a comma. The ingredient parser only takes a unit straight after the number, and stores whatever's left as the name.
+**Fix:** D-037's key rules (`unitFromName`, the `cut`/`for`/`to` cut-off, the `bulb` unit, more Produce words). The samples' whole list was dumped with and without the change (`git stash push -- lib/domain`, dump, `stash pop`, dump, `diff`): no difference.
+**Rule:**
+- Check anything built from recipe text on **imported** recipes too, not only the samples. The emulator has Food Network, Love & Lemons, BBC Good Food and a text-imported omelette.
+- When changing a name or unit rule, diff the samples' full output before and after the change, so you know exactly what else moved.
+
+## L-043 (2026-12-15) A method channel with no mock answered outside the widget test's clock
+**Symptom:** A test of "Share without a share sheet copies the list" never saw its "Copied the list" snack. `ShareReceiver.shareText` on `meal_planner/share`, a channel with no mock handler, didn't return during `pumpAndSettle`.
+**Root cause (most likely):** With no mock handler, the call goes on to the test engine. Its empty answer (which becomes `MissingPluginException`) arrives on the real event loop, outside the fake-async zone a widget test runs in, and `pumpAndSettle` doesn't wait for it. The app's start-up `takeShared` call has the same gap, but nothing waits on it.
+**Fix:** The test mocks the channel and throws `MissingPluginException()` from the handler for `shareText`. The caller gets the exception at once, as it would with no Android side.
+**Rule:** In widget tests, mock every platform channel that a tapped action awaits, including the "no platform side" case (throw `MissingPluginException` from the mock). A tap that awaits an unmocked channel looks as if the code after the await never runs.
