@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../app/router.dart';
 import '../../data/providers.dart';
@@ -16,6 +15,7 @@ import '../common/recipe_photo.dart';
 import '../common/screen_awake.dart';
 import '../common/snack.dart';
 import '../plan/add_meal.dart';
+import 'nutrition_parts.dart';
 import 'recipe_parts.dart';
 
 /// One recipe: photo, times, variants, ingredients scaled to the chosen
@@ -106,6 +106,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
     final factor = scaleFactor(r.servings, servings);
     final steps = d.stepsFor(variant?.id);
     final repo = ref.read(recipeRepositoryProvider);
+    final estimate = ref.watch(recipeEstimateProvider(widget.id));
 
     return Scaffold(
       body: CustomScrollView(
@@ -197,9 +198,16 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     if (total != null) ('Total', formatMinutes(total)),
                     if (r.effort case final e?) ('Effort', e.label),
                     if (r.costPerServingCents case final c?)
-                      ('Per serving', formatCents(c)),
+                      ('Per serving', formatCents(c))
+                    else if (estimate != null && estimate.cents > 0)
+                      ('Per serving', approxMoney(estimate.cents)),
                   ],
                 ),
+                if (estimate != null)
+                  NutritionFacts(
+                    estimate: estimate,
+                    ownCents: r.costPerServingCents,
+                  ),
                 if (r.leadTimeMinutes != null || r.advancePrepNotes != null)
                   AdvancePrepCard(
                     leadTimeMinutes: r.leadTimeMinutes,
@@ -424,7 +432,3 @@ String formatDays(int days) {
   if (days >= 60) return 'about ${(days / 30).round()} months';
   return days == 1 ? '1 day' : '$days days';
 }
-
-/// Money in the phone's currency format ("\$2.50").
-String formatCents(int cents) =>
-    NumberFormat.simpleCurrency().format(cents / 100);

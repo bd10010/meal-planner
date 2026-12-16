@@ -166,20 +166,23 @@ class RecipeDetail {
           variantId: s.variantId,
         ),
     ],
-    ingredients: [
-      for (final i in ingredients)
-        IngredientDraft(
-          id: i.id,
-          rawText: i.rawText,
-          name: i.name,
-          groupName: i.groupName,
-          quantity: i.quantity,
-          quantityMax: i.quantityMax,
-          unit: i.unit,
-          note: i.note,
-          optional: i.optional,
-        ),
-    ],
+    ingredients: ingredientDrafts,
     tools: [for (final t in tools) t.name],
   );
+
+  /// The ingredient lines as drafts: for the editor and the estimate.
+  List<IngredientDraft> get ingredientDrafts => [
+    for (final i in ingredients)
+      IngredientDraft(
+        id: i.id,
+        rawText: i.rawText,
+        name: i.name,
+        groupName: i.groupName,
+        quantity: i.quantity,
+        quantityMax: i.quantityMax,
+        unit: i.unit,
+        note: i.note,
+        optional: i.optional,
+      ),
+  ];
 }
