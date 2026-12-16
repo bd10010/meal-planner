@@ -1,7 +1,11 @@
 import 'dart:math';
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderMetaData;
+import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -29,13 +33,20 @@ class PlanScreen extends ConsumerStatefulWidget {
   ConsumerState<PlanScreen> createState() => _PlanScreenState();
 }
 
-class _PlanScreenState extends ConsumerState<PlanScreen> {
+class _PlanScreenState extends ConsumerState<PlanScreen>
+    with SingleTickerProviderStateMixin {
   /// "Today" moves on when the app comes back the next day.
   late final AppLifecycleListener _life;
+
+  /// Runs every frame while a dish is dragged: see [_tick]. Made in
+  /// [initState], not lazily: first touched in [dispose], a ticker looks
+  /// up an ancestor that's already gone (L-020, L-051).
+  late final Ticker _dragTicker;
 
   @override
   void initState() {
     super.initState();
+    _dragTicker = createTicker(_tick);
     _life = AppLifecycleListener(
       onResume: () {
         if (!mounted) return;
@@ -48,47 +59,126 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   @override
   void dispose() {
     _life.dispose();
-    _autoScroller?.stopAutoScroll();
+    _dragTicker.dispose();
     super.dispose();
   }
 
   Day get _today => Day.of(ref.read(clockProvider)());
 
-  // A dish being dragged (D-040): where the finger first pressed, and the
-  // farthest it has gone since. Let go without moving, it selects instead.
-  bool _dragging = false;
+  // A dish being dragged (D-040, D-044). The list's own pointer events
+  // track the finger: they keep coming even after the dragged tile has
+  // scrolled away and been disposed (L-050). Where the finger first
+  // pressed and the farthest it has gone since: let go without moving, the
+  // press selects instead. [_hover] is the day or meal under the finger.
+  MealView? _dragged;
   Offset _pressedAt = Offset.zero;
+  Offset _finger = Offset.zero;
   double _dragDistance = 0;
-  EdgeDraggingAutoScroller? _autoScroller;
+  bool _cancelled = false;
+  _DropSpot? _hover;
+  ScrollableState? _scrollable;
+  Duration _lastTick = Duration.zero;
+
+  /// Near the list's top or bottom edge (this close, in dp), a drag
+  /// scrolls it: slowly at first, faster towards the edge (dp a second).
+  static const _edge = 48.0;
+  static const _slowest = 150.0;
+  static const _fastest = 1200.0;
 
   void _dragStarted(MealView view, BuildContext tileContext) {
-    _dragging = true;
-    _dragDistance = 0;
-    _autoScroller = EdgeDraggingAutoScroller(
-      Scrollable.of(tileContext),
-      velocityScalar: 50,
-    );
+    _dragged = view;
+    _scrollable = Scrollable.of(tileContext);
+    _lastTick = Duration.zero;
+    if (!_dragTicker.isActive) _dragTicker.start();
+    ref.read(planDraggingProvider.notifier).set(true);
   }
 
-  void _dragEnded(MealView view, {required bool dropped}) {
-    _dragging = false;
-    _autoScroller?.stopAutoScroll();
-    _autoScroller = null;
-    if (!dropped && mounted && _dragDistance < kTouchSlop) {
+  void _dragEnded(MealView view) {
+    _dragTicker.stop();
+    final moved = _dragDistance >= kTouchSlop;
+    // Where it lands is worked out here, from the finger, not by drag
+    // targets: they only look again when the finger moves, so after the
+    // list scrolled under a still finger they'd be out of date (L-051).
+    final spot = mounted && moved && !_cancelled
+        ? _spotAt(_finger, view.meal)
+        : null;
+    _dragged = null;
+    _scrollable = null;
+    if (!mounted) return;
+    setState(() => _hover = null);
+    ref.read(planDraggingProvider.notifier).set(false);
+    if (_cancelled) return;
+    if (!moved) {
       ref.read(planSelectionProvider.notifier).toggle(view.meal.id);
+    } else if (spot != null) {
+      _drop(view, spot.day, spot.slot ?? view.meal.slot);
     }
   }
 
-  /// The list's own pointer events: they keep coming while a dish is
-  /// dragged, even after its tile has scrolled away (a dragged tile stops
-  /// reporting once the list disposes it).
   void _pointerMoved(PointerMoveEvent e) {
-    if (!_dragging) return;
+    _finger = e.position;
     _dragDistance = max(_dragDistance, (e.position - _pressedAt).distance);
-    // Scroll when the finger comes within 40 dp of the list's top or bottom.
-    _autoScroller?.startAutoScrollIfNecessary(
-      Rect.fromCenter(center: e.position, width: 1, height: 80),
+    _hoverAt(_finger);
+  }
+
+  /// Each frame of a drag: what's under the finger now (the list may have
+  /// scrolled under a still finger), then a little scrolling if the finger
+  /// is near the list's top or bottom edge. `jumpTo`, not an animation: an
+  /// animating list ignores pointers, so nothing would be under the finger
+  /// (L-051).
+  void _tick(Duration elapsed) {
+    final seconds = (elapsed - _lastTick).inMicroseconds / 1e6;
+    _lastTick = elapsed;
+    _hoverAt(_finger);
+    final scrollable = _scrollable;
+    if (scrollable == null || !scrollable.mounted) return;
+    final box = scrollable.context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final bottom = top + box.size.height;
+    final y = _finger.dy;
+    final depth = y < top + _edge
+        ? -(top + _edge - y) / _edge
+        : y > bottom - _edge
+        ? (y - bottom + _edge) / _edge
+        : 0.0;
+    if (depth == 0) return;
+    final speed = lerpDouble(_slowest, _fastest, min(depth.abs(), 1))!;
+    final position = scrollable.position;
+    final to = (position.pixels + depth.sign * speed * seconds).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
     );
+    if (to != position.pixels) position.jumpTo(to);
+  }
+
+  /// Lights up the day or meal under the finger, with a tick on the phone.
+  void _hoverAt(Offset finger) {
+    final dragged = _dragged;
+    if (dragged == null || !mounted) return;
+    final spot = _spotAt(finger, dragged.meal);
+    if (spot == _hover) return;
+    setState(() => _hover = spot);
+    if (spot != null) HapticFeedback.selectionClick();
+  }
+
+  /// The innermost day or meal under [finger] that would take [meal]
+  /// somewhere new: a meal group ("Breakfast") before its day.
+  _DropSpot? _spotAt(Offset finger, PlannedMeal meal) {
+    final hits = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(
+      hits,
+      finger,
+      View.of(context).viewId,
+    );
+    for (final hit in hits.path) {
+      if (hit.target case RenderMetaData(
+        metaData: final _DropSpot spot,
+      ) when spot.takes(meal)) {
+        return spot;
+      }
+    }
+    return null;
   }
 
   Future<void> _drop(MealView view, Day day, MealSlot slot) =>
@@ -256,7 +346,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       onToggleAll: selector.toggleAll,
       onDragStart: _dragStarted,
       onDragEnd: _dragEnded,
-      onDrop: _drop,
+      hover: _hover,
     );
 
     Widget section(Day day) => _DaySection(
@@ -309,10 +399,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       ],
     );
     return Listener(
-      onPointerDown: (e) => _pressedAt = e.position,
+      onPointerDown: (e) {
+        _pressedAt = _finger = e.position;
+        _dragDistance = 0;
+        _cancelled = false;
+      },
       onPointerMove: _pointerMoved,
-      onPointerUp: (_) => _autoScroller?.stopAutoScroll(),
-      onPointerCancel: (_) => _autoScroller?.stopAutoScroll(),
+      // These come before the dragged dish hears of them (L-051).
+      onPointerUp: (e) => _finger = e.position,
+      onPointerCancel: (_) => _cancelled = true,
       child: list,
     );
   }
@@ -603,6 +698,30 @@ class _Intro extends StatelessWidget {
   }
 }
 
+/// Where a dragged dish can land: a day (it keeps its meal: "Wednesday's
+/// dinner" → Thursday's dinner) or one of the day's meals ([slot]). Day
+/// sections and meal groups carry one in a `MetaData`, which the screen
+/// finds under the finger (D-044).
+@immutable
+class _DropSpot {
+  const _DropSpot(this.day, [this.slot]);
+
+  final Day day;
+  final MealSlot? slot;
+
+  /// Whether dropping [meal] here moves it: not onto its own day, or its
+  /// own meal.
+  bool takes(PlannedMeal meal) =>
+      meal.day != day || (slot != null && slot != meal.slot);
+
+  @override
+  bool operator ==(Object other) =>
+      other is _DropSpot && other.day == day && other.slot == slot;
+
+  @override
+  int get hashCode => Object.hash(day, slot);
+}
+
 /// What a day's dishes can do (D-040): open their sheet; be picked for a
 /// bulk delete; be dragged to another day or meal.
 class _DishActions {
@@ -613,7 +732,7 @@ class _DishActions {
     required this.onToggleAll,
     required this.onDragStart,
     required this.onDragEnd,
-    required this.onDrop,
+    required this.hover,
   });
 
   final Set<String> selection;
@@ -626,9 +745,12 @@ class _DishActions {
   /// inside the list, for scrolling near its edges).
   final void Function(MealView view, BuildContext tileContext) onDragStart;
 
-  /// Let go: on a day or meal that took it ([dropped]), or anywhere else.
-  final void Function(MealView view, {required bool dropped}) onDragEnd;
-  final void Function(MealView view, Day day, MealSlot slot) onDrop;
+  /// Let go (or cancelled): the screen moves it to [hover]'s spot, or
+  /// selects it if the finger didn't move.
+  final ValueChanged<MealView> onDragEnd;
+
+  /// The day or meal under a dragged dish, lit up.
+  final _DropSpot? hover;
 }
 
 class _DaySection extends StatelessWidget {
@@ -682,11 +804,12 @@ class _DaySection extends StatelessWidget {
 
     // Dropped anywhere on the day but on one of its meals: the same meal
     // that day ("Wednesday's dinner" → Thursday's dinner).
-    return DragTarget<MealView>(
-      onWillAcceptWithDetails: (d) => d.data.meal.day != day,
-      onAcceptWithDetails: (d) => actions.onDrop(d.data, day, d.data.meal.slot),
-      builder: (context, candidates, _) => _DropHighlight(
-        on: candidates.isNotEmpty,
+    final spot = _DropSpot(day);
+    return MetaData(
+      metaData: spot,
+      behavior: HitTestBehavior.translucent,
+      child: _DropHighlight(
+        on: actions.hover == spot,
         child: Padding(
           padding: const EdgeInsets.only(top: 12),
           child: Column(
@@ -796,11 +919,12 @@ class _MealGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return DragTarget<MealView>(
-      onWillAcceptWithDetails: (d) =>
-          d.data.meal.day != day || d.data.meal.slot != slot,
-      onAcceptWithDetails: (d) => actions.onDrop(d.data, day, slot),
-      builder: (context, candidates, _) => Padding(
+    final spot = _DropSpot(day, slot);
+    final hovered = actions.hover == spot;
+    return MetaData(
+      metaData: spot,
+      behavior: HitTestBehavior.translucent,
+      child: Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -810,16 +934,16 @@ class _MealGroup extends StatelessWidget {
               child: Text(
                 slot.label,
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: candidates.isEmpty
-                      ? theme.colorScheme.onSurfaceVariant
-                      : theme.colorScheme.primary,
+                  color: hovered
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
             Card.filled(
               margin: EdgeInsets.zero,
               clipBehavior: Clip.antiAlias,
-              shape: candidates.isEmpty
+              shape: !hovered
                   ? null
                   : RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -841,7 +965,9 @@ class _MealGroup extends StatelessWidget {
   }
 }
 
-/// A day lit up while a dish is dragged over it.
+/// A day lit up while a dish is dragged over it: a tint, and an outline a
+/// little outside its cards, so it shows on both sides of the dragged copy
+/// (which covers the middle). Nothing in the day moves (D-044).
 class _DropHighlight extends StatelessWidget {
   const _DropHighlight({required this.on, required this.child});
 
@@ -849,15 +975,30 @@ class _DropHighlight extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: on
-          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
-          : Colors.transparent,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: -8,
+          right: -8,
+          top: 4,
+          bottom: 0,
+          child: DecoratedBox(
+            decoration: on
+                ? BoxDecoration(
+                    color: primary.withValues(alpha: 0.10),
+                    border: Border.all(color: primary, width: 2),
+                    borderRadius: BorderRadius.circular(16),
+                  )
+                : const BoxDecoration(),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
 }
 
 /// A small icon and text in a day's heading ("👤 2", "🛒 Shopping"),
@@ -949,8 +1090,9 @@ class _MealTile extends StatelessWidget {
       // Off while selecting: a press picks the dish instead.
       maxSimultaneousDrags: selecting ? 0 : 1,
       onDragStarted: () => actions.onDragStart(view, context),
-      onDraggableCanceled: (_, _) => actions.onDragEnd(view, dropped: false),
-      onDragCompleted: () => actions.onDragEnd(view, dropped: true),
+      // Nothing accepts a dish as a drag target: the screen works out where
+      // it lands (D-044), so every drag ends here.
+      onDraggableCanceled: (_, _) => actions.onDragEnd(view),
       feedback: Material(
         elevation: 6,
         color: theme.colorScheme.surfaceContainerHighest,

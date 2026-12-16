@@ -84,6 +84,21 @@ final planSelectionProvider = NotifierProvider<PlanSelection, Set<String>>(
   PlanSelection.new,
 );
 
+/// True while a dish on the Plan tab is being dragged. `HomeShell` hides
+/// the "Plan a week" button meanwhile, so it covers no day (D-044).
+final planDraggingProvider = NotifierProvider<PlanDragging, bool>(
+  PlanDragging.new,
+);
+
+class PlanDragging extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool dragging) {
+    if (state != dragging) state = dragging;
+  }
+}
+
 class PlanSelection extends Notifier<Set<String>> {
   @override
   Set<String> build() => const {};

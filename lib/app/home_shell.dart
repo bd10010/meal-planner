@@ -48,6 +48,7 @@ class HomeShell extends ConsumerWidget {
         ref.watch(librarySelectionProvider).isNotEmpty;
     final planSelecting =
         onHomeTab && ref.watch(planSelectionProvider).isNotEmpty;
+    final planDragging = onHomeTab && ref.watch(planDraggingProvider);
     // Back leaves the app only from the Plan tab, and not while selecting.
     final leaves = onHomeTab && !planSelecting;
     return PopScope(
@@ -82,7 +83,7 @@ class HomeShell extends ConsumerWidget {
         // snackbars show in this outer Scaffold, and only a button in the
         // same Scaffold moves up out of their way.
         floatingActionButton: switch (shell.currentIndex) {
-          0 when !planSelecting => const PlanFab(),
+          0 when !planSelecting && !planDragging => const PlanFab(),
           1 when !selecting => const LibraryFab(),
           2 => const ShoppingFab(),
           _ => null,
