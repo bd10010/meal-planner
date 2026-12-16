@@ -1,5 +1,6 @@
 package com.personal.meal_planner
 
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
@@ -14,6 +15,9 @@ import io.flutter.plugin.common.MethodChannel
  * ("takeShared"), so a share that starts the app isn't lost while Flutter
  * starts up. A share while the app is running arrives in onNewIntent
  * (launchMode singleTask), and Dart is told to fetch it ("shareWaiting").
+ *
+ * It also shares text out ("shareText": the shopping list, D-036) through
+ * Android's share sheet, leaving Meal Planner itself off the list.
  */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
@@ -32,11 +36,19 @@ class MainActivity : FlutterActivity() {
             "meal_planner/share",
         ).apply {
             setMethodCallHandler { call, result ->
-                if (call.method == "takeShared") {
-                    result.success(shared)
-                    shared = null
-                } else {
-                    result.notImplemented()
+                when (call.method) {
+                    "takeShared" -> {
+                        result.success(shared)
+                        shared = null
+                    }
+                    "shareText" -> {
+                        shareText(
+                            call.argument<String>("text") ?: "",
+                            call.argument<String>("subject"),
+                        )
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
                 }
             }
         }
@@ -46,6 +58,21 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         shared = sharedOf(intent) ?: return
         channel?.invokeMethod("shareWaiting", null)
+    }
+
+    private fun shareText(text: String, subject: String?) {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+            if (subject != null) putExtra(Intent.EXTRA_SUBJECT, subject)
+        }
+        val chooser = Intent.createChooser(send, null).apply {
+            putExtra(
+                Intent.EXTRA_EXCLUDE_COMPONENTS,
+                arrayOf(ComponentName(this@MainActivity, MainActivity::class.java)),
+            )
+        }
+        startActivity(chooser)
     }
 
     /** The shared text and subject, or null when [intent] isn't a share. */
