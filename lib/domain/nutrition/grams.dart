@@ -10,21 +10,45 @@ import '../ingredients/units.dart';
 import 'food.dart';
 import 'food_match.dart';
 
-/// One ingredient line as the estimator reads it: its food and the grams
-/// of it eaten.
+/// One ingredient line as the estimator reads it: its food, the grams of
+/// it used, and the part of those that's eaten.
 class Measured {
-  const Measured(this.food, this.grams);
+  const Measured(this.food, this.grams, {this.eaten = 1});
   final Food food;
+
+  /// Used, and paid for.
   final double grams;
 
-  double get kcal => food.kcal * grams / 100;
-  double get protein => food.protein * grams / 100;
-  double get fat => food.fat * grams / 100;
-  double get carbs => food.carbs * grams / 100;
+  /// The part of [grams] that's eaten: 1, except for oil to fry in or flour
+  /// to dredge in, most of which stays in the pan ([fryingShare]).
+  final double eaten;
 
-  /// Only what's used: 2 tbsp of a jar costs 2 tbsp's worth (D-080).
+  double get kcal => food.kcal * grams * eaten / 100;
+  double get protein => food.protein * grams * eaten / 100;
+  double get fat => food.fat * grams * eaten / 100;
+  double get carbs => food.carbs * grams * eaten / 100;
+
+  /// Only what's used: 2 tbsp of a jar costs 2 tbsp's worth (D-080). Oil
+  /// to fry in is used up, so all of it.
   double get cents => food.centsFor(grams);
 }
+
+/// The part of oil to fry in, or flour to dredge in, that's counted as
+/// eaten ...
+const fryingShare = 0.25;
+
+/// ... and at most this many grams of it per line: deep frying takes
+/// quarts of oil, but the food soaks up no more than a few spoonfuls.
+const fryingMaxGrams = 60.0;
+
+/// A line whose name or note says it's for frying or dredging ("½ cup
+/// olive oil for frying", "flour, for dredging").
+final _forFrying = RegExp(
+  r'\b(for (the )?((deep|shallow|pan)[- ]?)?fry(ing)?|frying oil|'
+  r'for (dredging|dusting|greasing|brushing|the pan)|'
+  r'to (fry|dredge|dust|grease))\b',
+  caseSensitive: false,
+);
 
 /// What an ingredient line comes to: [quantity] of [unit] (a units.dart
 /// key, or null for a plain count) of [name], with its [note]. Null when no
@@ -48,7 +72,12 @@ Measured? measure({
   final food = matchFood(n, unitKey: u);
   if (food == null) return null;
   final grams = gramsEaten(food, quantity, unit: u, name: n, note: extra);
-  return grams == null ? null : Measured(food, grams);
+  if (grams == null) return null;
+  if (_forFrying.hasMatch('$name ${note ?? ''}') && grams > 0) {
+    final eaten = math.min(grams * fryingShare, fryingMaxGrams);
+    return Measured(food, grams, eaten: eaten / grams);
+  }
+  return Measured(food, grams);
 }
 
 /// A package size or a unit the ingredient parser left at the start of a

@@ -111,6 +111,41 @@ void main() {
       expect(idOf('black beans', unit: 'can'), 'black beans');
     });
 
+    test('"<name> cheese" is that cheese, not the catch-all (L-084)', () {
+      for (final name in [
+        'provolone',
+        'gruyere',
+        'emmental',
+        'pecorino',
+        'romano',
+        'parmesan',
+        'mozzarella',
+        'feta',
+        'ricotta',
+        'swiss',
+        'chevre',
+        'cheddar',
+        'colby',
+      ]) {
+        expect(idOf('$name cheese'), idOf(name), reason: name);
+      }
+      expect(idOf('grated provolone cheese'), 'provolone');
+      expect(idOf('fresh mozzarella cheese'), 'fresh mozzarella');
+      expect(idOf('pepper jack cheese'), 'monterey jack');
+    });
+
+    test('calibration fixes from real recipes (1h session 2)', () {
+      // Minced onion is fresh onion, minced; the dried one says so.
+      expect(idOf('minced onion'), 'onion');
+      expect(idOf('dried minced onion'), 'onion powder');
+      expect(idOf('canned tomato sauce'), 'tomato sauce');
+      expect(idOf('dried basil leaves'), 'dried basil');
+      expect(idOf('turkey sausage'), 'italian sausage');
+      expect(idOf('turkey bacon'), 'bacon');
+      expect(idOf('stems choy sum'), 'bok choy');
+      expect(idOf('baby bok choy'), 'bok choy');
+    });
+
     test('no phrase: null', () {
       expect(idOf('saffron threads'), isNull);
       expect(idOf(''), isNull);

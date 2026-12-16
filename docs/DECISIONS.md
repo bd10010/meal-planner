@@ -632,6 +632,7 @@ Entry format:
 - A piece, fillet, stalk, head or bulb of a food with no weight for that unit is one item (`gramsEach`); a slice or sheet of one isn't counted.
 - Size words: "big" means large; a size in the note counts when the name has none.
 - `priceIsEstimate` ignores free foods (water's price is a guess of $0).
+- **Oil to fry in, flour to dredge in** (the name or note says "for frying", "for deep frying", "frying oil", "for dredging", "for dusting", "for greasing", "for brushing", "for the pan", "to fry"): a quarter of it counts as eaten, at most 60 g per line (`fryingShare`, `fryingMaxGrams` in `grams.dart`; `Measured.eaten`); the cost counts all of it, since it's used up. Found in calibration: Allrecipes' Chicken Parmesan has "½ cup olive oil for frying", 955 kcal if counted in full. The share is a rough guess (shallow frying soaks up a few spoonfuls; deep frying's quarts are capped).
 - **Shopping total:** each source is matched by its own name ("cooked rice" and "rice" share a line but are different foods), except a name that makes two lines ("salt and pepper"), matched by the line's key; amounts are the top of a range, scaled, as the list shows them; optional lines are left out, like a recipe's; a food with no amount on the list costs one item or one package, and isn't priced when it's sold by weight.
 
 ## D-083 (2026-12-16) 1h's schema change: nutrition per serving on recipes (schema v5, or v6 after 1d2)

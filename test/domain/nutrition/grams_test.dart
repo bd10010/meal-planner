@@ -212,6 +212,34 @@ void main() {
     });
   });
 
+  group('calibration (1h session 2)', () {
+    test('lasagna noodles and sheets by the piece', () {
+      expect(idAndGrams('12 lasagna noodles'), about('pasta', 12 * 22));
+      expect(idAndGrams('9 lasagna sheets'), about('pasta', 9 * 16));
+    });
+
+    test('choy sum by the stem, baby bok choy by its size', () {
+      expect(idAndGrams('5 stems choy sum'), about('bok choy', 125));
+      expect(idAndGrams('2 baby bok choy'), about('bok choy', 240));
+    });
+
+    test('oil to fry in: a quarter is eaten, at most 60 g; all of it paid', () {
+      final oil = food('olive oil');
+      final half = line('1/2 cup olive oil for frying')!;
+      final grams = 0.5 * oil.gramsPerCup!;
+      expect(half.grams, closeTo(grams, 0.01));
+      expect(half.kcal, closeTo(oil.kcal * grams * fryingShare / 100, 0.01));
+      expect(half.cents, closeTo(oil.centsFor(grams), 0.001));
+
+      final deep = line('6 cups vegetable oil, for deep frying')!;
+      expect(deep.grams * deep.eaten, closeTo(fryingMaxGrams, 0.001));
+
+      final dredge = line('1 cup flour, for dredging')!;
+      expect(dredge.eaten, fryingShare);
+      expect(line('2 tbsp olive oil')!.eaten, 1);
+    });
+  });
+
   group('splitUnitFromName', () {
     test('a package size and a unit', () {
       expect(splitUnitFromName('15-ounce can black beans'), (

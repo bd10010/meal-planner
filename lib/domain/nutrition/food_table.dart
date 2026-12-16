@@ -8,7 +8,7 @@
 
 import 'food.dart';
 
-/// Every food the app can estimate, 263 of them.
+/// Every food the app can estimate, 264 of them.
 const foodTable = <Food>[
   // FDC 171077 Chicken, broiler or fryers, breast, skinless, boneless, meat on
   // BLS APU0000FF1101, 12 months to 2026-11: $4.150 for 453.6 g
@@ -320,7 +320,7 @@ const foodTable = <Food>[
   // BLS APU0000704111, 12 months to 2026-11: $6.711 for 453.6 g
   Food(
     'bacon',
-    match: ['bacon', 'bacon slice', 'bacon strip'],
+    match: ['bacon', 'bacon slice', 'bacon strip', 'turkey bacon'],
     kcal: 393,
     protein: 13.66,
     fat: 37.13,
@@ -437,6 +437,8 @@ const foodTable = <Food>[
       'chicken sausage',
       'breakfast sausage',
       'sausage link',
+      'turkey sausage',
+      'beef sausage',
     ],
     kcal: 290,
     protein: 13.9,
@@ -844,6 +846,8 @@ const foodTable = <Food>[
       'colby jack',
       'mexican cheese',
       'mexican blend cheese',
+      'colby cheese',
+      'colby jack cheese',
     ],
     kcal: 410,
     protein: 24.25,
@@ -898,6 +902,7 @@ const foodTable = <Food>[
       'mozzarella pearl',
       'bocconcini',
       'burrata',
+      'fresh mozzarella cheese',
     ],
     kcal: 299,
     protein: 22.17,
@@ -917,6 +922,7 @@ const foodTable = <Food>[
       'jack cheese',
       'pepper jack',
       'monterey jack cheese',
+      'pepper jack cheese',
     ],
     kcal: 373,
     protein: 24.48,
@@ -940,6 +946,9 @@ const foodTable = <Food>[
       'pecorino romano',
       'grana padano',
       'romano',
+      'pecorino cheese',
+      'romano cheese',
+      'parmigiano cheese',
     ],
     kcal: 392,
     protein: 35.75,
@@ -968,7 +977,7 @@ const foodTable = <Food>[
   // estimate: $3.98 for 113.398 g in 2025 x CPI 1.0230
   Food(
     'goat cheese',
-    match: ['goat cheese', 'chevre'],
+    match: ['goat cheese', 'chevre', 'chevre cheese'],
     kcal: 264,
     protein: 18.52,
     fat: 21.08,
@@ -1024,7 +1033,15 @@ const foodTable = <Food>[
   // estimate: $3.98 for 226.796 g in 2025 x CPI 1.0230
   Food(
     'swiss cheese',
-    match: ['swiss', 'swiss cheese', 'gruyere', 'emmental'],
+    match: [
+      'swiss',
+      'swiss cheese',
+      'gruyere',
+      'emmental',
+      'gruyere cheese',
+      'emmental cheese',
+      'emmentaler',
+    ],
     kcal: 393,
     protein: 26.96,
     fat: 30.99,
@@ -1039,7 +1056,7 @@ const foodTable = <Food>[
   // estimate: $3.98 for 226.796 g in 2025 x CPI 1.0230
   Food(
     'provolone',
-    match: ['provolone'],
+    match: ['provolone', 'provolone cheese'],
     kcal: 351,
     protein: 25.58,
     fat: 26.62,
@@ -1173,6 +1190,7 @@ const foodTable = <Food>[
     fat: 1.51,
     carbs: 74.67,
     gramsPerCup: 95,
+    units: {'noodle': 22, 'sheet': 16},
     centsPerKg: 298.78,
     packageGrams: 453.59,
     cooked: 'cooked pasta',
@@ -2016,7 +2034,13 @@ const foodTable = <Food>[
   // estimate: $0.98 for 425.243 g in 2025 x CPI 1.0230
   Food(
     'tomato sauce',
-    match: ['tomato sauce', 'passata', 'tomato puree'],
+    match: [
+      'tomato sauce',
+      'passata',
+      'tomato puree',
+      'canned tomato sauce',
+      'canned tomato puree',
+    ],
     kcal: 24,
     protein: 1.2,
     fat: 0.3,
@@ -2031,7 +2055,7 @@ const foodTable = <Food>[
   // estimate: $0.78 for 170.097 g in 2025 x CPI 1.0230
   Food(
     'tomato paste',
-    match: ['tomato paste'],
+    match: ['tomato paste', 'canned tomato paste'],
     kcal: 82,
     protein: 4.32,
     fat: 0.47,
@@ -2255,7 +2279,6 @@ const foodTable = <Food>[
       'purple cabbage',
       'napa cabbage',
       'coleslaw mix',
-      'bok choy',
       'savoy cabbage',
     ],
     kcal: 25,
@@ -2268,6 +2291,34 @@ const foodTable = <Food>[
     trim: 0.78,
     centsPerKg: 191.48,
     packageGrams: 908,
+  ),
+  // FDC 170390 Cabbage, chinese (pak-choi), raw
+  // estimate: $2.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'bok choy',
+    match: [
+      'bok choy',
+      'baby bok choy',
+      'pak choi',
+      'pak choy',
+      'choy sum',
+      'gai lan',
+      'chinese broccoli',
+      'asian green',
+      'shanghai bok choy',
+    ],
+    kcal: 13,
+    protein: 1.5,
+    fat: 0.2,
+    carbs: 2.18,
+    gramsPerCup: 70,
+    gramsEach: 250,
+    sizes: {'baby': 120, 'small': 120, 'large': 600},
+    units: {'head': 250, 'stem': 25, 'stalk': 25, 'leaf': 14, 'bunch': 340},
+    trim: 0.9,
+    centsPerKg: 559.32,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
   ),
   // FDC 168409 Cucumber, with peel, raw
   // ERS 2023 Cucumbers with peel/Fresh: $1.09 per pound x CPI 1.0507
@@ -3094,7 +3145,7 @@ const foodTable = <Food>[
   // estimate: $1.98 for 17.0097 g in 2025 x CPI 1.0230
   Food(
     'dried basil',
-    match: ['dried basil'],
+    match: ['dried basil', 'dried basil leaf', 'dried sweet basil'],
     kcal: 233,
     protein: 22.98,
     fat: 4.07,
@@ -3242,7 +3293,14 @@ const foodTable = <Food>[
   // estimate: $2.48 for 73.7087 g in 2025 x CPI 1.0230
   Food(
     'onion powder',
-    match: ['onion powder', 'dried onion', 'onion flake', 'minced onion'],
+    match: [
+      'onion powder',
+      'dried onion',
+      'onion flake',
+      'dried minced onion',
+      'instant minced onion',
+      'dehydrated onion',
+    ],
     kcal: 341,
     protein: 10.41,
     fat: 1.04,
