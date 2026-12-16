@@ -30,7 +30,7 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - `flutter test`: unit and widget tests
 - `dart format lib test`: format (D-014: all code is formatted, always)
 - `dart run build_runner build --force-jit`: regenerate Drift code after changing `lib/data/db/tables.dart` or `database.dart`. **`--force-jit` is required** (L-016). Commit the generated `database.g.dart`.
-- After a schema change (bump `schemaVersion`, add the `onUpgrade` step): `dart run drift_dev schema dump lib/data/db/database.dart drift_schemas/`, then `dart run drift_dev schema generate drift_schemas/ test/generated_migrations/`, and add a case to `test/data/migration_test.dart` (D-032). Commit the snapshots and the generated test files.
+- After a schema change (bump `schemaVersion`, add the `onUpgrade` step; a step that reads existing data uses plain SQL, `customSelect`, so later column changes can't break it, D-041): `dart run drift_dev schema dump lib/data/db/database.dart drift_schemas/`, then `dart run drift_dev schema generate drift_schemas/ test/generated_migrations/`, and add a case to `test/data/migration_test.dart` (D-032). Commit the snapshots and the generated test files.
 - `flutter run --release`: build and install on the connected phone
 - `flutter build apk --release`: build without a phone (`build/app/outputs/flutter-apk/app-release.apk`)
 - adb isn't on PATH: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"`. The phone's serial is `R5GL40DL5CR`.
@@ -54,7 +54,7 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - Don't run `flutter upgrade`: the Reminders project shares this Flutter SDK and has pinned packages.
 
 ## Current phase
-**Phases 1a to 1d are merged into `main`** (1b2 `6431c41`, 1c `b03fbb1`, 1d `1148d8c`; the phone has that code). The owner's feedback after using the planner is D-039; next is **Phase 1c2, shopping periods and the calendar (D-040)**, on branch `phase-1c2-shopping-periods`, built in five steps (schema v4 + period rules → the Plan tab per period → drag/select/delete → "Plan meals" with per-date day options → food storage). Then 1c3 (sides, desserts, drinks), 1h (nutrition and cost, then targets), 1e, 1f, 1g. Start with `docs/PROGRESS.md` → "Next steps" §1.
+**Phases 1a to 1d are merged into `main`** (1b2 `6431c41`, 1c `b03fbb1`, 1d `1148d8c`; the phone has that code). **Now: Phase 1c2, shopping periods and the calendar (D-040 to D-042)**, on branch `phase-1c2-shopping-periods`, in five steps (schema v4 + period rules → the Plan tab per period → drag/select → "Plan meals" with per-date day options → food storage). Step 1 is done (`658de5c`); step 2 is written and committed as work in progress with its tests **not yet run**. Start with `docs/PROGRESS.md` → "Next steps" §1, step 2. Then 1c3 (sides, desserts, drinks), 1h (nutrition and cost, then targets), 1e, 1f, 1g. The branch has schema v4: don't put a build from it on the phone until 1c2 is ready (there's no way back to v3).
 - The importer identifies itself honestly and never works around a site that refuses (D-025, L-027).
 - Riverpod 3 pauses a StreamProvider nobody listens to: never `await ref.read(x.future)` without a listener (L-028).
 - Widget tests use `pumpApp` from `test/helpers.dart`: the real app with `dynamicColor: false` at 384×832 dp and an in-memory database (L-006, L-012, L-021). Test custom back behaviour by recording `setFrameworkHandlesBack`, not only with `handlePopRoute()` (L-014).

@@ -53,3 +53,26 @@ final recipeSearchProvider = StreamProvider.autoDispose
           .watch(recipeRepositoryProvider)
           .watchLibrary(LibraryFilter(search: query)),
     );
+
+/// The period the Plan tab shows, picked with its arrows or its list
+/// (D-040); null: the usual one ([periodShown]).
+final pickedPeriodProvider = NotifierProvider<PickedPeriod, String?>(
+  PickedPeriod.new,
+);
+
+class PickedPeriod extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void pick(String? id) => state = id;
+}
+
+/// The period the Plan tab shows: the one picked, else today's, else the
+/// next, else the last. Null while loading and when there are none.
+final shownPeriodProvider = Provider.autoDispose<ShoppingPeriod?>((ref) {
+  final periods = ref.watch(periodsProvider).value;
+  if (periods == null) return null;
+  final id = ref.watch(pickedPeriodProvider);
+  return periods.where((p) => p.id == id).firstOrNull ??
+      periodShown(periods, Day.of(ref.watch(clockProvider)()));
+});

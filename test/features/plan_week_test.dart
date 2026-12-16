@@ -119,8 +119,10 @@ void main() {
     expect(find.byType(PlanResultScreen), findsOneWidget);
     await pressBack(tester);
     expect(find.byType(PlanResultScreen), findsNothing);
-    expect(find.text('Nothing planned yet'), findsOneWidget);
+    // Nothing saved, so still no shopping period either.
+    expect(find.text('Plan by shopping period'), findsOneWidget);
     expect(await db.select(db.planPresets).get(), isEmpty);
+    expect(await db.select(db.shoppingPeriods).get(), isEmpty);
   });
 
   testWidgets('Adjust: settings for this plan, saved as a preset that can be '

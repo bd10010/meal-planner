@@ -8,11 +8,14 @@ import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/planner.dart';
 import '../common/recipe_photo.dart';
 import '../common/sheets.dart';
+import 'period_sheets.dart';
 import 'plan_format.dart';
 import 'plan_providers.dart';
 
-/// Asks which day (the next two weeks) and which meal, in one sheet. Used
-/// to add a meal, move one, and by "Add to plan" on a recipe.
+/// Asks which day and which meal, in one sheet. Used to add a meal, move
+/// one, and by "Add to plan" on a recipe. The days are those of shopping
+/// periods from today on (D-040), plus [day] (where it starts); "New
+/// shopping period…" makes another one there and then.
 Future<MealKey?> pickMealTime(
   BuildContext context, {
   required Day today,
@@ -27,12 +30,12 @@ Future<MealKey?> pickMealTime(
     today: today,
     title: title,
     action: action,
-    day: day == null || day.isBefore(today) ? today : day,
+    day: day,
     slot: slot,
   ),
 );
 
-class _MealTimeSheet extends StatefulWidget {
+class _MealTimeSheet extends ConsumerStatefulWidget {
   const _MealTimeSheet({
     required this.today,
     required this.title,
@@ -44,29 +47,66 @@ class _MealTimeSheet extends StatefulWidget {
   final Day today;
   final String title;
   final String action;
-  final Day day;
+  final Day? day;
   final MealSlot slot;
 
   @override
-  State<_MealTimeSheet> createState() => _MealTimeSheetState();
+  ConsumerState<_MealTimeSheet> createState() => _MealTimeSheetState();
 }
 
-class _MealTimeSheetState extends State<_MealTimeSheet> {
-  late Day _day = widget.day;
+class _MealTimeSheetState extends ConsumerState<_MealTimeSheet> {
+  /// The day chosen; null until the owner picks one (see [_dayIn]).
+  Day? _day;
   late MealSlot _slot = widget.slot;
+
+  /// The chosen day if it's on offer, else where the sheet started, else
+  /// today, else the first day on offer.
+  Day? _dayIn(List<Day> offered) {
+    for (final d in [_day, widget.day, widget.today]) {
+      if (d != null && offered.contains(d)) return d;
+    }
+    return offered.firstOrNull;
+  }
+
+  Future<void> _newPeriod() async {
+    final period = await newPeriodInteractive(
+      context,
+      repo: ref.read(periodRepositoryProvider),
+      today: widget.today,
+    );
+    if (period == null || !mounted) return;
+    setState(
+      () => _day = period.start.isBefore(widget.today)
+          ? widget.today
+          : period.start,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final days = [
-      for (var i = 0; i < 14; i++) widget.today.add(i),
-      if (widget.day.difference(widget.today) >= 14) widget.day,
+    final today = widget.today, start = widget.day;
+    final periods = ref.watch(periodsProvider).value ?? const [];
+    final groups = [
+      for (final p in periods)
+        if (!p.end.isBefore(today) || (start != null && p.contains(start)))
+          (
+            p,
+            [
+              for (final d in p.days)
+                if (!d.isBefore(today) || d == start) d,
+            ],
+          ),
     ];
+    final day = _dayIn([for (final (_, days) in groups) ...days]);
+
     return SheetScaffold(
       title: widget.title,
       actions: [
         FilledButton(
-          onPressed: () => Navigator.pop(context, (_day, _slot)),
+          onPressed: day == null
+              ? null
+              : () => Navigator.pop(context, (day, _slot)),
           child: Text(widget.action),
         ),
       ],
@@ -75,19 +115,47 @@ class _MealTimeSheetState extends State<_MealTimeSheet> {
         children: [
           Text('Day', style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final d in days)
-                ChoiceChip(
-                  label: Text(dayChip(d, widget.today)),
-                  selected: d == _day,
-                  onSelected: (_) => setState(() => _day = d),
+          if (groups.isEmpty)
+            Text(
+              'No shopping period from today on. Make one to plan its '
+              'meals.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          for (final (period, days) in groups) ...[
+            if (groups.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 6),
+                child: Text(
+                  periodRange(period.range),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-            ],
+              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final d in days)
+                  ChoiceChip(
+                    label: Text(dayChip(d, today)),
+                    selected: d == day,
+                    onSelected: (_) => setState(() => _day = d),
+                  ),
+              ],
+            ),
+          ],
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: _newPeriod,
+              icon: const Icon(Icons.add),
+              label: const Text('New shopping period…'),
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           Text('Meal', style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),
           Wrap(

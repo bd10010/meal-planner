@@ -333,3 +333,15 @@ Entry format:
 **Rule:**
 - When a design turns a habit into a rule (a shopping day, a week length, a meal time), ask how it varies in real life ("is it always Sunday? ever a few days or two weeks?") before building on it, and record the answer in the decision.
 - Get the owner's try of a sub-phase that others build on before stacking more than one more on top of it; when a try is slow to come, say plainly which next step depends on it.
+
+## L-046 (2026-12-15) Two design questions came back "don't understand"
+**Symptom:** Asked about D-040's choices before 1c2's screens, the owner answered two of four with "dont understand question": "can meals go on days that aren't in any shopping period?" and "per-day options (meals, time/effort limits, leftovers, tags to skip): for a date, or a weekday?". Asked again with a concrete case ("you're away on Sun 27: should you be able to plan a meal on Sun 27?"; "Monday: only quick meals: just that Monday, or every Monday?"), both were answered at once.
+**Root cause:** The first wording used the design's own terms (gap days, per-day options, presets) and lists of settings, which only make sense to someone who has read D-040. The two questions that worked described something the owner could picture doing.
+**Rule:** Phrase every product question as a small scene with real dates and one example ("say you're away on Sun 27…"), not in the design's vocabulary. Name the app in each question (other sessions ask the owner things too), and keep each option's description to what the owner would see or do.
+
+## L-047 (2026-12-15) A test for "no Shopping badge" found the bottom bar's Shopping tab
+**Symptom:** The new calendar test's `expect(find.text('Shopping'), findsNothing)` failed with one match, although no day had a badge.
+**Root cause:** The bottom navigation bar's tab labels ("Plan", "Library", "Shopping", "Pantry", "More") are on screen in every widget test, and the calendar's 🛒 badge uses the same word.
+**Fix:** Look inside the list only: `find.descendant(of: find.byType(ListView)/CustomScrollView, matching: find.text('Shopping', skipOffstage: false))` (`inList` in `test/features/plan_test.dart`); the existing tests already scope the badge to a day's row (`dayRow`).
+**Rule:** A finder for a word that is also a tab name, a screen title or a button elsewhere must be scoped to the widget it's about (`find.descendant`), especially when expecting `findsNothing`.
+

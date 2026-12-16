@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/planner/day.dart';
+import 'package:meal_planner/domain/planner/periods.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/planner/planner.dart';
@@ -16,6 +17,22 @@ final clock = clockProvider.overrideWithValue(() => DateTime(2026, 12, 15, 12));
 
 Future<AppDatabase> pumpPlan(WidgetTester tester) =>
     pumpApp(tester, overrides: [clock]);
+
+/// Adds the shopping period [from]…[to] (days of December 2026).
+Future<ShoppingPeriod> addPeriod(AppDatabase db, int from, int to) =>
+    PeriodRepository(
+      db,
+      PlanRepository(db),
+    ).addPeriod(Day(2026, 12, from), Day(2026, 12, to));
+
+ChoiceChip choiceChip(WidgetTester tester, String label) =>
+    tester.widget(find.widgetWithText(ChoiceChip, label));
+
+/// The meal-plan list's text, not the bottom bar's ("Shopping").
+Finder inList(String text) => find.descendant(
+  of: find.byType(CustomScrollView),
+  matching: find.text(text, skipOffstage: false),
+);
 
 /// A day's heading row ("Sun 20 Dec" … 🛒 Shopping +).
 Finder dayRow(String heading) =>
@@ -36,55 +53,201 @@ Future<void> tapChip(WidgetTester tester, String label) async {
 }
 
 void main() {
-  testWidgets('the calendar: today through next week, nothing planned yet, '
-      "and a period's first day is its shopping day", (tester) async {
-    final db = await pumpPlan(tester);
+  testWidgets('no shopping period: the way to make one; a new period shows '
+      'its days, the first a shopping day', (tester) async {
+    await pumpPlan(tester);
+    expect(find.text('Plan by shopping period'), findsOneWidget);
+    await tester.tap(find.text('New shopping period'));
+    await tester.pumpAndSettle();
+
+    // Starts today, a week long; 3 days instead.
+    expect(find.text('First day'), findsOneWidget);
+    expect(find.text('Tue 15 Dec'), findsOneWidget);
+    expect(find.text('Mon 21 Dec'), findsOneWidget);
+    expect(choiceChip(tester, '1 week').selected, isTrue);
+    await tapChip(tester, '3 days');
+    expect(find.text('Thu 17 Dec'), findsOneWidget);
+    expect(find.text('3 days: Tue 15 – Thu 17'), findsOneWidget);
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tue 15 – Thu 17'), findsOneWidget);
     expect(find.text('Nothing planned yet'), findsOneWidget);
     expect(find.text('Today · Tue 15 Dec'), findsOneWidget);
-    expect(find.text('Tomorrow · Wed 16 Dec'), findsOneWidget);
-    // No badge anywhere ("Shopping" is also the tab's name below).
-    expect(
-      find.descendant(
-        of: find.byType(ListView),
-        matching: find.text('Shopping', skipOffstage: false),
-      ),
-      findsNothing,
-    );
-
-    await PeriodRepository(
-      db,
-      PlanRepository(db),
-    ).addPeriod(Day(2026, 12, 20), Day(2026, 12, 26));
-    await tester.pumpAndSettle();
+    expect(find.text('Thu 17 Dec'), findsOneWidget);
+    expect(find.text('Fri 18 Dec', skipOffstage: false), findsNothing);
     expect(
       find.descendant(
         of: dayRow('Today · Tue 15 Dec'),
         matching: find.text('Shopping'),
       ),
-      findsNothing,
+      findsOneWidget,
     );
-    await scrollTo(tester, find.text('Sun 20 Dec'));
+    expect(inList('Shopping'), findsOneWidget);
     expect(
-      find.descendant(
-        of: dayRow('Sun 20 Dec'),
-        matching: find.text('Shopping'),
+      tester.widget<IconButton>(find.byTooltip('Next period')).onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('the dates list every period and make new ones; the arrows '
+      'switch; the period under way starts at today', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 13, 19);
+    await tester.pumpAndSettle();
+    expect(find.text('Sun 13 – Sat 19'), findsOneWidget);
+    // Today first; the days before it are above, a scroll away.
+    expect(
+      tester.getTopLeft(find.text('Today · Tue 15 Dec')).dy,
+      lessThan(tester.getTopLeft(find.text('Tomorrow · Wed 16 Dec')).dy),
+    );
+    expect(find.text('Sun 13 Dec'), findsNothing);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
+    await tester.pumpAndSettle();
+    expect(find.text('Sun 13 Dec'), findsOneWidget);
+
+    await tester.tap(find.text('Sun 13 – Sat 19'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shopping periods'), findsOneWidget);
+    expect(find.text('Now · 7 days · shopped Sun 13 Dec'), findsOneWidget);
+    await tester.tap(find.text('New shopping period'));
+    await tester.pumpAndSettle();
+    // The day after the last period, a week.
+    expect(find.text('Sun 20 Dec'), findsOneWidget);
+    expect(find.text('Sat 26 Dec'), findsOneWidget);
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sun 20 – Sat 26'), findsOneWidget);
+    expect(find.text('Sun 20 Dec'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Previous period'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sun 13 – Sat 19'), findsOneWidget);
+    await tester.tap(find.byTooltip('Next period'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sun 20 – Sat 26'), findsOneWidget);
+
+    // From the list, too.
+    await tester.tap(find.text('Sun 20 – Sat 26'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sun 13 – Sat 19').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Shopping periods'), findsNothing);
+    expect(find.text('Today · Tue 15 Dec'), findsOneWidget);
+  });
+
+  testWidgets("a period's options: change dates (meals outside go, with "
+      'Undo), an overlap is refused, clear all meals, delete the period', (
+    tester,
+  ) async {
+    final db = await pumpPlan(tester);
+    final p = await addPeriod(db, 15, 21);
+    await addPeriod(db, 22, 28);
+    final chili = await addRecipe(db, 'Chili');
+    final plans = PlanRepository(db);
+    for (final day in [today, Day(2026, 12, 20)]) {
+      await plans.addMeal(
+        day: day,
+        slot: MealSlot.dinner,
+        recipeId: chili,
+        servings: 1,
+        people: 1,
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Tue 15 – Mon 21'), findsOneWidget);
+
+    Future<void> menu(String item) async {
+      await tester.tap(find.byTooltip('Period options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item));
+      await tester.pumpAndSettle();
+    }
+
+    // Two weeks would run into the next period.
+    await menu('Change dates');
+    await tapChip(tester, '2 weeks');
+    expect(
+      find.text("Overlaps Tue 22 – Mon 28: shopping periods can't share days."),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+          .onPressed,
+      isNull,
+    );
+    // Three days: Sunday's meal would go.
+    await tapChip(tester, '3 days');
+    expect(
+      find.text('1 meal on the days left out will be deleted.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Now Tue 15 – Thu 17 · deleted 1 meal'), findsOneWidget);
+    expect(find.text('Tue 15 – Thu 17'), findsOneWidget);
+    expect(find.text('Chili'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tue 15 – Mon 21'), findsOneWidget);
+    expect(find.text('Chili', skipOffstage: false), findsNWidgets(2));
+
+    await menu('Clear all meals');
+    expect(find.text('Cleared 2 meals'), findsOneWidget);
+    expect(find.text('Chili', skipOffstage: false), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chili', skipOffstage: false), findsNWidgets(2));
+
+    await menu('Delete period');
+    expect(find.text('Deleted Tue 15 – Mon 21 and 2 meals'), findsOneWidget);
+    // The next one shows.
+    expect(find.text('Tue 22 – Mon 28'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tue 15 – Mon 21'), findsOneWidget);
+    expect((await PeriodRepository(db, plans).periods()).first.id, p.id);
+  });
+
+  testWidgets('with no period from today on, adding a meal offers to make '
+      'one first', (tester) async {
+    final db = await pumpPlan(tester);
+    await addRecipe(db, 'Chili');
+    await openLibrary(tester);
+    await tester.tap(find.text('Chili'));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('Add to plan'));
+    await tester.tap(find.text('Add to plan'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'No shopping period from today on. Make one to plan its meals.',
       ),
       findsOneWidget,
     );
-    await scrollTo(tester, find.text('Sun 27 Dec'));
     expect(
-      find.descendant(
-        of: dayRow('Sun 27 Dec'),
-        matching: find.text('Shopping'),
-      ),
-      findsNothing,
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Add'))
+          .onPressed,
+      isNull,
     );
-    expect(find.text('Mon 28 Dec', skipOffstage: false), findsNothing);
+
+    await tester.tap(find.text('New shopping period…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    expect(choiceChip(tester, 'Today').selected, isTrue);
+    expect(find.widgetWithText(ChoiceChip, 'Mon 21'), findsOneWidget);
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(find.text("Added Chili to today's dinner"), findsOneWidget);
   });
 
   testWidgets("a day's + adds a meal: the day and dinner are chosen, then the "
       'recipe; Undo takes it away', (tester) async {
     final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
     await addRecipe(db, 'Chili');
     await tester.pumpAndSettle();
 
@@ -94,6 +257,9 @@ void main() {
     ChoiceChip chip(String label) =>
         tester.widget(find.widgetWithText(ChoiceChip, label));
     expect(chip('Thu 17').selected, isTrue);
+    // The period's days from today on: not Monday, nor next week.
+    expect(find.widgetWithText(ChoiceChip, 'Mon 14'), findsNothing);
+    expect(find.widgetWithText(ChoiceChip, 'Mon 21'), findsNothing);
     expect(chip('Dinner').selected, isTrue);
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
@@ -127,6 +293,7 @@ void main() {
     tester,
   ) async {
     final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
     await addRecipe(db, 'Chili', tagIds: {await tagId(db, 'Breakfast')});
     await openLibrary(tester);
     await tester.tap(find.text('Chili'));
@@ -154,6 +321,7 @@ void main() {
   testWidgets('the meal sheet: made, people, lock, another recipe, move, '
       'delete with Undo; a tap opens the recipe', (tester) async {
     final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
     final chili = await addRecipe(db, 'Chili');
     await addRecipe(db, 'Soup');
     await PlanRepository(db).addMeal(
@@ -177,7 +345,7 @@ void main() {
     expect(find.text('Unlock'), findsOneWidget);
     await pressBack(tester);
 
-    expect(find.text('Dinner · Made'), findsOneWidget);
+    expect(find.text('Made'), findsOneWidget);
     expect(feeds('Feeds 2 people'), findsOneWidget);
     expect(find.byIcon(Icons.lock_outline), findsOneWidget);
     final cooked = await (db.select(
@@ -267,8 +435,10 @@ void main() {
       findsOneWidget,
     );
     await scrollTo(tester, find.text('Tue 22 Dec'));
-    expect(find.text('Dinner · 2 servings'), findsOneWidget);
-    expect(find.text('Dinner · Leftovers'), findsOneWidget);
+    // Each day's dishes under their meal.
+    expect(find.text('2 servings'), findsOneWidget);
+    expect(find.text('Leftovers'), findsOneWidget);
+    expect(find.text('Dinner'), findsNWidgets(2));
     expect(find.text('Chili'), findsNWidgets(2));
   });
 }
