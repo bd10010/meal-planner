@@ -194,6 +194,8 @@ class _DaySection extends StatelessWidget {
                   text: 'Shopping',
                   label: 'Shopping day',
                   color: theme.colorScheme.primary,
+                  // The shopping list is the Shopping tab.
+                  onTap: () => StatefulNavigationShell.of(context).goBranch(2),
                 ),
               IconButton(
                 visualDensity: VisualDensity.compact,
@@ -228,41 +230,59 @@ class _DaySection extends StatelessWidget {
   }
 }
 
-/// A small icon and text in a day's heading ("👤 2", "🛒 Shopping").
+/// A small icon and text in a day's heading ("👤 2", "🛒 Shopping"),
+/// tappable when [onTap] is given.
 class _Badge extends StatelessWidget {
   const _Badge({
     required this.icon,
     required this.text,
     required this.label,
     required this.color,
+    this.onTap,
   });
 
   final IconData icon;
   final String text;
   final String label;
   final Color color;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 2),
+        Text(
+          text,
+          style: Theme.of(
+            context,
+          ).textTheme.labelMedium?.copyWith(color: color),
+        ),
+      ],
+    );
     return Semantics(
       label: label,
+      button: onTap != null,
+      onTap: onTap,
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 10),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 2),
-            Text(
-              text,
-              style: Theme.of(
-                context,
-              ).textTheme.labelMedium?.copyWith(color: color),
+      child: onTap == null
+          ? Padding(padding: const EdgeInsets.only(left: 10), child: content)
+          : Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 8,
+                  ),
+                  child: content,
+                ),
+              ),
             ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -159,11 +159,17 @@ class ShoppingRepository {
     return keys.isNotEmpty ? keys.first : text.trim().toLowerCase();
   }
 
-  /// Ticks or unticks an item added by hand.
-  Future<void> setItemTicked(String id, bool ticked) => _updateItem(
-    id,
-    ShoppingItemsCompanion(checkedAt: Value(ticked ? DateTime.now() : null)),
-  );
+  /// Ticks or unticks an item added by hand. With [tripEnd], it also moves
+  /// to that trip: an item carried over from an earlier trip and ticked on
+  /// a later one stays on that list, struck through, instead of vanishing.
+  Future<void> setItemTicked(String id, bool ticked, {Day? tripEnd}) =>
+      _updateItem(
+        id,
+        ShoppingItemsCompanion(
+          checkedAt: Value(ticked ? DateTime.now() : null),
+          tripEnd: tripEnd == null ? const Value.absent() : Value(tripEnd),
+        ),
+      );
 
   /// Soft delete; [restoreItem] undoes it.
   Future<void> deleteItem(String id) =>
