@@ -562,6 +562,117 @@ void main() {
     );
   });
 
+  testWidgets('food storage (D-048): a dish whose fish must be frozen says '
+      'when to thaw, its sheet what to freeze; food that may not keep shows '
+      'in the sheet only', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20); // shopped Mon 14
+    await addPeriod(db, 21, 27); // shopping Mon 21
+    final plans = PlanRepository(db);
+    final salmon = await addRecipe(
+      db,
+      'Salmon',
+      ingredients: '2 salmon fillets',
+    );
+    final salad = await addRecipe(db, 'Salad', ingredients: '1 cucumber');
+    Future<void> dinner(int day, String recipe) => plans.addMeal(
+      day: Day(2026, 12, day),
+      slot: MealSlot.dinner,
+      recipeId: recipe,
+      servings: 1,
+      people: 1,
+    );
+    await dinner(15, salmon); // 1 day after the shop: it keeps
+    await dinner(16, salmon); // thawed today
+    await dinner(18, salmon); // frozen, thawed Thu 17
+    await dinner(19, salad); // 5 days: the cucumber keeps about 4
+    await dinner(24, salmon); // the next period, not shopped yet
+    await tester.pumpAndSettle();
+
+    Finder optionsIn(String heading) => find.descendant(
+      of: dayColumn(heading),
+      matching: find.byTooltip('Meal options'),
+    );
+    Future<void> sheetSays(String heading, String sentence) async {
+      await tester.tap(optionsIn(heading));
+      await tester.pumpAndSettle();
+      expect(find.text(sentence), findsOneWidget, reason: heading);
+      await pressBack(tester);
+    }
+
+    // Today's salmon was bought yesterday: nothing to say.
+    expect(inDay('Today · Tue 15 Dec', 'Salmon'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: dayColumn('Today · Tue 15 Dec'),
+        matching: find.textContaining('haw'),
+      ),
+      findsNothing,
+    );
+    await tester.tap(optionsIn('Today · Tue 15 Dec'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Freeze'), findsNothing);
+    await pressBack(tester);
+
+    expect(inDay('Tomorrow · Wed 16 Dec', 'Thaw today'), findsOneWidget);
+    await sheetSays(
+      'Tomorrow · Wed 16 Dec',
+      'Freeze the salmon fillets when you shop; thaw in the fridge today.',
+    );
+
+    await scrollTo(tester, find.text('Fri 18 Dec'));
+    expect(inDay('Fri 18 Dec', 'Frozen · thaw Thu 17'), findsOneWidget);
+    await sheetSays(
+      'Fri 18 Dec',
+      'Freeze the salmon fillets when you shop; thaw in the fridge on '
+          'Thu 17 Dec.',
+    );
+
+    // The cucumber can't be frozen: the tile says nothing, the sheet warns.
+    await scrollTo(tester, find.text('Sat 19 Dec'));
+    expect(inDay('Sat 19 Dec', 'Salad'), findsOneWidget);
+    expect(
+      tester
+          .widget<ListTile>(
+            find.ancestor(
+              of: inDay('Sat 19 Dec', 'Salad'),
+              matching: find.byType(ListTile),
+            ),
+          )
+          .subtitle,
+      isNull,
+    );
+    await sheetSays(
+      'Sat 19 Dec',
+      'The cucumber may not keep until then: about 4 days from the shop.',
+    );
+
+    // Made: nothing left to freeze or thaw.
+    await scrollTo(tester, find.text('Fri 18 Dec'));
+    await tester.tap(optionsIn('Fri 18 Dec'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Made'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Freeze'), findsNothing);
+    await pressBack(tester);
+    expect(inDay('Fri 18 Dec', 'Made'), findsOneWidget);
+    expect(inDay('Fri 18 Dec', 'Frozen · thaw Thu 17'), findsNothing);
+
+    // Before the shop: freeze it then.
+    await tester.tap(find.byTooltip('Next period'));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('Thu 24 Dec'));
+    expect(
+      inDay('Thu 24 Dec', 'Freeze when you shop · thaw Wed 23'),
+      findsOneWidget,
+    );
+    await sheetSays(
+      'Thu 24 Dec',
+      'Freeze the salmon fillets when you shop; thaw in the fridge on '
+          'Wed 23 Dec.',
+    );
+  });
+
   testWidgets('drag a dish onto another day: it keeps its meal, its '
       'leftovers follow, and Undo puts both back; onto a meal card: it joins '
       'that meal', (tester) async {

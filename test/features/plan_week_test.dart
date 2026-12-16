@@ -207,6 +207,38 @@ void main() {
     expect(await db.select(db.shoppingPeriods).get(), hasLength(1));
   });
 
+  testWidgets('food storage (D-048): fish planned days after the shop is to '
+      'be frozen when you shop, and its sheet says when to thaw it', (
+    tester,
+  ) async {
+    final db = await pumpApp(tester, overrides: [clock]);
+    await addRecipe(db, 'Salmon', ingredients: '2 salmon fillets');
+    await addPeriod(db, dec(14), dec(20));
+    await tester.pumpAndSettle();
+    await openPlanSheet(tester);
+    await tapText(tester, 'Generate');
+    expect(find.byType(PlanResultScreen), findsOneWidget);
+
+    // Cooked Tue 15, Thu 17 and Sat 19, eaten again the next day: only
+    // Tuesday's salmon keeps from Monday's shop.
+    const frozen =
+        'Dinner · 2 servings\nFreeze the salmon fillets when you shop';
+    expect(find.text('Dinner · 2 servings'), findsOneWidget);
+    expect(find.text('Dinner · Leftovers'), findsWidgets);
+    expect(find.text(frozen), findsWidgets);
+    await tester.ensureVisible(find.text(frozen).first);
+    await tester.pumpAndSettle();
+    await tapText(tester, frozen);
+    expect(find.text('Thu 17 Dec · Dinner'), findsOneWidget);
+    expect(
+      find.text(
+        'Freeze the salmon fillets when you shop; thaw in the fridge on '
+        'Wed 16 Dec.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('on a period that is over, Plan meals plans the one under way; '
       'with none, it makes one first', (tester) async {
     final db = await pumpApp(tester, overrides: [clock]);
