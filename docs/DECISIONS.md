@@ -594,3 +594,22 @@ Entry format:
 
 **Proposed order now** (replaces D-052's; ask the owner once): **1c4** (D-052 items 7, 1, 3, 4, 5's time and dish parts; plus a screen-on fix if item 2 is a bug) → **1d2** (shop for recipes, from the recipe page and the Library; schema v5) → **1f** (timers and the cook mode switch) → **1c3** (sides, desserts, drinks) → **1h** (cost and nutrition estimates, their settings, daily targets) → **1e** (prep and thaw reminders) → **1g** (backup) → Phase 2 → Phase 3 with the month calendar and history → … → Phase 5 sharing.
 **Why:** the owner's asks, in the order that removes daily friction first (planning, shopping, cooking), with the big data work (nutrition, pantry) after.
+
+## D-054 (2026-12-16) 1c4 starts: the owner's answers; three sessions in parallel; the shopping list's refresh
+**The owner's answers** (session 18, AskUserQuestion; the "Include" question had to be asked again as a scene, L-046):
+- **The shopping list not matching the plan** (D-052 item 7): "I actually didn't check to see if it updated on its own when the plan changed." No known bug. A widget test now shows the list following a meal added, moved and deleted, and a period given new dates, with no refresh.
+- **The screen on the recipe page** (D-053 item 2): not checked yet; "ignore cook mode until I do". The owner told the timers session (1f) "screen should stay on whenever recipe is open, don't worry about the switch": no Cook mode switch; 1f records it.
+- **"Must include"** (D-052 item 5): asked as "you're craving Chili for Mon 21 – Sun 27": **Chili on one day** (exactly one dinner it fits, plus its leftovers if any; the rest as usual).
+- **Leftovers** (D-039 item 9, open since session 9): "enough for now".
+- **After 1c4: 1d2** (shop for recipes), as D-053 proposed.
+
+**Three sessions at once** (the owner's choice, session 18): this one does 1c4 then 1d2 in `b:\Personal\Meal-Plan_Repo`; a "Timer functionality" session does 1f in the worktree `B:\Personal\Meal-Plan_1f` (branch `phase-1f-timers`); a "Proteins/carbs/fats/cost estimation" session does 1h in `B:\Personal\Meal-Plan_1h` (branch `phase-1h-nutrition-cost`). Agreed by message:
+- **Doc numbers by block**, since branches can't see each other's entries: 1c4/1d2 D-054–D-069 and L-061–L-069; 1f D-070–D-079 and L-070–L-079; 1h D-080–D-089 and L-080–L-089. Unused numbers are skipped.
+- **Schema:** 1c4 and 1f change none. 1d2 and 1h each need one: **the first to reach the phone takes v5**, the other renumbers to v6 before its phone install (snapshot, generated tests, migration test). Nobody installs a schema-changing build on the phone without telling the others.
+- **Files:** 1h leaves `plan_settings.dart`, `planner.dart`, `PlanRepository.plannerRecipes`, `plan_settings_screen.dart` and `plan_screen.dart`'s day sections alone until 1c4 is merged (its settings and day totals go on 1c4's screens). 1c4 stays out of the recipe page, the router and `main.dart` (1f's). Whoever merges second resolves conflicts; each session keeps its own "Done in" section and Status row in PROGRESS.md.
+- Each asks the others before driving the emulator or the phone.
+
+**The shopping list's refresh** (D-052 item 7, as the owner asked): **pull down on the list**, or **⋮ → Refresh list**. Both re-read the periods, today's date, the meals, ticks and staples, then say "The list matches the plan". It matters for one real case: the app left open past midnight (the date otherwise moves on only when the app is resumed).
+**Why:** the owner's answers; a refresh costs little and answers "is this up to date?" at a glance.
+**Rejected:** a refresh button in the app bar (Share is there; a pull and a menu item are enough for something the list does by itself).
+**Revisit if:** the owner sees the list out of step with the plan (then it's a bug: ask what was changed and which dates the list showed).
