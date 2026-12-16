@@ -405,3 +405,14 @@ Entry format:
 - Never read `totalMinutes` (or any column with a "worked out" fallback) raw: go through `effectiveTotalMinutes` / `wayTotalMinutes`, the same function the screen that shows the value uses. Grep for the column name when adding a new reader.
 - On the emulator, check one planned meal against the rule that should have shaped it, with the recipe's real numbers (open the recipe page or the sample's source). A plan that "looks fine" doesn't prove a limit was applied.
 - Test fixtures for limits need recipes shaped like the real data (prep + cook, no total), not only recipes with no times or a total.
+
+## L-055 (2026-12-16) The same food under two shopping keys: list what the owner sees once, by its shown name
+**Symptom:** A new test (session 15) listed "chicken thighs" twice among a recipe's perishables: one line said "boneless, skinless chicken thighs", another "chicken thigh".
+**Root cause:** `perishablesOf` skipped a line whose shopping key it had seen already, but `shoppingKeys` keeps words like "boneless" and "skinless" (they aren't prep words in `shopping_key.dart`), so the two lines had different keys ("boneless skinless chicken thigh" vs "chicken thigh") even though they're shown the same.
+**Fix:** `perishablesOf` builds the shown name first (cleaned, without the cut words) and dedupes on that name's key.
+**Rule:** When a list shows the owner names, dedupe by the name as shown, not by an internal key that keeps words the display drops. Test with two spellings of the same food.
+
+## L-056 (2026-12-16) "boneless, skinless chicken thighs" parses as an ingredient called "boneless"
+**Symptom:** Found in session 15 while writing a repository test: an ingredient line "1 lb boneless, skinless chicken thighs" came out of the parser with name "boneless" and note "skinless chicken thighs". So its shopping row is "Boneless", its aisle is Other, and food storage doesn't see the chicken. **Not fixed yet** (PROGRESS "Next steps" §1, step 5.6).
+**Root cause:** `parseIngredientLine` (`domain/ingredients/ingredient_line_parser.dart`) takes everything after the first comma as the prep note. That's right for "1 onion, diced", wrong when the words before the comma only describe the food ("boneless, skinless …", "skinless, boneless …", "fresh, …"). None of the 25 samples writes it that way (they say "boneless chicken thighs, cut into pieces"), so the sample calibration (L-040) never showed it; recipe sites often do.
+**Rule:** Anything that splits recipe text at punctuation needs a test with descriptive words before the comma. Before changing the parser, diff the samples' and the imported recipes' parsed lines and shopping list before and after (L-040, L-042).
