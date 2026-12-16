@@ -1,3 +1,5 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
@@ -37,6 +39,32 @@ Finder inList(String text) => find.descendant(
 /// A day's heading row ("Sun 20 Dec" … 🛒 Shopping +).
 Finder dayRow(String heading) =>
     find.ancestor(of: find.text(heading), matching: find.byType(Row)).first;
+
+/// A day's section: its heading, badges and dishes.
+Finder dayColumn(String heading) =>
+    find.ancestor(of: find.text(heading), matching: find.byType(Column)).first;
+
+/// [text] in the day [heading]'s section.
+Finder inDay(String heading, String text) =>
+    find.descendant(of: dayColumn(heading), matching: find.text(text));
+
+/// Presses and holds [dish] until it lifts, then moves a little: a drag
+/// only looks for targets once the finger moves after the lift.
+Future<TestGesture> lift(WidgetTester tester, Finder dish) async {
+  final g = await tester.startGesture(tester.getCenter(dish));
+  await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+  await g.moveBy(const Offset(0, 30));
+  await tester.pump();
+  return g;
+}
+
+/// The meals that aren't deleted, by id.
+Future<Map<String, PlannedMeal>> liveMeals(AppDatabase db) async => {
+  for (final m in await (db.select(
+    db.plannedMeals,
+  )..where((m) => m.deletedAt.isNull())).get())
+    m.id: m,
+};
 
 /// The "Feeds N people" badge.
 Finder feeds(String label) => find.byWidgetPredicate(
@@ -531,5 +559,230 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('drag a dish onto another day: it keeps its meal, its '
+      'leftovers follow, and Undo puts both back; onto a meal card: it joins '
+      'that meal', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
+    final plans = PlanRepository(db);
+    final chili = await addRecipe(db, 'Chili');
+    final cooked = await plans.addMeal(
+      day: today,
+      slot: MealSlot.dinner,
+      recipeId: chili,
+      servings: 2,
+      people: 1,
+    );
+    final leftovers = await db
+        .into(db.plannedMeals)
+        .insertReturning(
+          PlannedMealsCompanion.insert(
+            day: Day(2026, 12, 16),
+            slot: MealSlot.dinner,
+            mode: MealMode.leftovers,
+            recipeId: Value(chili),
+            servings: 1,
+            people: 1,
+            leftoverOfId: Value(cooked),
+          ),
+        );
+    await plans.addMeal(
+      day: Day(2026, 12, 17),
+      slot: MealSlot.breakfast,
+      recipeId: await addRecipe(db, 'Oats'),
+      servings: 1,
+      people: 1,
+    );
+    await tester.pumpAndSettle();
+
+    Future<List<(Day, MealSlot, bool)>> spots() async {
+      final live = await liveMeals(db);
+      return [
+        for (final id in [cooked, leftovers.id])
+          (live[id]!.day, live[id]!.slot, live[id]!.locked),
+      ];
+    }
+
+    final before = [
+      (today, MealSlot.dinner, false),
+      (Day(2026, 12, 16), MealSlot.dinner, false),
+    ];
+    expect(await spots(), before);
+
+    // Onto Thursday's heading: Thursday's dinner, though Thursday only
+    // has a breakfast.
+    var g = await lift(tester, inDay('Today · Tue 15 Dec', 'Chili'));
+    await g.moveTo(tester.getCenter(find.text('Thu 17 Dec')));
+    await tester.pump();
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(
+      find.text("Moved to Thursday's dinner, with its leftovers"),
+      findsOneWidget,
+    );
+    expect(await spots(), [
+      (Day(2026, 12, 17), MealSlot.dinner, true),
+      (Day(2026, 12, 18), MealSlot.dinner, true),
+    ]);
+    expect(inDay('Thu 17 Dec', 'Chili'), findsOneWidget);
+    expect(inDay('Today · Tue 15 Dec', 'Nothing planned'), findsOneWidget);
+    // Let go on a target, it's a move, not the start of a selection.
+    expect(find.textContaining('selected'), findsNothing);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(await spots(), before);
+    expect(inDay('Today · Tue 15 Dec', 'Chili'), findsOneWidget);
+
+    // Onto Thursday's breakfast card: it lights up, and the dish joins it.
+    g = await lift(tester, inDay('Today · Tue 15 Dec', 'Chili'));
+    await g.moveTo(tester.getCenter(find.text('Oats')));
+    await tester.pump();
+    final label = tester.widget<Text>(find.text('Breakfast'));
+    expect(
+      label.style?.color,
+      Theme.of(tester.element(find.text('Oats'))).colorScheme.primary,
+    );
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(
+      find.text("Moved to Thursday's breakfast, with its leftovers"),
+      findsOneWidget,
+    );
+    expect((await spots()).first, (
+      Day(2026, 12, 17),
+      MealSlot.breakfast,
+      true,
+    ));
+
+    // Dropped back where it is now, nothing happens.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    g = await lift(tester, inDay('Thu 17 Dec', 'Chili'));
+    await g.moveTo(tester.getCenter(find.text('Oats')));
+    await tester.pump();
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Moved to'), findsNothing);
+    expect((await spots()).first, (
+      Day(2026, 12, 17),
+      MealSlot.breakfast,
+      true,
+    ));
+  });
+
+  testWidgets('press and let go selects: tap dishes or a day, select all, '
+      'back ends it, Delete with Undo; another period ends it too', (
+    tester,
+  ) async {
+    final reported = recordBackHandling(tester);
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
+    await addPeriod(db, 21, 27);
+    final plans = PlanRepository(db);
+    for (final (day, slot, title) in [
+      (15, MealSlot.dinner, 'Chili'),
+      (16, MealSlot.breakfast, 'Oats'),
+      (16, MealSlot.dinner, 'Soup'),
+      (17, MealSlot.dinner, 'Pie'),
+    ]) {
+      await plans.addMeal(
+        day: Day(2026, 12, day),
+        slot: slot,
+        recipeId: await addRecipe(db, title),
+        servings: 1,
+        people: 1,
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Plan a week'), findsOneWidget);
+    expect(reported.last, isFalse);
+
+    await tester.longPress(find.text('Chili'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    expect(find.byType(RecipeScreen), findsNothing);
+    expect(find.text('Plan a week'), findsNothing);
+    // ⋮ is off, so a tap anywhere on a dish picks it.
+    expect(
+      tester
+          .widgetList<IconButton>(
+            find.ancestor(
+              of: find.byTooltip('Meal options'),
+              matching: find.byType(IconButton),
+            ),
+          )
+          .map((b) => b.onPressed),
+      everyElement(isNull),
+    );
+    expect(find.byTooltip('Add a meal on Wednesday'), findsNothing);
+    // Back now ends selecting instead of leaving the app (L-014).
+    expect(reported.last, isTrue);
+
+    // A tap picks a dish rather than opening its recipe.
+    await tester.tap(find.text('Soup'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 selected'), findsOneWidget);
+    expect(find.byType(RecipeScreen), findsNothing);
+
+    // The day's button picks all its dishes, then drops them all.
+    await tester.tap(find.byTooltip("Select Wednesday's meals"));
+    await tester.pumpAndSettle();
+    expect(find.text('3 selected'), findsOneWidget);
+    await tester.tap(find.byTooltip("Unselect Wednesday's meals"));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+
+    // So does a tap on the day's heading.
+    await tester.tap(find.text('Thu 17 Dec'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 selected'), findsOneWidget);
+    // A press, too, picks or drops a dish while selecting.
+    await tester.longPress(find.text('Pie'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Select all'));
+    await tester.pumpAndSettle();
+    expect(find.text('4 selected'), findsOneWidget);
+    expect(find.byTooltip('Select all'), findsNothing);
+
+    await pressBack(tester);
+    expect(find.textContaining('selected'), findsNothing);
+    expect(visibleTitle('Meal plan'), findsOneWidget);
+    expect(find.text('Plan a week'), findsOneWidget);
+    expect(reported.last, isFalse);
+
+    // Select all, Delete, Undo.
+    await tester.longPress(find.text('Oats'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Select all'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Deleted 4 meals'), findsOneWidget);
+    expect(find.textContaining('selected'), findsNothing);
+    expect(await liveMeals(db), isEmpty);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(await liveMeals(db), hasLength(4));
+    expect(find.text('Chili'), findsOneWidget);
+
+    // ✕ ends selecting; so does showing another period.
+    await tester.longPress(find.text('Chili'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Cancel selection'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('selected'), findsNothing);
+    await tester.longPress(find.text('Chili'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    await tester.tap(find.byTooltip('Next period'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mon 21 – Sun 27'), findsOneWidget);
+    expect(find.textContaining('selected'), findsNothing);
+    expect(find.text('Plan a week'), findsOneWidget);
   });
 }

@@ -274,6 +274,67 @@ void main() {
     },
   );
 
+  test('moving a cooked meal moves its leftovers by as many days, both '
+      'locked, but only onto days in a shopping period; a move within the '
+      'day leaves them; Undo puts everything back', () async {
+    await recipe('Chili');
+    await planWeek(settings: const PlanSettings(weekdays: {1, 2}));
+    // Saving the plan made the period Mon 21 – Sun 27 for it.
+    final periods = await db.select(db.shoppingPeriods).get();
+    expect(periods.map((p) => (p.startDay, p.endDay)), [
+      (week.start, week.end),
+    ]);
+    final [cooked, leftovers] = [for (final v in await meals()) v.meal];
+    final before = [
+      '2026-12-21 dinner cook Chili ×2',
+      '2026-12-22 dinner leftovers Chili ×1',
+    ];
+    Future<List<bool>> locks() async => [
+      for (final v in await meals()) v.meal.locked,
+    ];
+    expect(lines(await meals()), before);
+    expect(await locks(), [false, false]);
+
+    // Monday → Thursday: the leftovers go from Tuesday to Friday.
+    var spots = await plans.moveMeal(
+      cooked.id,
+      week.start.add(3),
+      MealSlot.dinner,
+    );
+    expect(spots.map((s) => s.id), [cooked.id, leftovers.id]);
+    expect(lines(await meals()), [
+      '2026-12-24 dinner cook Chili ×2',
+      '2026-12-25 dinner leftovers Chili ×1',
+    ]);
+    expect(await locks(), [true, true]);
+    await plans.putBack(spots);
+    expect(lines(await meals()), before);
+    expect(await locks(), [false, false]);
+
+    // Monday → Sunday 27: the leftovers' Monday 28 is in no period, so
+    // they stay on Tuesday (and aren't part of the Undo).
+    spots = await plans.moveMeal(cooked.id, week.end, MealSlot.dinner);
+    expect(spots.map((s) => s.id), [cooked.id]);
+    expect(lines(await meals()), [
+      '2026-12-22 dinner leftovers Chili ×1',
+      '2026-12-27 dinner cook Chili ×2',
+    ]);
+    expect(await locks(), [false, true]);
+    await plans.putBack(spots);
+    expect(lines(await meals()), before);
+
+    // Monday's dinner → Monday's lunch: same day, the leftovers stay.
+    spots = await plans.moveMeal(cooked.id, week.start, MealSlot.lunch);
+    expect(spots.map((s) => s.id), [cooked.id]);
+    expect(lines(await meals()), [
+      '2026-12-21 lunch cook Chili ×2',
+      '2026-12-22 dinner leftovers Chili ×1',
+    ]);
+    await plans.putBack(spots);
+    expect(lines(await meals()), before);
+    expect(await locks(), [false, false]);
+  });
+
   test('leftovers: given another recipe they become a meal of their own; '
       'deleted alone, the meal they came from is made for fewer, and Undo '
       'puts that back; people change the servings with them', () async {
