@@ -905,16 +905,24 @@ void main() {
 
     Future<void> dragOnto(String meal) async {
       final g = await lift(tester, inDay(todayHeading, 'Chili'));
+      // Over its own meal: the dragged copy shows its usual details.
+      expect(find.textContaining('Move to'), findsNothing);
       final target = inDay(todayHeading, meal);
       await g.moveTo(tester.getCenter(target));
       await tester.pump();
-      // The empty row under the finger lights up.
+      // The empty row under the finger lights up, and the dragged copy,
+      // which covers it, says where it would land (D-058).
       expect(
         tester.widget<Text>(target).style?.color,
         Theme.of(tester.element(target)).colorScheme.primary,
       );
+      expect(
+        find.text("Move to today's ${meal.toLowerCase()}"),
+        findsOneWidget,
+      );
       await g.up();
       await tester.pumpAndSettle();
+      expect(find.textContaining('Move to'), findsNothing);
     }
 
     // Lunch → the empty Dinner row.

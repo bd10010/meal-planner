@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show BoxHitTestResult, RenderMetaData;
@@ -61,6 +62,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   void dispose() {
     _life.dispose();
     _dragTicker.dispose();
+    _landing.dispose();
     super.dispose();
   }
 
@@ -77,6 +79,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   double _dragDistance = 0;
   bool _cancelled = false;
   _DropSpot? _hover;
+
+  /// Where the dragged copy says it would land: "Move to tomorrow's
+  /// lunch", or null. The copy covers the meal under the finger, so it
+  /// says it itself (D-058). Its own notifier: the copy is in the overlay
+  /// and isn't rebuilt with the list.
+  final _landing = ValueNotifier<String?>(null);
   ScrollableState? _scrollable;
   Duration _lastTick = Duration.zero;
 
@@ -106,6 +114,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     _dragged = null;
     _scrollable = null;
     if (!mounted) return;
+    _landing.value = null;
     setState(() => _hover = null);
     ref.read(planDraggingProvider.notifier).set(false);
     if (_cancelled) return;
@@ -159,6 +168,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     if (dragged == null || !mounted) return;
     final spot = _spotAt(finger, dragged.meal);
     if (spot == _hover) return;
+    _landing.value = spot == null
+        ? null
+        : 'Move to ${mealName(spot.day, spot.slot ?? dragged.meal.slot, _today)}';
     setState(() => _hover = spot);
     if (spot != null) HapticFeedback.selectionClick();
   }
@@ -371,6 +383,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       onDragStart: _dragStarted,
       onDragEnd: _dragEnded,
       hover: _hover,
+      landing: _landing,
     );
 
     Widget section(Day day) => _DaySection(
@@ -749,6 +762,7 @@ class _DishActions {
     required this.onDragStart,
     required this.onDragEnd,
     required this.hover,
+    required this.landing,
   });
 
   final Set<String> selection;
@@ -771,6 +785,9 @@ class _DishActions {
 
   /// The day or meal under a dragged dish, lit up.
   final _DropSpot? hover;
+
+  /// What the dragged copy says about where it would land (D-058).
+  final ValueListenable<String?> landing;
 }
 
 class _DaySection extends StatelessWidget {
@@ -1283,7 +1300,11 @@ class _MealTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
           width: MediaQuery.sizeOf(context).width - 32,
-          child: _MealRow(view: view, note: note),
+          child: ValueListenableBuilder<String?>(
+            valueListenable: actions.landing,
+            builder: (_, landing, _) =>
+                _MealRow(view: view, note: note, landing: landing),
+          ),
         ),
       ),
       childWhenDragging: Opacity(opacity: 0.4, child: row),
@@ -1298,6 +1319,7 @@ class _MealRow extends StatelessWidget {
   const _MealRow({
     required this.view,
     this.note,
+    this.landing,
     this.selecting = false,
     this.selected = false,
     this.onMenu,
@@ -1309,6 +1331,11 @@ class _MealRow extends StatelessWidget {
 
   /// About its fresh food, one line each: "Frozen · thaw Wed 23".
   final String? note;
+
+  /// On the dragged copy, where it would land ("Move to tomorrow's
+  /// lunch"), in place of the details: the copy hides the meal under the
+  /// finger (D-058).
+  final String? landing;
   final bool selecting;
   final bool selected;
   final VoidCallback? onMenu;
@@ -1337,6 +1364,7 @@ class _MealRow extends StatelessWidget {
       ?note,
     ].join('\n');
     final recipe = view.recipe;
+    final landing = this.landing;
 
     return Opacity(
       opacity: skipped ? 0.6 : 1,
@@ -1403,7 +1431,19 @@ class _MealRow extends StatelessWidget {
               ? const TextStyle(decoration: TextDecoration.lineThrough)
               : null,
         ),
-        subtitle: subtitle.isEmpty ? null : Text(subtitle),
+        subtitle: landing != null
+            ? Text(
+                landing,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              )
+            : subtitle.isEmpty
+            ? null
+            : Text(subtitle),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -424,6 +424,7 @@ Entry format:
 **Fix:** D-049: a repeat is the recipe planned longest ago. A planner test checks it over 20 seeds and fails without the fix.
 **Rule:**
 - When a new filter narrows the candidates, look at what the fallbacks then choose, not only that they fall back; test the fallback's choice over many seeds.
+- The same goes for a fallback in new code: decide what it should pick; don't let it inherit the main path's random pick. (Hit again in session 20: Must include's "no meal keeps its food" fallback picked a random meal, Fri 25 when Mon 21 was free; D-058.)
 - Dump long periods (two weeks, lunch and dinner) as well as 7-day dinner plans when checking planner changes on the samples (L-040): the edges of the rules only show at the end of a long period.
 - For a before/after diff of plans, give the samples stable ids first (rename them by title in the throwaway test with `PRAGMA foreign_keys = OFF` and `UPDATE … SET recipe_id`): the planner sorts candidates by id, and random UUIDs change every run (L-033).
 
@@ -486,3 +487,27 @@ Entry format:
 - On a long, lazily built screen, scroll before every find; when the target may be above, scroll from the top. Never count widgets that may not be built yet.
 - Two identical controls on one screen get a tooltip or label that says which is which. Then tests don't depend on order, and screen readers can tell them apart.
 - Limit fixtures need times (L-054): a recipe with no time fits any limit, so a "5-minute limit" test with time-less recipes passes nothing through the filter (hit again in session 19).
+
+## L-066 (2026-12-16) The dragged dish hid the empty box it was over, outline and all
+**Symptom:** On the emulator (session 20, the 1c4 build), dragging a dish over tomorrow's "Breakfast +" and "Lunch +" boxes (side by side) showed nothing of either: no way to tell which would take it. Over the full-width "Lunch +" box only a sliver of outline showed at the left edge. The widget test passed: it checked the box's label turned primary, which it did, under the copy.
+**Root cause:** L-052's rule (a highlight must show outside the copy's footprint) works for days and meal groups, which are taller than the copy. D-055's empty boxes are 40 dp tall; the copy is about 70 dp tall and 352 dp wide and sits where the dish was grabbed, so it covers the box and anything 3 or 8 dp round it. A highlight round a target smaller than the copy can never show.
+**Fix:** D-058: the copy's second line says "Move to tomorrow's lunch" while it's over a spot that would take it. The test checks that line, and that it's gone over the dish's own meal and after the drop.
+**Rule:**
+- For every drop target, compare its size with the dragged copy's. When the copy can cover the target completely, the feedback has to be on the copy (or elsewhere outside it), not on the target.
+- A widget test can tell that a highlight is on, not that it can be seen: check what's drawn over it on a device (screenshot mid-drag, L-051).
+
+## L-067 (2026-12-16) "Easy pad thai's green onions keeps about 3 days": the verb agreed with the count, not the name
+**Symptom:** On the emulator (session 20) a plan warned "…with food that keeps: Easy pad thai's green onions keeps about 3 days from the shop."
+**Root cause:** The planner's storage warning chose "keeps" or "keep" by `spoils.length`. One food's name can be plural ("green onions", "chives", "peas"), so one item still wants "keep". The meal sheet's own line ("The cucumber may not keep until then") had already avoided this, but the planner's warning was written separately (D-048).
+**Fix:** D-058: "…may not keep until then: about 3 days from the shop.", the meal sheet's wording, in both of the planner's storage warnings.
+**Rule:**
+- In a sentence built from names the owner or a recipe supplied, don't make a verb agree with them: use a modal ("may not keep"), or a colon and a noun phrase. Never guess plurals from a name.
+- Before writing a new message about something the app already describes, grep for the existing wording (here "may not keep") and reuse it.
+
+## L-068 (2026-12-16) The emulator froze while the PC was short of memory; `adb reboot` hung too
+**Symptom:** Session 20: the emulator's clock kept going back to 10:51, `adb install -r` hung for over 10 minutes, and `adb reboot` hung with the guest's uptime standing still. Windows had 1.5 GB free of 15.7 GB (several VS Code windows with Claude sessions, Gradle daemons).
+**Root cause:** Not proven; memory pressure is the likely cause (the guest stalled, not the app or adb). A snapshot boot brought the stalled state back.
+**Fix:** Stopped this build's Gradle daemon (`android/gradlew.bat --stop`), then `adb -s emulator-5554 emu kill` and a cold boot: `emulator -avd Medium_Phone_API_36.1 -no-snapshot-load` (run in the background; booted in about 40 s). The install then took seconds, and the app's data was kept (`firstInstallTime` unchanged).
+**Rule:**
+- If an adb command on the emulator hangs for more than 2 minutes, check that the guest is alive (`adb shell cat /proc/uptime` twice, a few seconds apart). If it's stalled, don't wait and don't `adb reboot`: stop your own Gradle daemon, then `emu kill` and cold-boot with `-no-snapshot-load`. Ask the owner first, and tell the other sessions: they share the emulator.
+- `adb install -r` keeps the app's data across an emulator restart; check `firstInstallTime` to be sure.

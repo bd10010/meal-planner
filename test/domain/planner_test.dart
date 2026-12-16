@@ -717,8 +717,9 @@ void main() {
       final only = plan([salad], settings: settings.onlyOn({6}), shop: sunday);
       expect(only.meals.single.recipeId, 'salad');
       expect(only.warnings, [
-        'Nothing fits dinner on Sat 26 Dec with food that keeps: Greek '
-            "salad's cucumber keeps about 4 days from the shop.",
+        'Nothing fits dinner on Sat 26 Dec with food that keeps. Greek '
+            "salad's cucumber may not keep until then: about 4 days from the "
+            'shop.',
       ]);
     });
 
@@ -1105,6 +1106,37 @@ void main() {
               .day;
           expect(day.difference(week.start), lessThanOrEqualTo(1));
           expect(r.warnings, isEmpty);
+        }
+
+        // Monday and Tuesday are kept: no open meal is in time for the
+        // cod, so the earliest open one, every time (D-058).
+        for (var seed = 1; seed <= 10; seed++) {
+          final r = plan(
+            [...plain(10), fresh],
+            settings: const PlanSettings(includedRecipeIds: {'fish'}),
+            kept: [
+              for (final d in [0, 1])
+                KeptMeal(
+                  day: week.start.add(d),
+                  slot: MealSlot.dinner,
+                  recipeId: 'r0$d',
+                ),
+            ],
+            seed: seed,
+          );
+          expect(
+            r.meals
+                .singleWhere(
+                  (m) => m.recipeId == 'fish' && m.mode == MealMode.cook,
+                )
+                .day,
+            week.start.add(2),
+            reason: 'seed $seed',
+          );
+          expect(r.warnings, [
+            'Fish is on the earliest meal it fits, dinner on Wed 23 Dec, but '
+                'its cod may not keep until then: about 1 day from the shop.',
+          ]);
         }
       });
 

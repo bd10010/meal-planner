@@ -269,7 +269,8 @@ const _staples = {
 /// Must include (D-057): each of [PlanSettings.includedRecipeIds] goes on
 /// one open meal it fits, picked at random before the rest is planned,
 /// unless a kept meal already has it; with none, a warning. Other meals
-/// never get it.
+/// never get it. When its fresh food keeps until no open meal, it goes on
+/// the earliest one it fits, with a warning (D-058).
 ///
 /// Leftovers: a meal a day's rule asks to be leftovers comes from the
 /// latest lunch or dinner before it still to be cooked, at most
@@ -440,6 +441,15 @@ PlanResult generatePlan({
       );
       continue;
     }
+    if (storageRelaxed) {
+      // Its food may not keep until any open meal: the earliest, where
+      // it's freshest (D-058).
+      final first = options.first.$1;
+      options = [
+        for (final o in options)
+          if (o.$1 == first) o,
+      ];
+    }
     final (key, variantId) = options[random.nextInt(options.length)];
     reserved[key] = (
       recipe: recipe,
@@ -477,6 +487,7 @@ PlanResult generatePlan({
 
     final daysAfter = afterShop(day);
     final _Choice choice;
+    final mustInclude = reserved.containsKey((day, slot));
     if (reserved[(day, slot)] case final r?) {
       choice = r;
     } else {
@@ -562,11 +573,16 @@ PlanResult generatePlan({
       final spoils = storageFor(recipe.perishables, daysAfter).spoils;
       if (spoils.isNotEmpty) {
         final least = spoils.map((p) => p.life.days).reduce(min);
+        // "may not keep": right for "cucumber" and "green onions" alike.
+        final keeps =
+            '${perishableNames(spoils)} may not keep until then: about '
+            '${least == 1 ? '1 day' : '$least days'} from the shop.';
         warnings.add(
-          'Nothing fits ${_mealOn((day, slot))} with food that keeps: '
-          "${recipe.title}'s ${perishableNames(spoils)} "
-          '${spoils.length == 1 ? 'keeps' : 'keep'} about '
-          '${least == 1 ? '1 day' : '$least days'} from the shop.',
+          mustInclude
+              ? '${recipe.title} is on the earliest meal it fits, '
+                    '${_mealOn((day, slot))}, but its $keeps'
+              : 'Nothing fits ${_mealOn((day, slot))} with food that keeps. '
+                    "${recipe.title}'s $keeps",
         );
       }
     }
