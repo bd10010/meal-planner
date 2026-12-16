@@ -300,7 +300,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                         child: const Text('Clear all meals'),
                       ),
                       PopupMenuItem(
-                        onTap: () => _deletePeriod(shown, meals ?? const []),
+                        onTap: () => _deletePeriod(shown, shown: true),
                         child: const Text('Delete period'),
                       ),
                     ],
@@ -474,8 +474,25 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       today: _today,
     );
     if (choice == null || !mounted) return;
-    if (choice == newPeriodChoice) return _newPeriod();
-    ref.read(pickedPeriodProvider.notifier).pick(choice);
+    switch (choice) {
+      case NewPeriod():
+        return _newPeriod();
+      case ShowPeriod(:final id):
+        ref.read(pickedPeriodProvider.notifier).pick(id);
+      case ChangePeriodDates(:final period):
+        // Not necessarily the one shown, whose meals are at hand.
+        final days = await ref.read(periodRepositoryProvider).mealDays(period);
+        if (!mounted) return;
+        await changeDatesInteractive(
+          context,
+          repo: ref.read(periodRepositoryProvider),
+          period: period,
+          mealDays: days,
+          today: _today,
+        );
+      case DeletePeriod(:final period):
+        return _deletePeriod(period, shown: period.id == shown.id);
+    }
   }
 
   Future<void> _changeDates(ShoppingPeriod p, List<MealView> meals) =>
@@ -487,7 +504,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         today: _today,
       );
 
-  Future<void> _deletePeriod(ShoppingPeriod p, List<MealView> meals) async {
+  /// Deletes [p] and its meals, with Undo. Undo shows it again if it was
+  /// the one [shown].
+  Future<void> _deletePeriod(ShoppingPeriod p, {required bool shown}) async {
     final repo = ref.read(periodRepositoryProvider);
     final messenger = ScaffoldMessenger.of(context);
     final picked = ref.read(pickedPeriodProvider.notifier);
@@ -500,7 +519,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           : 'Deleted ${periodRange(p.range)} and ${plural(n, 'meal')}',
       actionLabel: 'Undo',
       onAction: () async {
-        if (await undoPeriodEdit(repo, edit, messenger)) picked.pick(p.id);
+        if (await undoPeriodEdit(repo, edit, messenger) && shown) {
+          picked.pick(p.id);
+        }
       },
     );
   }

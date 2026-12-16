@@ -624,3 +624,14 @@ Entry format:
 **Why:** the owner's ask; dragging back must undo a drag (L-060). One line for a run of empty meals keeps a 14-day period short enough to scroll.
 **Rejected:** one full-width row per empty meal (two extra lines a day for a dinner-only plan; tried first, the days got so tall that the drag tests' dishes fell off screen); showing only the meals the plan uses (a dish couldn't be dragged to lunch in a dinner-only plan, the owner's own case); hiding empty boxes until a dish is lifted (the list would shift under the finger).
 **Revisit if:** the owner finds the boxes cluttered on a dinner-only plan (then hide breakfast boxes unless a plan or day uses breakfast), or wants Snack always there.
+
+## D-056 (2026-12-16) Each period in the list of periods has ⋮: Change dates, Delete period
+**Decision:** Made by Claude building D-052 item 3 (the owner looked for Delete "from the little dropdown list where you can see all periods", L-060); the owner can overrule any.
+- **Every row of the list of periods** (the sheet the period bar's dates open) has a ⋮ with **Change dates** and **Delete period**, for any period: coming, under way or over ("Earlier").
+- **The sheet closes first, then the Plan tab acts** (`pickShownPeriod` returns a `PeriodChoice`: `ShowPeriod`, `NewPeriod`, `ChangePeriodDates`, `DeletePeriod`), so the snack with Undo shows (a snack would sit behind the sheet, D-031). Change dates opens the same sheet as the tab's ⋮ (it counts the meals it would delete from that period's own meals, `PeriodRepository.mealDays`); Delete is at once, with Undo (D-022).
+- **Deleting a period that isn't shown leaves the tab where it is**; its Undo brings the period back without switching to it. Deleting the one shown falls back as before (D-042), and its Undo shows it again.
+- The tab's own ⋮ (for the shown period) stays as it is.
+- **Periods that are over stay in the list**, under "Earlier" (the owner was told in session 17): they are the record of what was planned, and their meals feed "not cooked recently".
+**Why:** L-060's rule: an item's actions go where the items are listed.
+**Rejected:** swipe to delete a row (no other list in the app swipes yet; easy to trigger by accident while scrolling a sheet); hiding periods that are over (history the planner uses).
+**Revisit if:** the list of periods gets long (fold "Earlier" or show the last few).

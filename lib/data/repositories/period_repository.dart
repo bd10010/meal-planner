@@ -135,6 +135,12 @@ class PeriodRepository {
     return ShoppingPeriod(r.id, r.startDay, r.endDay);
   }
 
+  /// The days of [period]'s meals (one per meal), so Change dates can say
+  /// how many it would delete.
+  Future<List<Day>> mealDays(ShoppingPeriod period) async => [
+    for (final m in await _meals(period.start, period.end)) m.day,
+  ];
+
   Future<List<PlannedMeal>> _meals(Day from, Day to) =>
       (_db.select(_db.plannedMeals)..where(
             (m) =>

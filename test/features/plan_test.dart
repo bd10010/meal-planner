@@ -248,6 +248,68 @@ void main() {
     expect((await PeriodRepository(db, plans).periods()).first.id, p.id);
   });
 
+  testWidgets('each period in the list has ⋮: delete with Undo, change '
+      'dates, also for one that is over (D-056)', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 6, 12);
+    final now = await addPeriod(db, 13, 19);
+    final next = await addPeriod(db, 20, 26);
+    final plans = PlanRepository(db);
+    await plans.addMeal(
+      day: Day(2026, 12, 11),
+      slot: MealSlot.dinner,
+      recipeId: await addRecipe(db, 'Chili'),
+      servings: 1,
+      people: 1,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sun 13 – Sat 19'), findsOneWidget);
+
+    Future<void> rowMenu(String range, String item) async {
+      await tester.tap(find.text('Sun 13 – Sat 19'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Options for $range'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item));
+      await tester.pumpAndSettle();
+    }
+
+    // The next period, not the one shown: deleted, the tab stays put.
+    await rowMenu('Sun 20 – Sat 26', 'Delete period');
+    expect(find.text('Shopping periods'), findsNothing);
+    expect(find.text('Deleted Sun 20 – Sat 26'), findsOneWidget);
+    expect(find.text('Sun 13 – Sat 19'), findsOneWidget);
+    expect((await PeriodRepository(db, plans).periods()).map((p) => p.id), [
+      isNot(next.id),
+      now.id,
+    ]);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(
+      (await PeriodRepository(db, plans).periods()).map((p) => p.id),
+      contains(next.id),
+    );
+    expect(find.text('Sun 13 – Sat 19'), findsOneWidget);
+
+    // One that's over, under "Earlier": its meal on Fri 11 counts.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await rowMenu('Sun 6 – Sat 12', 'Change dates');
+    expect(find.text('Change dates'), findsOneWidget);
+    await tapChip(tester, '3 days');
+    expect(
+      find.text('1 meal on the days left out will be deleted.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Now Sun 6 – Tue 8 · deleted 1 meal'), findsOneWidget);
+    expect(await liveMeals(db), isEmpty);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(await liveMeals(db), hasLength(1));
+  });
+
   testWidgets('a new first day moves a new period; on Change dates it keeps '
       'the last day, and the meals at the end', (tester) async {
     final db = await pumpPlan(tester);
