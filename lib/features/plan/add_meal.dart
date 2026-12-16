@@ -9,30 +9,38 @@ import 'plan_pickers.dart';
 
 /// Adds a meal by hand: which day and meal (starting on [day] and [slot]),
 /// then (unless [recipeId] is given, as by "Add to plan" on a recipe)
-/// which recipe. It feeds as many people as a new plan would. Says where
-/// it went, with Undo.
+/// which recipe. With [askWhen] false (an empty meal's "+", D-055) it's
+/// [day]'s [slot], and only the recipe is asked for. It feeds as many
+/// people as a new plan would. Says where it went, with Undo.
 Future<void> addMealInteractive(
   BuildContext context, {
   required PlanRepository repo,
   required Day today,
   Day? day,
   MealSlot slot = MealSlot.dinner,
+  bool askWhen = true,
   String? recipeId,
   String? recipeTitle,
   String? variantId,
 }) async {
-  final when = await pickMealTime(
-    context,
-    today: today,
-    title: recipeTitle == null ? 'Add a meal' : 'Add to plan',
-    action: recipeId == null ? 'Next' : 'Add',
-    day: day,
-    slot: slot,
-  );
+  assert(askWhen || day != null);
+  final when = askWhen
+      ? await pickMealTime(
+          context,
+          today: today,
+          title: recipeTitle == null ? 'Add a meal' : 'Add to plan',
+          action: recipeId == null ? 'Next' : 'Add',
+          day: day,
+          slot: slot,
+        )
+      : (day!, slot);
   if (when == null || !context.mounted) return;
   var id = recipeId, title = recipeTitle;
   if (id == null) {
-    final card = await pickRecipe(context);
+    final card = await pickRecipe(
+      context,
+      title: askWhen ? null : 'For ${mealName(day!, slot, today)}',
+    );
     if (card == null || !context.mounted) return;
     (id, title) = (card.id, card.title);
   }

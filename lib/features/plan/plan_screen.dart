@@ -389,6 +389,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         today: today,
         day: day,
       ),
+      onAddTo: (slot) => addMealInteractive(
+        context,
+        repo: ref.read(planRepositoryProvider),
+        today: today,
+        day: day,
+        slot: slot,
+        askWhen: false,
+      ),
       actions: actions,
     );
 
@@ -752,6 +760,7 @@ class _DaySection extends StatelessWidget {
     required this.shopping,
     required this.onShopping,
     required this.onAdd,
+    required this.onAddTo,
     required this.actions,
   });
 
@@ -760,7 +769,12 @@ class _DaySection extends StatelessWidget {
   final List<MealView> meals;
   final bool shopping;
   final VoidCallback onShopping;
+
+  /// The heading's "+": any meal that day.
   final VoidCallback onAdd;
+
+  /// An empty meal's "+": a recipe for that meal (D-055).
+  final ValueChanged<MealSlot> onAddTo;
   final _DishActions actions;
 
   @override
@@ -856,21 +870,23 @@ class _DaySection extends StatelessWidget {
                     ),
                 ],
               ),
-              if (meals.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    'Nothing planned',
-                    style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-                  ),
-                )
-              else
-                for (final (slot, dishes) in _bySlot(meals))
+              for (final run in _runs(_bySlot(meals)))
+                if (run case [
+                  (final slot, final dishes),
+                ] when dishes.isNotEmpty)
                   _MealGroup(
                     day: day,
                     slot: slot,
                     dishes: dishes,
                     actions: actions,
+                  )
+                else
+                  _EmptyMeals(
+                    day: day,
+                    today: today,
+                    slots: [for (final (slot, _) in run) slot],
+                    actions: actions,
+                    onAdd: onAddTo,
                   ),
             ],
           ),
@@ -879,7 +895,10 @@ class _DaySection extends StatelessWidget {
     );
   }
 
-  /// The day's dishes by meal, in meal order (they come sorted).
+  /// The day's meals in order, each with its dishes (they come sorted).
+  /// Breakfast, lunch and dinner are always there, empty or not, so a
+  /// dish can be dragged into any of them and back (D-055, L-060); a
+  /// snack only when it has a dish.
   static List<(MealSlot, List<MealView>)> _bySlot(List<MealView> meals) {
     final groups = <MealSlot, List<MealView>>{};
     for (final m in meals) {
@@ -887,8 +906,147 @@ class _DaySection extends StatelessWidget {
     }
     return [
       for (final slot in MealSlot.values)
-        if (groups[slot] case final dishes?) (slot, dishes),
+        if (slot != MealSlot.snack || groups.containsKey(slot))
+          (slot, groups[slot] ?? const []),
     ];
+  }
+
+  /// [meals] split into what's shown one under the other: each meal with
+  /// dishes alone, and the empty meals next to each other together, on
+  /// one line (D-055).
+  static List<List<(MealSlot, List<MealView>)>> _runs(
+    List<(MealSlot, List<MealView>)> meals,
+  ) {
+    final runs = <List<(MealSlot, List<MealView>)>>[];
+    for (final m in meals) {
+      final empty = m.$2.isEmpty;
+      if (empty && runs.isNotEmpty && runs.last.last.$2.isEmpty) {
+        runs.last.add(m);
+      } else {
+        runs.add([m]);
+      }
+    }
+    return runs;
+  }
+}
+
+/// Meals with nothing planned, side by side on one line (D-055).
+class _EmptyMeals extends StatelessWidget {
+  const _EmptyMeals({
+    required this.day,
+    required this.today,
+    required this.slots,
+    required this.actions,
+    required this.onAdd,
+  });
+
+  final Day day;
+  final Day today;
+  final List<MealSlot> slots;
+  final _DishActions actions;
+  final ValueChanged<MealSlot> onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          for (final (i, slot) in slots.indexed) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: _EmptyMeal(
+                day: day,
+                slot: slot,
+                label: mealName(day, slot, today),
+                actions: actions,
+                onAdd: () => onAdd(slot),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A meal with nothing planned (D-055): a slim outlined box with its name
+/// and "+". A tap asks only for the recipe; a dish dropped on it moves
+/// there.
+class _EmptyMeal extends StatelessWidget {
+  const _EmptyMeal({
+    required this.day,
+    required this.slot,
+    required this.label,
+    required this.actions,
+    required this.onAdd,
+  });
+
+  final Day day;
+  final MealSlot slot;
+
+  /// "today's lunch", "Thursday's dinner": for the tooltip.
+  final String label;
+  final _DishActions actions;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final spot = _DropSpot(day, slot);
+    final hovered = actions.hover == spot;
+    final add = actions.selecting ? null : onAdd;
+    final muted = hovered ? colors.primary : colors.onSurfaceVariant;
+    return MetaData(
+      metaData: spot,
+      behavior: HitTestBehavior.translucent,
+      // Close outside the box: its neighbours are 8 dp away.
+      child: _DropHighlight(
+        on: hovered,
+        top: -4,
+        bottom: -4,
+        side: 3,
+        child: Tooltip(
+          message: 'Add $label',
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: add,
+              child: Ink(
+                height: 40,
+                decoration: BoxDecoration(
+                  border: Border.all(color: colors.outlineVariant),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        slot.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.add,
+                      size: 18,
+                      color: add == null ? colors.outline : muted,
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -965,12 +1123,16 @@ class _DropHighlight extends StatelessWidget {
     required this.child,
     this.top = 4,
     this.bottom = 0,
+    this.side = 8,
   });
 
   final bool on;
   final Widget child;
   final double top;
   final double bottom;
+
+  /// How far outside the left and right edges the outline is.
+  final double side;
 
   @override
   Widget build(BuildContext context) {
@@ -979,8 +1141,8 @@ class _DropHighlight extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         Positioned(
-          left: -8,
-          right: -8,
+          left: -side,
+          right: -side,
           top: top,
           bottom: bottom,
           child: DecoratedBox(

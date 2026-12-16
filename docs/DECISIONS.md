@@ -613,3 +613,14 @@ Entry format:
 **Why:** the owner's answers; a refresh costs little and answers "is this up to date?" at a glance.
 **Rejected:** a refresh button in the app bar (Share is there; a pull and a menu item are enough for something the list does by itself).
 **Revisit if:** the owner sees the list out of step with the plan (then it's a bug: ask what was changed and which dates the list showed).
+
+## D-055 (2026-12-16) Every day shows Breakfast, Lunch and Dinner, empty ones side by side on one line
+**Decision:** Made by Claude building D-052 item 1 (the owner: "can there be breakfast/lunch/dinner slots for each day, even if not filled, so I can move stuff into?"); supersedes D-043's "No drop zones for meals a day doesn't have"; the owner can overrule any.
+- **Every day on the Plan tab shows Breakfast, Lunch and Dinner,** in that order, with dishes or not. Snack shows only when it has a dish (it's rarely planned; the day's "+" adds one).
+- **An empty meal is a slim outlined box** (40 dp) with its name and "+". **Empty meals next to each other share one line** ("Breakfast +", "Lunch +", then the Dinner card below): a dinner-only plan costs one extra line a day, not two, which matters on two-week periods. A meal with dishes keeps its label above its card, as before.
+- **A tap on an empty box asks only for the recipe** (the picker is titled "For Thursday's lunch"); the day and meal are the box's. The day's own "+" stays, for a second dish or a snack.
+- **Each empty box is a drop spot** (`_DropSpot(day, slot)` in a `MetaData`, D-044): a dish dropped there moves into that meal; it lights up like a meal group, its outline 3 dp outside the box (8 dp would run into its neighbour). The boxes are always there, so nothing moves when a dish lifts (D-043's worry), and a dish dragged from lunch to dinner can be dragged back (L-060).
+- While selecting, the boxes do nothing.
+**Why:** the owner's ask; dragging back must undo a drag (L-060). One line for a run of empty meals keeps a 14-day period short enough to scroll.
+**Rejected:** one full-width row per empty meal (two extra lines a day for a dinner-only plan; tried first, the days got so tall that the drag tests' dishes fell off screen); showing only the meals the plan uses (a dish couldn't be dragged to lunch in a dinner-only plan, the owner's own case); hiding empty boxes until a dish is lifted (the list would shift under the finger).
+**Revisit if:** the owner finds the boxes cluttered on a dinner-only plan (then hide breakfast boxes unless a plan or day uses breakfast), or wants Snack always there.
