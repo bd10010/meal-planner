@@ -456,3 +456,15 @@ Entry format:
 **Rejected:** drop zones for missing meals (above); dragging while selecting (several dishes at once: not asked for, and a press while selecting already means "pick this").
 **Revisit if:** the owner wants to drag a dish into a meal the day doesn't have yet, or drag several selected dishes at once.
 
+
+## D-044 (2026-12-15) Dragging a dish: the screen finds the drop spot; edge scrolling by frame; a clear day outline
+**Decision:** Made by Claude in session 12, after the emulator check of D-043's drag (L-051); refines D-043; the owner can overrule any.
+- **No `DragTarget`s.** Each day section and each meal group carries a `_DropSpot(day, slot?)` in a `MetaData` (translucent). The Plan screen hit-tests the finger's position itself (`_spotAt`): on every pointer move, on every frame while a dish is dragged, and once more when it's let go. The innermost spot that would move the dish wins: a meal group ("Breakfast") before its day; never the dish's own day (for a day) or own meal (for a group). So when the list scrolls under a still finger, the lit-up spot follows, and letting go drops the dish where the finger is.
+- **Scrolling near the edges:** within 48 dp of the list's top or bottom edge, a ticker scrolls the list with `jumpTo` every frame, 150 dp/s at the zone's start up to 1200 dp/s at the edge (and past it). It works upwards too, into the days before today. Flutter's `EdgeDraggingAutoScroller` is gone (it animates, and an animating list ignores pointers).
+- **The day under the finger** gets a 10 % primary tint **and a 2 dp primary outline 8 dp outside its cards**, so it shows on both sides of the dragged copy, which covers the middle. Nothing inside the day moves or resizes. A meal group still gets its primary label and card border.
+- **A tick** (`HapticFeedback.selectionClick`) each time a new spot lights up.
+- **The "Plan a week" button hides while a dish is dragged** (`planDraggingProvider`, read by `HomeShell`), so it covers no day near the bottom right.
+- Unchanged from D-043: letting go less than the touch slop from the press selects; letting go anywhere that isn't a spot (or on the dish's own day) does nothing; every move has Undo.
+**Why:** On the emulator, holding a dish at the bottom edge scrolled the list by 20 dp and stopped, and letting go there did nothing at all; and the day highlight was almost invisible behind the dragged copy (L-051).
+**Rejected:** keeping `DragTarget`s and sending a synthetic zero-distance pointer move after each scroll step so they look again (works, but fakes input events); keeping `EdgeDraggingAutoScroller` with `onScrollViewScrolled` (it still animates, so the list ignores pointers while it scrolls); moving the dragged copy above the finger (it would no longer look picked up).
+**Revisit if:** the owner finds the edge scrolling too fast or too slow (`_edge`, `_slowest`, `_fastest` in `plan_screen.dart`), or the tick annoying.

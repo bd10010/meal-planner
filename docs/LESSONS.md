@@ -150,7 +150,7 @@ Entry format:
 **Root cause:** `late final _search = TextEditingController(text: ref.read(…))` runs its initializer on first use. With an empty library, `build` shows the empty state and never touches `_search`, so the first use was `_search.dispose()` in `dispose()`, where Riverpod forbids `ref`. The exception stopped the unmount halfway, so other widgets' `dispose()` never ran either. One was `KeyboardFocusGuard`, which stayed registered as a `WidgetsBindingObserver`. The next test's `pumpApp` changes the screen size, which called the dead guard's `didChangeMetrics` and failed or hung there (the symptom L-019 describes).
 **Fix:** Create the controller in `initState()`. `KeyboardFocusGuard.didChangeMetrics` now starts with `if (!mounted) return;`.
 **Rule:**
-- In a `ConsumerState`, never initialize a field that reads `ref` lazily (`late final x = … ref …`). Do it in `initState()`.
+- In a `ConsumerState`, never initialize a field that reads `ref` lazily (`late final x = … ref …`). Do it in `initState()`. The same goes for anything else that looks up the widget tree, such as `createTicker` (session 12: a lazy `late final _dragTicker = createTicker(…)`, first touched in `dispose()` when nothing had been dragged, failed every Plan-tab test with "Looking up a deactivated widget's ancestor is unsafe").
 - When `flutter test` hangs, run the first failing test alone (`--plain-name "…"`, wrapped in `timeout`) and read its first exception. A hang is usually the aftermath of an earlier failure.
 - Drift inside widget tests works with `NativeDatabase.memory()` plus `closeStreamsSynchronously: true` (`test/helpers.dart`); no `runAsync` is needed.
 
@@ -363,3 +363,15 @@ Entry format:
 **Fix:** a `Listener` wraps the Plan tab's `CustomScrollView`: it got the pointer-down, so it keeps receiving that pointer's moves for the whole gesture. Its `onPointerMove` feeds `EdgeDraggingAutoScroller` (global coordinates) and measures how far the finger went; the tile only reports start and end (`_PlanScreenState._dragStarted` / `_dragEnded`).
 **Rule:** In a lazily built list, anything that must keep running during a drag (auto-scroll, distance) belongs above the list (a `Listener`, the screen's state), never in the dragged item's own callbacks. Read the SDK's `drag_target.dart` / `reorderable_list.dart` before building drag features.
 
+
+## L-051 (2026-12-15) Dragging to the list's edge scrolled 20 dp, then the drop did nothing
+**Symptom:** On the emulator (session 12), a dish held at the bottom edge of the Plan tab scrolled the list by 20 dp and stopped; letting go there did nothing (no move, no snack, no error in logcat). Also, the day under the finger was lit up, but only a thin band of it showed: the dragged copy covered the rest, and the tint was faint. All widget tests passed: none drove a drag to an edge.
+**Root cause:** Three things, all in the SDK (`widgets/scrollable_helpers.dart`, `scroll_activity.dart`, `scrollable.dart`, `drag_target.dart`):
+- `EdgeDraggingAutoScroller` only learns where the finger is from `startAutoScrollIfNecessary`. Without an `onScrollViewScrolled` that calls it again, it scrolls by the overshoot (at most 20 dp) once and stops.
+- It scrolls with `animateTo`, a `DrivenScrollActivity`, whose `shouldIgnorePointer` is true; `Scrollable.setIgnorePointer` switches the list's `IgnorePointer` on **at once**. The screen's `Listener` gets each pointer move before the drag does (the hit-test path's targets come before the gesture router), so it started the scroll, and then the drag's own hit test in the same event found no `DragTarget`.
+- `Draggable` only looks for targets on a pointer move (`_DragAvatar.updateDrag`), not when it ends (`end` → `finishDrag`) and not when the list scrolls under a still finger. So a drop uses whatever target was found at the last move: none here, and in general one that may have scrolled away.
+**Fix:** D-044: the screen hit-tests `MetaData` spots itself (on moves, every frame while dragging, and at the end), and scrolls near the edges with `jumpTo` from a `Ticker` (no pointer-ignoring); a stronger day outline drawn outside the cards.
+**Rule:**
+- For drag and drop inside a scrolling list, don't rely on `DragTarget` + auto-scroll: work out the target from the finger's position yourself, again after every scroll, and scroll with `jumpTo` (anything that animates the list makes it ignore pointers).
+- Check any drag feature on a device by holding at both edges and letting go without moving, and look at the highlight with the dragged copy on top of it (screenshot mid-drag with `input motionevent DOWN/MOVE`, `sleep`, `screencap`, then `UP`, in one `adb shell` command).
+- A widget test of a drag should also hold at an edge and drop after the list scrolled.
