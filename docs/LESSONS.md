@@ -284,3 +284,45 @@ Entry format:
 **Symptom:** Session 6's walkthrough tapped the recipe picker's search box at coordinates read off an earlier screenshot, and picked the first recipe instead. Later, choosing a chip in the busy-day sheet moved its Done button, and the next tap missed.
 **Root cause:** Sheets size to their content: the picker sheet opened taller than the one before it, and a selected `FilterChip`/`ChoiceChip` grows by its check mark, so the chips re-wrap and the sheet's height and buttons move.
 **Rule:** Take a screenshot after each step that opens a sheet or selects a chip, and read the next tap's coordinates from it. Don't chain several taps on a sheet in one command unless its layout can't change.
+
+## L-039 (2026-12-15) Drift named a table's row class the same as a domain class
+**Symptom:** After adding the `ShoppingPrefs` table (schema v3), `shopping_repository.dart` failed to analyze: "The name 'ShoppingPref' is defined in the libraries 'database.dart' and 'shopping_list.dart'".
+**Root cause:** Drift names a table's row class after the table without its trailing "s" (`ShoppingPrefs` → `ShoppingPref`), and the domain already had a `ShoppingPref` class for the same idea.
+**Fix:** `@DataClassName('ShoppingPrefRow')` on the table. The schema SQL doesn't change, so the snapshot and migration stayed valid.
+**Rule:** Before adding a table, check that its row class name (table name minus "s") isn't already used in `lib/domain/`; if it is, give the table a `@DataClassName` ending in `Row`. Run `flutter analyze` right after `build_runner`.
+
+## L-040 (2026-12-15) The shopping list's rounding only looked wrong on the real samples
+**Symptom:** All 16 synthetic shopping tests passed, but the list built from all 25 sample recipes showed "2⅞ tbsp ground cumin", "1⅛ cups cheddar" and "21 tbsp olive oil". The first rounding draft would also have turned 0.52 cup into "⅝ cup".
+**Root cause:** The tests checked amounts their author had worked out in advance. Only real recipe data showed which fractions come up, and how silly big spoon counts look on a shopping list. Separately, Dart's `List.sort` isn't stable, so lines from the same day could come out in a different order from run to run.
+**Fix:** Round up to ¼ ⅓ ½ ⅔ ¾ only, within 0.03 (as `formatQuantity` does); move teaspoons to tablespoons at 1 tbsp, tablespoons to cups at ½ cup, ounces to pounds at 1 lb; sort sources with their index as the tie-breaker. A test for each.
+**Rule:**
+- For anything that turns recipe data into text the owner reads (amounts, names, aisles), run it over all the sample recipes and read the output before calling it done (the L-037 rule, for the shopping list). A throwaway test that prints is the quickest way: `test/zz_dump_tmp_test.dart`, run with `--reporter expanded`, then deleted.
+- When the order of equal elements matters, sort with an explicit tie-breaker (the original index); Dart's sort may reorder them.
+
+## L-041 (2026-12-15) An Undo tap on the emulator ticked a row instead: the snack had already gone
+**Symptom:** On the emulator, "I always have this" on Garlic showed "Moved Garlic to You probably have · Undo". A later, separate adb command tapped Undo at the coordinates from that screenshot. The list then said "23 to buy" instead of 25: Garlic was still a staple, and Thyme (the row under the snack) was ticked.
+**Root cause:** A snack bar closes after about 4 s. Reading the screenshot and sending the next command took longer, so the tap hit whatever was underneath.
+**Fix:** Unticked Thyme by hand. Garlic was left as a staple on the emulator (PROGRESS.md notes it).
+**Rule:** Never tap a snack's action in a command after the one that showed it. Either chain it in the same command (`input tap <choice>; sleep 1; input tap <Undo>`), with the coordinates taken from an earlier screenshot of the same snack, or undo through the app's own controls. Before any tap aimed at something short-lived, screenshot in the same command and check it's still there (L-038).
+
+## L-042 (2026-12-15) The imported recipe broke shopping rules the samples never tested
+**Symptom:** The shopping list built from the 25 samples read well (L-040). On the emulator, the imported Food Network "Perfect Roast Chicken" showed "Bunch thyme · 1", and "Bulb of fennel" and "Carrots cut into 2-inch chunks" under Other.
+**Root cause:** The samples are written tidily ("1 bunch thyme"). Real sites put a size before the unit ("1 large bunch"), use units the app didn't know ("bulb"), and leave instructions in the name without a comma. The ingredient parser only takes a unit straight after the number, and stores whatever's left as the name.
+**Fix:** D-037's key rules (`unitFromName`, the `cut`/`for`/`to` cut-off, the `bulb` unit, more Produce words). The samples' whole list was dumped with and without the change (`git stash push -- lib/domain`, dump, `stash pop`, dump, `diff`): no difference.
+**Rule:**
+- Check anything built from recipe text on **imported** recipes too, not only the samples. The emulator has Food Network, Love & Lemons, BBC Good Food and a text-imported omelette.
+- When changing a name or unit rule, diff the samples' full output before and after the change, so you know exactly what else moved.
+
+## L-043 (2026-12-15) A method channel with no mock answered outside the widget test's clock
+**Symptom:** A test of "Share without a share sheet copies the list" never saw its "Copied the list" snack. `ShareReceiver.shareText` on `meal_planner/share`, a channel with no mock handler, didn't return during `pumpAndSettle`.
+**Root cause (most likely):** With no mock handler, the call goes on to the test engine. Its empty answer (which becomes `MissingPluginException`) arrives on the real event loop, outside the fake-async zone a widget test runs in, and `pumpAndSettle` doesn't wait for it. The app's start-up `takeShared` call has the same gap, but nothing waits on it.
+**Fix:** The test mocks the channel and throws `MissingPluginException()` from the handler for `shareText`. The caller gets the exception at once, as it would with no Android side.
+**Rule:** In widget tests, mock every platform channel that a tapped action awaits, including the "no platform side" case (throw `MissingPluginException` from the mock). A tap that awaits an unmocked channel looks as if the code after the await never runs.
+
+## L-044 (2026-12-15) A link into another tab opened whatever that tab showed last
+**Symptom:** On the emulator, after picking next week's chip on the Shopping tab, the 🛒 Shopping badge on today's heading in the calendar opened next week's empty list, not today's shopping. The widget test for the badge passed: it only checked that the Shopping tab opened.
+**Root cause:** The badge only switched tabs (`goBranch(2)`). Which trip the tab shows lives in `pickedTripProvider`, a global `Notifier` that keeps the last pick for the whole session, so the badge got whatever state the tab was left in.
+**Fix:** D-038: the pick is the trip's shopping day, and the badge sets it to its own day. The new test picks next week first, then taps today's badge; it fails without the fix (checked by taking the `pick` call out for one run).
+**Rule:**
+- A link from one screen into another carries what it points to (a day, an id), never only "open that screen".
+- Test such a link after leaving the target screen showing *something else*, and check that the right content opens, not only the right screen.

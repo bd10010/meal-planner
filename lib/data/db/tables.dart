@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/recipes/recipe_enums.dart';
+import '../../domain/shopping/aisles.dart';
 
 const _uuid = Uuid();
 
@@ -240,4 +241,37 @@ class PlannedMeals extends Table with SyncedRow {
   /// The generated plan this meal came from; null for one added by hand.
   TextColumn get planId => text().nullable().references(MealPlans, #id)();
   TextColumn get note => text().nullable()();
+}
+
+/// What the owner does on the shopping list: ticks, and items added by
+/// hand (D-036). The list itself is worked out from the planned meals
+/// every time, so only these are stored.
+@TableIndex(name: 'shopping_items_trip', columns: {#tripEnd})
+class ShoppingItems extends Table with SyncedRow {
+  /// The last day of the shopping trip it belongs to.
+  TextColumn get tripEnd => text().map(const DayConverter())();
+
+  /// The shopping key it ticks; for an item added by hand, its own.
+  TextColumn get itemKey => text()();
+
+  /// As typed, for an item added by hand ("2 lemons"); null for a tick on
+  /// an item from the planned meals.
+  TextColumn get name => text().nullable()();
+
+  /// When it was ticked; null while it's still to buy.
+  DateTimeColumn get checkedAt => dateTime().nullable()();
+}
+
+/// The owner's choices about an item on the shopping list, by shopping
+/// key (D-036). Rows are `ShoppingPrefRow`: `ShoppingPref` is the domain's.
+@DataClassName('ShoppingPrefRow')
+class ShoppingPrefs extends Table with SyncedRow {
+  TextColumn get itemKey => text()();
+
+  /// True: always have it (a staple). False: not a staple, even one of the
+  /// defaults. Null: the defaults decide.
+  BoolColumn get staple => boolean().nullable()();
+
+  /// The aisle the owner moved it to; null: guessed from the name.
+  TextColumn get aisle => textEnum<Aisle>().nullable()();
 }

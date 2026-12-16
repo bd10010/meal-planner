@@ -25,6 +25,22 @@ class ShareReceiver {
 
   void stop() => channel.setMethodCallHandler(null);
 
+  /// Opens Android's share sheet with [text] (the shopping list, D-036).
+  /// False when there's no Android side to do it (widget tests).
+  static Future<bool> shareText(String text, {String? subject}) async {
+    try {
+      await channel.invokeMethod<bool>('shareText', {
+        'text': text,
+        'subject': subject,
+      });
+      return true;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   Future<void> _take() async {
     final Map<String, String?>? shared;
     try {

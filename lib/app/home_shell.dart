@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/library/library_screen.dart';
 import '../features/plan/plan_week.dart';
+import '../features/shopping/shopping_screen.dart';
 
 /// Bottom navigation around the five tabs (D-006). The Plan tab is home:
 /// back on any other tab returns to Plan instead of closing the app (D-017),
@@ -75,6 +76,7 @@ class HomeShell extends ConsumerWidget {
         floatingActionButton: switch (shell.currentIndex) {
           0 => const PlanFab(),
           1 when !selecting => const LibraryFab(),
+          2 => const ShoppingFab(),
           _ => null,
         },
         bottomNavigationBar: NavigationBar(

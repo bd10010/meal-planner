@@ -1,19 +1,637 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../common/coming_soon.dart';
+import '../../app/router.dart';
+import '../../app/share_receiver.dart';
+import '../../data/providers.dart';
+import '../../domain/planner/day.dart';
+import '../../domain/shopping/aisles.dart';
+import '../../domain/shopping/shopping_list.dart';
+import '../../domain/shopping/trips.dart';
+import '../common/sheets.dart';
+import '../common/snack.dart';
+import '../plan/plan_format.dart';
+import '../plan/plan_providers.dart';
+import 'shopping_providers.dart';
 
-class ShoppingScreen extends StatelessWidget {
+/// The Shopping tab (D-036): everything the next trip's meals need, by
+/// aisle, worked out from the plan each time. A tap ticks an item; press
+/// and hold opens its sheet. Staples wait, folded, at the bottom.
+class ShoppingScreen extends ConsumerStatefulWidget {
   const ShoppingScreen({super.key});
 
   @override
+  ConsumerState<ShoppingScreen> createState() => _ShoppingScreenState();
+}
+
+class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
+  /// "Today", and with it the trips, moves on when the app comes back the
+  /// next day.
+  late final AppLifecycleListener _life;
+
+  @override
+  void initState() {
+    super.initState();
+    _life = AppLifecycleListener(
+      onResume: () {
+        if (!mounted) return;
+        ref.invalidate(shoppingTripsProvider);
+        setState(() {});
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final today = Day.of(ref.watch(clockProvider)());
+    final trips = ref.watch(tripChoicesProvider);
+    final trip = ref.watch(shownTripProvider);
+    final rows = trip == null ? null : ref.watch(shoppingRowsProvider(trip));
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Shopping list')),
-      body: const ComingSoon(
-        icon: Icons.shopping_cart,
-        message: "Everything to buy for this week's plan, grouped by aisle.",
-        phase: 'Coming in Phase 1d',
+      appBar: AppBar(
+        title: const Text('Shopping list'),
+        actions: [
+          IconButton(
+            tooltip: 'Share the list',
+            icon: const Icon(Icons.share_outlined),
+            onPressed: trip == null || rows == null || rows.left == 0
+                ? null
+                : () => _share(trip, rows),
+          ),
+          PopupMenuButton<void>(
+            tooltip: 'More options',
+            enabled: trip != null && rows != null,
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                enabled: rows != null && rows.ticked > 0,
+                onTap: () => _untickAll(trip!, rows!),
+                child: const Text('Untick all'),
+              ),
+            ],
+          ),
+        ],
+      ),
+      body: trip == null || trips == null
+          ? const SizedBox.shrink()
+          : ListView(
+              // Room at the bottom for the "+".
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+              children: [
+                _Header(trips: trips, shown: trip, today: today, rows: rows),
+                if (rows == null)
+                  const SizedBox.shrink()
+                else if (rows.isEmpty)
+                  _Empty(period: trip.period)
+                else ...[
+                  if (rows.nothingPlanned) const _NoMeals(),
+                  for (final (aisle, list) in rows.byAisle)
+                    _AisleSection(
+                      key: ValueKey(aisle),
+                      title: aisle.label,
+                      rows: list,
+                      onTap: (r) => _toggle(trip, r),
+                      onHold: (r) => _openItem(r, today),
+                    ),
+                  if (rows.toBuy.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: Text(
+                        'Nothing else to buy.',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  if (rows.staples.isNotEmpty)
+                    _Staples(
+                      key: const ValueKey('staples'),
+                      rows: rows.staples,
+                      onTap: (r) => _toggle(trip, r),
+                      onHold: (r) => _openItem(r, today),
+                    ),
+                ],
+              ],
+            ),
+    );
+  }
+
+  void _toggle(ShoppingTrip trip, ShoppingRow row) {
+    final repo = ref.read(shoppingRepositoryProvider);
+    final end = trip.period.end;
+    if (row.added case final item?) {
+      repo.setItemTicked(item.id, !row.ticked, tripEnd: end);
+    } else {
+      repo.setTicked(end, row.key, !row.ticked);
+    }
+  }
+
+  /// The item's sheet. Every choice closes it first, then acts, with a
+  /// snack and Undo (a snack would show behind the sheet, D-031).
+  Future<void> _openItem(ShoppingRow row, Day today) async {
+    final choice = await showAppSheet<_Choice>(
+      context,
+      scrollControlled: true,
+      builder: (_) => _ItemSheet(row: row, today: today),
+    );
+    if (choice == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final repo = ref.read(shoppingRepositoryProvider);
+    final before = ref.read(shoppingPrefsProvider).value?[row.key];
+    switch (choice) {
+      case _SetStaple(:final on):
+        if (on == row.staple) return;
+        // Back to the default rather than storing what it says anyway.
+        final keep = on == defaultStaples.contains(row.key) ? null : on;
+        await repo.setStaple(row.key, keep);
+        showSnackOn(
+          messenger,
+          on
+              ? 'Moved ${row.name} to You probably have'
+              : '${row.name} is back on the list',
+          actionLabel: 'Undo',
+          onAction: () => repo.setStaple(row.key, before?.staple),
+        );
+      case _MoveTo(:final aisle):
+        if (aisle == row.aisle) return;
+        await repo.setAisle(row.key, aisle == row.guessedAisle ? null : aisle);
+        showSnackOn(
+          messenger,
+          'Moved ${row.name} to ${aisle.label}',
+          actionLabel: 'Undo',
+          onAction: () => repo.setAisle(row.key, before?.aisle),
+        );
+      case _Delete():
+        final id = row.added!.id;
+        await repo.deleteItem(id);
+        showSnackOn(
+          messenger,
+          'Deleted ${row.name}',
+          actionLabel: 'Undo',
+          onAction: () => repo.restoreItem(id),
+        );
+    }
+  }
+
+  /// Android's share sheet with what's left to buy; without one, the
+  /// clipboard.
+  Future<void> _share(ShoppingTrip trip, ShoppingRows rows) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final text = rows.shareText(trip.period);
+    final shared = await ShareReceiver.shareText(
+      text,
+      subject: 'Shopping list · ${periodRange(trip.period)}',
+    );
+    if (shared) return;
+    await Clipboard.setData(ClipboardData(text: text));
+    showSnackOn(messenger, 'Copied the list');
+  }
+
+  Future<void> _untickAll(ShoppingTrip trip, ShoppingRows rows) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final repo = ref.read(shoppingRepositoryProvider);
+    final count = rows.ticked;
+    final ids = await repo.untickAll(trip.period.end);
+    showSnackOn(
+      messenger,
+      'Unticked ${plural(count, 'item')}',
+      actionLabel: 'Undo',
+      onAction: () => repo.retick(ids),
+    );
+  }
+}
+
+/// The Shopping tab's "+", in `HomeShell`'s Scaffold (L-018): adds an item
+/// by hand to the trip on screen.
+class ShoppingFab extends ConsumerWidget {
+  const ShoppingFab({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final trip = ref.watch(shownTripProvider);
+    return FloatingActionButton(
+      tooltip: 'Add an item',
+      onPressed: trip == null
+          ? null
+          : () => _addItem(context, ref.read(shoppingRepositoryProvider), trip),
+      child: const Icon(Icons.add),
+    );
+  }
+}
+
+Future<void> _addItem(
+  BuildContext context,
+  ShoppingRepository repo,
+  ShoppingTrip trip,
+) async {
+  final text = await askText(
+    context,
+    title: 'Add to the list',
+    hint: '2 lemons, paper towels…',
+  );
+  if (text == null || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  final id = await repo.addItem(trip.period.end, text);
+  if (id == null) return;
+  showSnackOn(
+    messenger,
+    'Added $text',
+    actionLabel: 'Undo',
+    onAction: () => repo.deleteItem(id),
+  );
+}
+
+/// The trip's days (chips to switch when there's another to offer), its
+/// shopping day and how much is left.
+class _Header extends ConsumerWidget {
+  const _Header({
+    required this.trips,
+    required this.shown,
+    required this.today,
+    required this.rows,
+  });
+
+  /// The trips to offer, [shown] among them.
+  final List<ShoppingTrip> trips;
+  final ShoppingTrip shown;
+  final Day today;
+  final ShoppingRows? rows;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final shop = shown.shoppingDay;
+    final day = switch (shop.difference(today)) {
+      0 => 'Shopping day: today',
+      1 => 'Shopping day: tomorrow',
+      < 0 => 'Shopping day was ${dayChip(shop, today)}',
+      _ => 'Shopping day: ${dayChip(shop, today)}',
+    };
+    final rows = this.rows;
+    final summary = [
+      day,
+      if (rows != null && rows.toBuy.isNotEmpty)
+        rows.left == 0 ? 'all ticked' : '${rows.left} to buy',
+    ].join(' · ');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (trips.length < 2)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              periodRange(shown.period),
+              style: theme.textTheme.titleMedium,
+            ),
+          )
+        else
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final t in trips)
+                ChoiceChip(
+                  label: Text(periodRange(t.period)),
+                  selected: t == shown,
+                  onSelected: (_) =>
+                      ref.read(pickedTripProvider.notifier).pick(t.shoppingDay),
+                ),
+            ],
+          ),
+        const SizedBox(height: 4),
+        Text(
+          summary,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Nothing planned for the trip, and nothing added by hand.
+class _Empty extends StatelessWidget {
+  const _Empty({required this.period});
+
+  final PlanPeriod period;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 48, 16, 0),
+      child: Column(
+        children: [
+          Icon(Icons.shopping_cart_outlined, size: 48, color: muted),
+          const SizedBox(height: 12),
+          Text('Nothing to buy yet', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(
+            'Plan the meals for ${periodRange(period)} and everything they '
+            'need shows up here, by aisle.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+          ),
+          const SizedBox(height: 16),
+          FilledButton.tonal(
+            onPressed: () => context.go(Paths.plan),
+            child: const Text('Go to the plan'),
+          ),
+        ],
       ),
     );
+  }
+}
+
+/// Above a list of hand-added items only (carried over, D-036): no meals
+/// planned for the trip yet, and the way to plan them (D-038).
+class _NoMeals extends StatelessWidget {
+  const _NoMeals();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'No meals planned for these days yet.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => context.go(Paths.plan),
+            child: const Text('Go to the plan'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// An aisle's heading and its rows.
+class _AisleSection extends StatelessWidget {
+  const _AisleSection({
+    super.key,
+    required this.title,
+    required this.rows,
+    required this.onTap,
+    required this.onHold,
+  });
+
+  final String title;
+  final List<ShoppingRow> rows;
+  final ValueChanged<ShoppingRow> onTap;
+  final ValueChanged<ShoppingRow> onHold;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+          Card.filled(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final r in rows)
+                  _ItemTile(
+                    key: ValueKey(r.id),
+                    row: r,
+                    onTap: () => onTap(r),
+                    onHold: () => onHold(r),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Staples, folded: "You probably have · 4" and their names.
+class _Staples extends StatelessWidget {
+  const _Staples({
+    super.key,
+    required this.rows,
+    required this.onTap,
+    required this.onHold,
+  });
+
+  final List<ShoppingRow> rows;
+  final ValueChanged<ShoppingRow> onTap;
+  final ValueChanged<ShoppingRow> onHold;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Card.filled(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: ExpansionTile(
+          // Stays open or closed while the list changes.
+          key: const PageStorageKey('staples'),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          title: Text('You probably have · ${rows.length}'),
+          subtitle: Text(
+            rows.map((r) => r.name).join(', '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          children: [
+            for (final r in rows)
+              _ItemTile(
+                key: ValueKey(r.id),
+                row: r,
+                onTap: () => onTap(r),
+                onHold: () => onHold(r),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One item: a tick box, its name, the recipes that need it, and how much.
+class _ItemTile extends StatelessWidget {
+  const _ItemTile({
+    super.key,
+    required this.row,
+    required this.onTap,
+    required this.onHold,
+  });
+
+  final ShoppingRow row;
+  final VoidCallback onTap;
+  final VoidCallback onHold;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final ticked = row.ticked;
+    return ListTile(
+      contentPadding: const EdgeInsets.only(left: 4, right: 16),
+      leading: Checkbox(value: ticked, onChanged: (_) => onTap()),
+      title: Text(
+        row.name,
+        style: ticked
+            ? TextStyle(decoration: TextDecoration.lineThrough, color: muted)
+            : null,
+      ),
+      subtitle: Text(row.detail, maxLines: 2, overflow: TextOverflow.ellipsis),
+      trailing: row.amount.isEmpty
+          ? null
+          : ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 132),
+              child: Text(
+                row.amount,
+                textAlign: TextAlign.end,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: ticked ? muted : null,
+                ),
+              ),
+            ),
+      onTap: onTap,
+      onLongPress: onHold,
+    );
+  }
+}
+
+/// What the owner chose in an item's sheet.
+sealed class _Choice {
+  const _Choice();
+}
+
+class _SetStaple extends _Choice {
+  const _SetStaple(this.on);
+  final bool on;
+}
+
+class _MoveTo extends _Choice {
+  const _MoveTo(this.aisle);
+  final Aisle aisle;
+}
+
+class _Delete extends _Choice {
+  const _Delete();
+}
+
+/// An item's sheet: which meals need it and how much, "I always have
+/// this", its aisle; Delete for an item added by hand.
+class _ItemSheet extends StatelessWidget {
+  const _ItemSheet({required this.row, required this.today});
+
+  final ShoppingRow row;
+  final Day today;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final heading = theme.textTheme.titleSmall;
+    void close(_Choice c) => Navigator.pop(context, c);
+    final line = row.line;
+
+    return SheetScaffold(
+      title: row.name,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (line == null)
+            Text('Added by you', style: muted)
+          else ...[
+            if (line.sources.length > 1 && row.amount.isNotEmpty)
+              Text('${row.amount} in all', style: theme.textTheme.bodyLarge),
+            const SizedBox(height: 8),
+            Text('For', style: heading),
+            const SizedBox(height: 4),
+            for (final s in line.sources)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text(_sourceText(s), style: muted),
+              ),
+            const Divider(height: 24),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('I always have this'),
+              subtitle: const Text('Keep it under You probably have'),
+              value: row.staple,
+              onChanged: (on) => close(_SetStaple(on)),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text('Aisle', style: heading),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final a in Aisle.values)
+                ChoiceChip(
+                  label: Text(a.label),
+                  selected: a == row.aisle,
+                  onSelected: (_) => close(_MoveTo(a)),
+                ),
+            ],
+          ),
+          if (line == null) ...[
+            const Divider(height: 24),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('Delete'),
+              onTap: () => close(const _Delete()),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// "Mon 21 · Chili · 2 cups", "Today · Tacos · 1 (optional)".
+  String _sourceText(ShoppingSource s) {
+    final amount = s.amountText;
+    final text = [
+      dayChip(s.day, today),
+      s.recipeTitle,
+      if (amount.isNotEmpty) amount,
+    ].join(' · ');
+    return s.optional ? '$text (optional)' : text;
   }
 }
