@@ -236,3 +236,51 @@ Entry format:
 **Rule:**
 - A request the owner waits on gets a short timeout for the first answer, separate from the time allowed to download the body.
 - To see where time goes in a release build, add temporary `print`s, read `adb logcat -d -s flutter`, and remove them before committing.
+
+## L-033 (2026-12-15) A planner test passed or failed at random: recipe ids are random UUIDs
+**Symptom:** In `test/data/plan_repository_test.dart`, the "hand edits" test expected the plan to pick "Chili" out of Chili and Soup. It passed alone and failed in the full run.
+**Root cause:** `generatePlan` sorts candidates by recipe id before its seeded pick, so the same seed always gives the same plan *for the same ids*. Recipes saved through the repository get random UUIDs, so which recipe a seed picks changes from run to run.
+**Fix:** The test saves Soup only after the plan is made, so Chili is the only candidate.
+**Rule:**
+- A test that plans from the database must either have a single candidate for the meal it checks, or check only things that don't depend on which recipe was picked (modes, servings, counts, links). Pure engine tests (`test/domain/planner_test.dart`) use fixed ids, so seeds are stable there.
+- Run a new data test a few times in a row (`for i in 1 2 3 4 5; do flutter test <file> | tail -1; done`) before trusting it.
+
+## L-034 (2026-12-15) A missing ORDER BY passed its test because SQLite happened to use an index
+**Symptom:** `PlanRepository.recentMeals` returned meals in date order in the test, although the query had no `orderBy`.
+**Root cause:** SQLite read the rows through the `planned_meals_day` index, so they came out sorted. Nothing guarantees that; another plan for the query would return them in insertion order.
+**Fix:** `_liveIn` orders by day.
+**Rule:** Every query whose result order matters gets an explicit `orderBy`, even when a test already passes without one.
+
+## L-035 (2026-12-15) "'MealSlot' isn't a type" in database.g.dart after adding tables
+**Symptom:** After adding the plan tables (schema v2), `build_runner` succeeded, but compiling failed in `database.g.dart` with "'Day' isn't a type", "'MealSlot' isn't a type" and so on.
+**Root cause:** `database.g.dart` is a `part of 'database.dart'`, so it only sees what `database.dart` imports. `tables.dart` imported the new types, but `database.dart` didn't.
+**Fix:** `database.dart` imports `domain/planner/day.dart` and `plan_enums.dart`, as it already did `recipe_enums.dart`.
+**Rule:**
+- When a table uses a new enum (`textEnum<X>`) or type converter type, import it in `database.dart` too.
+- Drift's generated migration helpers (`test/generated_migrations/schema_vN.dart`) have no data classes. Migration tests write the old version's rows with `customStatement` SQL; see `test/data/migration_test.dart`.
+
+## L-036 (2026-12-15) Two widget-test traps met again in 1c: a stream's `.first`, and `.first` on a finder
+**Symptom:**
+- A new widget test sat for 5 minutes until `timeout` killed `flutter test`; the tests after it were reported "did not complete".
+- `scrollTo(tester, find.text('Monday').first)` failed at once with "Bad state: No element" although the row exists further down the screen.
+**Root cause:**
+- The test awaited `PlanRepository(db).watchPresets().first` to check the result. A drift stream's `.first` never completes under the widget-test clock (L-028 already said so for screens). The same call is fine in plain `test()` data tests.
+- `.first` on a finder throws when nothing matches. `scrollUntilVisible` evaluates its finder before each scroll, and the lazily built list hadn't built that row yet.
+**Fix:** The tests read the database with one-off queries (`db.select(db.planPresets).get()`, `startingSettings()`, which now uses `get()`). The scroll helper gets the plain finder (`find.text('Monday')`); `.first` is only used for taps on what's already on screen.
+**Rule:**
+- In `testWidgets`, read the database with `get()` queries, never a stream's `.first`. Repository methods that screens await use `get()` too.
+- Give `scrollTo`/`scrollUntilVisible` a finder without `.first`; make it match one widget.
+- When a widget test hangs, run it alone with `--plain-name` and `timeout 120` (L-019, L-020), and look for an awaited stream first.
+
+## L-037 (2026-12-15) The planner's tests passed, but the first real plan made roast potatoes a dinner
+**Symptom:** On the emulator, "Plan a week" → Generate planned "Crispy roast potatoes" as a whole dinner. All 215 tests passed.
+**Root cause:** The planner only looked at meal-type tags (the sample is tagged Dinner, and also course Side). The engine tests use plain made-up recipes with meal tags only, so nothing in them is a side dish; what the tags mean together only showed with the real sample library.
+**Fix:** D-035: a recipe whose course tags are all side-ish isn't planned as a lunch or dinner by itself; a test with a side and a dessert.
+**Rule:**
+- Before calling planner work done, generate a plan or two from the sample library on the emulator and read it as the owner would: is every meal a meal?
+- When the planner starts using a recipe field, think through every tag kind (meal, course, diet, method) for what it implies, and test with a recipe that has several.
+
+## L-038 (2026-12-15) Driving the emulator: a tap went to the wrong place after the sheet changed
+**Symptom:** Session 6's walkthrough tapped the recipe picker's search box at coordinates read off an earlier screenshot, and picked the first recipe instead. Later, choosing a chip in the busy-day sheet moved its Done button, and the next tap missed.
+**Root cause:** Sheets size to their content: the picker sheet opened taller than the one before it, and a selected `FilterChip`/`ChoiceChip` grows by its check mark, so the chips re-wrap and the sheet's height and buttons move.
+**Rule:** Take a screenshot after each step that opens a sheet or selects a chip, and read the next tap's coordinates from it. Don't chain several taps on a sheet in one command unless its layout can't change.

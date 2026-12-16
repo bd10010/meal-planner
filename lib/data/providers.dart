@@ -6,10 +6,12 @@ import 'package:http/http.dart' as http;
 import 'db/database.dart';
 import 'import/recipe_importer.dart';
 import 'photos/photo_store.dart';
+import 'repositories/plan_repository.dart';
 import 'repositories/recipe_repository.dart';
 import 'repositories/tag_repository.dart';
 
 export 'db/database.dart';
+export 'repositories/plan_repository.dart';
 export 'repositories/recipe_repository.dart';
 export 'repositories/tag_repository.dart';
 
@@ -49,6 +51,10 @@ final recipeRepositoryProvider = Provider<RecipeRepository>(
 
 final tagRepositoryProvider = Provider<TagRepository>(
   (ref) => TagRepository(ref.watch(databaseProvider)),
+);
+
+final planRepositoryProvider = Provider<PlanRepository>(
+  (ref) => PlanRepository(ref.watch(databaseProvider)),
 );
 
 final tagsProvider = StreamProvider<List<Tag>>(

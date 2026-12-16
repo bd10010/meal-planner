@@ -30,6 +30,7 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - `flutter test`: unit and widget tests
 - `dart format lib test`: format (D-014: all code is formatted, always)
 - `dart run build_runner build --force-jit`: regenerate Drift code after changing `lib/data/db/tables.dart` or `database.dart`. **`--force-jit` is required** (L-016). Commit the generated `database.g.dart`.
+- After a schema change (bump `schemaVersion`, add the `onUpgrade` step): `dart run drift_dev schema dump lib/data/db/database.dart drift_schemas/`, then `dart run drift_dev schema generate drift_schemas/ test/generated_migrations/`, and add a case to `test/data/migration_test.dart` (D-032). Commit the snapshots and the generated test files.
 - `flutter run --release`: build and install on the connected phone
 - `flutter build apk --release`: build without a phone (`build/app/outputs/flutter-apk/app-release.apk`)
 - adb isn't on PATH: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"`. The phone's serial is `R5GL40DL5CR`.
@@ -53,7 +54,7 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - Don't run `flutter upgrade`: the Reminders project shares this Flutter SDK and has pinned packages.
 
 ## Current phase
-**Phase 1b is merged** (`dbb1931`). **Phase 1b2, the in-app browser for sites that refuse apps (D-028, D-029), is on branch `phase-1b2-in-app-browser`** (session 5): pushed and checked on the emulator, not yet on the phone, not merged. Then the meal planner and calendar (1c). Start with `docs/PROGRESS.md` → "Next steps" §1.
+**Phase 1b is merged** (`dbb1931`). **Phase 1b2, the in-app browser (D-028, D-029) plus tag rename/delete (D-031), is on branch `phase-1b2-in-app-browser`**: pushed, installed on the phone, waiting for the owner's try, then merge. **Phase 1c (planner + calendar) is built on `phase-1c-planner`**, stacked on 1b2 and pushed: the engine, schema v2, `PlanRepository`, the plan editor, the Plan tab calendar and "Plan a week" (D-030, D-032 to D-034). It passed the emulator check, including the v1 → v2 upgrade, and the four fixes from that check (D-035) are committed (`7478886`) and rechecked. Next: install on the phone (it holds 1b2 too), the owner tries both, then merge 1b2 and 1c in that order. Start with `docs/PROGRESS.md` → "Next steps" §2, step 2.
 - The importer identifies itself honestly and never works around a site that refuses (D-025, L-027).
 - Riverpod 3 pauses a StreamProvider nobody listens to: never `await ref.read(x.future)` without a listener (L-028).
 - Widget tests use `pumpApp` from `test/helpers.dart`: the real app with `dynamicColor: false` at 384×832 dp and an in-memory database (L-006, L-012, L-021). Test custom back behaviour by recording `setFrameworkHandlesBack`, not only with `handlePopRoute()` (L-014).

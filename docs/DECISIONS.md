@@ -255,3 +255,60 @@ Entry format:
 **Why:** The owner's report; deleting is rare, so a dialog with the count is clearer than an Undo bar.
 **Rejected:** a "Manage tags" screen (more to build, and the tags are already on screen where they're used); an ✕ on each chip (FilterChips toggle on tap; an ✕ next to every tag invites mistakes).
 **Revisit if:** the owner doesn't find the long press, or wants to merge two tags.
+
+## D-032 (2026-12-15) Meal plan data (1c, schema v2)
+**Decision:** Schema v2 adds three tables (`lib/data/db/tables.dart`). The upgrade step creates them, and `test/data/migration_test.dart` checks it against the snapshots in `drift_schemas/` (CLAUDE.md "Commands" has the steps for the next schema change). All three use `SyncedRow`; nothing is hard-deleted, so sync stays possible (D-005).
+- **Days** are ISO date text (`2026-12-21`) through `DayConverter` and the pure-Dart `Day` (`lib/domain/planner/day.dart`): a meal's day has no time and no time zone, so it can never shift by a day.
+- **`planned_meals`**: one row per dish, several per meal allowed (`position`).
+  - `mode` (cook / leftovers / from the freezer / eat out / skip) and `recipeId`, a foreign key, which is safe because recipes are only soft-deleted.
+  - `variantId` has **no foreign key**: `saveRecipe` deletes and re-inserts variants (D-018), and a foreign key would fail that. Variant ids survive a save; an id that's gone means "cook it the recipe's own way".
+  - `title` names a meal without a recipe ("Pizza with friends").
+  - `servings` is how much to cook (twice `people` when making leftovers). `people` is how many eat it, so the calendar can show people fed each day (D-033).
+  - Also `locked`, `status` (planned / made / skipped), `leftoverOfId` (the cooked meal the leftovers come from), `planId` (null: added by hand) and `note`.
+- **`meal_plans`**: the period, **the shopping day** (marked on the calendar, D-033), and the settings JSON and seed, so a plan can be made again.
+- **`plan_presets`**: name, settings JSON, `isDefault` and `lastUsedAt`. "Last used" is one row with `isLastUsed`, overwritten by every saved plan; renaming it makes it an ordinary preset. Names must differ in more than letter case among presets that aren't deleted. The repository enforces that rather than a database constraint, because a UNIQUE constraint counts deleted rows too (the tag trouble in D-031). A new plan starts from the default preset, else "Last used", else the D-030 defaults.
+- **Planning a week again** (`PlanRepository.savePlan`) keeps meals that are locked, made or skipped, or added by hand. It replaces the rest (generated meals that are unlocked and still planned) with a soft delete. Moving a meal or giving it another recipe locks it, because the owner chose it.
+- **Edits that carry over to leftovers:** another recipe for a cooked meal also goes to its leftovers. Deleting a cooked meal deletes its leftovers too, and Undo (`restoreMeals`) brings both back.
+- **Made:** marking a cooked meal "made" counts as cooking the recipe (times cooked +1, last cooked = now), which feeds the planner's "not cooked recently" weight. Undoing it takes the count back; leftovers never count.
+- Meals of a deleted recipe disappear from the calendar and come back if the recipe is restored.
+**Why:** Regenerating must never throw away what the owner chose or already ate, and the calendar needs people per day and shopping days (D-033).
+**Rejected:**
+- Hard-deleting replaced meals (it breaks sync later, D-005).
+- A foreign key on `variantId` (see above).
+- One fixed slot per meal (a main and a side are two dishes).
+**Revisit if:** a plan needs per-day people counts ("Friends over Saturday"). `PlanSettings` would get them; the meals already store `people`.
+
+## D-033 (2026-12-15) The owner's notes on the calendar and sharing
+**Context:** Two notes on the "Meal plan app" page of the owner's Reminders app, passed on by the Reminders session (Claude can't read that app itself):
+1. "What is suggested calendar functionality? Want to see meals each day and when grocery shopping..."
+2. "Ability to share meal plans or create collaboratively. Maybe have like a collaborative library people can add meals to when we add social feature? Or maybe a collaborate calendar for like family events. This calendar should show number of people being fed each day..."
+**Decision:**
+- **The calendar (1c)** shows each day's meals and **marks the shopping day**: the plan's own shopping day, or the default preset's shopping weekday for weeks without a plan. It also shows **how many people each day feeds** (from `planned_meals.people`, D-032).
+- **Sharing and collaboration** go with accounts and sync (Phase 5, PLAN.md): shared or jointly made meal plans, a shared library others can add to, and a shared calendar with family events. Nothing is built for it now. Plans and meals are `SyncedRow`s, so adding an owner or household column later is a small migration.
+**Agreed:** Claude proposed the calendar as described in PROGRESS.md "Next steps" §2 (part 2): the Plan tab is the calendar; days from today through next week, each with its meals, people fed and the shopping day; a meal sheet to mark meals made, move, swap, change servings or delete; "Plan a week" → a preset → Generate → review → Save; "Add to plan" on recipes; a month view later. The owner answered "continue" (session 5).
+**Why:** The owner's notes. The people count is cheap now and useful even alone (cooking for guests).
+
+## D-034 (2026-12-15) How the Plan tab, "Plan a week" and the proposed plan behave (1c screens)
+**Decision:** Choices made while building D-033's calendar, for the owner to try:
+- **Calendar:** today through the end of next week (or the last planned day), one section per day: heading, 👤 people (the most at any meal that day, skipped meals don't count), 🛒 on shopping days, and "+" to add a meal. A meal row has the recipe's photo, its meal, mode, way to cook and extra servings, a tick when made, a lock when locked. Tap opens the recipe; long press or ⋮ opens the meal sheet.
+- **Meal sheet:** Planned / Made / Skipped as one segmented row; **people and servings as −/+ steppers right in the sheet** (no dialogs: changing them is one tap). Changing people moves servings by the same amount, so a meal that makes leftovers still does. Lock, Open recipe, Another recipe, Move, Delete (with Undo).
+- **Adding by hand** ("+" on a day, "Add to plan" on a recipe): a sheet of day chips (two weeks) and meal chips, then the recipe picker (search). It feeds the starting settings' people. The snack says where it went, with Undo.
+- **"Plan a week"** is an extended button on the Plan tab (in `HomeShell`, L-018). Its sheet offers the rest of this week or next week (the first one without a plan is chosen; a "rest of the week" of one day never is), a preset (or "Default"), a summary line, **Generate** and **Adjust**.
+- **Adjust opens the settings screen, which has its own Generate** (instead of "Use for this plan" returning to the sheet). Its ⋮ menu saves the settings as a new preset or back to the preset they came from. "Last used" is never offered as "Save to".
+- **The proposed plan:** every planned meal by day, meals already on the calendar dimmed ("Already planned"), the planner's warnings on top. Each meal has **Lock** and **Another suggestion** buttons on the row (the two most common tweaks, one tap each); a tap adds **Pick a recipe** and **Remove**. "New suggestions" in the app bar replans everything not locked or removed. Remove and New suggestions have Undo. Save plan saves the owner's locks too, and goes back to the calendar; back leaves without saving.
+- **Another suggestion** brings a recipe not offered yet for that meal and not planned elsewhere that week; then the week's other recipes; then round again. A removed meal stays empty through New suggestions (the owner said "nothing here"); the leftovers of a removed cooked meal open up instead.
+- **Leftovers given another recipe** (on the calendar or in the proposed plan) become a meal of their own, and the meal they came from is made for fewer. Deleting leftovers alone does the same; Undo puts it back.
+- **The shopping day saved with a plan** is the day before it starts, or today for the rest of this week.
+- **Presets:** press and hold a preset chip → Rename / Make default (or Not default) / Delete. No Undo bar: the dialog is the confirmation, as for tags (D-031), because a snack shows behind the sheet. PROGRESS.md had planned Delete with Undo.
+**Why:** Fewest taps for what the owner does most (mark made, swap a meal, lock what they like), nothing lost by accident, and every choice visible before saving.
+**Rejected:** a dialog for servings (the earlier plan; two taps more); "Use for this plan" returning to the sheet (opening a page from a sheet and coming back is fragile with go_router, and Generate is what comes next anyway); recipe photos on the proposed plan (the planner's recipes don't carry them; may come later).
+**Revisit if:** the owner wants a month view (D-033 says later), past days on the calendar, eat-out or "skip" meals added by hand (the data model has them; there's no button yet), or cuisine weights (kept in the settings JSON, no screen yet).
+
+## D-035 (2026-12-15) Side dishes aren't planned as a meal; adding a recipe starts on its meal
+**Decision:** Made by Claude after the emulator check in session 6 (L-037); the owner hasn't seen it yet and can overrule it.
+- **A recipe whose course tags are all Side, Sauce, Drink, Dessert or Appetizer is never planned as a lunch or dinner by itself.** It can still be breakfast or a snack if tagged so (banana bread), and the owner can still add it to any meal by hand (the "+", "Add to plan", "Pick a recipe"). A recipe with no course tag, with Main/Soup/Salad/Sandwich, or with a course of the owner's own can be a meal. `isSideOnly(courseNames)` and `sideCourses` in `domain/planner/planner.dart`; `PlannerRecipe.sideOnly`, filled by `PlanRepository.plannerRecipes()`; the filter is in `_candidates`.
+- **"Add to plan" on a recipe page starts on the recipe's meal:** dinner, unless the recipe's meal tags are only others (then breakfast, lunch, snack, in that order). `MealSlot.usual(tagged)`. One tap less for a breakfast recipe.
+- **A meal's placeholder tile on the calendar is tinted by the recipe's cuisine**, as in the Library, so a recipe has the same colour everywhere (`MealView.cuisine`, a subquery in `PlanRepository._watchViews`).
+**Why:** The first generated plan on the emulator put "Crispy roast potatoes" (the sample tagged Dinner + Side) down as a whole dinner. Matching course names is simple and covers the starter tags; the owner rarely renames them.
+**Rejected:** a "not a main" flag on each recipe (one more thing to fill in); planning sides next to mains (a later feature, if wanted).
+**Revisit if:** the owner renames the starter course tags (renamed ones no longer match), or wants sides suggested with a main.

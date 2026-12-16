@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../domain/planner/day.dart';
+import '../../domain/planner/plan_enums.dart';
 import '../../domain/recipes/recipe_enums.dart';
 
 const _uuid = Uuid();
@@ -159,4 +161,83 @@ class Likes extends Table with SyncedRow {
   List<Set<Column>> get uniqueKeys => [
     {recipeId, authorId},
   ];
+}
+
+/// A calendar date as ISO text (`2026-12-21`), with no time or time zone
+/// (D-020, D-032).
+class DayConverter extends TypeConverter<Day, String> {
+  const DayConverter();
+
+  @override
+  Day fromSql(String fromDb) => Day.parse(fromDb);
+
+  @override
+  String toSql(Day value) => value.iso;
+}
+
+/// Saved plan settings ("School week"), D-009. [settings] is
+/// `PlanSettings` JSON, relative to the week (weekdays, the shopping day),
+/// never fixed dates, so a preset works for any week.
+class PlanPresets extends Table with SyncedRow {
+  TextColumn get name => text()();
+  TextColumn get settings => text()();
+  BoolColumn get isDefault => boolean().withDefault(const Constant(false))();
+
+  /// The automatic "Last used" preset: one row, overwritten by every plan.
+  BoolColumn get isLastUsed => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get lastUsedAt => dateTime().nullable()();
+}
+
+/// One generated plan: the days it covers and the settings it was made
+/// with, so it can be generated again.
+class MealPlans extends Table with SyncedRow {
+  TextColumn get startDay => text().map(const DayConverter())();
+  TextColumn get endDay => text().map(const DayConverter())();
+
+  /// The day the shopping for this plan is done, shown on the calendar.
+  TextColumn get shoppingDay => text().map(const DayConverter())();
+  TextColumn get settings => text()();
+  IntColumn get seed => integer()();
+  TextColumn get presetId => text().nullable().references(PlanPresets, #id)();
+}
+
+/// A meal on the calendar (D-032).
+@TableIndex(name: 'planned_meals_day', columns: {#day})
+class PlannedMeals extends Table with SyncedRow {
+  TextColumn get day => text().map(const DayConverter())();
+  TextColumn get slot => textEnum<MealSlot>()();
+
+  /// Order within the slot, when a slot has more than one dish.
+  IntColumn get position => integer().withDefault(const Constant(0))();
+  TextColumn get mode => textEnum<MealMode>()();
+
+  /// Null for a meal without a recipe (eat out, skip, or just a [title]).
+  TextColumn get recipeId => text().nullable().references(Recipes, #id)();
+
+  /// The way to cook it, or null for the recipe's own. No foreign key: a
+  /// recipe's variants are replaced on every save (D-018); an id that's
+  /// gone means the recipe's own way.
+  TextColumn get variantId => text().nullable()();
+
+  /// What to show for a meal without a recipe ("Pizza with friends").
+  TextColumn get title => text().nullable()();
+
+  /// Servings to cook (twice [people] when it makes leftovers) or to eat.
+  IntColumn get servings => integer()();
+
+  /// How many people eat it; the calendar shows people fed each day.
+  IntColumn get people => integer()();
+
+  /// Kept when the week is planned again.
+  BoolColumn get locked => boolean().withDefault(const Constant(false))();
+  TextColumn get status =>
+      textEnum<MealStatus>().withDefault(Constant(MealStatus.planned.name))();
+
+  /// For leftovers: the cooked meal they come from.
+  TextColumn get leftoverOfId =>
+      text().nullable().references(PlannedMeals, #id)();
+
+  /// The generated plan this meal came from; null for one added by hand.
+  TextColumn get planId => text().nullable().references(MealPlans, #id)();
+  TextColumn get note => text().nullable()();
 }

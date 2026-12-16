@@ -1,0 +1,658 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:drift/drift.dart';
+
+import '../../domain/planner/day.dart';
+import '../../domain/planner/plan_enums.dart';
+import '../../domain/planner/plan_settings.dart';
+import '../../domain/planner/planner.dart';
+import '../../domain/recipes/recipe_enums.dart';
+import '../db/database.dart';
+
+/// A meal on the calendar with what's needed to show it.
+class MealView {
+  const MealView(this.meal, {this.recipe, this.variantName, this.cuisine});
+
+  final PlannedMeal meal;
+
+  /// Null for a meal without a recipe.
+  final Recipe? recipe;
+
+  /// The way to cook it ("Air fryer"), if not the recipe's own.
+  final String? variantName;
+
+  /// The recipe's cuisine, for its placeholder's colour.
+  final String? cuisine;
+
+  String get title => recipe?.title ?? meal.title ?? meal.mode.label;
+}
+
+/// Meal plans, the calendar's meals and plan presets (1c, D-032).
+class PlanRepository {
+  PlanRepository(this._db);
+
+  final AppDatabase _db;
+
+  static const lastUsedName = 'Last used';
+
+  // ---------------------------------------------------------------------
+  // What the planner needs.
+
+  /// The library as the planner sees it: recipes that aren't deleted,
+  /// with their tags, ingredient names and ways to cook.
+  Future<List<PlannerRecipe>> plannerRecipes() async {
+    final recipes = await (_db.select(
+      _db.recipes,
+    )..where((r) => r.deletedAt.isNull())).get();
+
+    final tagRows = await (_db.select(_db.recipeTags).join([
+      innerJoin(_db.tags, _db.tags.id.equalsExp(_db.recipeTags.tagId)),
+    ])..where(_db.tags.deletedAt.isNull())).get();
+    final tags = <String, List<Tag>>{};
+    for (final row in tagRows) {
+      tags
+          .putIfAbsent(row.readTable(_db.recipeTags).recipeId, () => [])
+          .add(row.readTable(_db.tags));
+    }
+
+    final ingredientRows = await _db.select(_db.recipeIngredients).join([
+      leftOuterJoin(
+        _db.ingredients,
+        _db.ingredients.id.equalsExp(_db.recipeIngredients.ingredientId),
+      ),
+    ]).get();
+    final ingredients = <String, Set<String>>{};
+    for (final row in ingredientRows) {
+      final line = row.readTable(_db.recipeIngredients);
+      final name = row.readTableOrNull(_db.ingredients)?.name ?? line.name;
+      ingredients
+          .putIfAbsent(line.recipeId, () => {})
+          .add(name.trim().toLowerCase());
+    }
+
+    final variants = <String, List<PlannerVariant>>{};
+    for (final v in await (_db.select(
+      _db.recipeVariants,
+    )..orderBy([(v) => OrderingTerm(expression: v.position)])).get()) {
+      variants
+          .putIfAbsent(v.recipeId, () => [])
+          .add(
+            PlannerVariant(
+              id: v.id,
+              name: v.name,
+              totalMinutes: v.totalMinutes,
+            ),
+          );
+    }
+
+    return [
+      for (final r in recipes)
+        PlannerRecipe(
+          id: r.id,
+          title: r.title,
+          servings: r.servings,
+          totalMinutes: r.totalMinutes,
+          effort: r.effort,
+          mealSlots: {
+            for (final t in tags[r.id] ?? const <Tag>[])
+              if (t.kind == TagKind.mealType) ?MealSlot.fromTagName(t.name),
+          },
+          sideOnly: isSideOnly([
+            for (final t in tags[r.id] ?? const <Tag>[])
+              if (t.kind == TagKind.course) t.name,
+          ]),
+          tagIds: {for (final t in tags[r.id] ?? const <Tag>[]) t.id},
+          cuisineIds: {
+            for (final t in tags[r.id] ?? const <Tag>[])
+              if (t.kind == TagKind.cuisine) t.id,
+          },
+          ingredientNames: ingredients[r.id] ?? const {},
+          isFavorite: r.isFavorite,
+          rating: r.rating,
+          leadTimeMinutes: r.leadTimeMinutes,
+          autoPlan: r.autoPlan,
+          lastCooked: r.lastCookedAt == null
+              ? null
+              : Day.of(r.lastCookedAt!.toLocal()),
+          variants: variants[r.id] ?? const [],
+        ),
+    ];
+  }
+
+  /// Meals in [period] that a new plan keeps (D-032): locked ones, made or
+  /// skipped ones, and ones added by hand. The rest were generated and are
+  /// replaced.
+  Future<List<KeptMeal>> keptMeals(PlanPeriod period) async => [
+    for (final m in await _liveIn(period.start, period.end))
+      if (_kept(m))
+        KeptMeal(
+          day: m.day,
+          slot: m.slot,
+          mode: m.mode,
+          recipeId: m.recipeId,
+          title: m.title,
+        ),
+  ];
+
+  bool _kept(PlannedMeal m) =>
+      m.locked || m.status != MealStatus.planned || m.planId == null;
+
+  /// (day, recipe id) of the meals in the [days] before [start], for the
+  /// no-repeat window.
+  Future<List<(Day, String)>> recentMeals(Day start, int days) async => [
+    if (days > 0)
+      for (final m in await _liveIn(start.add(-days), start.add(-1)))
+        if (m.recipeId != null && m.status != MealStatus.skipped)
+          (m.day, m.recipeId!),
+  ];
+
+  /// In day order.
+  Future<List<PlannedMeal>> _liveIn(Day from, Day to) =>
+      (_db.select(_db.plannedMeals)
+            ..where(
+              (m) =>
+                  m.deletedAt.isNull() &
+                  m.day.isBetweenValues(from.iso, to.iso),
+            )
+            ..orderBy([(m) => OrderingTerm(expression: m.day)]))
+          .get();
+
+  // ---------------------------------------------------------------------
+  // Saving a plan.
+
+  /// Saves a generated plan: the meals it would replace go (soft delete),
+  /// [meals] are added, leftovers point at the meal they come from, and
+  /// [settings] become the "Last used" preset. Meals at [locked] (the
+  /// owner locked or picked them before saving) are saved locked, so
+  /// planning the week again keeps them. Returns the plan's id.
+  Future<String> savePlan({
+    required PlanPeriod period,
+    required Day shoppingDay,
+    required PlanSettings settings,
+    required int seed,
+    String? presetId,
+    required List<PlannedMealDraft> meals,
+    Set<MealKey> locked = const {},
+  }) => _db.transaction(() async {
+    final now = DateTime.now();
+    final replaced = [
+      for (final m in await _liveIn(period.start, period.end))
+        if (!_kept(m)) m.id,
+    ];
+    await _softDelete(replaced, now);
+
+    final json = jsonEncode(settings.toJson());
+    final plan = await _db
+        .into(_db.mealPlans)
+        .insertReturning(
+          MealPlansCompanion.insert(
+            startDay: period.start,
+            endDay: period.end,
+            shoppingDay: shoppingDay,
+            settings: json,
+            seed: seed,
+            presetId: Value(presetId),
+          ),
+        );
+
+    final ids = {for (final m in meals) (m.day, m.slot): newId()};
+    await _db.batch((b) {
+      b.insertAll(_db.plannedMeals, [
+        for (final m in meals)
+          PlannedMealsCompanion.insert(
+            id: Value(ids[(m.day, m.slot)]!),
+            day: m.day,
+            slot: m.slot,
+            mode: m.mode,
+            recipeId: Value(m.recipeId),
+            variantId: Value(m.variantId),
+            servings: m.servings,
+            people: m.people,
+            locked: Value(locked.contains(m.key)),
+            leftoverOfId: Value(
+              m.leftoverOf == null ? null : ids[m.leftoverOf!],
+            ),
+            planId: Value(plan.id),
+          ),
+      ]);
+    });
+
+    await _rememberSettings(json, now);
+    if (presetId != null) {
+      await (_db.update(_db.planPresets)..where((p) => p.id.equals(presetId)))
+          .write(PlanPresetsCompanion(lastUsedAt: Value(now)));
+    }
+    return plan.id;
+  });
+
+  /// The plans that have a day in [from]…[to], for the calendar's
+  /// shopping days.
+  Stream<List<MealPlan>> watchPlans(Day from, Day to) =>
+      (_db.select(_db.mealPlans)..where(
+            (p) =>
+                p.deletedAt.isNull() &
+                p.startDay.isSmallerOrEqualValue(to.iso) &
+                p.endDay.isBiggerOrEqualValue(from.iso),
+          ))
+          .watch();
+
+  // ---------------------------------------------------------------------
+  // The calendar.
+
+  /// The meals of [from]…[to] in day, meal and position order. Meals of
+  /// a deleted recipe don't show (they come back if it's restored).
+  Stream<List<MealView>> watchDays(Day from, Day to) => _watchViews(
+    _db.plannedMeals.day.isBetweenValues(from.iso, to.iso),
+  ).map((views) => views..sort(_byTime));
+
+  /// One meal, for its sheet; null once it's deleted.
+  Stream<MealView?> watchMeal(String id) => _watchViews(
+    _db.plannedMeals.id.equals(id),
+  ).map((views) => views.firstOrNull);
+
+  Stream<List<MealView>> _watchViews(Expression<bool> which) {
+    // The recipe's first cuisine, which tints its placeholder tile the
+    // same as in the Library.
+    final cuisine = subqueryExpression<String>(
+      _db.selectOnly(_db.recipeTags).join([
+          innerJoin(
+            _db.tags,
+            _db.tags.id.equalsExp(_db.recipeTags.tagId),
+            useColumns: false,
+          ),
+        ])
+        ..addColumns([_db.tags.name.min()])
+        ..where(
+          _db.recipeTags.recipeId.equalsExp(_db.plannedMeals.recipeId) &
+              _db.tags.kind.equalsValue(TagKind.cuisine) &
+              _db.tags.deletedAt.isNull(),
+        ),
+    );
+    final q =
+        _db.select(_db.plannedMeals).join([
+            leftOuterJoin(
+              _db.recipes,
+              _db.recipes.id.equalsExp(_db.plannedMeals.recipeId),
+            ),
+            leftOuterJoin(
+              _db.recipeVariants,
+              _db.recipeVariants.id.equalsExp(_db.plannedMeals.variantId),
+            ),
+          ])
+          ..addColumns([cuisine])
+          ..where(
+            _db.plannedMeals.deletedAt.isNull() &
+                which &
+                (_db.plannedMeals.recipeId.isNull() |
+                    _db.recipes.deletedAt.isNull()),
+          );
+    return q.watch().map(
+      (rows) => [
+        for (final row in rows)
+          MealView(
+            row.readTable(_db.plannedMeals),
+            recipe: row.readTableOrNull(_db.recipes),
+            variantName: row.readTableOrNull(_db.recipeVariants)?.name,
+            cuisine: row.read(cuisine),
+          ),
+      ],
+    );
+  }
+
+  static int _byTime(MealView a, MealView b) {
+    final x = a.meal, y = b.meal;
+    final byDay = x.day.compareTo(y.day);
+    if (byDay != 0) return byDay;
+    final bySlot = x.slot.index - y.slot.index;
+    return bySlot != 0 ? bySlot : x.position - y.position;
+  }
+
+  /// Adds a meal by hand ("Add to plan"), after the slot's other dishes.
+  Future<String> addMeal({
+    required Day day,
+    required MealSlot slot,
+    MealMode mode = MealMode.cook,
+    String? recipeId,
+    String? variantId,
+    String? title,
+    required int servings,
+    required int people,
+  }) async {
+    final row = await _db
+        .into(_db.plannedMeals)
+        .insertReturning(
+          PlannedMealsCompanion.insert(
+            day: day,
+            slot: slot,
+            position: Value(await _nextPosition(day, slot)),
+            mode: mode,
+            recipeId: Value(recipeId),
+            variantId: Value(variantId),
+            title: Value(title),
+            servings: servings,
+            people: people,
+          ),
+        );
+    return row.id;
+  }
+
+  Future<int> _nextPosition(Day day, MealSlot slot) async {
+    final max = _db.plannedMeals.position.max();
+    final q = _db.selectOnly(_db.plannedMeals)
+      ..addColumns([max])
+      ..where(
+        _db.plannedMeals.deletedAt.isNull() &
+            _db.plannedMeals.day.equals(day.iso) &
+            _db.plannedMeals.slot.equals(slot.name),
+      );
+    final top = (await q.getSingle()).read(max);
+    return top == null ? 0 : top + 1;
+  }
+
+  /// Moves a meal to another day or meal. It's then locked: the owner put
+  /// it there, so planning the week again keeps it.
+  Future<void> moveMeal(String id, Day day, MealSlot slot) async => _write(
+    id,
+    PlannedMealsCompanion(
+      day: Value(day),
+      slot: Value(slot),
+      position: Value(await _nextPosition(day, slot)),
+      locked: const Value(true),
+    ),
+  );
+
+  /// Another recipe for a meal (and for its leftovers). Locked, as above.
+  /// Leftovers given another recipe become a meal of their own, cooked for
+  /// the people eating them, and the meal they came from is made for fewer.
+  Future<void> changeRecipe(String id, String recipeId, {String? variantId}) =>
+      _db.transaction(() async {
+        final meal = await _meal(id);
+        final change = PlannedMealsCompanion(
+          recipeId: Value(recipeId),
+          variantId: Value(variantId),
+          title: const Value(null),
+        );
+        if (meal.mode == MealMode.leftovers) {
+          await _shareServings(meal, -meal.people);
+          await _write(
+            id,
+            change.copyWith(
+              mode: const Value(MealMode.cook),
+              servings: Value(meal.people),
+              leftoverOfId: const Value(null),
+              locked: const Value(true),
+            ),
+          );
+          return;
+        }
+        await _write(id, change.copyWith(locked: const Value(true)));
+        await (_db.update(_db.plannedMeals)
+              ..where((m) => m.leftoverOfId.equals(id) & m.deletedAt.isNull()))
+            .write(change.copyWith(updatedAt: Value(DateTime.now())));
+      });
+
+  /// Changes the servings of the meal [leftovers] come from by [by] (its
+  /// extra servings were for them), never below the people it feeds.
+  Future<void> _shareServings(PlannedMeal leftovers, int by) async {
+    final sourceId = leftovers.leftoverOfId;
+    if (sourceId == null) return;
+    final source = await (_db.select(
+      _db.plannedMeals,
+    )..where((m) => m.id.equals(sourceId))).getSingleOrNull();
+    if (source == null || source.deletedAt != null) return;
+    await _write(
+      sourceId,
+      PlannedMealsCompanion(
+        servings: Value(max(source.people, source.servings + by)),
+      ),
+    );
+  }
+
+  Future<PlannedMeal> _meal(String id) =>
+      (_db.select(_db.plannedMeals)..where((m) => m.id.equals(id))).getSingle();
+
+  Future<void> setServings(String id, int servings, {int? people}) => _write(
+    id,
+    PlannedMealsCompanion(
+      servings: Value(servings),
+      people: people == null ? const Value.absent() : Value(people),
+    ),
+  );
+
+  /// How many people eat a meal. Its servings change by as many, so a
+  /// cooked meal still makes its leftovers.
+  Future<void> setPeople(String id, int people) => _db.transaction(() async {
+    final meal = await _meal(id);
+    await setServings(
+      id,
+      max(1, meal.servings + people - meal.people),
+      people: people,
+    );
+  });
+
+  Future<void> setLocked(String id, bool locked) =>
+      _write(id, PlannedMealsCompanion(locked: Value(locked)));
+
+  Future<void> setNote(String id, String? note) => _write(
+    id,
+    PlannedMealsCompanion(
+      note: Value(note == null || note.trim().isEmpty ? null : note.trim()),
+    ),
+  );
+
+  /// Made, skipped or back to planned. Making a cooked meal counts as
+  /// cooking its recipe (times cooked, last cooked); undoing that takes
+  /// the count back.
+  Future<void> setStatus(String id, MealStatus status) =>
+      _db.transaction(() async {
+        final meal = await _meal(id);
+        if (meal.status == status) return;
+        await _write(id, PlannedMealsCompanion(status: Value(status)));
+        final recipeId = meal.recipeId;
+        if (meal.mode != MealMode.cook || recipeId == null) return;
+        final made = status == MealStatus.made;
+        if (!made && meal.status != MealStatus.made) return;
+        final recipe = await (_db.select(
+          _db.recipes,
+        )..where((r) => r.id.equals(recipeId))).getSingleOrNull();
+        if (recipe == null) return;
+        final now = DateTime.now();
+        await (_db.update(
+          _db.recipes,
+        )..where((r) => r.id.equals(recipeId))).write(
+          RecipesCompanion(
+            timesCooked: Value(
+              made ? recipe.timesCooked + 1 : max(recipe.timesCooked - 1, 0),
+            ),
+            lastCookedAt: made ? Value(now) : const Value.absent(),
+            updatedAt: Value(now),
+          ),
+        );
+      });
+
+  /// Deletes a meal and the leftovers made from it. Returns every id
+  /// deleted, for Undo ([restoreMeals]). Deleting leftovers alone makes
+  /// the meal they came from for fewer.
+  Future<List<String>> deleteMeal(String id) => _db.transaction(() async {
+    final meal = await _meal(id);
+    final leftovers = await (_db.select(
+      _db.plannedMeals,
+    )..where((m) => m.leftoverOfId.equals(id) & m.deletedAt.isNull())).get();
+    final ids = [id, for (final m in leftovers) m.id];
+    if (meal.mode == MealMode.leftovers) {
+      await _shareServings(meal, -meal.people);
+    }
+    await _softDelete(ids, DateTime.now());
+    return ids;
+  });
+
+  /// Undoes [deleteMeal]: leftovers that come back alone make the meal
+  /// they come from for more again.
+  Future<void> restoreMeals(List<String> ids) => _db.transaction(() async {
+    final meals = await (_db.select(
+      _db.plannedMeals,
+    )..where((m) => m.id.isIn(ids) & m.deletedAt.isNotNull())).get();
+    await (_db.update(_db.plannedMeals)..where((m) => m.id.isIn(ids))).write(
+      PlannedMealsCompanion(
+        deletedAt: const Value(null),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+    for (final m in meals) {
+      if (m.mode == MealMode.leftovers && !ids.contains(m.leftoverOfId)) {
+        await _shareServings(m, m.people);
+      }
+    }
+  });
+
+  Future<void> _softDelete(List<String> ids, DateTime now) async {
+    if (ids.isEmpty) return;
+    await (_db.update(_db.plannedMeals)..where((m) => m.id.isIn(ids))).write(
+      PlannedMealsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+    );
+  }
+
+  Future<void> _write(String id, PlannedMealsCompanion c) =>
+      (_db.update(_db.plannedMeals)..where((m) => m.id.equals(id))).write(
+        c.copyWith(updatedAt: Value(DateTime.now())),
+      );
+
+  // ---------------------------------------------------------------------
+  // Presets (D-009).
+
+  /// Saved presets: the default first, then "Last used", then by name.
+  Stream<List<PlanPreset>> watchPresets() =>
+      (_db.select(_db.planPresets)..where((p) => p.deletedAt.isNull()))
+          .watch()
+          .map((all) => all..sort(presetOrder));
+
+  /// [watchPresets]' order.
+  static int presetOrder(PlanPreset a, PlanPreset b) {
+    int rank(PlanPreset p) => p.isDefault ? 0 : (p.isLastUsed ? 1 : 2);
+    final byRank = rank(a) - rank(b);
+    return byRank != 0
+        ? byRank
+        : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  }
+
+  static PlanSettings settingsOf(PlanPreset p) {
+    try {
+      return PlanSettings.fromJson(
+        jsonDecode(p.settings) as Map<String, Object?>,
+      );
+    } on Object {
+      return const PlanSettings();
+    }
+  }
+
+  /// The settings a new plan starts from: the default preset's, else the
+  /// last used, else the app's defaults (D-030). A one-off query, not a
+  /// stream's first value, which never came in widget tests (L-028).
+  Future<PlanSettings> startingSettings() async => startingSettingsOf(
+    await (_db.select(
+      _db.planPresets,
+    )..where((p) => p.deletedAt.isNull())).get(),
+  );
+
+  /// The same, from the presets as [watchPresets] gives them.
+  static PlanSettings startingSettingsOf(List<PlanPreset> presets) {
+    final first = ([...presets]..sort(presetOrder)).firstOrNull;
+    return first == null ? const PlanSettings() : settingsOf(first);
+  }
+
+  /// Saves [settings] as a new preset. Null if another preset already has
+  /// the name (any case).
+  Future<PlanPreset?> addPreset(String name, PlanSettings settings) async {
+    final clean = name.trim();
+    if (clean.isEmpty || await _nameTaken(clean)) return null;
+    return _db
+        .into(_db.planPresets)
+        .insertReturning(
+          PlanPresetsCompanion.insert(
+            name: clean,
+            settings: jsonEncode(settings.toJson()),
+          ),
+        );
+  }
+
+  Future<void> updatePreset(String id, PlanSettings settings) => _writePreset(
+    id,
+    PlanPresetsCompanion(settings: Value(jsonEncode(settings.toJson()))),
+  );
+
+  /// False if another preset already has the name (any case).
+  Future<bool> renamePreset(String id, String name) async {
+    final clean = name.trim();
+    if (clean.isEmpty || await _nameTaken(clean, exceptId: id)) return false;
+    await _writePreset(
+      id,
+      PlanPresetsCompanion(name: Value(clean), isLastUsed: const Value(false)),
+    );
+    return true;
+  }
+
+  /// Makes [id] the default; null: no default.
+  Future<void> setDefaultPreset(String? id) => _db.transaction(() async {
+    await _db
+        .update(_db.planPresets)
+        .write(const PlanPresetsCompanion(isDefault: Value(false)));
+    if (id != null) {
+      await _writePreset(
+        id,
+        const PlanPresetsCompanion(isDefault: Value(true)),
+      );
+    }
+  });
+
+  Future<void> deletePreset(String id) => _writePreset(
+    id,
+    PlanPresetsCompanion(
+      deletedAt: Value(DateTime.now()),
+      isDefault: const Value(false),
+    ),
+  );
+
+  Future<void> restorePreset(String id) =>
+      _writePreset(id, const PlanPresetsCompanion(deletedAt: Value(null)));
+
+  Future<bool> _nameTaken(String name, {String? exceptId}) async {
+    final all = await (_db.select(
+      _db.planPresets,
+    )..where((p) => p.deletedAt.isNull())).get();
+    return all.any(
+      (p) => p.id != exceptId && p.name.toLowerCase() == name.toLowerCase(),
+    );
+  }
+
+  /// Keeps [json] as the "Last used" preset (one row).
+  Future<void> _rememberSettings(String json, DateTime now) async {
+    final updated =
+        await (_db.update(_db.planPresets)
+              ..where((p) => p.isLastUsed.equals(true) & p.deletedAt.isNull()))
+            .write(
+              PlanPresetsCompanion(
+                settings: Value(json),
+                lastUsedAt: Value(now),
+                updatedAt: Value(now),
+              ),
+            );
+    if (updated == 0) {
+      await _db
+          .into(_db.planPresets)
+          .insert(
+            PlanPresetsCompanion.insert(
+              name: lastUsedName,
+              settings: json,
+              isLastUsed: const Value(true),
+              lastUsedAt: Value(now),
+            ),
+          );
+    }
+  }
+
+  Future<void> _writePreset(String id, PlanPresetsCompanion c) =>
+      (_db.update(_db.planPresets)..where((p) => p.id.equals(id))).write(
+        c.copyWith(updatedAt: Value(DateTime.now())),
+      );
+}

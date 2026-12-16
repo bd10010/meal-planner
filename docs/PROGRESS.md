@@ -6,7 +6,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-15 (session 5)
+## Status as of 2026-12-15 (session 7)
 
 | Phase | State |
 |---|---|
@@ -14,8 +14,8 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | 0b. Flutter project, signing, app shell | ✅ Done, pushed (commit `3613868`) |
 | 1a. Recipe library | ✅ Done, on the phone, merged into `main` (`429d204`, session 3). |
 | 1b. Link import | ✅ **Merged into `main` as `dbb1931`** (session 5, at the owner's say-so). On the phone since `aae097a`. Includes recipes from shared or copied text (D-026) and no duplicate names (D-027). |
-| 1b2. In-app browser (+ tag rename/delete, D-031) | 🟡 **Built on branch `phase-1b2-in-app-browser`, pushed (`7ed1835` + docs), checked on the emulator against Food Network.** Not yet on the phone (it dropped off adb before the install). See "Next steps" §1. Not merged. |
-| 1c. Planner + calendar | After 1b2 (D-028). |
+| 1b2. In-app browser (+ tag rename/delete, D-031) | 🟡 **On branch `phase-1b2-in-app-browser`, pushed. Installed on the phone** (session 5, 11:44, the APK built from `7ed1835`; data kept, first-install time unchanged). Checked on the emulator against Food Network. **Waiting for the owner to try it**, then merge ("Next steps" §1). |
+| 1c. Planner + calendar | 🟡 **Built on branch `phase-1c-planner`** (pushed), stacked on `phase-1b2-in-app-browser` (start: `347c244`). Engine (`0a2c9a0`), schema v2 + `PlanRepository` (`1e831cd`), and in session 6 the plan editor (`41efa96`), the Plan tab calendar (`a2bdd67`) and "Plan a week" with the settings screen and presets (`81fa598`), D-034. **Checked on the emulator** (session 6, part 2: the v1 → v2 upgrade kept every recipe; all screens work in light and dark). The four fixes from that check (D-035) are committed as `7478886` (session 7), pushed, and checked on the emulator. **Next: install on the phone** ("Next steps" §2, step 2), then the owner tries 1b2 and 1c together. |
 | 1d–1g, 2–5 | Not started. |
 
 **The owner's answers at the start of session 5** (D-028): merge 1b; build the in-app browser next as its own step; then the planner (1c) before timers; keep "Add recipe" in the selection menu for now (they'll decide later); drop the long-name report (they don't remember the recipe). Still open from the first try, for when they happen again: the library looking "cut off" and "Paste a recipe" not working (ask for a screenshot and which message showed, L-031).
@@ -33,6 +33,63 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - Installed on the **phone** (`aae097a`, over 1a, data kept) and on the **emulator** (`05dfec9`).
 
 ---
+
+### Done in session 7 (the D-035 fixes committed and checked)
+- `dart format` (no changes), `flutter analyze` clean, `flutter test` **217 pass** in about 50 s. The cuisine `subqueryExpression` with `tags.name.min()` works in drift as written. `plan_repository_test.dart` and `plan_week_test.dart` passed 3 runs in a row (L-033). Committed as `7478886` and pushed with the session 6 docs commits.
+- Release APK from `7478886` (61.6 MB, signer `fc952658…77de`), installed on the emulator over the `81fa598` build. Checked:
+  - Calendar placeholder tiles now match the Library's (Shakshuka beige, the omelette green). Both use the alphabetically first cuisine (`_toCards` orders by tag name and keeps the first; the calendar uses `min()`).
+  - "Add to plan" on Overnight oats opens with **Breakfast** chosen.
+  - Plan a week → Generate (next week) → Easy pad thai, Red lentil soup, Sheet pan chicken, Beef tacos; New suggestions → Honey garlic salmon, Pulled pork, Chicken tikka masala, Two-Egg Omelette. No side dish as a dinner. (The omelette came from text import with no meal tag, and an untagged recipe can be lunch or dinner by design.)
+  - The proposed plan's sheet: "Easy pad thai" / "Tue 22 Dec · Dinner · Leftovers", then Lock, Cook something else, Pick a recipe, Remove; clears the nav bar.
+- Left without saving the generated plan, so the emulator's data is as session 6 left it.
+
+### Done in session 6, part 2 (1c on the emulator; fixes committed in session 7)
+The emulator check of "Left to do (e)" step 1, with the release APK built from `81fa598` (61.6 MB, signer `fc952658…77de`):
+- **The v1 → v2 upgrade keeps the data:** `adb install -r` over the 1b2 build; first-install time unchanged; the Library afterwards had every recipe, the imported hummus photo included. No Flutter errors in logcat.
+- **Checked and fine** (1080×2340, 3-button bar, light and dark): the calendar with its intro card, people and shopping badges; the "+" sheet (day and meal chips) → recipe picker → "Added Cheese toast to Saturday's lunch" with Undo; "Add to plan" on a recipe page; the calendar's meal sheet (clears the nav bar; Made puts a tick on the tile); the Plan a week sheet (picks Next week once this week is planned); Generate → the proposed plan (Lock locks a meal with its leftovers; Another suggestion changes both; the row's two buttons fit next to "Black bean quesadillas"; Save plan clears the nav bar); the result screen's sheet; the recipe picker with the keyboard up (results stay above it); Pick a recipe replaces a meal and its leftovers and locks them; Save plan → calendar → "Plan saved: Tue 15 – Sun 20"; the settings screen at 384 dp (all chips wrap cleanly); a busy-day sheet (Friday "Up to 30 min" → the next plan respects it).
+- **Found and fixed in code (D-035), in the working tree, uncommitted:**
+  1. A side dish ("Crispy roast potatoes", tagged Dinner + Side) was planned as a whole dinner (L-037). `isSideOnly`/`sideCourses`/`PlannerRecipe.sideOnly` in `domain/planner/planner.dart`, filled in `PlanRepository.plannerRecipes()`, filtered in `_candidates`.
+  2. The proposed plan's meal sheet had no heading. `_mealSheet` in `plan_result_screen.dart` is now a `SheetScaffold` titled with the recipe (or "Nothing planned") and a line "Tue 15 Dec · Dinner (· Leftovers)", like the calendar's sheet.
+  3. Placeholder tiles on the calendar were tinted by title, in the Library by cuisine, so one recipe had two colours. `MealView.cuisine` (a `subqueryExpression` with `tags.name.min()` in `_watchViews`), passed as `colorKey` in `plan_screen.dart`.
+  4. "Add to plan" on a breakfast recipe started on Dinner. `MealSlot.usual(tagged)` in `plan_enums.dart`; `addMealInteractive(slot:)`; `recipe_screen.dart` passes the recipe's meal tags.
+- **Tests written for them, not yet run:** `planner_test.dart` (+2: sides and desserts; `MealSlot.usual`), `plan_repository_test.dart` (the first test now also checks `sideOnly` and `MealView.cuisine`), `plan_test.dart` ("Add to plan" starts on Breakfast for a breakfast recipe), `plan_week_test.dart` (the sheet's "Tue 15 Dec · Dinner" heading). `dart format lib test` ran; `flutter analyze` and `flutter test` were interrupted before they reported.
+- Noticed, left as is: choosing a chip in a sheet re-wraps the chips (the check mark widens it), so the sheet's height jumps a little. Standard Material behaviour.
+
+**Emulator state now:** the 1c build from `81fa598` (not the fixes), light mode, with a saved plan for Tue 15 – Sun 20 (Shakshuka, Chicken fried rice marked made, Perfect Roast Chicken), Cheese toast for Saturday's lunch and the omelette for Wednesday's breakfast. The Reminders session is done with the emulator; Reminders is installed there with sample data: leave it alone. A new Reminders session will ask before using the emulator or the phone.
+
+**Lessons:** L-037 (look at a real generated plan before calling planner work done), L-038 (screenshot before each tap on a sheet that can change size).
+
+### Done in session 6 (1c part 2: the Plan tab's screens, D-034)
+The owner said "continue with app"; 1b2 still hasn't been tried on the phone (nothing new from the owner). Built in the order planned at the end of session 5, one commit per step:
+
+| File | What it is |
+|---|---|
+| `domain/planner/plan_editor.dart` | `PlanEditor` (pure Dart): holds the proposed plan on the result screen. `regenerate(seed)` (locked meals go in as kept, removed slots as `skip`), `toggleLock` (a meal with its leftovers), `suggestAnother(key, seed)` (a 1-day `generatePlan` for that slot with the offered recipes excluded and the week's other meals as `recentMeals`; then the round starts again), `setRecipe` (the variant that fits the day's limit; locks), `remove` (cooked → leftovers go too and their slot opens; leftovers → the source is made for fewer), `slots`, `draftAt`, `state`/`restore` for Undo. |
+| `domain/planner/planner.dart` | `MealKey = (Day, MealSlot)`, `PlannedMealDraft.key`/`copyWith`, `PlannerVariant.name`, `KeptMeal.title`, `wayToCook(recipe, limit)` (shared by the planner and the editor). |
+| `data/repositories/plan_repository.dart` | `savePlan(locked:)`; `changeRecipe` on leftovers makes them a meal of their own and `_shareServings` takes the source's extra servings back; `deleteMeal`/`restoreMeals` do the same for leftovers alone; `setPeople` (servings move with people); `watchMeal(id)`; `startingSettings()` is a `get()` query (L-036) and `startingSettingsOf(presets)`/`presetOrder` are static for providers. |
+| `features/plan/plan_providers.dart` | `clockProvider` (tests override it), `calendarProvider((from, to))`, `mealProvider(id)`, `plansProvider((from, to))`, `presetsProvider`, `startingSettingsProvider` (sync, from the presets), `recipeSearchProvider(query)`. |
+| `features/plan/plan_format.dart` | `shortDay` ("Tue 15 Dec"), `dayHeading` ("Today · …"), `dayChip`, `mealName` ("Thursday's dinner"), `periodRange`, `plural`, `shortWeekday`, `describeSettings` (the summary line). |
+| `features/plan/plan_screen.dart` | The calendar: `_Intro` card while nothing is planned, `_DaySection` (heading, `_Badge`s for people and shopping, "+"), `_MealTile`. Refreshes "today" on resume (`AppLifecycleListener`). |
+| `features/plan/meal_sheet.dart` | `showMealSheet`: live via `mealProvider`; status segments, people/servings `_Counter`s, Lock; Open / Another recipe / Move / Delete close it and run with the outer context. |
+| `features/plan/plan_pickers.dart` | `pickMealTime` (day chips for 14 days + meal chips → `MealKey`), `pickRecipe` (search sheet → `RecipeCard`). |
+| `features/plan/add_meal.dart` | `addMealInteractive`: used by a day's "+" and "Add to plan" on the recipe page (`recipe_screen.dart`). |
+| `features/plan/plan_week.dart` | `PlanWeek` (rest / next, `.period(today, shoppingDay)`), `NewPlan`, `makePlan`, `generateInteractive`, `PlanFab` (shown by `HomeShell` on tab 0), `planWeekInteractive` + `_PlanSheet`, `PlanSettingsArgs`, `editPresetInteractive`, `showNameTaken`. |
+| `features/plan/plan_result_screen.dart` | `/plan-week` (`extra`: `NewPlan`): warnings, days with `_KeptRow` (dimmed), `_DraftRow` (Lock + Another suggestion buttons), empty rows ("Removed" / "Nothing planned", Suggest a meal); `_mealSheet` (Lock, Another, Pick a recipe, Remove); Save plan → `context.go(Paths.plan)`. |
+| `features/plan/plan_settings_screen.dart` | `/plan-settings` (`extra`: `PlanSettingsArgs`): the wizard; `_DayLimitSheet` (time and effort per weekday), `_ExcludedRecipes`, `_TagKindChip` (opens `showTagPicker` to leave tags out), ⋮ Save as a new preset / Save to <preset>, Generate at the bottom. |
+| `app/router.dart`, `app/home_shell.dart` | `Paths.planWeek`, `Paths.planSettings` (top-level routes); the Plan tab's FAB. |
+
+**Tests (20 new, 215 in all):** `test/domain/plan_editor_test.dart` (9: fixed ids, so seeds are stable), 2 more in `test/data/plan_repository_test.dart` (leftovers and people; locks saved, kept titles), `test/features/plan_test.dart` (5: the calendar's days and shopping days; "+" on a day with Undo; "Add to plan"; the meal sheet end to end; a saved plan's leftovers), `test/features/plan_week_test.dart` (4: empty library; Generate → tweak → Save; back saves nothing; Adjust → preset → default). Widget tests override `clockProvider` with Tuesday 2026-12-15 12:00 and use one dinner recipe plus a breakfast-only one, so the plan doesn't depend on random ids (L-033).
+
+**Lessons:** L-036 (a stream's `.first` in a widget test hangs; `.first` on a finder throws before the row is built).
+
+### Done in session 5, part 2 (1b2 on the phone; 1c part 1)
+- **1b2 installed on the phone** with `adb install -r` of the APK built from `7ed1835`. The signer digest was checked (`fc952658…77de`); data kept, and `firstInstallTime` is unchanged. The Reminders session lent the phone and was told when it was free. The owner hasn't tried it yet.
+- **Planner engine** (`0a2c9a0`, `lib/domain/planner/`), with D-030 defaults, leftovers, kept meals, the no-repeat window, time and effort limits with variant choice, and warnings. 16 tests.
+- **Schema v2 + `PlanRepository`** (`1e831cd`, D-032), with the migration test and schema snapshots. Planned meals store `people` for the owner's "people fed each day" note (D-033). 9 tests.
+- **The owner's notes from their Reminders app** (the calendar question; sharing plans; people per day) are recorded in D-033 and PLAN.md Phase 5. The calendar proposal was agreed ("continue").
+- Lessons L-033 (random UUIDs make a planner test flaky), L-034 (a missing ORDER BY hidden by an index) and L-035 (imports for the generated part file).
+- **Health on `phase-1c-planner` (`eac3b9b` + docs):** `flutter analyze` clean; `flutter test` **195 pass** (170 + 16 planner + 1 migration + 8 repository) in about 20 s. No APK built from this branch yet: it has no new screens.
+- **Git:** `phase-1c-planner` is pushed to `origin` and stacked on `phase-1b2-in-app-browser` (`347c244`). `main` is unchanged (`e99f36b`).
 
 ### Done in session 5 (1b2: the in-app browser, D-028, D-029)
 Branch `phase-1b2-in-app-browser` from `main` `e99f36b`.
@@ -181,10 +238,10 @@ All code is formatted and analyze-clean. Decisions made along the way: **D-021**
 
 ## Next steps (start here in a new session)
 
-### 1. Put 1b2 on the phone, then merge (D-028, D-029)
-Built and checked on the emulator (see "Done in session 5"). Left to do:
-1. Ask the owner to plug in the phone with **Auto Blocker off** (L-013); `adb devices` shows `R5GL40DL5CR`. Ask a Reminders session first if one is busy (it may want the phone too).
-2. `git checkout phase-1b2-in-app-browser`, `flutter build apk --release`, check the signer digest (`fc952658…77de`), `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-release.apk`.
+### 1. The owner tries 1b2 on the phone, then merge (D-028, D-029)
+Built, checked on the emulator, and **installed on the phone** (session 5; the build from `7ed1835`, whose later commits are docs only). Left to do:
+1. (Done.) If it ever needs reinstalling: ask the owner to plug in the phone with **Auto Blocker off** (L-013), message a busy Reminders session first, `git checkout phase-1b2-in-app-browser`, `flutter build apk --release`, check the signer digest (`fc952658…77de`), `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-release.apk`.
+2. (Done.)
 3. The owner tries it: share a Food Network recipe link to Meal Planner → "Open the page" → "Get recipe" → Save.
 4. When they say it works: write the message below to `scratch/merge_msg.txt`, then `git checkout main && git pull --ff-only origin main && git merge --no-ff phase-1b2-in-app-browser -F scratch/merge_msg.txt && git push origin main`.
 
@@ -212,10 +269,46 @@ Tests: 170 (15 new). Checked on the emulator and on the phone.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
 
-### 2. Then the meal planner and calendar (1c)
-Ask nothing first: the owner chose it (D-028). The routine (D-023): `git checkout main && git pull`, branch `phase-1c-planner`, build with widget tests through `pumpApp`, `dart format lib test`, `flutter analyze` clean, `flutter test` green, commit as you go (Bash heredoc, L-003), build the APK, check on the emulator (ask a busy session first), push, install on the phone, the owner tries it, merge.
+### 2. The meal planner and calendar (1c), on `phase-1c-planner`
+The owner chose it (D-028); their defaults are D-030, their calendar notes D-033, and the screens' behaviour D-034. All four code steps are done and pushed (session 6). The branch is stacked on `phase-1b2-in-app-browser`: once 1b2 is merged, `phase-1c-planner` merges into `main` normally (no rebase needed).
 
-**Planner notes:** PLAN.md "Meal plan generator" and 1c, D-008 (filters then weighted random picks, seeded), D-009 (presets and exclusions). New tables mean a schema version bump with a migration and its test (CLAUDE.md hazards). The planner itself is pure Dart in `lib/domain/planner/` with unit tests. "Add to plan" on the recipe page is the disabled button waiting for it.
+**Left to do (e):**
+0. (Done in session 7.) The D-035 fixes: analyzed, tested (217), committed as `7478886`, pushed.
+1. (Done in sessions 6 and 7.) The emulator check, then the recheck of the four fixes.
+2. Ask the owner to plug in the phone (Auto Blocker off, L-013; a new Reminders session may be running: message it first if it's busy), check the signer digest (`fc952658…77de`), `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-release.apk`.
+3. The owner tries it: load the samples if the library is small, Plan a week → Generate → tweak → Save; mark a meal made; "Add to plan" from a recipe.
+4. Merge in order once the owner says both work: 1b2 first (§1), then `git checkout main && git pull --ff-only origin main && git merge --no-ff phase-1c-planner -F scratch/merge_msg.txt && git push origin main` with this message:
+
+```
+Phase 1c: meal planner and calendar
+
+- The Plan tab is a calendar: today through next week, each day's
+  meals, how many people it feeds, and the shopping day (D-033).
+- Tap a meal to open its recipe; press and hold for its sheet: made or
+  skipped, people and servings, lock, another recipe, move, delete
+  with Undo. "+" on a day, or "Add to plan" on any recipe, adds one.
+- "Plan a week": the rest of this week or next week, from a preset,
+  then Generate. The planner (D-008, D-030) picks recipes by meal tag,
+  time and effort limits, exclusions and a no-repeat window, favoring
+  favorites and shared ingredients, and cooks dinner twice as big for
+  the next day's leftovers.
+- The proposed plan can be tweaked before saving: lock, another
+  suggestion, pick a recipe, remove, new suggestions (D-034).
+- Side dishes, sauces and desserts aren't planned as a meal by
+  themselves; "Add to plan" starts on the recipe's own meal (D-035).
+- Plan settings: meals, days, people, shopping day, leftovers, busy
+  days, recipes/tags/ingredients to leave out, variety; saved as
+  presets (rename, default, delete).
+- Schema v2: meal plans, planned meals, presets (D-032), with a tested
+  migration.
+
+Tests: 217 (47 new). Checked on the emulator (incl. the v1 → v2
+upgrade) and on the phone.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+```
+
+**Not built yet (later, if the owner wants them):** a month view (D-033); past days on the calendar; adding "eat out" or "skip" by hand (the data model has the modes); cuisine weights on the settings screen (kept in the JSON); recipe photos on the proposed plan.
 
 **Timers (1f, after 1c or later; the owner had asked for them in session 3, D-024):** D-010 has the full spec: several named timers at once; each stores its **end time**; pause, resume, +1 min, reset, cancel; a timer bar above the bottom nav (and in cook mode) showing the next to finish; a live countdown notification, and an alarm-style one with sound, vibration, Stop and +1 min when it ends; ask once for the exact-alarm permission ("Alarms & reminders"). The owner's entry points: a **Timer** button on the recipe page where Cook was (next to the disabled "Add to plan"), and tapping a step's "⏱ 9 min" label (`TimerLabel` in `recipe_parts.dart`) to start that step's timer. Per CLAUDE.md, only a notification service schedules notifications, never a screen. 1e's prep reminders will use the same service, so design it for both. The timer math (time left, formatting) goes in `lib/domain/` with unit tests. Notification packages have native Android parts: build the APK in the same session (L-008), and check the manifest permissions (notifications, exact alarms) and Samsung's battery settings on the phone.
 Timers could also suggest a step's time from its text ("bake for 25 minutes"), for imported recipes, which never come with step timers.
@@ -244,9 +337,9 @@ Each sub-phase's merge into `main` carries what a PR description would have (D-0
 | File | What it is |
 |---|---|
 | `app/app.dart` | `MealPlannerApp(dynamicColor:)`, one `GoRouter` per instance, wallpaper seed color (fallback `0xFF3B7A57`), `buildTheme()`. |
-| `features/common/coming_soon.dart` | Placeholder body (Plan, Shopping, Pantry, More still use it). |
+| `features/common/coming_soon.dart` | Placeholder body (Shopping, Pantry, More still use it). |
 | `data/db/tables.dart` | All tables, the `SyncedRow`/`RecipeChild` mixins, `newId()` (UUID v4). |
-| `data/db/database.dart` | `AppDatabase([QueryExecutor?])`: the default is the file `meal_planner`; tests pass an in-memory one. `schemaVersion` 1, seeding, foreign keys. |
+| `data/db/database.dart` | `AppDatabase([QueryExecutor?])`: the default is the file `meal_planner`; tests pass an in-memory one. `schemaVersion` 2 (D-032), seeding, foreign keys. |
 | `data/db/database.g.dart` | Generated (committed). Row classes `Recipe`, `Tag`, `RecipeStep` (text in `body`), `RecipeIngredient`, `RecipeVariant`, `RecipeTool`, `Comment`, `Like`, `Profile`, `Ingredient`. |
 | `data/seed/tags.dart` | `seedTags`: kind → names. |
 | `data/repositories/recipe_models.dart` | `LibraryFilter`, `RecipeCard`, `RecipeDetail` (`totalMinutes`, `tagsOf`, `stepsFor(variantId)`, `toDraft()`). |
@@ -283,7 +376,7 @@ Each sub-phase's merge into `main` carries what a PR description would have (D-0
 9. Which app is in front: `adb shell dumpsys activity activities | grep -m1 topResumedActivity`.
 10. When the phone and the emulator are both connected, pass `-s R5GL40DL5CR` (phone) or `-s emulator-5554` to adb, and `-d` with the same ID to `flutter run`.
 
-The emulator has the 1b build (`05dfec9`, session 4), with the samples, a "Cheese toast" recipe, an imported "BEST Hummus" and a "Two-Egg Omelette" from text. The Reminders app is installed there too, and its sessions use the emulator as well: don't uninstall it or clear its data, and ask a busy session before driving the emulator.
+The emulator has the 1c build (`7478886`, session 7; schema v2), with the samples, "Cheese toast", an imported "BEST Hummus", "Perfect Roast Chicken", "Two-Egg Omelette" from text, and a saved plan for Tue 15 – Sun 20 Dec 2026. The Reminders app is installed there too (with sample data), and its sessions use the emulator as well: don't uninstall it or clear its data, and ask a busy session before driving the emulator. Tap coordinates on a sheet: take a screenshot first (L-038). The Plan tab's "Plan a week" button is at about (830, 1856).
 
 ## Environment notes
 - Windows 11. Flutter 3.38.7 at `B:\MoreApps\Flutter\flutter` (on PATH), Dart 3.10.7, Java 17 (Eclipse Adoptium), Android SDK at `%LOCALAPPDATA%\Android\Sdk` (platforms 34 and 36, build-tools 36.1.0). **Shared with Reminders: don't `flutter upgrade`.** The app targets SDK 36 (Android 16), so predictive back applies (L-014).

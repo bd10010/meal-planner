@@ -8,10 +8,15 @@ import '../../app/router.dart';
 import '../../data/providers.dart';
 import '../../domain/format/durations.dart';
 import '../../domain/ingredients/scaler.dart';
+import '../../domain/planner/day.dart';
+import '../../domain/planner/plan_enums.dart';
 import '../../domain/recipes/recipe_draft.dart';
+import '../../domain/recipes/recipe_enums.dart';
 import '../common/recipe_photo.dart';
 import '../common/screen_awake.dart';
 import '../common/snack.dart';
+import '../plan/add_meal.dart';
+import '../plan/plan_providers.dart';
 import 'recipe_parts.dart';
 
 /// One recipe: photo, times, variants, ingredients scaled to the chosen
@@ -222,12 +227,24 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                   ),
                 ],
                 // No big Cook button: the owner cooks from this page, and
-                // cook mode is in the ⋮ menu (D-024). Arrives with the
-                // planner in 1c.
+                // cook mode is in the ⋮ menu (D-024).
                 const SizedBox(height: 16),
-                const OutlinedButton(
-                  onPressed: null,
-                  child: Text('Add to plan'),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.event_outlined),
+                  label: const Text('Add to plan'),
+                  onPressed: () => addMealInteractive(
+                    context,
+                    repo: ref.read(planRepositoryProvider),
+                    today: Day.of(ref.read(clockProvider)()),
+                    slot: MealSlot.usual({
+                      for (final t in d.tags)
+                        if (t.kind == TagKind.mealType)
+                          ?MealSlot.fromTagName(t.name),
+                    }),
+                    recipeId: r.id,
+                    recipeTitle: r.title,
+                    variantId: d.variants.length > 1 ? variant?.id : null,
+                  ),
                 ),
                 const Divider(height: 32),
                 Row(

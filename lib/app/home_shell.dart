@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/library/library_screen.dart';
+import '../features/plan/plan_week.dart';
 
 /// Bottom navigation around the five tabs (D-006). The Plan tab is home:
 /// back on any other tab returns to Plan instead of closing the app (D-017),
@@ -72,6 +73,7 @@ class HomeShell extends ConsumerWidget {
         // snackbars show in this outer Scaffold, and only a button in the
         // same Scaffold moves up out of their way.
         floatingActionButton: switch (shell.currentIndex) {
+          0 => const PlanFab(),
           1 when !selecting => const LibraryFab(),
           _ => null,
         },

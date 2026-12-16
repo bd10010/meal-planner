@@ -240,6 +240,7 @@ From Phase 2, it subtracts what's in the pantry at the chosen location, labels i
 - Choosing a store, and coupons.
 - Accounts and a sync backend.
 - Public/private recipe profiles and a feed; sharing, likes and comments from others; recommendations.
+- Shared and jointly made meal plans, a shared library others can add recipes to, and a shared calendar with family events, showing how many people each day feeds (the owner's note, D-033).
 - Discussion boards.
 
 ## Verification
