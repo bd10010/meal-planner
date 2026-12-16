@@ -434,3 +434,8 @@ Entry format:
 - Before mutating code to check a test, either commit first or copy the files (`cp -r lib "$TEMP/lib_backup"`), and restore from the copy (`cp`), never with `git checkout`, unless `git status` shows the file clean.
 - After the mutations, `diff -r` the copy against `lib/` before going on.
 - Read why a mutation run failed (the assertion, or `Error:` lines) before counting it: a compile error also "fails".
+
+## L-059 (2026-12-16) A plan made at noon put a 12-hour marinade on tonight's dinner
+**Symptom:** Session 16, the emulator check of step 5 (the build from `45383c9`, Wed 16 Dec at 12:41): Plan meals → Generate (Wed 16 – Sun 27) put Chicken tikka masala on tonight's dinner. Its recipe says "Start 12 h ahead: marinate the chicken in the fridge, at least 4 hours, overnight is best", so it can't be ready tonight. Every test passed. **Not fixed yet** (PROGRESS "Next steps" §1, step 5.7).
+**Root cause:** The planner works in whole days, with no time of day. The only lead-time check is the setting "may pick recipes that need prep ahead" (`allowAdvancePrep`; off means such recipes are never picked). "Plan meals" plans from today (D-040), so the first day is partly over when the plan is made, and nothing asks whether the prep could still start in time. D-050 was the same blind spot (food for a meal planned after the shop is bought the day it's planned).
+**Rule:** For every planner rule that looks ahead from a meal's day (food bought, prep started, thawing), ask what happens when that day is today and it's already afternoon, and add a test for day one of a plan made at noon. Check "Plan meals" on the emulator in the middle of the day, not only for periods that start tomorrow.
