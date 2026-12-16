@@ -223,6 +223,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       others: others,
       today: _today,
       mealDays: [for (final m in meals) m.meal.day],
+      // Moving the shopping day shouldn't drop the meals at the end.
+      keepLastDay: true,
     );
     if (dates == null || dates == p.range) return;
     final PeriodEdit edit;

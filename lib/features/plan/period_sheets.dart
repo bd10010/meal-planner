@@ -9,8 +9,9 @@ import 'plan_format.dart';
 
 /// Asks for a shopping period's dates (D-040): the first day (the shopping
 /// day) and the last, with quick lengths. It may not overlap [others]; it
-/// says how many of the meals on [mealDays] a change would delete. Null
-/// when closed.
+/// says how many of the meals on [mealDays] a change would delete. A new
+/// first day moves the whole period, or with [keepLastDay] only its start.
+/// Null when closed.
 Future<PlanPeriod?> pickPeriodDates(
   BuildContext context, {
   required String title,
@@ -19,6 +20,7 @@ Future<PlanPeriod?> pickPeriodDates(
   required List<ShoppingPeriod> others,
   required Day today,
   List<Day> mealDays = const [],
+  bool keepLastDay = false,
 }) => showAppSheet<PlanPeriod>(
   context,
   scrollControlled: true,
@@ -29,6 +31,7 @@ Future<PlanPeriod?> pickPeriodDates(
     others: others,
     today: today,
     mealDays: mealDays,
+    keepLastDay: keepLastDay,
   ),
 );
 
@@ -71,6 +74,7 @@ class _PeriodSheet extends StatefulWidget {
     required this.others,
     required this.today,
     required this.mealDays,
+    required this.keepLastDay,
   });
 
   final String title;
@@ -79,6 +83,7 @@ class _PeriodSheet extends StatefulWidget {
   final List<ShoppingPeriod> others;
   final Day today;
   final List<Day> mealDays;
+  final bool keepLastDay;
 
   @override
   State<_PeriodSheet> createState() => _PeriodSheetState();
@@ -92,7 +97,8 @@ class _PeriodSheetState extends State<_PeriodSheet> {
 
   int get _length => _end.difference(_start) + 1;
 
-  /// A new first day keeps the length: the period moves.
+  /// A new first day keeps the length (the period moves), or with
+  /// `keepLastDay` the last day, while that still makes a period.
   Future<void> _pickStart() async {
     final picked = await showDatePicker(
       context: context,
@@ -103,9 +109,14 @@ class _PeriodSheetState extends State<_PeriodSheet> {
     );
     if (picked == null || !mounted) return;
     final length = _length;
+    final start = Day.of(picked);
+    final keepEnd =
+        widget.keepLastDay &&
+        !_end.isBefore(start) &&
+        _end.difference(start) < maxPeriodDays;
     setState(() {
-      _start = Day.of(picked);
-      _end = _start.add(length - 1);
+      _start = start;
+      if (!keepEnd) _end = start.add(length - 1);
     });
   }
 

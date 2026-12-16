@@ -217,6 +217,68 @@ void main() {
     expect((await PeriodRepository(db, plans).periods()).first.id, p.id);
   });
 
+  testWidgets('a new first day moves a new period; on Change dates it keeps '
+      'the last day, and the meals at the end', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 15, 21);
+    final chili = await addRecipe(db, 'Chili');
+    await PlanRepository(db).addMeal(
+      day: Day(2026, 12, 21),
+      slot: MealSlot.dinner,
+      recipeId: chili,
+      servings: 1,
+      people: 1,
+    );
+    await tester.pumpAndSettle();
+
+    /// Picks the [day] of December in the date picker of the row [label].
+    Future<void> pickDay(String label, int day) async {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('$day'));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> changeDates() async {
+      await tester.tap(find.byTooltip('Period options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Change dates'));
+      await tester.pumpAndSettle();
+    }
+
+    // Shopped a day early: the period starts Monday, Monday's meal stays.
+    await changeDates();
+    await pickDay('First day', 14);
+    expect(find.text('8 days: Mon 14 – Mon 21'), findsOneWidget);
+    expect(find.textContaining('will be deleted'), findsNothing);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Now Mon 14 – Mon 21'), findsOneWidget);
+    expect(find.text('Mon 14 – Mon 21'), findsOneWidget);
+
+    // Past the last day, the period moves after all.
+    await changeDates();
+    await pickDay('First day', 23);
+    expect(find.text('8 days: Wed 23 – Wed 30'), findsOneWidget);
+    expect(
+      find.text('1 meal on the days left out will be deleted.'),
+      findsOneWidget,
+    );
+    await pressBack(tester);
+    expect(find.text('Change dates'), findsNothing);
+    expect(find.text('Mon 14 – Mon 21'), findsOneWidget);
+
+    // A new period moves as a whole: still a week.
+    await tester.tap(find.text('Mon 14 – Mon 21'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New shopping period'));
+    await tester.pumpAndSettle();
+    expect(find.text('7 days: Tue 22 – Mon 28'), findsOneWidget);
+    await pickDay('First day', 24);
+    expect(find.text('7 days: Thu 24 – Wed 30'), findsOneWidget);
+  });
+
   testWidgets('with no period from today on, adding a meal offers to make '
       'one first', (tester) async {
     final db = await pumpPlan(tester);
