@@ -538,3 +538,32 @@ Entry format:
 - Tap a text field before `input text`.
 - After any gesture whose result a check depends on (removed from Recents, dismissed, dropped), confirm it from `dumpsys` or a screenshot before going on.
 - Start every Git Bash command that drives adb with `export MSYS_NO_PATHCONV=1;`.
+
+## L-070 (2026-12-16) In a worktree, commands drift back to the other session's folder, and the git-ignored signing files are missing
+**Symptom:** Session 18's timers work is in the worktree `B:\Personal\Meal-Plan_1f`, while the 1c4 session uses `b:\Personal\Meal-Plan_Repo` (the Claude Code project's folder). After every Bash command the tool puts the working folder back to `b:\Personal\Meal-Plan_Repo` ("Shell cwd was reset"), so a bare `git commit` or `flutter test` would have run on the 1c4 session's branch. A fresh worktree also has no `android/key.properties` or `android/local.properties` (both git-ignored). Without the first, a release build quietly falls back to the debug key, and the phone refuses to install that over the app. Uninstalling to get round it would wipe the owner's data (D-003).
+**Root cause:** worktrees share the repository but not ignored files, and the tool's working folder is pinned to the session's project folder.
+**Fix:** every command starts with `cd "B:/Personal/Meal-Plan_1f" && …`. Both properties files were copied in from the main folder (with `cp`, without reading them, L-026) when the worktree was made.
+**Rule:** In a worktree, start every Bash command with `cd "<worktree>" &&`, use absolute paths in Read and Edit, and check `git branch --show-current` before committing. When making a worktree, copy `android/key.properties` and `android/local.properties` into it, and check the APK's signer (`fc952658…77de`, L-015) before any install.
+
+## L-071 (2026-12-16) A Python edit script crashed on "⏱" after saving half its edits
+**Symptom:** A one-off Python script edited `recipe_parts.dart` in several steps and printed a line containing "⏱". Windows' console encoding (cp1252) raised `UnicodeEncodeError` after the first edits had been written and before the last one (removing `TimerLabel`), so the code was left half changed and didn't compile.
+**Root cause:** On Windows, Python prints in the console's code page unless told otherwise, and the script wrote the file before all its edits were done.
+**Rule:** Run edit scripts with `PYTHONIOENCODING=utf-8`. Make every replacement in memory, each with `assert s.count(old) == 1`, then write the file once at the end (`encoding='utf-8', newline='\n'`). Print only ASCII. **`python -I` ignores `PYTHONIOENCODING`** (isolated mode skips every `PYTHON*` variable; session 19's mutation script crashed on "→" that way): start such a script with `sys.stdout.reconfigure(encoding='utf-8')`.
+
+## L-072 (2026-12-16) Native code was written for something the plugin already did
+**Symptom:** Session 18 added a `meal_planner/system` channel to `MainActivity.kt` to open the app's notification settings. Then it turned out that flutter_local_notifications 22.3.3 already has `openAppNotificationSettings()` (with the app's details page as a fallback). The Kotlin was reverted.
+**Root cause:** The plan came from the Reminders app's code (an older need there), and nobody checked the plugin's own API first.
+**Rule:** Before writing Kotlin for anything next to a plugin's job, search the plugin's Dart API in the pub cache (`%LOCALAPPDATA%\Pub\Cache\hosted\pub.dev\<plugin>-<version>\lib`).
+
+## L-073 (2026-12-16) The timers' first widget tests found a snack over cook mode's Next, and a second Timers screen
+**Symptom:** The first run of `test/features/timers_test.dart` (session 19) failed twice:
+- In cook mode, after a step's chip started a timer, a tap on **Next** hit the snack ("Started Chili · step 1 · 20 min", Undo) instead. On the phone that tap would have cancelled the timer just started.
+- A tap on a timer's notification while the Timers screen was already open pushed a second Timers screen (back showed Timers again).
+**Root cause:**
+- Cook mode's Back/Next row was the last child of the page's body. A floating snack sits above a Scaffold's `bottomNavigationBar` and its "+" button only, so it covered a row that was part of the body. Before 1f nothing in cook mode showed a snack.
+- go_router's `push` adds the page as an `ImperativeRouteMatch` but leaves the match list's `uri` at the page underneath (`RouteMatchList.push` in go_router 17.5.0's `match.dart` copies the list without a new `uri`). So the guard `currentConfiguration.uri.path != Paths.timers` was always true once Timers had been pushed.
+**Fix:** The timer bar and the buttons are now cook mode's `bottomNavigationBar`. `openTimersOn(router)` (`timer_widgets.dart`, used by `openTimers` and `app.dart`) reads the top page from `currentConfiguration.lastOrNull?.matchedLocation`. The cook-mode test checks that the snack sits above the bar; the notification test taps twice. Both fail without their fix.
+**Rule:**
+- On a page that can show a snack, buttons pinned to the bottom go in the Scaffold's `bottomNavigationBar`, never as the body's last row (L-018, for a bar instead of a "+").
+- With go_router, find the page on top from the last match (`currentConfiguration.last.matchedLocation`, or `GoRouter.of(context).state`), never from `currentConfiguration.uri`, which ignores pushed pages.
+- A "don't open it twice" guard gets a test that opens it twice.

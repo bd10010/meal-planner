@@ -1,16 +1,60 @@
+import 'dart:isolate';
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app/app.dart';
 import 'data/providers.dart';
+import 'features/timers/timer_providers.dart';
+import 'services/local_timer_alerts.dart';
+import 'services/timer_alerts.dart';
+import 'services/timer_buttons.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final docs = await getApplicationDocumentsDirectory();
+
+  // The timers' notifications (1f, D-070). If the plugin won't start, the
+  // timers still count down in the app; they just can't ring.
+  TimerAlerts alerts = const NoTimerAlerts();
+  LocalTimerAlerts? local;
+  var openedFromTimer = false;
+  try {
+    final r = await LocalTimerAlerts.create(onButton: onTimerButton);
+    alerts = local = r.alerts;
+    openedFromTimer = r.openedFromTimer;
+  } catch (e, st) {
+    debugPrint('Timer notifications unavailable: $e\n$st');
+  }
+
+  final container = ProviderContainer(
+    overrides: [
+      documentsDirProvider.overrideWithValue(docs),
+      timerAlertsProvider.overrideWithValue(alerts),
+    ],
+  );
+
+  // A tap on a timer's notification opens the timers screen.
+  void openTimers() =>
+      container.read(openTimersRequestProvider.notifier).request();
+  local?.onOpen = openTimers;
+  if (openedFromTimer) openTimers();
+
+  // A notification's button changed the timers file (timer_buttons.dart).
+  final port = ReceivePort();
+  IsolateNameServer.removePortNameMapping(timersPortName);
+  IsolateNameServer.registerPortWithName(port.sendPort, timersPortName);
+  port.listen((message) {
+    if (message == timersReload) {
+      container.read(timersProvider.notifier).reload();
+    }
+  });
+
   runApp(
-    ProviderScope(
-      overrides: [documentsDirProvider.overrideWithValue(docs)],
+    UncontrolledProviderScope(
+      container: container,
       child: const MealPlannerApp(),
     ),
   );

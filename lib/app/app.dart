@@ -1,9 +1,12 @@
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/common/snack.dart';
 import '../features/import/import_screen.dart';
+import '../features/timers/timer_providers.dart';
+import '../features/timers/timer_widgets.dart';
 import 'keyboard_focus_guard.dart';
 import 'router.dart';
 import 'share_receiver.dart';
@@ -11,7 +14,7 @@ import 'share_receiver.dart';
 /// Fallback seed color when the wallpaper colors aren't available.
 const _fallbackSeed = Color(0xFF3B7A57);
 
-class MealPlannerApp extends StatefulWidget {
+class MealPlannerApp extends ConsumerStatefulWidget {
   const MealPlannerApp({super.key, this.dynamicColor = true});
 
   /// Wallpaper colors (Android 12+). Off in widget tests, which have no
@@ -19,10 +22,10 @@ class MealPlannerApp extends StatefulWidget {
   final bool dynamicColor;
 
   @override
-  State<MealPlannerApp> createState() => _MealPlannerAppState();
+  ConsumerState<MealPlannerApp> createState() => _MealPlannerAppState();
 }
 
-class _MealPlannerAppState extends State<MealPlannerApp> {
+class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
   // Created once per app, so rebuilds (e.g. a wallpaper color change) keep
   // the current tab and pages.
   late final GoRouter _router = buildRouter();
@@ -42,14 +45,30 @@ class _MealPlannerAppState extends State<MealPlannerApp> {
     },
   );
 
+  /// Timers that rang and were dealt with from their notification go when
+  /// the app comes back (D-070).
+  late final _life = AppLifecycleListener(onResume: _refreshTimers);
+
+  void _refreshTimers() => ref.read(timersProvider.notifier).refresh();
+
+  /// A tap on a timer's notification (`main.dart`).
+  void _openTimers() => openTimersOn(_router);
+
   @override
   void initState() {
     super.initState();
     _share.start();
+    _life;
+    _refreshTimers();
+    // The app was started by a tap on a timer's notification.
+    if (ref.read(openTimersRequestProvider) > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openTimers());
+    }
   }
 
   @override
   void dispose() {
+    _life.dispose();
     _share.stop();
     _router.dispose();
     super.dispose();
@@ -57,6 +76,7 @@ class _MealPlannerAppState extends State<MealPlannerApp> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(openTimersRequestProvider, (_, _) => _openTimers());
     return widget.dynamicColor
         ? DynamicColorBuilder(builder: _app)
         : _app(null, null);

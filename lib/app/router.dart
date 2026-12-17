@@ -13,6 +13,7 @@ import '../features/recipe/cook_mode_screen.dart';
 import '../features/recipe/recipe_screen.dart';
 import '../features/recipe_edit/recipe_editor_screen.dart';
 import '../features/shopping/shopping_screen.dart';
+import '../features/timers/timers_screen.dart';
 import '../importers/recipe_parser.dart';
 import 'home_shell.dart';
 
@@ -29,6 +30,10 @@ abstract final class Paths {
 
   /// The plan wizard; push with `PlanSettingsArgs` as `extra`.
   static const planSettings = '/plan-settings';
+
+  /// Every timer (1f). Pushed from the timer bar, the More tab, a step's
+  /// running timer and a timer's notification.
+  static const timers = '/timers';
 
   static const newRecipe = '/recipe/new';
   static String importRecipe(String url) =>
@@ -75,6 +80,10 @@ GoRouter buildRouter() => GoRouter(
       path: Paths.planSettings,
       builder: (context, state) =>
           PlanSettingsScreen(args: state.extra as PlanSettingsArgs?),
+    ),
+    GoRoute(
+      path: Paths.timers,
+      builder: (context, state) => const TimersScreen(),
     ),
     // Before '/recipe/:id', or "new", "import" and "paste" would be taken
     // for ids.

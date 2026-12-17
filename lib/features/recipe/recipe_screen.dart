@@ -16,6 +16,8 @@ import '../common/recipe_photo.dart';
 import '../common/screen_awake.dart';
 import '../common/snack.dart';
 import '../plan/add_meal.dart';
+import '../timers/timer_providers.dart';
+import '../timers/timer_widgets.dart';
 import 'recipe_parts.dart';
 
 /// One recipe: photo, times, variants, ingredients scaled to the chosen
@@ -106,8 +108,12 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
     final factor = scaleFactor(r.servings, servings);
     final steps = d.stepsFor(variant?.id);
     final repo = ref.read(recipeRepositoryProvider);
+    final anyTimers = ref.watch(timersProvider.select((t) => t.isNotEmpty));
 
     return Scaffold(
+      // Only while there are timers: any bottom bar takes the phone's
+      // navigation-bar inset away from the page (the last SizedBox).
+      bottomNavigationBar: anyTimers ? const TimerBar(bottomSafe: true) : null,
       body: CustomScrollView(
         controller: _scroll,
         slivers: [
@@ -225,22 +231,36 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                 // No big Cook button: the owner cooks from this page, and
                 // cook mode is in the ⋮ menu (D-024).
                 const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.event_outlined),
-                  label: const Text('Add to plan'),
-                  onPressed: () => addMealInteractive(
-                    context,
-                    repo: ref.read(planRepositoryProvider),
-                    today: Day.of(ref.read(clockProvider)()),
-                    slot: MealSlot.usual({
-                      for (final t in d.tags)
-                        if (t.kind == TagKind.mealType)
-                          ?MealSlot.fromTagName(t.name),
-                    }),
-                    recipeId: r.id,
-                    recipeTitle: r.title,
-                    variantId: d.variants.length > 1 ? variant?.id : null,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.event_outlined),
+                        label: const Text('Add to plan'),
+                        onPressed: () => addMealInteractive(
+                          context,
+                          repo: ref.read(planRepositoryProvider),
+                          today: Day.of(ref.read(clockProvider)()),
+                          slot: MealSlot.usual({
+                            for (final t in d.tags)
+                              if (t.kind == TagKind.mealType)
+                                ?MealSlot.fromTagName(t.name),
+                          }),
+                          recipeId: r.id,
+                          recipeTitle: r.title,
+                          variantId: d.variants.length > 1 ? variant?.id : null,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.timer_outlined),
+                        label: const Text('Timer'),
+                        onPressed: () => _timer(r.id, r.title, steps),
+                      ),
+                    ),
+                  ],
                 ),
                 const Divider(height: 32),
                 Row(
@@ -275,7 +295,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                 if (steps.isEmpty)
                   const MutedText('No steps yet.')
                 else
-                  StepList(steps: steps, title: r.title),
+                  StepList(steps: steps, title: r.title, recipeId: r.id),
                 const SizedBox(height: 8),
               ],
             ),
@@ -356,6 +376,27 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
       servings: servings == d.recipe.servings ? null : servings,
     ),
   );
+
+  /// The Timer button: this recipe's step times, or a quick length.
+  Future<void> _timer(String id, String title, List<RecipeStep> steps) async {
+    final choice = await pickTimer(
+      context,
+      recipeTitle: title,
+      steps: stepTimeChoices([
+        for (final s in steps)
+          (id: s.id, text: s.body, timerSeconds: s.timerSeconds),
+      ]),
+    );
+    if (choice == null || !mounted) return;
+    await startTimerInteractive(
+      context,
+      label: choice.label,
+      seconds: choice.seconds,
+      detail: choice.detail,
+      recipeId: id,
+      stepId: choice.stepId,
+    );
+  }
 
   /// Deletes at once and offers Undo: no "are you sure?" (CLAUDE.md:
   /// removing things must take no effort).

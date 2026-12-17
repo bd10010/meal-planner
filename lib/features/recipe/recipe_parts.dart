@@ -5,6 +5,7 @@ import '../../data/providers.dart';
 import '../../domain/format/durations.dart';
 import '../../domain/ingredients/scaler.dart';
 import '../common/recipe_photo.dart';
+import '../timers/timer_widgets.dart';
 
 /// Grey body text, for "nothing here yet" lines.
 class MutedText extends StatelessWidget {
@@ -237,14 +238,21 @@ class IngredientList extends StatelessWidget {
   }
 }
 
-/// Numbered steps, with each one's photo and timer length.
+/// Numbered steps, with each one's photo and its times to start a timer
+/// from (its own timer, or the times in its text: `StepTimerChips`).
 class StepList extends StatelessWidget {
-  const StepList({super.key, required this.steps, required this.title});
+  const StepList({
+    super.key,
+    required this.steps,
+    required this.title,
+    required this.recipeId,
+  });
 
   final List<RecipeStep> steps;
 
-  /// The recipe's title, for the photo placeholder.
+  /// The recipe's title, for the photo placeholder and the timers' names.
   final String title;
+  final String recipeId;
 
   @override
   Widget build(BuildContext context) {
@@ -284,11 +292,17 @@ class StepList extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(s.body, style: theme.textTheme.bodyLarge),
-                    if (s.timerSeconds case final secs?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: TimerLabel(seconds: secs),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: StepTimerChips(
+                        recipeId: recipeId,
+                        recipeTitle: title,
+                        stepId: s.id,
+                        number: i + 1,
+                        text: s.body,
+                        timerSeconds: s.timerSeconds,
                       ),
+                    ),
                     if (s.photo case final photo?)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
@@ -311,29 +325,6 @@ class StepList extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: children,
-    );
-  }
-}
-
-/// "⏱ 12 min". Tapping it will start a timer once timers exist (1f).
-class TimerLabel extends StatelessWidget {
-  const TimerLabel({super.key, required this.seconds});
-
-  final int seconds;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.timer_outlined, size: 18, color: color),
-        const SizedBox(width: 4),
-        Text(
-          formatSeconds(seconds),
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(color: color),
-        ),
-      ],
     );
   }
 }
