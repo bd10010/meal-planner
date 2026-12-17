@@ -151,4 +151,51 @@ void main() {
       isTrue,
     );
   });
+
+  group('items typed in by hand (D-086)', () {
+    test('a count of items bought one by one', () {
+      final lemon = foodById('lemon')!;
+      final c = typedItemCost('2 lemons')!;
+      expect(
+        c.cents,
+        closeTo(centsOf(lemon, 2 * lemon.gramsEach! / lemon.trim), 0.001),
+      );
+    });
+
+    test('a weight of food sold by weight', () {
+      expect(
+        typedItemCost('1 lb ground beef')!.cents,
+        closeTo(centsOf(beef, lb), 0.01),
+      );
+    });
+
+    test('no amount: one package, or nothing for food sold by weight', () {
+      final c = typedItemCost('soy sauce')!;
+      expect(c.cents, closeTo(centsOf(soy, soy.packageGrams!), 0.001));
+      expect(c.estimate, isTrue);
+      expect(typedItemCost('ground beef'), isNull);
+    });
+
+    test('no food, or an amount it can\'t weigh: not priced', () {
+      expect(typedItemCost('paper towels'), isNull);
+      expect(typedItemCost('3 cloves ground beef'), isNull);
+    });
+
+    test('the total adds them and counts the ones it can\'t price', () {
+      final lemon = foodById('lemon')!;
+      final c = shoppingCost(
+        buildShoppingLines([src('onion', q: 1)]),
+        typed: ['2 lemons', 'paper towels', 'ground beef'],
+      );
+      expect(
+        c.cents,
+        closeTo(
+          centsOf(onion, onion.gramsEach! / onion.trim) +
+              centsOf(lemon, 2 * lemon.gramsEach! / lemon.trim),
+          0.001,
+        ),
+      );
+      expect(c.notPriced, 2);
+    });
+  });
 }
