@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/domain/planner/day.dart';
+import 'package:meal_planner/domain/planner/plan_enums.dart';
+import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/storage/shelf_life.dart';
 import 'package:meal_planner/features/plan/plan_format.dart';
 
@@ -75,6 +77,47 @@ void main() {
       expect(
         note(const Storage(spoils: [cucumber]), 15),
         'Cucumber may not keep',
+      );
+    });
+  });
+
+  group('describeDay (D-046, D-057, D-062)', () {
+    const tags = {'oven': 'oven', 'indian': 'Indian'};
+    const titles = {'chili': 'Chili', 'tacos': 'Tacos', 'stew': 'Stew'};
+    String day(PlanSettings s, Day d) =>
+        describeDay(s, d, tagNames: tags, recipeTitles: titles);
+
+    test("a day's people, Must include and Leave out, its own or the "
+        "plan's", () {
+      final s = PlanSettings(
+        people: 1,
+        excludedIngredients: const ['mushrooms'],
+        perDay: true,
+        dates: {
+          dec(21): const DayRule(
+            people: 2,
+            includedRecipeIds: {'tacos', 'chili'},
+            leaveOut: LeaveOut(tagIds: {'oven'}, recipeIds: {'stew'}),
+          ),
+          dec(22): const DayRule(meals: {MealSlot.lunch}, people: 1),
+          dec(23): const DayRule(
+            leaveOut: LeaveOut(
+              tagIds: {'oven', 'indian'},
+              ingredients: ['kale', 'tofu'],
+            ),
+          ),
+        },
+      );
+      expect(
+        day(s, dec(21)),
+        'Dinner · 2 people · with Chili, Tacos · no oven, Stew',
+      );
+      // One person says nothing; the plan's leave-outs show.
+      expect(day(s, dec(22)), 'Lunch · no mushrooms');
+      expect(day(s, dec(23)), 'Dinner · 4 left out');
+      expect(
+        day(s.copyWith(people: 3), dec(24)),
+        'Dinner · 3 people · no mushrooms',
       );
     });
   });

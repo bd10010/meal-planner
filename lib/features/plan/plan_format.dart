@@ -119,15 +119,18 @@ bool followsWeekday(PlanSettings s, Day day) =>
 String effortLimit(Effort e) =>
     e == Effort.easy ? 'Easy only' : 'Up to ${e.label.toLowerCase()} effort';
 
-/// One day of a plan on the settings screen (D-046, D-057), with the
-/// limits that apply that day, its own or the plan's: "Dinner · up to
-/// 30 min", "Lunch from leftovers, dinner · no oven · every Monday",
-/// "Dinner · any time" (the day lifts the plan's limits), "Nothing
-/// planned". [tagNames]: tag id → name as it reads in a sentence.
+/// One day of a plan on the settings screen (D-046, D-057, D-062), with
+/// what applies that day, its own or the plan's: "Dinner · up to 30 min",
+/// "Lunch from leftovers, dinner · 2 people · with Chili · no oven · every
+/// Monday", "Dinner · any time" (the day lifts the plan's limits),
+/// "Nothing planned". More than [_namesShown] things left out are counted
+/// ("4 left out"). [tagNames]: tag id → name as it reads in a sentence;
+/// [recipeTitles]: recipe id → title.
 String describeDay(
   PlanSettings s,
   Day day, {
   Map<String, String> tagNames = const {},
+  Map<String, String> recipeTitles = const {},
 }) {
   final rule = s.ruleFor(day);
   final meals = s.mealsOn(day);
@@ -142,22 +145,38 @@ String describeDay(
             ? '${m.label.toLowerCase()} from leftovers'
             : m.label.toLowerCase(),
   ].join(', ');
-  final tags = [for (final id in rule.excludedTagIds) ?tagNames[id]]..sort();
+  final people = s.peopleOn(day);
+  final included = [for (final id in rule.includedRecipeIds) ?recipeTitles[id]]
+    ..sort();
+  final leaveOut = s.leaveOutOn(day);
+  final left = [
+    ...[for (final id in leaveOut.tagIds) ?tagNames[id]]..sort(),
+    ...leaveOut.ingredients,
+    ...[for (final id in leaveOut.recipeIds) ?recipeTitles[id]]..sort(),
+  ];
   final limits = s.limitsOn(day);
   final effort = s.effortOn(day);
   final planEffort = s.maxEffort == Effort.hard ? null : s.maxEffort;
   return [
     _capitalized(mealText),
+    if (people != 1) plural(people, 'person', 'people'),
     ...limitWords(limits),
     if (limits.isNone && !s.limits.isNone) 'any time',
     if (effort != null)
       effortLimit(effort).toLowerCase()
     else if (planEffort != null)
       'any effort',
-    if (tags.isNotEmpty) 'no ${tags.join(', ')}',
+    if (included.isNotEmpty) 'with ${included.join(', ')}',
+    if (left.length > _namesShown)
+      '${leaveOut.length} left out'
+    else if (left.isNotEmpty)
+      'no ${left.join(', ')}',
     ?every,
   ].join(' · ');
 }
+
+/// A day's row names up to this many things left out, else counts them.
+const _namesShown = 3;
 
 /// What keeping a cooked meal's fresh food takes, in a few words for a
 /// proposed meal's row (D-048): "Freeze the salmon fillets when you shop",

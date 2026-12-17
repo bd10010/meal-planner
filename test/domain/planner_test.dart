@@ -99,8 +99,11 @@ void main() {
         leftovers: LeftoverRule.off,
         perDay: true,
         days: {
-          1: DayRule(maxMinutes: 20),
-          2: DayRule(maxEffort: Effort.easy, excludedTagIds: {'oven'}),
+          1: DayRule(maxMinutes: 20, people: 2, includedRecipeIds: {'chili'}),
+          2: DayRule(
+            maxEffort: Effort.easy,
+            leaveOut: LeaveOut(tagIds: {'oven'}, ingredients: ['kale']),
+          ),
           6: DayRule.off,
         },
         dates: {},
@@ -150,6 +153,38 @@ void main() {
         7: DayRule.off,
       });
       expect(PlanSettings.fromJson({}).toJson(), const PlanSettings().toJson());
+
+      // Before D-062 a day's tags were left out on top of the plan's: now
+      // the day's own leave-outs are the plan's plus those tags.
+      final dayTags = PlanSettings.fromJson({
+        'excludedRecipeIds': ['a'],
+        'excludedTagIds': ['t'],
+        'excludedIngredients': ['mushroom'],
+        'days': {
+          '3': {
+            'excludedTagIds': ['oven'],
+          },
+          '4': {'maxMinutes': 30},
+        },
+        'dates': {
+          '2026-12-21': {
+            'excludedTagIds': ['indian'],
+          },
+        },
+      });
+      expect(
+        dayTags.days[3]!.leaveOut,
+        const LeaveOut(
+          recipeIds: {'a'},
+          tagIds: {'t', 'oven'},
+          ingredients: ['mushroom'],
+        ),
+      );
+      expect(dayTags.days[4]!.leaveOut, isNull);
+      expect(dayTags.dates[Day(2026, 12, 21)]!.leaveOut!.tagIds, {
+        't',
+        'indian',
+      });
     });
 
     test('where leftovers go', () {
@@ -539,7 +574,7 @@ void main() {
           leftovers: LeftoverRule.off,
           perDay: true,
           dates: {
-            week.start: const DayRule(excludedTagIds: {'oven'}),
+            week.start: const DayRule(leaveOut: LeaveOut(tagIds: {'oven'})),
           },
         ),
         period: PlanPeriod(week.start, week.start.add(1)),
@@ -1063,28 +1098,49 @@ void main() {
           totalMinutes: 40,
         );
         final recipes = [...plain(10), oats];
+        const meals = {MealSlot.breakfast, MealSlot.lunch, MealSlot.dinner};
+        for (var seed = 1; seed <= 20; seed++) {
+          final r = plan(
+            recipes,
+            settings: const PlanSettings(
+              meals: meals,
+              includedRecipeIds: {'oats'},
+              excludedRecipeIds: {'oats'},
+              maxMinutes: 45,
+            ),
+            seed: seed,
+          );
+          final oatMeals = r.meals.where((m) => m.recipeId == 'oats');
+          expect(oatMeals.single.slot, MealSlot.breakfast);
+        }
+
+        // Each day on its own (D-062): Monday and Thursday ask for it, but
+        // only Thursday has time for it.
+        final thu = week.start.add(3);
         for (var seed = 1; seed <= 20; seed++) {
           final r = plan(
             recipes,
             settings: PlanSettings(
-              meals: const {
-                MealSlot.breakfast,
-                MealSlot.lunch,
-                MealSlot.dinner,
-              },
-              includedRecipeIds: const {'oats'},
+              meals: meals,
               excludedRecipeIds: const {'oats'},
               maxMinutes: 30,
               perDay: true,
               dates: {
-                // Only Thursday's breakfast has time for it.
-                week.start.add(3): const DayRule(maxMinutes: 45),
+                week.start: const DayRule(includedRecipeIds: {'oats'}),
+                thu: const DayRule(maxMinutes: 45, includedRecipeIds: {'oats'}),
               },
             ),
             seed: seed,
           );
           final oatMeals = r.meals.where((m) => m.recipeId == 'oats');
-          expect(oatMeals.single.key, (week.start.add(3), MealSlot.breakfast));
+          expect(oatMeals.single.key, (thu, MealSlot.breakfast));
+          // (Oats are the only breakfast: the other days' have nothing.)
+          expect(
+            r.warnings.first,
+            "Oats didn't fit any meal on Mon 21 Dec (its meal type, a time "
+            "or effort limit, or what's left out).",
+          );
+          expect(r.warnings.where((w) => w.startsWith('Oats')), hasLength(1));
         }
 
         // Cod keeps a day and isn't frozen: the shopping day or the next.
@@ -1189,27 +1245,257 @@ void main() {
         }
       });
 
-      test("Must include and leftovers a day asks for: never on the meal "
-          'made of leftovers; on the meal before it, cooked for more', () {
+      test("Must include and leftovers a day asks for: the meal before it, "
+          'cooked for more; never the meal made of leftovers', () {
         final tue = week.start.add(1);
+        PlanResult chiliOn(Day day, int seed) => plan(
+          [...plain(10), chili],
+          settings: PlanSettings(
+            leftovers: LeftoverRule.off,
+            perDay: true,
+            dates: {
+              if (day != tue) day: const DayRule(includedRecipeIds: {'chili'}),
+              tue: DayRule(
+                leftovers: const {MealSlot.dinner},
+                includedRecipeIds: {if (day == tue) 'chili'},
+              ),
+            },
+          ),
+          period: PlanPeriod(week.start, tue),
+          seed: seed,
+        );
         for (var seed = 1; seed <= 10; seed++) {
-          final r = plan(
-            [...plain(10), chili],
-            settings: PlanSettings(
-              leftovers: LeftoverRule.off,
-              includedRecipeIds: const {'chili'},
-              perDay: true,
-              dates: {
-                tue: const DayRule(leftovers: {MealSlot.dinner}),
-              },
-            ),
-            period: PlanPeriod(week.start, tue),
-            seed: seed,
-          );
+          final r = chiliOn(week.start, seed);
           expect(lines(r), ['Mon dinner cook ×2', 'Tue dinner leftovers ×1']);
           expect(r.meals.map((m) => m.recipeId), ['chili', 'chili']);
+
+          // Tuesday's only meal is leftovers: no room for it there.
+          final onTue = chiliOn(tue, seed);
+          expect(lines(onTue), [
+            'Mon dinner cook ×2',
+            'Tue dinner leftovers ×1',
+          ]);
+          expect(onTue.meals.first.recipeId, isNot('chili'));
+          expect(
+            onTue.warnings.single,
+            startsWith("Chili didn't fit any meal on Tue 22 Dec"),
+          );
         }
       });
     },
   );
+
+  group('Each day on its own: people, Must include and Leave out by day '
+      '(D-062)', () {
+    final mon = week.start;
+    final tue = week.start.add(1);
+    final wed = week.start.add(2);
+
+    test('what a day uses: its own, else the plan\'s; only while each day '
+        'is on its own', () {
+      const plain = PlanSettings(
+        people: 2,
+        excludedRecipeIds: {'a'},
+        excludedIngredients: ['mushroom'],
+        includedRecipeIds: {'chili'},
+      );
+      final s = plain.copyWith(
+        perDay: true,
+        dates: {
+          mon: const DayRule(
+            people: 3,
+            includedRecipeIds: {'tacos'},
+            leaveOut: LeaveOut(tagIds: {'oven'}),
+          ),
+        },
+      );
+      expect(s.peopleOn(mon), 3);
+      expect(s.peopleOn(tue), 2);
+      expect(s.leaveOutOn(mon), const LeaveOut(tagIds: {'oven'}));
+      expect(s.leaveOutOn(tue), plain.leaveOut);
+      // The plan's own Must include only with all days at once.
+      expect(s.includesIn(PlanPeriod(mon, wed)), [('tacos', mon)]);
+      final off = s.copyWith(perDay: false);
+      expect(off.peopleOn(mon), 2);
+      expect(off.leaveOutOn(mon), plain.leaveOut);
+      expect(off.includesIn(PlanPeriod(mon, wed)), [('chili', null)]);
+      // Presets keep a weekday's own, not a date's or the plan's.
+      final weekly = s.copyWith(
+        days: const {
+          3: DayRule(includedRecipeIds: {'tacos'}),
+        },
+      );
+      expect(weekly.forPreset.includedRecipeIds, isEmpty);
+      expect(weekly.forPreset.dates, isEmpty);
+      expect(weekly.forPreset.days[3]!.includedRecipeIds, {'tacos'});
+    });
+
+    test("a day's people: its meals are for them, and a dinner feeding the "
+        "next day's leftovers is cooked for both days' people", () {
+      PlanResult r(Day threeOn) => plan(
+        plain(10),
+        settings: PlanSettings(
+          perDay: true,
+          dates: {threeOn: const DayRule(people: 3)},
+        ),
+        period: PlanPeriod(mon, tue),
+      );
+      // Monday's dinner for 1, cooked for Tuesday's 3 too.
+      final tuesday = r(tue);
+      expect(lines(tuesday), ['Mon dinner cook ×4', 'Tue dinner leftovers ×3']);
+      expect(tuesday.meals.map((m) => m.people), [1, 3]);
+      final monday = r(mon);
+      expect(lines(monday), ['Mon dinner cook ×4', 'Tue dinner leftovers ×1']);
+      expect(monday.meals.map((m) => m.people), [3, 1]);
+      // With all days at once, the day's people don't count.
+      expect(
+        lines(
+          plan(
+            plain(10),
+            settings: PlanSettings(dates: {tue: const DayRule(people: 3)}),
+            period: PlanPeriod(mon, tue),
+          ),
+        ),
+        ['Mon dinner cook ×2', 'Tue dinner leftovers ×1'],
+      );
+    });
+
+    test("a day's Leave out takes the place of the plan's", () {
+      const recipes = [
+        PlannerRecipe(id: 'a', title: 'A'),
+        PlannerRecipe(id: 'b', title: 'B'),
+        PlannerRecipe(
+          id: 'c',
+          title: 'C',
+          tagIds: {'oven'},
+          ingredientNames: {'mushrooms'},
+        ),
+      ];
+      final settings = PlanSettings(
+        leftovers: LeftoverRule.off,
+        noRepeatDays: 0,
+        excludedRecipeIds: const {'a'},
+        excludedIngredients: const ['Mushroom'],
+        perDay: true,
+        dates: {
+          // Monday: a is fine, b isn't.
+          mon: const DayRule(leaveOut: LeaveOut(recipeIds: {'b'})),
+          // Tuesday: no oven, nothing else.
+          tue: const DayRule(leaveOut: LeaveOut(tagIds: {'oven'})),
+        },
+      );
+      for (var seed = 1; seed <= 10; seed++) {
+        final r = plan(
+          recipes,
+          settings: settings,
+          period: PlanPeriod(mon, wed),
+          seed: seed,
+        );
+        final byDay = {for (final m in r.meals) m.day: m.recipeId};
+        expect(byDay[mon], isIn(['a', 'c']));
+        expect(byDay[tue], isIn(['a', 'b']));
+        // Wednesday: the plan's own.
+        expect(byDay[wed], 'b');
+      }
+      // All days at once: the plan's own every day.
+      final off = plan(
+        recipes,
+        settings: settings.copyWith(perDay: false),
+        period: PlanPeriod(mon, wed),
+      );
+      expect(off.meals.map((m) => m.recipeId), ['b', 'b', 'b']);
+    });
+
+    test("a day's Must include goes on that day, once; every Wednesday "
+        'on each Wednesday; the plan\'s own is not used', () {
+      final recipes = [
+        ...plain(10),
+        const PlannerRecipe(id: 'chili', title: 'Chili'),
+        const PlannerRecipe(id: 'tacos', title: 'Tacos', autoPlan: false),
+      ];
+      final fri = week.start.add(4);
+      for (var seed = 1; seed <= 20; seed++) {
+        final r = plan(
+          recipes,
+          settings: PlanSettings(
+            leftovers: LeftoverRule.off,
+            perDay: true,
+            // Not picked by itself (autoPlan off): only by Must include.
+            includedRecipeIds: const {'tacos'},
+            dates: {
+              wed: const DayRule(includedRecipeIds: {'chili'}),
+              fri: const DayRule(includedRecipeIds: {'chili'}),
+            },
+          ),
+          seed: seed,
+        );
+        expect(
+          [
+            for (final m in r.meals)
+              if (m.recipeId == 'chili') m.day,
+          ],
+          [wed, fri],
+          reason: 'seed $seed',
+        );
+        expect(r.meals.where((m) => m.recipeId == 'tacos'), isEmpty);
+        expect(r.warnings, isEmpty);
+      }
+
+      // Every Wednesday, over two weeks; a kept Chili on the first one.
+      final twoWeeks = PlanPeriod(mon, mon.add(13));
+      final weekly = PlanSettings(
+        leftovers: LeftoverRule.off,
+        perDay: true,
+        days: const {
+          DateTime.wednesday: DayRule(includedRecipeIds: {'chili'}),
+        },
+      );
+      final r = plan(recipes, settings: weekly, period: twoWeeks);
+      expect(
+        [
+          for (final m in r.meals)
+            if (m.recipeId == 'chili') m.day,
+        ],
+        [wed, wed.add(7)],
+      );
+      final kept = plan(
+        recipes,
+        settings: weekly,
+        period: twoWeeks,
+        kept: [KeptMeal(day: wed, slot: MealSlot.dinner, recipeId: 'chili')],
+      );
+      expect(
+        [
+          for (final m in kept.meals)
+            if (m.recipeId == 'chili') m.day,
+        ],
+        [wed.add(7)],
+      );
+    });
+
+    test("leftovers never go to a day that leaves out their recipe", () {
+      for (var seed = 1; seed <= 10; seed++) {
+        PlanResult r(DayRule tuesday) => plan(
+          plain(3),
+          settings: PlanSettings(
+            noRepeatDays: 0,
+            perDay: true,
+            dates: {tue: tuesday},
+          ),
+          period: PlanPeriod(mon, tue),
+          seed: seed,
+        );
+        const notR0R1 = LeaveOut(recipeIds: {'r00', 'r01'});
+        // The next day's dinner (Automatic): cooked fresh instead.
+        final next = r(const DayRule(leaveOut: notR0R1));
+        expect(next.meals.last.recipeId, 'r02', reason: 'seed $seed');
+        // A day asking for leftovers: Monday's dinner is one it eats.
+        final asked = r(
+          const DayRule(leftovers: {MealSlot.dinner}, leaveOut: notR0R1),
+        );
+        expect(lines(asked), ['Mon dinner cook ×2', 'Tue dinner leftovers ×1']);
+        expect(asked.meals.first.recipeId, 'r02');
+      }
+    });
+  });
 }

@@ -166,34 +166,45 @@ class PlanEditor {
     final offered = _offered.putIfAbsent(key, () => {});
     if (current?.recipeId case final id?) offered.add(id);
 
-    // That one meal, cooked, with the day's limits and tags: a rule for
-    // its date, which applies only with day rules on (whatever the
-    // owner's switch says). No Must include: it would come straight back.
-    final rule = settings
-        .ruleFor(key.$1)
-        .copyWith(meals: () => {key.$2}, leftovers: const {});
-    PlannedMealDraft? attempt() => generatePlan(
-      settings: settings.copyWith(
-        perDay: true,
-        dates: {...settings.dates, key.$1: rule},
-        leftovers: LeftoverRule.off,
-        includedRecipeIds: const {},
-        excludedRecipeIds: {...settings.excludedRecipeIds, ...offered},
-      ),
-      period: PlanPeriod(key.$1, key.$1),
-      recipes: recipes,
-      recentMeals: [
-        ...recentMeals,
-        for (final k in kept)
-          if (k.recipeId case final id?) (k.day, id),
-        for (final m in _meals)
-          if (m.key != key && m.leftoverOf != key && m.recipeId != null)
-            (m.day, m.recipeId!),
-      ],
-      shoppingDay: _shop,
-      now: _now?.call(),
-      seed: seed,
-    ).meals.firstOrNull;
+    // That one meal, cooked, with the day's limits and what it leaves out:
+    // a rule for its date, which applies only with day rules on (whatever
+    // the owner's choice). The recipes offered already are left out that
+    // day. No Must include: it would come straight back.
+    PlannedMealDraft? attempt() {
+      final leaveOut = settings.leaveOutOn(key.$1);
+      final rule = settings
+          .ruleFor(key.$1)
+          .copyWith(
+            meals: () => {key.$2},
+            people: () => settings.peopleOn(key.$1),
+            leftovers: const {},
+            includedRecipeIds: const {},
+            leaveOut: () => leaveOut.copyWith(
+              recipeIds: {...leaveOut.recipeIds, ...offered},
+            ),
+          );
+      return generatePlan(
+        settings: settings.copyWith(
+          perDay: true,
+          dates: {...settings.dates, key.$1: rule},
+          leftovers: LeftoverRule.off,
+          includedRecipeIds: const {},
+        ),
+        period: PlanPeriod(key.$1, key.$1),
+        recipes: recipes,
+        recentMeals: [
+          ...recentMeals,
+          for (final k in kept)
+            if (k.recipeId case final id?) (k.day, id),
+          for (final m in _meals)
+            if (m.key != key && m.leftoverOf != key && m.recipeId != null)
+              (m.day, m.recipeId!),
+        ],
+        shoppingDay: _shop,
+        now: _now?.call(),
+        seed: seed,
+      ).meals.firstOrNull;
+    }
 
     var pick = attempt();
     if (pick == null && offered.length > 1) {
@@ -275,8 +286,8 @@ class PlanEditor {
             mode: MealMode.cook,
             recipeId: recipeId,
             variantId: variantId,
-            servings: settings.people,
-            people: settings.people,
+            servings: settings.peopleOn(key.$1),
+            people: settings.peopleOn(key.$1),
           ),
         )
         ..sort(_byTime);

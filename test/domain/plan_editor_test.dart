@@ -157,6 +157,43 @@ void main() {
     expect(e.meals.where(isChili), hasLength(1));
   });
 
+  test("each day on its own (D-062): another suggestion keeps to the day's "
+      "own Leave out and still brings a new recipe each time; a pick on an "
+      "empty meal is for the day's people", () {
+    final e = editor(
+      plain(5),
+      settings: PlanSettings(
+        leftovers: LeftoverRule.off,
+        noRepeatDays: 0,
+        excludedRecipeIds: const {'r00'},
+        perDay: true,
+        dates: {
+          // Monday: r01 out, r00 back in; for two people.
+          week.start: const DayRule(
+            people: 2,
+            leaveOut: LeaveOut(recipeIds: {'r01'}),
+          ),
+        },
+      ),
+    );
+    final seen = {e.draftAt(mon)!.recipeId};
+    for (var seed = 1; seed <= 3; seed++) {
+      expect(e.suggestAnother(mon, seed), isTrue);
+      seen.add(e.draftAt(mon)!.recipeId);
+      expect(e.draftAt(mon)!.servings, 2);
+    }
+    // r00, r02, r03 and r04, each once; never r01.
+    expect(seen, {'r00', 'r02', 'r03', 'r04'});
+
+    e.remove(mon);
+    e.setRecipe(mon, 'r03');
+    expect(e.draftAt(mon)!.servings, 2);
+    expect(e.draftAt(mon)!.people, 2);
+    e.remove(tue);
+    e.setRecipe(tue, 'r03');
+    expect(e.draftAt(tue)!.people, 1);
+  });
+
   test("the owner's pick under a prep limit is cooked the way whose prep "
       'fits (D-057)', () {
     const pie = PlannerRecipe(
