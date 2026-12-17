@@ -9,6 +9,7 @@ import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/planner/planner.dart';
 import 'package:meal_planner/features/plan/plan_format.dart';
+import 'package:meal_planner/features/plan/plan_screen.dart';
 import 'package:meal_planner/features/recipe/recipe_screen.dart';
 
 import '../helpers.dart';
@@ -627,6 +628,89 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('each day is a block of its own with a gap between them: '
+      "today's in the theme colour, earlier days fainter; bigger headings; "
+      'dishes on a lighter card (D-061)', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
+    await PlanRepository(db).addMeal(
+      day: today,
+      slot: MealSlot.dinner,
+      recipeId: await addRecipe(db, 'Chili'),
+      servings: 1,
+      people: 1,
+    );
+    await tester.pumpAndSettle();
+    final theme = Theme.of(tester.element(find.text('Chili')));
+    final colors = theme.colorScheme;
+
+    /// The block of the day [day]: the first box under its heading's
+    /// highlight, as `outlined` finds it in the edge test.
+    Finder blockOf(Day day) => find
+        .descendant(
+          of: find
+              .ancestor(
+                of: find.text(dayHeading(day, today)),
+                matching: find.byType(Stack),
+              )
+              .first,
+          matching: find.byType(DecoratedBox),
+        )
+        .first;
+    BoxDecoration look(Day day) =>
+        tester.widget<DecoratedBox>(blockOf(day)).decoration as BoxDecoration;
+
+    final tomorrow = Day(2026, 12, 16);
+    expect(look(today).color, colors.primaryContainer);
+    expect(look(today).border, isNull);
+    expect(look(tomorrow).color, colors.surfaceContainerHigh);
+    expect(look(tomorrow).color, isNot(theme.scaffoldBackgroundColor));
+    // Apart: the page shows between one day and the next.
+    expect(
+      tester.getRect(blockOf(tomorrow)).top -
+          tester.getRect(blockOf(today)).bottom,
+      greaterThanOrEqualTo(8),
+    );
+    // The heading is bigger than before (titleSmall) and heavier.
+    final heading = tester.widget<Text>(find.text(dayHeading(today, today)));
+    expect(heading.style?.fontSize, theme.textTheme.titleMedium?.fontSize);
+    expect(heading.style?.fontWeight, FontWeight.w800);
+    expect(heading.style?.color, colors.onPrimaryContainer);
+    final next = tester.widget<Text>(find.text(dayHeading(tomorrow, today)));
+    expect(next.style?.color, colors.onSurface);
+    // The dish's card stands out from its day's block.
+    final card = tester.widget<Card>(
+      find.ancestor(of: find.text('Chili'), matching: find.byType(Card)),
+    );
+    expect(card.color, colors.surfaceContainerLowest);
+
+    // Mon 14, above today: a fainter block, a muted heading.
+    final monday = Day(2026, 12, 14);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 500));
+    await tester.pumpAndSettle();
+    expect(look(monday).color, colors.surfaceContainer);
+    expect(
+      tester.widget<Text>(find.text(dayHeading(monday, today))).style?.color,
+      colors.onSurfaceVariant,
+    );
+
+    // Dark mode: blocks a step off the page, dishes a step lighter again.
+    final dark = ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: Colors.green,
+        brightness: Brightness.dark,
+      ),
+    );
+    final d = dark.colorScheme;
+    expect(dayBlockColor(dark, today: false, past: false), d.surfaceContainer);
+    expect(
+      dayBlockColor(dark, today: false, past: true),
+      d.surfaceContainerLow,
+    );
+    expect(dayBlockColor(dark, today: true, past: false), d.primaryContainer);
+    expect(dishCardColor(dark), d.surfaceContainerHighest);
   });
 
   testWidgets('food storage (D-048, D-050): a dish whose fish must be frozen '

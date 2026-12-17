@@ -421,7 +421,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         // Grows upwards from today (slivers before the center are laid out
         // in reverse), so the nearest earlier day is just above today.
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           sliver: SliverList.builder(
             itemCount: earlier.length,
             itemBuilder: (context, i) => section(earlier[i]),
@@ -429,7 +429,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         ),
         SliverPadding(
           key: center,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           sliver: SliverList.list(
             children: [
               if (shown.end.isBefore(today))
@@ -678,7 +678,7 @@ class _PastPeriod extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 0, 0),
       child: Row(
         children: [
           Expanded(
@@ -704,7 +704,7 @@ class _Intro extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Card.filled(
-      margin: const EdgeInsets.only(top: 8),
+      margin: const EdgeInsets.only(top: 8, bottom: 5),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -818,8 +818,10 @@ class _DaySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
+    final colors = theme.colorScheme;
+    final muted = colors.onSurfaceVariant;
     final isToday = day == today;
+    final past = day.isBefore(today);
     final selecting = actions.selecting;
     final ids = [for (final m in meals) m.meal.id];
     final allPicked = ids.isNotEmpty && ids.every(actions.selection.contains);
@@ -833,100 +835,112 @@ class _DaySection extends StatelessWidget {
       }
     }
 
+    // Each day is a tinted block of its own, today's in the theme's colour
+    // and earlier days' fainter (D-061).
     final heading = Text(
       dayHeading(day, today),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.titleSmall?.copyWith(
-        fontWeight: FontWeight.bold,
+      style: theme.textTheme.titleMedium?.copyWith(
+        fontWeight: FontWeight.w800,
         color: isToday
-            ? theme.colorScheme.primary
-            : (day.isBefore(today) ? muted : null),
+            ? colors.onPrimaryContainer
+            : (past ? muted : colors.onSurface),
       ),
     );
 
     // Dropped anywhere on the day but on one of its meals: the same meal
-    // that day ("Wednesday's dinner" → Thursday's dinner).
+    // that day ("Wednesday's dinner" → Thursday's dinner). The gap between
+    // days counts too, so no drop falls between them.
     final spot = _DropSpot(day);
     return MetaData(
       metaData: spot,
       behavior: HitTestBehavior.translucent,
-      child: _DropHighlight(
-        on: actions.hover == spot,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    // While selecting, the heading picks the day's dishes.
-                    child: selecting && ids.isNotEmpty
-                        ? GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => actions.onToggleAll(ids),
-                            child: heading,
-                          )
-                        : heading,
-                  ),
-                  if (people > 0)
-                    _Badge(
-                      icon: Icons.person_outline,
-                      text: '$people',
-                      label: 'Feeds ${plural(people, 'person', 'people')}',
-                      color: muted,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        // The outline goes round the block's edge, 8 dp outside the cards
+        // in it, so it shows on both sides of the dragged copy (D-044).
+        child: _DropHighlight(
+          on: actions.hover == spot,
+          color: dayBlockColor(theme, today: isToday, past: past),
+          top: 0,
+          side: 0,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const SizedBox(width: 4),
+                    Expanded(
+                      // While selecting, the heading picks the day's dishes.
+                      child: selecting && ids.isNotEmpty
+                          ? GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => actions.onToggleAll(ids),
+                              child: heading,
+                            )
+                          : heading,
                     ),
-                  if (shopping)
-                    _Badge(
-                      icon: Icons.shopping_cart_outlined,
-                      text: 'Shopping',
-                      label: 'Shopping day',
-                      color: theme.colorScheme.primary,
-                      onTap: selecting ? null : onShopping,
-                    ),
-                  if (selecting && ids.isNotEmpty)
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: allPicked
-                          ? "Unselect ${weekdayName(day.weekday)}'s meals"
-                          : "Select ${weekdayName(day.weekday)}'s meals",
-                      icon: Icon(
-                        allPicked
-                            ? Icons.check_circle
-                            : Icons.radio_button_unchecked,
-                        color: allPicked ? theme.colorScheme.primary : null,
+                    if (people > 0)
+                      _Badge(
+                        icon: Icons.person_outline,
+                        text: '$people',
+                        label: 'Feeds ${plural(people, 'person', 'people')}',
+                        color: muted,
                       ),
-                      onPressed: () => actions.onToggleAll(ids),
+                    if (shopping)
+                      _Badge(
+                        icon: Icons.shopping_cart_outlined,
+                        text: 'Shopping',
+                        label: 'Shopping day',
+                        color: theme.colorScheme.primary,
+                        onTap: selecting ? null : onShopping,
+                      ),
+                    if (selecting && ids.isNotEmpty)
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: allPicked
+                            ? "Unselect ${weekdayName(day.weekday)}'s meals"
+                            : "Select ${weekdayName(day.weekday)}'s meals",
+                        icon: Icon(
+                          allPicked
+                              ? Icons.check_circle
+                              : Icons.radio_button_unchecked,
+                          color: allPicked ? theme.colorScheme.primary : null,
+                        ),
+                        onPressed: () => actions.onToggleAll(ids),
+                      )
+                    else
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Add a meal on ${weekdayName(day.weekday)}',
+                        icon: const Icon(Icons.add),
+                        onPressed: selecting ? null : onAdd,
+                      ),
+                  ],
+                ),
+                for (final run in _runs(_bySlot(meals)))
+                  if (run case [
+                    (final slot, final dishes),
+                  ] when dishes.isNotEmpty)
+                    _MealGroup(
+                      day: day,
+                      slot: slot,
+                      dishes: dishes,
+                      actions: actions,
                     )
                   else
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: 'Add a meal on ${weekdayName(day.weekday)}',
-                      icon: const Icon(Icons.add),
-                      onPressed: selecting ? null : onAdd,
+                    _EmptyMeals(
+                      day: day,
+                      today: today,
+                      slots: [for (final (slot, _) in run) slot],
+                      actions: actions,
+                      onAdd: onAddTo,
                     ),
-                ],
-              ),
-              for (final run in _runs(_bySlot(meals)))
-                if (run case [
-                  (final slot, final dishes),
-                ] when dishes.isNotEmpty)
-                  _MealGroup(
-                    day: day,
-                    slot: slot,
-                    dishes: dishes,
-                    actions: actions,
-                  )
-                else
-                  _EmptyMeals(
-                    day: day,
-                    today: today,
-                    slots: [for (final (slot, _) in run) slot],
-                    actions: actions,
-                    onAdd: onAddTo,
-                  ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1055,6 +1069,7 @@ class _EmptyMeal extends StatelessWidget {
               child: Ink(
                 height: 40,
                 decoration: BoxDecoration(
+                  color: dishCardColor(theme).withValues(alpha: 0.5),
                   border: Border.all(color: colors.outlineVariant),
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -1119,6 +1134,7 @@ class _MealGroup extends StatelessWidget {
           on: hovered,
           top: -4,
           bottom: -4,
+          side: 5,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1135,6 +1151,7 @@ class _MealGroup extends StatelessWidget {
               ),
               Card.filled(
                 margin: EdgeInsets.zero,
+                color: dishCardColor(theme),
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
@@ -1155,10 +1172,13 @@ class _MealGroup extends StatelessWidget {
 /// outline a little outside its cards, so it shows on both sides of the
 /// dragged copy (which covers the middle). Nothing in it moves (D-044).
 /// [top] and [bottom] place the outline's edges (negative: outside).
+/// With a [color], the same box is the child's own background (a day's
+/// block, D-061), tinted while lit up.
 class _DropHighlight extends StatelessWidget {
   const _DropHighlight({
     required this.on,
     required this.child,
+    this.color,
     this.top = 4,
     this.bottom = 0,
     this.side = 8,
@@ -1166,6 +1186,7 @@ class _DropHighlight extends StatelessWidget {
 
   final bool on;
   final Widget child;
+  final Color? color;
   final double top;
   final double bottom;
 
@@ -1175,6 +1196,8 @@ class _DropHighlight extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
+    final tint = primary.withValues(alpha: 0.10);
+    final color = this.color;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -1186,11 +1209,14 @@ class _DropHighlight extends StatelessWidget {
           child: DecoratedBox(
             decoration: on
                 ? BoxDecoration(
-                    color: primary.withValues(alpha: 0.10),
+                    color: color == null ? tint : Color.alphaBlend(tint, color),
                     border: Border.all(color: primary, width: 2),
                     borderRadius: BorderRadius.circular(16),
                   )
-                : const BoxDecoration(),
+                : BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
           ),
         ),
         child,
@@ -1198,6 +1224,31 @@ class _DropHighlight extends StatelessWidget {
     );
   }
 }
+
+/// A day's block (D-061): today's in the theme's colour; the others a
+/// shade off the page, earlier days a little fainter. Light mode's shades
+/// are closer together, so its blocks go a step further.
+@visibleForTesting
+Color dayBlockColor(
+  ThemeData theme, {
+  required bool today,
+  required bool past,
+}) {
+  final c = theme.colorScheme;
+  if (today) return c.primaryContainer;
+  return switch ((theme.brightness == Brightness.dark, past)) {
+    (false, false) => c.surfaceContainerHigh,
+    (false, true) || (true, false) => c.surfaceContainer,
+    (true, true) => c.surfaceContainerLow,
+  };
+}
+
+/// The card a meal's dishes sit on: a step lighter than the day's block,
+/// in light and dark mode alike (D-061).
+@visibleForTesting
+Color dishCardColor(ThemeData theme) => theme.brightness == Brightness.dark
+    ? theme.colorScheme.surfaceContainerHighest
+    : theme.colorScheme.surfaceContainerLowest;
 
 /// A small icon and text in a day's heading ("👤 2", "🛒 Shopping"),
 /// tappable when [onTap] is given.
@@ -1295,7 +1346,7 @@ class _MealTile extends StatelessWidget {
       onDraggableCanceled: (_, _) => actions.onDragEnd(view),
       feedback: Material(
         elevation: 6,
-        color: theme.colorScheme.surfaceContainerHighest,
+        color: dishCardColor(theme),
         borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
