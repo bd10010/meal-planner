@@ -622,3 +622,11 @@ Entry format:
 - After a compaction or a restart, run `git status` and `git log -3` in the folder before writing anything, and read a file from disk before changing it. Never write a whole file from what a summary says it holds.
 - A session that finds it has written over files tells the sessions working there at once, names the files and what to do (`git checkout -- <file>` is safe only for a file with no one else's uncommitted edits, L-058), and stops.
 - Commit and push finished pieces often (L-086), so the committed version is never far behind and a bad write is easy to see in `git diff`.
+
+## L-090 (2026-12-17) A timer looked 25 s late because the PC's clock and the emulator's differ
+**Symptom:** Session 23, checking 1f's timers on the emulator: a 1-minute timer started at "17:10:55" (the PC's `date`) seemed to ring 25 s late, which would have meant the alarm wasn't exact.
+**Root cause:** The emulator's clock ran about 26 s behind the PC's (`adb shell date` against the PC's `date`, taken together). The alarm was on time by the emulator's own clock: `dumpsys alarm` showed an `RTC_WAKEUP` with `origWhen` exactly one minute after the start, and `dumpsys audio` showed the `USAGE_ALARM` player starting at that second. Session 22 had found the two clocks matching, so the offset comes and goes (a cold boot, the host's sleep).
+**Fix:** Timed everything from `adb shell date`, `dumpsys alarm` (`origWhen`) and `dumpsys audio`'s player start time. Every timer then rang to the second, including after `adb reboot`.
+**Rule:**
+- When checking anything time-based on a device (timers, alarms, "today"), read the time from the device (`adb shell date`), never from the PC, and compare with the times the system logs (`dumpsys alarm`, `dumpsys audio`, `dumpsys notification`).
+- Before calling an alarm late, check its `origWhen` in `dumpsys alarm` and whether it's exact (`RTC_WAKEUP`, `exactAllowReason=policy_permission`).

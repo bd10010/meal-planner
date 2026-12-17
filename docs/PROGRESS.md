@@ -6,7 +6,9 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-17 (session 22)
+## Status as of 2026-12-17 (session 23)
+
+**One session again (D-059).** The owner: "i am only gonna run one session for a bit. i want to get things on my phone soon, so finish running your necessary checks … and get ready to build on my phone". This session (in `b:\Personal\Meal-Plan_Repo`) now owns 1c4, 1f and 1h. They're combined on the branch **`combined-1c4-1f-1h`** (pushed): `main` (`126f2b0`) plus three `--no-ff` merges, `7dd6edb` (1c4), `e40c5f2` (1f) and `b1fe738` (1h part 1). **482 tests pass**, and `flutter analyze` is clean. Everything was checked on the emulator in session 23 and passed. **Next: install it on the phone** (schema v5, which can't be undone there), the owner's try, then fast-forward `main` to it ("Next steps" §1).
 
 | Phase | State |
 |---|---|
@@ -18,12 +20,12 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | 1c. Planner + calendar | ✅ **Merged into `main` as `b03fbb1`** (session 9). |
 | 1d. Shopping list | ✅ **Merged into `main` as `1148d8c`** (session 9). On the phone since session 9, 20:11 (the build from `86efbbf`, same code as `main`). |
 | 1c2. Shopping periods + calendar | ✅ **Merged into `main` as `1feeb09`** (session 17; the owner: "functioning without bugs from what I've done so far"). On the phone since session 17, 09:33:48 (the APK from `8c423be`, the same code as `main`; schema v4). 318 tests. |
-| 1c4. Plan tab and settings, from the owner's try of 1c2 | **All four steps written and tested** on `phase-1c4-plan-tweaks` (pushed), in `b:\Personal\Meal-Plan_Repo` (D-052 to D-057). Step 1, the shopping list's refresh (`2856502`); step 2, Breakfast/Lunch/Dinner on every day (`3c61dbb`); step 3, ⋮ on each period in the list (`5fbccf1`); step 4, plan-wide settings, "Set each day on its own", total/prep/cook limits, Must include (`a52929a`, session 19, D-057). **Emulator check done (session 20):** everything passed but three things, fixed in `ba0b5e7` (D-058); **rechecked in session 21: passed**, plus one fix (`39070c1`: the dragged copy's "Move to …" line fits). 337 tests. **Next: the rest of 1f's emulator checklist** (the owner asked; about half done in session 21; session 22 only checked the setup, then stopped for a hand-off), then 1c4 on the phone, the owner's try, the merge ("Next steps" §1). |
-| 1d2. Shop for recipes | Planned, **after 1c4, by the same session** (the owner's choice, D-054; D-052 item 2, D-053 item 1): a recipe's own shopping list on its page, "Add to shopping list"; "Shop for these" from the Library's selection; the Shopping tab shows a period's list or everything. Schema v5 (or v6: the first schema change to reach the phone takes v5, D-054). |
-| 1f. Timers | **In progress** (sessions 18–19, in parallel with 1c4 and 1h): branch `phase-1f-timers` in the worktree `B:\Personal\Meal-Plan_1f`, pushed (`fb11fe6` + docs). Written and wired in (D-070, D-071). Session 19 added the widget tests (13), which found and fixed two bugs (L-073), and checked the step times on real recipes (D-071's 15 s floor). 360 tests. Still to do: the emulator, the phone, the owner's try. No Cook mode switch (D-072, the owner). No schema change. |
+| 1c4. Plan tab and settings, from the owner's try of 1c2 | **Merged into `combined-1c4-1f-1h` as `7dd6edb`** (D-052 to D-058; branch `phase-1c4-plan-tweaks`, sessions 18 to 21). Checked on the emulator in sessions 20 and 21, and again on the combined build in session 23. 337 tests on its own. Waiting for the phone and the owner's try. |
+| 1f. Timers | **Merged into `combined-1c4-1f-1h` as `e40c5f2`** (D-070 to D-072; branch `phase-1f-timers`, worktree `B:\Personal\Meal-Plan_1f`). Its whole emulator checklist passed (half in session 21 on its own build, the rest in session 23 on the combined build, including `adb reboot` with a timer running). 360 tests on its own. Waiting for the phone and the owner's try. No Cook mode switch (D-072). No schema change. |
+| 1h. Nutrition and cost estimates | **Part 1 merged into `combined-1c4-1f-1h` as `b1fe738`** (D-080 to D-086; branch `phase-1h-nutrition-cost`, worktree `B:\Personal\Meal-Plan_1h`): the estimator and food table, the recipe page, a recipe's own numbers (**schema v5**), protein and cost on Library tiles, the shopping list's total. Step 5's tests were written in session 23 (`b56db4a`, 421 tests on its own). First seen on a device in session 23 (emulator): all fine. **Part 2** (the Plan tab's day totals, targets in the settings, the planner aiming for them) comes after the fast-forward, on its own branch ("Phase 1h" below, item 6). |
+| 1d2. Shop for recipes | Planned, next after 1h part 2 or before it (ask the owner): a recipe's own shopping list, "Shop for these" from the Library's selection, the Shopping tab showing a period's list or everything (D-052 item 2, D-053 item 1). **Schema v6** (1h has v5, D-059), with the `step(N)` pattern (L-087). |
 | 1c3 | Planned (D-039, D-052): sides/desserts/drinks. |
-| 1h. Nutrition and cost estimates | **In progress, in parallel with 1c4 and 1f** (the owner asked, D-080): branch `phase-1h-nutrition-cost`, worktree `B:\Personal\Meal-Plan_1h`. The food table is built (272 foods, D-081); the estimator too, calibrated on 27 real pages (1h sessions 2 and 3: within ~5% of the sites' own numbers on most; where it isn't, the site's numbers don't add up). The recipe page shows the estimate (1h session 3, D-084), and an import keeps the site's own numbers, which the editor can change (**schema v5**, 1h session 4, D-085); neither seen on a device yet, not on the phone. **Step 5** (protein and cost on Library tiles, the shopping list's total, D-086) is written and committed as work in progress, with no tests of its own yet (1h session 5). Next: its tests. **See "Phase 1h" below.** |
-| 1e, 1g, 2–5 | Not started. Proposed order (D-053, to confirm with the owner): 1c4 → 1d2 → 1f → 1c3 → 1h → 1e → 1g → Phase 2 → Phase 3 (with a month calendar and history, D-053) → … → Phase 5 (sharing). |
+| 1e, 1g, 2–5 | Not started. Proposed order (D-053, to confirm with the owner): 1d2 → 1c3 → 1e → 1g → Phase 2 → Phase 3 (with a month calendar and history, D-053) → … → Phase 5 (sharing). |
 
 **The owner's answers at the start of session 5** (D-028): merge 1b; build the in-app browser next as its own step; then the planner (1c) before timers; keep "Add recipe" in the selection menu for now (they'll decide later); drop the long-name report (they don't remember the recipe). Still open from the first try, for when they happen again: the library looking "cut off" and "Paste a recipe" not working (ask for a screenshot and which message showed, L-031).
 
@@ -40,6 +42,41 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - Installed on the **phone** (`aae097a`, over 1a, data kept) and on the **emulator** (`05dfec9`).
 
 ---
+
+### Done in session 23 (one session for all three; 1h step 5's tests; the combined build checked on the emulator; D-059, L-090)
+The owner (2026-12-17): "okay, i am only gonna run one session for a bit. i want to get things on my phone soon, so finish running your necessary checks (for the different tasks worked on so far, even if between sessions) and get ready to build on my phone". No other message. `ListAgents` showed the other sessions idle; none was messaged after that (they're stopped, D-059).
+- **1h step 5's tests** (in the 1h worktree, `b56db4a`, pushed to `phase-1h-nutrition-cost`): the 10 tests of "Phase 1h" item 5 (typed items' cost, `approxTotal`/`approxMoney`, the cards' protein and cost, and two widget tests: the tiles and the shopping total as items are ticked). 12 mutations, 11 caught (the 12th is equivalent). A dump over the 25 samples, the 27 saved pages and a week of 8 sample dinners read sensibly; deleted. 421 tests.
+- **The combined branch `combined-1c4-1f-1h`** (D-059), from `main` `126f2b0`:
+  - `7dd6edb` merges 1c4. Clean; 337 tests.
+  - `e40c5f2` merges 1f. Only the docs conflicted: CLAUDE.md kept ours; DECISIONS and LESSONS kept both sides; PROGRESS kept both "Done in" sections. 379 tests.
+  - `b1fe738` merges 1h. `recipe_screen.dart` conflicted in its imports and in `build`'s first lines: both sides kept (the timer imports and `anyTimers`, plus `nutrition_parts.dart` and `estimate`). 482 tests, analyze clean.
+  - Each merge message says what the sub-phase adds and its tests.
+- **The APK** from `b1fe738`: 64.4 MB, SHA-1 `a617f192…`. The signer is `fc952658…77de`, `CN=Meal Planner, O=Personal`. The manifest has INTERNET, USE_EXACT_ALARM, RECEIVE_BOOT_COMPLETED, VIBRATE and POST_NOTIFICATIONS, plus the three notification receivers; `ic_stat_timer` survived the shrinking. The Gradle daemons were stopped afterwards.
+- **On the emulator**, installed with `install -r` over 1f's build: `firstInstallTime` 2026-12-14 22:45:42 was kept and both permissions stayed granted. **The v4 → v5 upgrade kept everything:** period Mon 14 – Sun 27, today's dinners Chicken fried rice ("Made") and Shakshuka, and the empty boxes. Everything below passed:
+  - **1h:**
+    - Library tiles fit beside the heart at 384 dp ("41 g protein · ≈ $2.40"). Cheese toast's "1 g protein · ≈ $0.10" is right: 2 slices of bread make 4 servings, and the optional cheddar isn't counted.
+    - The recipe page (Perfect Roast Chicken): the facts row (Prep, Cook, Total, Per serving) fits, then Calories, Protein, Fat and Carbs. The "Per serving, estimated" sheet fits above the nav bar.
+    - The shopping header: "≈ $112 in all".
+    - The editor's "Nutrition and cost" fold (BEST Hummus) fits at 384 dp, with grey "≈" hints in the labels' colour, lighter than typed text. It opens by itself when the recipe has a number of its own.
+    - A typed cost of 2.50 shows "$2.50", with no "≈", on the page and the tile. Clearing it brings back "≈ $0.30" (the emulator's data is as before).
+    - **An import with the site's own numbers:** `https://www.budgetbytes.com/chili/` shared to the app (one fetch; the site sent One Pot Chili Mac, as in calibration). The draft's fold had 471 kcal, 25 g protein, 25 g fat and 36 g carbs, with "These came with the recipe from its site", and the cost hint "≈ 2.10". After Save, the page said "From the site, per serving". The sheet showed the site's numbers ("From the recipe's site. Edit the recipe to change them."), then "The app's estimate", 470 kcal, with each line's share. The recipe was then deleted (soft, "Recipe deleted"), so the Library is as before.
+  - **1f:**
+    - Step chips: Perfect Roast Chicken "1 h 30 min" and "20 min". Two-Egg Omelette and BEST Hummus have none, correctly: their steps give no times.
+    - A timer from a chip: the snack, the countdown chip, the bar at the recipe page's foot (nothing hidden) and above the tabs. The bar's "+1" means one more timer is running.
+    - With the app in front: red bar, "Time's up", Stop. Heads-up, `USAGE_ALARM`, channel `timer_alarm`, `ONGOING_EVENT|INSISTENT`. Stop in the app silenced it.
+    - Cancel on the countdown notification removed the timer. A notification tap while Timers was open left one Timers screen.
+    - In the background: it rang on time. +1 min on the alarm moved the end exactly a minute (an exact `RTC_WAKEUP`) and it rang again. A tap opened Timers with the red card.
+    - Notifications refused: the banner, the snack, and Turn on opened the app's notification settings. Turning them back on rescheduled the timer. The permission is granted again.
+    - **Cook mode** with a timer running: the bar sits above Back/Next and Start/Next above the 3-button bar; the "Started Beef tacos · step 2 · 1 min" snack sits above the bar.
+    - **Dark mode**: cook mode, the recipe page's nutrition row, the bar above the tabs and the red "Time's up" bar all read well. Night mode is off again.
+    - **`adb reboot` with a 3-min timer** ("Reboot test", due 17:23:00): after the reboot the alarm was scheduled again for 17:23:00, and it rang at 17:23:00.3 with the app not running. Stop from the notification ended it, and the app then showed "No timers running".
+    - logcat: no Flutter or app errors.
+  - **1c4:**
+    - Shakshuka dragged from today's dinner into tomorrow's empty Lunch box: its line read "Move to tomorrow's l…" (the copy moves with the finger, which had gone 440 px right of where it picked the dish up, so the screen's edge cut it), then the snack "Moved to tomorrow's lunch, with its leftovers". The Undo snack had gone by the time it was tapped, so it was dragged back by hand ("Moved to today's dinner, with its leftovers"); the data is as before.
+    - Plan meals → Adjust: the settings screen as in session 21 (Time rows, Effort, "Set each day on its own" on, the Days list).
+  - **Known, not new:** opening the shade silences a ringing alarm (D-070); the notification's large icon is Flutter's logo (the app has no icon of its own yet); an unnamed quick timer's notification says "3 min timer" as both its title and its text.
+- **The emulator's clock ran about 26 s behind the PC's** and made a timer look late (L-090).
+- **Not done:** the phone ("Next steps" §1). The worktrees and the branches `phase-1c4-plan-tweaks`, `phase-1f-timers` and `phase-1h-nutrition-cost` stay until the fast-forward.
 
 ### Done in session 22 (short: 1f's checklist set up again, then a hand-off; nothing new checked)
 The owner said "continue app" (2026-12-16, about 14:30), then, after a pause, "document lessons and progress for handoff" (2026-12-17). This session ran as a fork ("Continue app (fork)") sharing this folder with another "Continue app" session, which committed `28fecd7` (the emulator is off) meanwhile: run `git status` and `git log -3` before editing docs here, and message the others first (memory note on parallel worktrees).
@@ -532,9 +569,11 @@ All code is formatted and analyze-clean. Decisions made along the way: **D-021**
 
 ## Phase 1h: nutrition and cost estimates (in progress; start here to continue 1h)
 
-**Where:** worktree `B:\Personal\Meal-Plan_1h`, branch `phase-1h-nutrition-cost` (from `main` `126f2b0`; pushed with `-u`). Work there, not in `b:\Personal\Meal-Plan_Repo`: that folder is the 1c4 session's (branch `phase-1c4-plan-tweaks`). `android/key.properties` and `android/local.properties` were copied into the worktree (git-ignored; never commit them). Run `flutter`, `dart` and `git` from the worktree folder.
+**Since session 23 (D-059):** 1h part 1 (items 1 to 5 below) is merged into `combined-1c4-1f-1h` (`b1fe738`), and one session in `b:\Personal\Meal-Plan_Repo` does everything. **1h part 2 (item 6) starts on a new branch from `main` after the fast-forward, in this folder**, not in the worktree. The paragraphs below, up to "The owner's answers", are how the parallel sessions worked, kept for reference.
 
-**The other sessions working at the same time** (agreed in 1h session 1; message them with SendMessage, names from ListAgents; they may have finished):
+**Where (until session 23):** worktree `B:\Personal\Meal-Plan_1h`, branch `phase-1h-nutrition-cost` (from `main` `126f2b0`; pushed with `-u`). Work there, not in `b:\Personal\Meal-Plan_Repo`: that folder is the 1c4 session's (branch `phase-1c4-plan-tweaks`). `android/key.properties` and `android/local.properties` were copied into the worktree (git-ignored; never commit them). Run `flutter`, `dart` and `git` from the worktree folder.
+
+**The other sessions working at the same time** (until session 23; agreed in 1h session 1; message them with SendMessage, names from ListAgents; they may have finished):
 - **1c4** (the "App continuation" session): `b:\Personal\Meal-Plan_Repo`, branch `phase-1c4-plan-tweaks`, no schema change; 1d2 comes after it, with a schema change. **Until 1c4 is merged into `main`, 1h doesn't touch** `plan_settings.dart`, `planner.dart`, `PlanRepository.plannerRecipes`, `plan_settings_screen.dart`, or `plan_screen.dart`'s `_DaySection` (the day totals wait). Small edits to `shopping_screen.dart` are fine (1c4 only adds pull-to-refresh and ⋮ → Refresh list there). 1c4 said it would message when merged, but that message went to 1h session 1: check `git fetch && git log origin/main` instead.
 - **1f** (timers): worktree `B:\Personal\Meal-Plan_1f`, branch `phase-1f-timers`, no schema change; adds `flutter_local_notifications` and `timezone`, and touches `recipe_screen.dart` and `recipe_parts.dart` (a Timer button, tappable step times). 1h's recipe-page line goes there too: keep the edit small and expect a merge conflict.
 - **Doc numbers:** 1c4 uses D-054–D-069 and L-061–L-069; 1f D-070–D-079 and L-070–L-079; **1h D-080–D-089 and L-080–L-089** (D-080 to D-085 and L-080 to L-087 used so far; D-082 got additions in sessions 2 and 3).
@@ -613,8 +652,8 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
 2. ✅ **Calibration** (sessions 2 and 3; L-084, L-085). It can go on whenever the owner's own imports show a wrong number. To rerun: copy `B:\Personal\MealPlanner_FoodData\notes\zz_dump_web_tmp_test.dart.txt` to `test/zz_dump_web_tmp_test.dart` and run it alone (`flutter test test/zz_dump_web_tmp_test.dart`); same for the samples' dump. Delete both before committing.
    - Fetch 10 to 20 more pages, one request each, the app's User-Agent, no retries (L-027), into `B:\Personal\MealPlanner_FoodData\pages\`: other kinds of recipe than the first 13 (curries, stir-fries with Asian sauces, baking, soups with bouillon cubes, recipes in grams from UK/Australian sites, breakfasts, salads). Compare kcal and protein with the sites' JSON-LD; look at every "--" (not counted) and every surprising match.
    - Rough edges still open (small, left for now): count units ignore size words ("2 heads baby bok choy" = 2 × 250 g); "juice of 1 lemon" has no quantity for the parser, so it counts nothing (a few kcal); "1 lemon, juiced" counts the whole lemon (close enough); "cooked bacon" has no cooked food; curry pastes use curry powder's numbers (~3× the kcal of a paste, a few tbsp at most).
-3. ✅ **Recipe page** (1h session 3, D-084; "From the site" added in session 4). Still to do: look at it on the emulator (a recipe with a long "Not counted" list, the sheet scrolled to the end, a recipe with a typed cost, a sample recipe, an import with site numbers, partial own numbers).
-4. ✅ **Schema v5, a recipe's own nutrition** (1h session 4, D-085). Still to do: on the emulator, import a real page (e.g. Budget Bytes' chili) and check the page, the sheet and the editor's "Nutrition and cost" fold (the grey hints at 384 dp, the label above them). **If 1d2 reaches the phone first with its own v5** (D-083): merge `main` in, make 1h's step `step(6)`, `schemaVersion` 6, delete `drift_schemas/drift_schema_v5.json` and `test/generated_migrations/schema_v5.dart` from 1h's side (keep 1d2's), re-run the dump and generate commands, rename the test to v5 → v6 and its `schemaAt(5)` / `DatabaseAtV5`. 1d2's step must use `step(N)` too (L-087).
+3. ✅ **Recipe page** (1h session 3, D-084; "From the site" added in session 4). **Seen on the emulator in session 23** (the main folder's "Done in session 23"): a sample, an import, a typed cost, the sheet. Not seen yet: a long "Not counted" list and partial own numbers (small; look when one turns up). The original to-do: look at it on the emulator (a recipe with a long "Not counted" list, the sheet scrolled to the end, a recipe with a typed cost, a sample recipe, an import with site numbers, partial own numbers).
+4. ✅ **Schema v5, a recipe's own nutrition** (1h session 4, D-085). **Seen on the emulator in session 23:** the v4 → v5 upgrade kept the data; Budget Bytes' chili imported with its own numbers, shown as "From the site"; the editor's fold and its hints fit at 384 dp. The original to-do: on the emulator, import a real page (e.g. Budget Bytes' chili) and check the page, the sheet and the editor's "Nutrition and cost" fold (the grey hints at 384 dp, the label above them). **No longer applies (D-059: 1h reaches the phone first and keeps v5; 1d2 takes v6):** if 1d2 had reached the phone first with its own v5 (D-083), the plan was to merge `main` in, make 1h's step `step(6)`, `schemaVersion` 6, delete `drift_schemas/drift_schema_v5.json` and `test/generated_migrations/schema_v5.dart` from 1h's side (keep 1d2's), re-run the dump and generate commands, rename the test to v5 → v6 and its `schemaAt(5)` / `DatabaseAtV5`. 1d2's step must use `step(N)` too (L-087).
 5. **Library tiles and the shopping list total**: written in 1h session 5 (D-086; what changed is in its table above). **Items 1 to 7 done on 2026-12-17** by the one session the owner kept running (it took over 1f and 1h, see the main folder's PROGRESS and D-059): 10 new tests (`shopping_cost_test.dart` +5 for typed items, `money_test.dart` 2, `recipe_repository_test.dart` +1 for cards' protein and cost, `nutrition_lists_test.dart` 2 widget tests: the tiles and the shopping total as items are ticked). 12 mutations, 11 caught; the one missed (`q > 0` in `typedItemCost`) prices the same either way (an amount of 0 buys one item, or nothing for food sold by weight, as no amount does). The dump of the tiles (25 samples, 27 pages) and a week of 8 sample dinners (≈ $135 for 32 servings, whole packages of each spice) read sensibly; deleted. **421 tests**, analyze clean. Item 8 (the emulator) is done on the combined build in the main folder. The original list:
    1. `test/domain/nutrition/shopping_cost_test.dart`: `typedItemCost`: "2 lemons" (two of whatever `foodById('lemon')` is bought as), "1 lb ground beef" (by weight), "soy sauce" with no amount (one package), "ground beef" with no amount (null: sold by weight), "paper towels" (null), an amount it can't weigh (null); `shoppingCost(lines, typed: [...])` adds the typed items and counts the unpriced ones. Work out the expected cents the way the existing tests do (`centsOf`).
    2. `approxTotal` (a small `test()` file, e.g. `test/features/money_test.dart`): 3427 → "≈ $34", 994 → "≈ $9.90", 999.6 → "≈ $10" (10¢ rounding reaches $10), 4 → "<$0.10".
@@ -624,8 +663,8 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
    6. **Read it on real data** (L-040, L-042): a throwaway dump test of `libraryNutritionText` for the 25 samples and the 27 saved pages (`B:\Personal\MealPlanner_FoodData\pages\`, as the calibration dump does), and the total of a week's shopping list from the samples. Look for silly numbers; delete the dump before committing.
    7. Format, analyze, full suite (`--concurrency=2` if the emulator is running and memory is low), commit, push.
    8. **Emulator** (ask the other sessions first; check the PC's free memory before building, the main folder's L-068): the tiles at 384 dp (does "26 g protein · ≈ $12.40" fit beside the heart? dark mode too), the shopping header, then steps 3 and 4's emulator items above. Stop the Gradle daemon after the build (`android/gradlew.bat --stop`).
-6. **After 1c4 merges** (rebase or merge `main` into the 1h branch first): the day totals on the Plan tab (`_DaySection`), then 1h's settings on the plan settings screen (cost per meal or week, protein/fat/carbs targets, plan-wide or per day by 1c4's "Set each day on its own" switch; D-052 item 5) and the planner aiming for them. Ask the owner how strict targets should be (a scene with real dates, L-046) before building that part.
-7. Each step: `dart format lib test`, `flutter analyze`, `flutter test`, commit (Bash heredoc, Co-Authored-By line), push. Then the emulator (ask the other sessions first), the phone (schema rule above), the owner's try, and the merge (`git merge --no-ff` with a message file, L-003).
+6. **1h part 2, after `main` fast-forwards to `combined-1c4-1f-1h` (D-059), on a new branch from `main` in `b:\Personal\Meal-Plan_Repo`:** the day totals on the Plan tab (`_DaySection`), then 1h's settings on the plan settings screen (cost per meal or week, protein/fat/carbs targets, plan-wide or per day by 1c4's "Set each day on its own" switch; D-052 item 5) and the planner aiming for them. Ask the owner how strict targets should be (a scene with real dates, L-046) before building that part.
+7. Each step: `dart format lib test`, `flutter analyze`, `flutter test`, commit (Bash heredoc, Co-Authored-By line), push. Then the emulator (check free memory first, L-068), the phone, the owner's try, and the merge (`git merge --no-ff` with a message file, L-003).
 
 **Known rough edges in `foods.py`** (fix during calibration): brewed coffee's price assumes 1 lb of grounds makes 16 lb of coffee; lemon zest costs nothing (the lemon is bought anyway); "mixed berries" uses blueberries' macros; garam masala, curry pastes and most spice blends use curry powder's; dijon uses yellow mustard's; rice vinegar uses distilled vinegar's; zucchini's trim (0.95) differs from ERS's 0.77 on purpose (L-082). Kept on purpose after session 2's calibration: "steak" (sirloin, rib eye, …) is top sirloin lean and fat (what's sold; Allrecipes counts lean only, ~90 kcal a serving less in a 1 lb stir-fry); a chicken breast is 227 g (Allrecipes' "breast half" is smaller; SR Legacy's piece is 272 g).
 
@@ -633,118 +672,55 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
 
 ## Next steps (start here in a new session)
 
-### 1. Next: finish 1f's emulator checklist; then 1c4 on the phone, the merge
-**Whose work this is.** This is the work of the session in `b:\Personal\Meal-Plan_Repo`: **1c4, then 1d2**. Two other Claude sessions run at the same time and are **not** this session's work: "Timer functionality" (1f, worktree `B:\Personal\Meal-Plan_1f`, branch `phase-1f-timers`) and "Proteins/carbs/fats/cost estimation" (1h, worktree `B:\Personal\Meal-Plan_1h`, branch `phase-1h-nutrition-cost`). Don't build or fix their parts here. The rules they agreed are in D-054:
-- **Numbers:** this session uses D-054–D-069 and L-061–L-069 (next: **D-059**; lessons: L-069, the block's last, went in session 21, so the next is **L-090** from L-090–L-099: tell the other two sessions before writing it, so nobody else does). 1f has D-070–D-079 and L-070–L-079; 1h has D-080–D-089 and L-080–L-089.
-- **Files:** stay out of `recipe_screen.dart`, `recipe_parts.dart`, `router.dart` and `main.dart` (1f's); touch `home_shell.dart` only if needed, and tell 1f. 1h leaves `plan_settings.dart`, `planner.dart`, `PlanRepository.plannerRecipes`, `plan_settings_screen.dart` and `plan_screen.dart`'s day sections alone until 1c4 is merged: **message the 1h session when 1c4 merges** (its settings go on D-057's screen: plan-wide, or per day with the switch).
-- **Schema:** 1c4 changes none. For 1d2's v5, see D-054 (the first to reach the phone takes v5; tell the others first).
-- **Emulator and phone:** run `ListAgents` and ask the other two before driving either. Their addresses change between sessions; find them by name in `ListAgents` (`SendMessage` to the name). The owner finds long reservations excessive: ask for, and give, the emulator for the time a check really takes.
-- Each session keeps its own "Done in" section and Status row here; whoever merges second resolves conflicts.
+### 1. Next: the combined build on the phone, the owner's try, then `main` fast-forwards (D-059)
+**Where things stand:** the branch `combined-1c4-1f-1h` (pushed) is `b1fe738` plus docs commits. The APK at `build/app/outputs/flutter-apk/app-release.apk` was built from `b1fe738` (SHA-1 `a617f192…`, the same file the emulator has); docs-only commits don't change it. If anything in `lib/`, `android/` or `pubspec.*` changes, rebuild: check free memory first (L-068), and stop the Gradle daemon afterwards (`android/gradlew.bat --stop`). After a rebuild, check the APK as session 23 did:
+- The signer: `build-tools/36.1.0/apksigner.bat verify --print-certs <apk>` gives `fc952658…77de`, `CN=Meal Planner, O=Personal` (L-015).
+- The manifest: `build-tools/36.1.0/aapt2.exe dump xmltree --file AndroidManifest.xml <apk>` lists INTERNET, USE_EXACT_ALARM, RECEIVE_BOOT_COMPLETED, VIBRATE and POST_NOTIFICATIONS, and the three `com.dexterous.flutterlocalnotifications…` receivers.
+- The notification icon: `aapt2.exe dump resources <apk> | grep ic_stat_timer` (it must survive the shrinking).
 
-**Where things stand:** branch `phase-1c4-plan-tweaks` (pushed); all four steps are written and tested ("Done in session 18" and "Done in session 19"; D-054 to D-057). The owner's answers are in D-054. **After 1c4: 1d2** (§2).
+1. **The phone:**
+   - Ask the owner to plug it in with Auto Blocker off (L-013). In the same message, tell them in plain words that this update changes how the app stores recipes (schema v5), so an older version can't go back on the phone afterwards (CLAUDE.md). Their data stays.
+   - `adb devices` lists `R5GL40DL5CR`. The APK's signer is `fc952658…77de` (`build-tools/36.1.0/apksigner.bat verify --print-certs`, L-015).
+   - `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-release.apk`.
+   - Then `adb -s R5GL40DL5CR shell dumpsys package com.personal.meal_planner | grep -E "firstInstallTime|lastUpdateTime"`: `firstInstallTime` must still be 2026-12-15 00:26:57.
+   - It's the owner's own phone: screenshot only with Meal Planner in front, and ask the owner for screenshots of glitches (L-031).
+2. **Tell the owner what to try**, in plain words:
+   - **Plan tab (1c4):**
+     - Each day's empty Breakfast, Lunch and Dinner boxes: drag a dish into one and back, or tap one to add a recipe there.
+     - ⋮ on a period in the list of periods (tap the dates at the top).
+     - Plan meals → Adjust: time (total, prep, cook) and effort for the whole plan, "Set each day on its own", Must include a recipe.
+   - **Shopping:** pull down to refresh; the "≈ $… in all" line under the dates.
+   - **Timers (1f):**
+     - Tap a step's time on a recipe (Beef tacos has three). The first timer asks to allow notifications.
+     - Leave the app and let it ring with the phone on silent. Stop or +1 min from the notification.
+     - Two timers at once; the bar above the tabs; More → Timers → New timer.
+   - **Nutrition and cost (1h):**
+     - The recipe page's Calories, Protein, Fat and Carbs and "Per serving ≈ $…"; tap the row for each ingredient's share.
+     - Protein and cost on the Library tiles.
+     - Edit → "Nutrition and cost" to type your own numbers.
+   - **Ask**, as scenes (L-046):
+     - Does the screen stay on while a recipe is open (D-072)?
+     - Is the alarm's sound and volume right?
+     - Does it matter that pulling down the notification shade silences the alarm (D-070)?
+     - Do the costs look about right for what they pay?
+   - If a timer rings late: Samsung's battery settings, Meal Planner in "Never sleeping apps".
+3. **Fixes the owner asks for** go on `combined-1c4-1f-1h` (D-059): code, tests, the emulator, then the phone again.
+4. **Once the owner says it works:**
+   - `git checkout main && git pull --ff-only && git merge --ff-only combined-1c4-1f-1h && git push origin main`.
+   - A docs-only hand-off on `main`:
+     - The Status rows say merged (`7dd6edb`, `e40c5f2`, `b1fe738`).
+     - PLAN.md's lines for 1c4, 1f and 1h (part 1).
+     - CLAUDE.md's "Current phase".
+   - Remove the worktrees: `git worktree remove B:/Personal/Meal-Plan_1f`, then the same for `B:/Personal/Meal-Plan_1h`.
+     - First check `git status` is clean in each.
+     - Each holds a git-ignored copy of `android/key.properties`. The key itself is in `B:/Personal/MealPlanner_Keys/`, and this folder keeps its own `key.properties`.
+     - If git refuses only because of ignored build files, use `--force`.
+5. **Then ask the owner what's next:**
+   - **1h part 2:** the day totals on the Plan tab, and targets in the settings. Ask how strict targets should be, as a scene with real dates (L-046).
+   - **1d2:** schema v6 (§2).
+   - Branch from the new `main`.
 
-**Then:**
-1. ✅ **Recheck `ba0b5e7` (D-058) on the emulator**: passed in session 21, plus the copy's-line fix `39070c1` ("Done in session 21").
-2. **Finish 1f's emulator checklist, at the owner's request** (session 20: "is there any way you can do timer on emulator too?"). Not this session's code (D-054): don't change 1f's code or docs. Its list is in `B:\Personal\Meal-Plan_1f\docs\PROGRESS.md`, "Next steps → 1f" step 5; what passed in session 21 is in "Done in session 21". **The emulator already has 1f's build** (it was shut down after session 21: start it in the background with `"$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" -avd Medium_Phone_API_36.1 -no-snapshot-load` and wait for `getprop sys.boot_completed` = 1, about 40 s, L-068; the build is from `fb11fe6`; if `B:\Personal\Meal-Plan_1f` has new commits in `lib/`, `android/` or `pubspec.*`, rebuild there first: start every Bash command with `cd "B:/Personal/Meal-Plan_1f" && …`, L-070; check the signer; `install -r`). To be sure the emulator still has 1f's build, compare hashes ("How to check screens" item 9; 1f's is `a74940b2…`). `ListAgents` and ask the busy ones first; about 20 minutes. **Check free memory first** (L-068): under 2 GB, ask the other sessions not to build while you drive the emulator (in session 22 the 1h session agreed), and skip the `adb reboot` item. Start every adb command with `export MSYS_NO_PATHCONV=1;` (L-069). Never `am force-stop` (it cancels alarms). **Left to check** (nothing of it was done in session 22):
-   - Cancel on the countdown notification removes the timer.
-   - On a ringing alarm: +1 min (rings again a minute later); a tap on it → the Timers screen.
-   - With the app in front when a timer ends: the card turns red and it rings; Stop in the app stops the sound.
-   - `logcat | grep -iE "flutter|notif"` for errors ("Engine is already initialised" is harmless).
-   - Notifications refused (`pm revoke com.personal.meal_planner android.permission.POST_NOTIFICATIONS`): the snack and the banner; Turn on opens the settings. Grant it back afterwards (`pm grant …`).
-   - The bar at 384 dp on each tab, at the recipe page's foot (nothing hidden under it), in cook mode (bar and Back/Next clear the 3-button bar; the "Started …" snack sits above them); dark mode (`cmd uimode night yes`, then `no`).
-   - A notification tap while Timers is open: still one Timers screen (back once leaves it).
-   - Step chips on the imported recipes (BEST Hummus, Perfect Roast Chicken, Two-Egg Omelette).
-   - Last, only if the emulator is healthy (L-068): `adb reboot` with a timer running; it still rings.
-
-   Then tell the owner what was found, in plain words, and `SendMessage` it to the 1f session (by name from `ListAgents`: "Timer functionality" or "Meal-Plan timers work 1f"), including the two notes under "To tell 1f" in "Done in session 21". Then reinstall 1c4's APK on the emulator (`flutter build apk --release` here; check free memory first, L-068).
-
-3. **The phone:**
-   - Ask the owner to plug it in with Auto Blocker off (L-013), and ask the other sessions first.
-   - Check the signer is `fc952658…77de`.
-   - `adb -s R5GL40DL5CR install -r`.
-   - `firstInstallTime` must still be 2026-12-15 00:26:57.
-   - 1c4 has no schema change, so it's safe on v4.
-4. Tell the owner what to try, in plain words:
-   - pull down on the shopping list;
-   - empty Breakfast/Lunch/Dinner boxes: drag a dish there and back, or tap one to add;
-   - ⋮ on a period in the list of periods;
-   - Plan meals → Adjust: Time (total, prep, cook) and Effort for the whole plan; "Set each day on its own" for a day's own options; Must include a recipe (planned once).
-5. Once the owner says it works:
-   - Finish the merge message below and write it to `scratch/merge_msg.txt`.
-   - `git checkout main && git pull --ff-only && git merge --no-ff phase-1c4-plan-tweaks -F scratch/merge_msg.txt && git push origin main` (L-003).
-   - **Message the 1h session that 1c4 is merged.**
-   - The docs hand-off on `main`, then 1d2 (§2).
-
-**1c4's first emulator check (done in session 20, kept for reference):** at 384 dp in light and dark:
-   - try each step-1–4 change, then undo it with the same gesture (L-060);
-   - drag between empty meal boxes, including at the edges; tap an empty box ("For Thursday's lunch");
-   - ⋮ on a period in the list, including one that's over; pull to refresh the shopping list;
-   - **the settings screen** (Plan meals → Adjust): the Time rows and where their menus open (they're full-width rows, so the menu may open at the left edge; fine if it reads well), Effort, the switch and the Days under it, Must include and Leave out with their "Recipe…" chips, the day sheet's Time rows showing the plan's values; the emulator's "Last used" has "Every Tuesday: lunch from leftovers", so the switch should start **on** there (old JSON, D-057);
-   - Plan meals with Total "Up to 30 min": check a planned meal against the recipe page's times (L-054's rule); Must include a recipe and see it once in the proposed plan; "Another suggestion" on it gives something else; Save, then "Last used" has no Must include.
-
-### 1f (this branch): what's left, in order
-**Where it stands (end of session 19):** `fb11fe6` plus a docs commit on `phase-1f-timers` (pushed), branched from `main` at `126f2b0`. **360 tests pass** and `flutter analyze` is clean. The widget tests and the step-time check are done (steps 1–3). Nothing from 1f has been on the emulator or the phone yet. The design is D-070 (storage, notifications), D-071 (screens) and D-072 (no Cook mode switch). The known gaps to check are listed in D-070.
-0. **How to work here** (L-070): start every Bash command with `cd "B:/Personal/Meal-Plan_1f" && …`, since the tool's folder resets to the 1c4 session's folder after each command. Check `git branch --show-current` (`phase-1f-timers`) before each commit. `android/key.properties` and `local.properties` are already copied in. Before using the emulator or the phone, run `ListAgents` and message the other two sessions; their names change with each session (in session 19: 1c4 was "Continue with app" [839350], 1h was "Meal Planner Phase 1h nutrition and cost estimates" [5b9955]; more than one row can share a name, so add the `[ref]`). Tell them when you're done. Don't edit `plan_settings*.dart`, `planner.dart`, `plan_editor.dart`, `plan_format.dart`, `plan_screen.dart` or the shopping files (1c4's), or the nutrition files (1h's).
-1. ✅ (session 19, `fb11fe6`) **Widget tests**, `test/features/timers_test.dart`: 13 tests, each mutation-checked; they found L-073's two bugs. What each covers is in "Done in session 19".
-2. ✅ (session 19) **Step times on real recipes**: no wrong hits; times under 15 s dropped (D-071). Still to look at on the emulator: the chips on its imported recipes (BEST Hummus, Perfect Roast Chicken, Two-Egg Omelette).
-3. ✅ (session 19) Format, analyze, full suite, commit, push.
-4. ✅ (session 19, from `fb11fe6`: `√ Built`, 63.8 MB; the APK is in this worktree's `build/app/outputs/flutter-apk/`; rebuild if the code changes) **The APK** (L-008: the plugin has native parts). All three checks passed:
-   - the signer is `fc952658…77de`, `CN=Meal Planner, O=Personal` (L-015, `build-tools/36.1.0/apksigner.bat verify --print-certs`);
-   - `build-tools/36.1.0/aapt2.exe dump xmltree --file AndroidManifest.xml <apk>`: `USE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS` and `VIBRATE` (from the plugin), `INTERNET`, and the three `com.dexterous.flutterlocalnotifications…` receivers (`ActionBroadcastReceiver`, `ScheduledNotificationBootReceiver`, `ScheduledNotificationReceiver`);
-   - `aapt2.exe dump resources <apk> | grep ic_stat_timer`: `drawable/ic_stat_timer` survived the release build's shrinking.
-5. **Emulator.** Ask the others for it only once the APK is built and checked, and say how long you'll really drive it (about 30 minutes for the list below; the owner thought session 19's "about an hour, starting in ~10 minutes" was excessive). Tell them the moment you're done, and hand it back between parts if you stop to fix something. Install, then start a 1-minute timer from a step's chip:
-   - The permission dialog comes on the first timer. The countdown notification counts down (`adb shell cmd statusbar expand-notifications`). Its +1 min stays up and moves the end; Cancel removes the timer.
-   - Go home and wait: the alarm rings (heads-up, sound; `adb shell dumpsys notification --noredact | grep -A8 meal_planner`). Use Stop on it with the app in the background, then with the app removed from Recents. Opening the app afterwards, the timer is gone. Also try +1 min on the alarm, and a tap on it (→ Timers).
-   - **Don't use `am force-stop`**: Android cancels a force-stopped app's alarms.
-   - With the app in front when a timer ends: the card turns red and the alarm rings; Stop in the app stops the sound.
-   - `adb logcat | grep -iE "flutter|notif"` for errors from the button's engine ("Engine is already initialised" is harmless, per Reminders).
-   - Notifications refused (`adb shell pm revoke com.personal.meal_planner android.permission.POST_NOTIFICATIONS`): the snack and the banner appear, and Turn on opens the settings.
-   - A restart (`adb reboot`) with a timer running: it still rings. The emulator is shared (Reminders sessions too): say so in the request for it, and do this part last.
-   - The bar at 384 dp on each tab, at the recipe page's foot (nothing hidden under it) and in cook mode; dark mode too. Cook mode's bar and Back/Next moved into its `bottomNavigationBar` in session 19 (L-073): check they still clear the 3-button bar and that the "Started …" snack sits above them.
-   - A notification tap while Timers is open: still one Timers screen (back once leaves it, L-073).
-   - The step chips on the imported recipes (BEST Hummus, Perfect Roast Chicken, Two-Egg Omelette).
-6. **Phone.** Ask the owner to plug in with Auto Blocker off (L-013, L-046 style).
-   - **Before installing, ask the other sessions what's on the phone.** It has `main`'s 1c2 build (schema v4) unless one of them has installed something since. This branch is schema v4. If the phone has a newer schema (1d2 or 1h, v5), never install this build there (CLAUDE.md): merge `main` (or their merged work) into this branch first.
-   - Check the signer, `adb -s R5GL40DL5CR install -r …`, then check that `firstInstallTime` hasn't changed.
-   - Tell the owner what to try, in plain words: tap a step's time; leave the app; hear it ring with the phone on silent; Stop from the notification; +1 min; two timers at once; the bar; More → Timers; New timer.
-   - Ask them (L-046): does the screen stay on with a recipe open (D-072)? Is the alarm's sound and volume right? Does it matter that pulling down the shade silences the alarm (D-070's gaps)?
-   - If a timer rings late, look at Samsung's battery settings ("Sleeping apps"; put Meal Planner in "Never sleeping apps").
-7. **Merge, once the owner says it works:**
-   - Docs first: the Status row; remove the note at the top of this file and the worktree paragraph in CLAUDE.md's "Current phase"; PLAN.md's 1f line; the test count in the merge message below.
-   - Write the merge message to `scratch/merge_msg.txt` (git-ignored). `main` isn't checked out in any folder, so in this worktree run `git checkout main && git pull --ff-only && git merge --no-ff phase-1f-timers -F scratch/merge_msg.txt && git push origin main`.
-   - If 1c4 or 1h merged first, expect conflicts in PROGRESS.md, DECISIONS.md, LESSONS.md, CLAUDE.md, PLAN.md, `pubspec.*`, `home_shell.dart`, `recipe_screen.dart` and `recipe_parts.dart` (1h adds a nutrition row there): keep both sides, then run the full suite again.
-   - Then tell the other sessions, so they merge `main` into their branches.
-
-**Merge message for `phase-1f-timers`** (draft; fix the test count and what changed):
-```
-Phase 1f: cooking timers
-
-Several named timers at once, each kept by its end time (D-010, D-070,
-D-071):
-- A chip under each recipe step with a time: its own timer, or the
-  times in its text ("Simmer 20 to 25 minutes" -> 20 min). A tap starts
-  "Chili · step 3" (Undo); the chip then counts down.
-- The recipe page's Timer button, next to Add to plan: the steps' times
-  or a quick timer.
-- The Timers screen (More -> Timers, the timer bar, a notification):
-  pause, resume, +1 min, reset, cancel with Undo; a ringing timer turns
-  red with Stop.
-- A timer bar above the tabs, at the foot of the recipe page and in
-  cook mode.
-- Notifications: a quiet countdown while a timer runs; at its end an
-  alarm at alarm volume, also on silent, until Stop or +1 min. The
-  buttons work with the app closed.
-- No Cook mode switch (D-072): the recipe page keeps the screen on.
-
-Timers are kept in timers.json: no schema change.
-flutter_local_notifications 22.3.3 and timezone 0.11.2, as in Reminders.
-Tests: 360 at session 19 (318 before); update if more are added.
-
-To try on the phone: tap a step's time, leave the app, let it ring on
-silent, Stop or +1 min from the notification; two timers at once.
-```
-
-
+**1c4's first emulator check** (session 20) and 1f's checklist (sessions 21 and 23) are done. What each found is in their "Done in" sections. 1f's own plan, with its design notes, is in D-070 to D-072. Its merge message is `e40c5f2`'s (`git log -1 e40c5f2`).
 
 ### 1c2's steps (done; merged as `1feeb09`; kept for reference)
 The design is **D-040** (the owner's ask in D-039: "plan tab should show shopping periods … defined by start and end days … the planner should account for food storage"). Make the branch from an up-to-date `main`. Build it in five steps; each one ends with `dart format lib test`, `flutter analyze` clean, `flutter test` passing, and a commit pushed to the branch. Record choices made along the way as new D-entries (or additions to D-040) and update this section after each step.
@@ -793,8 +769,8 @@ The design is **D-040** (the owner's ask in D-039: "plan tab should show shoppin
 
 **The owner confirmed D-040's choices** (session 10): shopping on a period's first day; meals only inside periods; press-and-hold-then-drag moves a dish, letting go without moving selects; per-day options are for that date unless "Every Monday" is on.
 
-### 2. After 1c4: 1d2, this session's next (D-054)
-**1f and 1h are not this session's:** they are being built at the same time by the other two sessions ("Timer functionality" in `B:\Personal\Meal-Plan_1f`, "Proteins/carbs/fats/cost estimation" in `B:\Personal\Meal-Plan_1h`, D-054). Their notes below are kept for reference only. After 1d2, ask the owner what's next (1c3, 1e, 1g, or whatever the others haven't finished).
+### 2. After the phone and the fast-forward: 1h part 2, 1d2, then the rest
+**One session does all of it now (D-059).** Ask the owner which comes first, 1h part 2 ("Phase 1h" above, item 6) or 1d2. Each gets its own branch from `main`. The notes below on 1f and 1h are from before they were built; what was built is in D-070 to D-072 and D-080 to D-086.
 - **1d2. Shop for recipes** (D-052 item 2, D-053 item 1): a **Shopping list** button on the recipe page (that recipe's list at the servings shown, by aisle, through `buildShoppingLines`) with **Add to shopping list**; **Shop for these** in the Library's selection; the Shopping tab shows a period's list or everything. Ask the owner D-052's and D-053's scenes first (which list the recipes join; ticked items go or stay). Schema v5 or v6 (CLAUDE.md's migration steps, D-041's plain-SQL rule): **1h committed a schema v5 on its branch** (`a1b6829`, `phase-1h-nutrition-cost`, 14:26 on 2026-12-16, D-085), so ask the 1h session before picking 1d2's number; the first to reach the phone takes v5 (D-054), and the other renumbers. **The recipe page (`recipe_screen.dart`, `recipe_parts.dart`) is 1f's file** (D-054): message the 1f session before touching it, or do the recipe page's button after 1f is merged.
 - **1f. Timers** (D-010, D-024, D-053; another session's, D-054): no Cook mode switch, the screen stays on with a recipe open (the owner, D-054). See "Timers (1f)" below.
 - **1c3. Sides, desserts and drinks:** an option when planning (entrées only stays the default). Each recipe can name the library sides, or the kinds of sides, that go with it; otherwise sides are picked at random among side-dish recipes. D-035 already keeps side dishes, sauces and desserts from being planned as a meal of their own.
@@ -818,32 +794,8 @@ The design is **D-040** (the owner's ask in D-039: "plan tab should show shoppin
 - Photos left behind if the app is killed mid-edit aren't cleaned up. A sweep could come with backup (1g).
 - Dragging a step while its box has focus: each tile now owns a `FocusNode`, and the drag proxy is a separate tile with its own. Check on the phone that dragging keeps the text and the keyboard behaves.
 
-### Merge message for `phase-1c4-plan-tweaks` (draft: add what the emulator and phone checks found)
-```
-Phase 1c4: the Plan tab and settings, from the owner's try of 1c2
-
-- The shopping list follows the plan by itself (tested); pull down
-  or ⋮ Refresh list re-reads it, today's date included (D-054).
-- Every day shows Breakfast, Lunch and Dinner: empty ones are small
-  boxes side by side to drag a dish into, or tap to add a recipe to
-  that meal, so a drag can be undone by dragging back (D-055, L-060).
-- Each period in the list of periods has ⋮: Change dates, Delete
-  period, with Undo (D-056).
-- Plan settings (D-057): time (total, prep and cook) and effort for
-  the whole plan; "Set each day on its own" (off: every day as the
-  plan, day options kept for later; a day can be looser or stricter
-  than the plan); Must include (a recipe planned once in the period,
-  on a meal it fits; for that plan only). "Another suggestion" stays
-  on its meal with the switch off (L-064).
-- From the emulator check (D-058): a dragged dish says where it would
-  land ("Move to tomorrow's lunch"); storage warnings say what "may not
-  keep until then"; a Must include whose fresh food can't keep until
-  any free meal goes on the earliest one, with a warning.
-
-Tests: 337 (318 at 1c2). Checked on the emulator and on the phone.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-```
+### Merge messages for 1c4, 1f and 1h part 1
+Already written: they are the messages of the merge commits on `combined-1c4-1f-1h` (`git log -1 7dd6edb`, `e40c5f2`, `b1fe738`), and `main` will get them as they are when it fast-forwards (D-059).
 
 ### Merge message for `phase-1c2-shopping-periods` (merged as `1feeb09`; kept as the style to follow)
 ```
@@ -903,7 +855,7 @@ Each sub-phase's merge into `main` carries what a PR description would have (D-0
 | `app/app.dart` | `MealPlannerApp(dynamicColor:)`, one `GoRouter` per instance, wallpaper seed color (fallback `0xFF3B7A57`), `buildTheme()`. |
 | `features/common/coming_soon.dart` | Placeholder body (Pantry and More still use it). |
 | `data/db/tables.dart` | All tables, the `SyncedRow`/`RecipeChild` mixins, `newId()` (UUID v4). |
-| `data/db/database.dart` | `AppDatabase([QueryExecutor?])`: the default is the file `meal_planner`; tests pass an in-memory one. `schemaVersion` 4 (v2: D-032, v3: D-036, v4: D-041), seeding, foreign keys. |
+| `data/db/database.dart` | `AppDatabase([QueryExecutor?])`: the default is the file `meal_planner`; tests pass an in-memory one. `schemaVersion` 5 (v2: D-032, v3: D-036, v4: D-041, v5: D-085; each upgrade step runs through `step(v)`, L-087), seeding, foreign keys. |
 | `data/db/database.g.dart` | Generated (committed). Row classes `Recipe`, `Tag`, `RecipeStep` (text in `body`), `RecipeIngredient`, `RecipeVariant`, `RecipeTool`, `Comment`, `Like`, `Profile`, `Ingredient`. |
 | `data/seed/tags.dart` | `seedTags`: kind → names. |
 | `data/repositories/recipe_models.dart` | `LibraryFilter`, `RecipeCard`, `RecipeDetail` (`totalMinutes`, `tagsOf`, `stepsFor(variantId)`, `toDraft()`). |
@@ -941,7 +893,7 @@ Each sub-phase's merge into `main` carries what a PR description would have (D-0
 9. Which app is in front: `adb shell dumpsys activity activities | grep -m1 topResumedActivity`. **Which build is installed** (several branches share the emulator; `lastUpdateTime` doesn't say whose): `P=$(adb shell pm path com.personal.meal_planner | sed 's/package://' | tr -d '\r'); adb shell sha1sum "$P"`, then compare with the `app-release.apk.sha1` Flutter writes next to each APK (`build/app/outputs/flutter-apk/`, in each worktree).
 10. When the phone and the emulator are both connected, pass `-s R5GL40DL5CR` (phone) or `-s emulator-5554` to adb, and `-d` with the same ID to `flutter run`.
 
-**As of session 22 the emulator has 1f's timers build** (from `fb11fe6`, SHA-1 `a74940b2…`, schema v4, no timer running; POST_NOTIFICATIONS and USE_EXACT_ALARM granted; checked in session 22), installed over 1c4's (`39070c1`), which went over 1c2's. **The emulator is off** (shut down after session 21; start it as in "Next steps" §1 item 2). Sessions 18 to 22 saved no plan and undid or dragged back every move, so the data below still holds. Earlier: the emulator had the 1c2 build from `8c423be` (session 17: everything of 1c2; **schema v4**; sessions 15 to 17 only generated plans and backed out, so the data is as session 14 left it), light mode, with the samples, "Cheese toast", an imported "BEST Hummus", "Perfect Roast Chicken" (Food Network), "Two-Egg Omelette" from text, and **one shopping period, Mon 14 – Sun 27** (made from the old plan by the upgrade; its first day moved to Mon 14 in session 11; 2 weeks long since session 13). Session 14 saved a plan from "Plan meals" for **Tue 15 – Sun 27**: the locked or hand-added meals stayed (Two-Egg Omelette locked on Wed 16's breakfast; Sat 19/Sun 20's meals), the rest was planned again. **"Last used"** now has an "Every Tuesday: lunch from leftovers, dinner" rule. The shopping list there has no ticks, no hand-added items and the default staples. The Reminders app is installed there too (with sample data), and its sessions use the emulator as well: don't uninstall it or clear its data, and ask a busy session before driving the emulator. Tap coordinates on a sheet: take a screenshot first (L-038). The Plan tab's "Plan meals" button is at about (840, 1856); the Shopping tab's share button at (877, 147).
+**As of session 23 the emulator has the combined build** (`combined-1c4-1f-1h` at `b1fe738`, SHA-1 `a617f192…`, **schema v5**; no timer running; POST_NOTIFICATIONS and USE_EXACT_ALARM granted; light mode), installed over 1f's (`fb11fe6`), which went over 1c4's and 1c2's. To start it when it's off: `"$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" -avd Medium_Phone_API_36.1 -no-snapshot-load` in the background, then wait for `getprop sys.boot_completed` = 1 (about 40 s; check free memory first, L-068). Sessions 18 to 23 saved no plan and undid or dragged back every move, so the data below still holds. Session 23 also typed a cost on BEST Hummus and cleared it, and imported Budget Bytes' One Pot Chili Mac and deleted it (soft delete: it's in the database with `deletedAt` set). Earlier: the emulator had the 1c2 build from `8c423be` (session 17: everything of 1c2; **schema v4**; sessions 15 to 17 only generated plans and backed out, so the data is as session 14 left it), light mode, with the samples, "Cheese toast", an imported "BEST Hummus", "Perfect Roast Chicken" (Food Network), "Two-Egg Omelette" from text, and **one shopping period, Mon 14 – Sun 27** (made from the old plan by the upgrade; its first day moved to Mon 14 in session 11; 2 weeks long since session 13). Session 14 saved a plan from "Plan meals" for **Tue 15 – Sun 27**: the locked or hand-added meals stayed (Two-Egg Omelette locked on Wed 16's breakfast; Sat 19/Sun 20's meals), the rest was planned again. **"Last used"** now has an "Every Tuesday: lunch from leftovers, dinner" rule. The shopping list there has no ticks, no hand-added items and the default staples. The Reminders app is installed there too (with sample data), and its sessions use the emulator as well: don't uninstall it or clear its data, and ask a busy session before driving the emulator. Tap coordinates on a sheet: take a screenshot first (L-038). The Plan tab's "Plan meals" button is at about (840, 1856); the Shopping tab's share button at (877, 147).
 
 ## Environment notes
 - Windows 11. Flutter 3.38.7 at `B:\MoreApps\Flutter\flutter` (on PATH), Dart 3.10.7, Java 17 (Eclipse Adoptium), Android SDK at `%LOCALAPPDATA%\Android\Sdk` (platforms 34 and 36, build-tools 36.1.0). **Shared with Reminders: don't `flutter upgrade`.** The app targets SDK 36 (Android 16), so predictive back applies (L-014).
