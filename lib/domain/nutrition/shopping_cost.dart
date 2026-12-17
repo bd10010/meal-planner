@@ -4,6 +4,7 @@ library;
 
 import 'dart:math' as math;
 
+import '../ingredients/ingredient_line_parser.dart';
 import '../shopping/shopping_key.dart';
 import '../shopping/shopping_list.dart';
 import 'food.dart';
@@ -29,14 +30,16 @@ class ShoppingCost {
 }
 
 /// The total for [lines], leaving out staples (D-036) and lines every
-/// recipe calls optional (as a recipe's estimate does, D-082).
-ShoppingCost shoppingCost(Iterable<ShoppingLine> lines) {
+/// recipe calls optional (as a recipe's estimate does, D-082), plus the
+/// items the owner [typed] in ("2 lemons", "paper towels", D-086).
+ShoppingCost shoppingCost(
+  Iterable<ShoppingLine> lines, {
+  Iterable<String> typed = const [],
+}) {
   var cents = 0.0;
   var notPriced = 0;
   var estimate = false;
-  for (final line in lines) {
-    if (line.staple || line.optional) continue;
-    final cost = lineCost(line);
+  void add(({double cents, bool estimate})? cost) {
     if (cost == null) {
       notPriced++;
     } else {
@@ -44,11 +47,39 @@ ShoppingCost shoppingCost(Iterable<ShoppingLine> lines) {
       estimate = estimate || cost.estimate;
     }
   }
+
+  for (final line in lines) {
+    if (line.staple || line.optional) continue;
+    add(lineCost(line));
+  }
+  for (final text in typed) {
+    add(typedItemCost(text));
+  }
   return ShoppingCost(
     cents: cents,
     notPriced: notPriced,
     priceIsEstimate: estimate,
   );
+}
+
+/// What an item the owner typed onto the list costs ("2 lemons", "1 lb
+/// ground beef", "rice"), read like an ingredient line; null when it names
+/// no food ("paper towels") or a food sold by weight with no amount.
+({double cents, bool estimate})? typedItemCost(String text) {
+  final line = parseIngredientLine(text);
+  if (line is! IngredientLine) return null;
+  // As for a planned line (the top of a range): an amount that can't be
+  // weighed isn't priced; no amount at all is one item or one package.
+  final q = line.quantityMax ?? line.quantity;
+  final hasAmount = q != null && q > 0;
+  final m = hasAmount
+      ? measure(name: line.name, quantity: q, unit: line.unit, note: line.note)
+      : null;
+  final food = hasAmount ? m?.food : matchFood(line.name, unitKey: line.unit);
+  if (food == null) return null;
+  final cents = buyingCents(food, m?.grams ?? 0);
+  if (cents == null) return null;
+  return (cents: cents, estimate: food.priceIsEstimate && cents > 0);
 }
 
 /// What buying [line] costs, or null when it can't be priced. Each source

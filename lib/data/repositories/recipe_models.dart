@@ -63,6 +63,9 @@ class RecipeCard {
     this.totalMinutes,
     this.cuisine,
     this.rating,
+    this.protein,
+    this.cents,
+    this.costIsEstimate = false,
   });
 
   final String id;
@@ -74,6 +77,15 @@ class RecipeCard {
   /// The first cuisine tag (alphabetically), for the placeholder tile.
   final String? cuisine;
   final int? rating;
+
+  /// Grams of protein per serving: the recipe's own number, else the
+  /// estimate's (D-085, D-086); null when neither is known.
+  final double? protein;
+
+  /// Cost per serving in cents: the one the owner typed in, else the
+  /// estimate's ([costIsEstimate]); null when nothing could be priced.
+  final double? cents;
+  final bool costIsEstimate;
 }
 
 /// A whole recipe with everything that belongs to it.
@@ -184,17 +196,19 @@ class RecipeDetail {
 
   /// The ingredient lines as drafts: for the editor and the estimate.
   List<IngredientDraft> get ingredientDrafts => [
-    for (final i in ingredients)
-      IngredientDraft(
-        id: i.id,
-        rawText: i.rawText,
-        name: i.name,
-        groupName: i.groupName,
-        quantity: i.quantity,
-        quantityMax: i.quantityMax,
-        unit: i.unit,
-        note: i.note,
-        optional: i.optional,
-      ),
+    for (final i in ingredients) ingredientDraftOf(i),
   ];
 }
+
+/// An ingredient row as a draft: for the editor and the estimates.
+IngredientDraft ingredientDraftOf(RecipeIngredient i) => IngredientDraft(
+  id: i.id,
+  rawText: i.rawText,
+  name: i.name,
+  groupName: i.groupName,
+  quantity: i.quantity,
+  quantityMax: i.quantityMax,
+  unit: i.unit,
+  note: i.note,
+  optional: i.optional,
+);

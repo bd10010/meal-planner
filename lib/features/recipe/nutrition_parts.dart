@@ -1,25 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../domain/nutrition/display.dart';
 import '../../domain/nutrition/estimate.dart';
 import '../../domain/nutrition/serving_nutrition.dart';
 import '../../domain/nutrition/shown_nutrition.dart';
 import '../../domain/recipes/recipe_enums.dart';
+import '../common/money.dart';
 import '../common/sheets.dart';
 import 'recipe_parts.dart';
 
-/// Money in the phone's currency format ("\$2.50").
-String formatCents(int cents) =>
-    NumberFormat.simpleCurrency().format(cents / 100);
-
-/// An estimated amount of money, rounded to 10¢ (D-082): "≈ \$2.10",
-/// "<\$0.10" for a little.
-String approxMoney(double cents) {
-  final c = roundCents(cents);
-  if (c == 0 && cents > 0) return '<${formatCents(10)}';
-  return '≈ ${formatCents(c)}';
-}
+// The recipe page (`recipe_screen.dart`) gets these through this file.
+export '../common/money.dart' show approxMoney, formatCents;
 
 /// "Fat and carbs".
 String _capitalized(String s) =>
