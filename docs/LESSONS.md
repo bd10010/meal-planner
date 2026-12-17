@@ -424,6 +424,7 @@ Entry format:
 **Fix:** D-049: a repeat is the recipe planned longest ago. A planner test checks it over 20 seeds and fails without the fix.
 **Rule:**
 - When a new filter narrows the candidates, look at what the fallbacks then choose, not only that they fall back; test the fallback's choice over many seeds.
+- The same goes for a fallback in new code: decide what it should pick; don't let it inherit the main path's random pick. (Hit again in session 20: Must include's "no meal keeps its food" fallback picked a random meal, Fri 25 when Mon 21 was free; D-058.)
 - Dump long periods (two weeks, lunch and dinner) as well as 7-day dinner plans when checking planner changes on the samples (L-040): the edges of the rules only show at the end of a long period.
 - For a before/after diff of plans, give the samples stable ids first (rename them by title in the throwaway test with `PRAGMA foreign_keys = OFF` and `UPDATE … SET recipe_id`): the planner sorts candidates by id, and random UUIDs change every run (L-033).
 
@@ -450,3 +451,90 @@ Entry format:
 - For every gesture that changes something (a drag, a move), check that the same gesture can undo it once the Undo snack is gone. If it can't, the design has a dead end, whatever menu covers it.
 - Put an item's actions where the items are listed (each row of a list), not only on the screen that shows one of them.
 - On the emulator, after each action, try reversing it with the same gesture, and look for each action where the owner would first look.
+
+## L-061 (2026-12-16) Taller days broke eight Plan tests that never mentioned empty meals
+**Symptom:** The first version of D-055 (one full-width row per empty meal) failed 8 tests in `plan_test.dart`: drags and long presses on dishes that were no longer on screen, "Lunch" found 3 times, "Nothing planned" missing. Then `ensureVisible` threw "Bad state: No element".
+**Root cause:** Every day got two lines taller, so dishes a few days down fell below the 832 dp screen, and the sliver list doesn't build what's off screen. Finders skip offstage widgets by default (`skipOffstage: true`), so a finder for an unbuilt or offstage dish finds nothing, and `ensureVisible` on such a finder has no element to scroll to. Meal labels now repeat on every day, so unscoped `find.text('Lunch')` matches several.
+**Fix:** The design got shorter first (empty meals side by side on one line, D-055). Then the tests: scroll before acting (`tester.ensureVisible(find.text(X, skipOffstage: false))`), count with `liveMeals`-style queries instead of `findsNWidgets` offstage, scope labels to a day (`inDay('Thu 17 Dec', 'Breakfast')`), and use tooltips ("Add today's dinner") instead of text that left.
+**Rule:**
+- A layout change that makes rows taller or repeats a label on every row breaks finders far from the change. Before blaming the tests, ask whether the screen got too long for the owner too (here it did).
+- To act on something that may be off screen, `ensureVisible(find.…(skipOffstage: false))` first; scope repeated labels to their day or row.
+
+## L-062 (2026-12-16) The edge-scroll test saw the outline one day behind the finger
+**Symptom:** The edge test, updated for D-055, held a dish at the bottom edge and found the day under the finger not outlined (`outlined(day)` false), although the drop landed on that day.
+**Root cause:** `_tick` (the edge-scroll ticker in `plan_screen.dart`) hit-tests the spot under the finger and then calls `jumpTo`. The hover it sets belongs to the list as it was before the jump, so the outline trails the scroll by one frame. A real screen draws 60 frames a second, so nobody sees it; a test that stops pumping right after a jump does.
+**Fix:** In the test, one more `await tester.pump()` after holding, before checking the outline. The code is left as is.
+**Rule:** When a test checks a highlight that follows a scroll, pump one more frame after the last scroll before checking. If the lag ever shows on the phone, hit-test after `jumpTo` in `_tick`.
+
+## L-063 (2026-12-16) A mutation check passed because a second path did the same job
+**Symptom:** To check the Refresh test (D-054), `ref.invalidate(shoppingTripsProvider)` was taken out of `_refresh`. The test still passed, which looked like a weak test.
+**Root cause:** `shoppingTripsProvider` depends on `periodsProvider`, which `_refresh` also invalidates, so the trips were recomputed anyway. With both lines removed, the test failed as it should (2 ChoiceChips still shown).
+**Rule:** When a mutation check passes, look for another line that does the same work before rewriting the test: remove both, see it fail, then decide whether the duplicate is worth keeping (here it is: it says what Refresh is meant to re-read).
+
+## L-064 (2026-12-16) A switch in front of day rules would have broken "Another suggestion", which used the rules as a back door
+**Symptom:** Found while designing D-057 (session 18) and confirmed by a test in session 19: with "Set each day on its own" off, "Another suggestion" on a dinner put a lunch recipe there. Separately, 5 existing tests and every preset with day rules would have stopped applying their rules the moment `ruleFor` started checking the switch.
+**Root cause:** `PlanEditor.suggestAnother` plans one meal by writing a rule for that date into `settings.dates` and calling the planner, relying on `ruleFor` to read it. Once `ruleFor` ignores day rules while the switch is off, the one-day plan planned all the day's meals and returned the first (lunch), whose recipe went on the dinner. Test fixtures and old JSON used `days`/`dates` without any switch, because there was none.
+**Fix:** `suggestAnother` passes `perDay: true` (and no Must include, which would have brought the same recipe back); `onlyOn` turns the switch on; old JSON with day rules reads as on; the tests that set rules directly now say `perDay: true`. A test plans lunch and dinner with the switch off and checks "Another suggestion" on the dinner never gives the lunch recipe (it fails without the fix).
+**Rule:**
+- Before adding a condition to a shared accessor (`ruleFor`, a filter, a getter), grep for every place that **writes** the data it reads (`dates:`, `days:`), not only the places that call it. Each writer that uses the data as a way to steer the accessor needs the condition set too.
+- A new on/off switch in front of saved behaviour needs a rule for old data: decide what a missing value means (here: on when there's anything to apply), and test old JSON both ways.
+
+## L-065 (2026-12-16) Widget tests on the long settings screen: lazily built rows, and two identical "Recipe…" chips
+**Symptom:** The three new settings-screen tests (session 19) failed at first: "Any time" found 0 times (the Time rows weren't built yet), `find.text('Recipe…').at(1)` had only one match, and turning the switch off again couldn't find it ("Bad state: No element" in `scrollUntilVisible`).
+**Root cause:** The settings screen is a lazily built `ListView`, and test text is much wider than on the phone (L-025), so rows below the first screenful don't exist until scrolled to, and rows scrolled past are dropped. `scrollTo` in `helpers.dart` only scrolls down, so a control above the visible part (the switch, after opening a day further down) is never reached. Must include and Leave out each have a "Recipe…" chip, so which one `.at(i)` finds depends on what's built.
+**Fix:** `scrollFromTop` (jump the list to the top, then `scrollTo`) in `plan_week_test.dart`; each "Recipe…" chip has a tooltip naming its list, which the tests find it by (and TalkBack reads).
+**Rule:**
+- On a long, lazily built screen, scroll before every find; when the target may be above, scroll from the top. Never count widgets that may not be built yet.
+- Two identical controls on one screen get a tooltip or label that says which is which. Then tests don't depend on order, and screen readers can tell them apart.
+- Limit fixtures need times (L-054): a recipe with no time fits any limit, so a "5-minute limit" test with time-less recipes passes nothing through the filter (hit again in session 19).
+
+## L-066 (2026-12-16) The dragged dish hid the empty box it was over, outline and all
+**Symptom:** On the emulator (session 20, the 1c4 build), dragging a dish over tomorrow's "Breakfast +" and "Lunch +" boxes (side by side) showed nothing of either: no way to tell which would take it. Over the full-width "Lunch +" box only a sliver of outline showed at the left edge. The widget test passed: it checked the box's label turned primary, which it did, under the copy.
+**Root cause:** L-052's rule (a highlight must show outside the copy's footprint) works for days and meal groups, which are taller than the copy. D-055's empty boxes are 40 dp tall; the copy is about 70 dp tall and 352 dp wide and sits where the dish was grabbed, so it covers the box and anything 3 or 8 dp round it. A highlight round a target smaller than the copy can never show.
+**Fix:** D-058: the copy's second line says "Move to tomorrow's lunch" while it's over a spot that would take it. The test checks that line, and that it's gone over the dish's own meal and after the drop.
+**Rule:**
+- For every drop target, compare its size with the dragged copy's. When the copy can cover the target completely, the feedback has to be on the copy (or elsewhere outside it), not on the target.
+- A widget test can tell that a highlight is on, not that it can be seen: check what's drawn over it on a device (screenshot mid-drag, L-051).
+- (Session 21, rechecking the fix) Text built from the data ("Move to tomorrow's breakfast") gets checked on the device at its longest: the longest day word and meal word together. The first version cut "breakfast" to "breakf…" because the copy kept the row's lock and ⋮; test fonts are 1 em a letter, so a widget test can't judge that (L-025).
+
+## L-067 (2026-12-16) "Easy pad thai's green onions keeps about 3 days": the verb agreed with the count, not the name
+**Symptom:** On the emulator (session 20) a plan warned "…with food that keeps: Easy pad thai's green onions keeps about 3 days from the shop."
+**Root cause:** The planner's storage warning chose "keeps" or "keep" by `spoils.length`. One food's name can be plural ("green onions", "chives", "peas"), so one item still wants "keep". The meal sheet's own line ("The cucumber may not keep until then") had already avoided this, but the planner's warning was written separately (D-048).
+**Fix:** D-058: "…may not keep until then: about 3 days from the shop.", the meal sheet's wording, in both of the planner's storage warnings.
+**Rule:**
+- In a sentence built from names the owner or a recipe supplied, don't make a verb agree with them: use a modal ("may not keep"), or a colon and a noun phrase. Never guess plurals from a name.
+- Before writing a new message about something the app already describes, grep for the existing wording (here "may not keep") and reuse it.
+
+## L-068 (2026-12-16) The emulator froze while the PC was short of memory; `adb reboot` hung too
+**Symptom:** Session 20: the emulator's clock kept going back to 10:51, `adb install -r` hung for over 10 minutes, and `adb reboot` hung with the guest's uptime standing still. Windows had 1.5 GB free of 15.7 GB (several VS Code windows with Claude sessions, Gradle daemons).
+**Root cause:** Not proven; memory pressure is the likely cause (the guest stalled, not the app or adb). A snapshot boot brought the stalled state back.
+**Fix:** Stopped this build's Gradle daemon (`android/gradlew.bat --stop`), then `adb -s emulator-5554 emu kill` and a cold boot: `emulator -avd Medium_Phone_API_36.1 -no-snapshot-load` (run in the background; booted in about 40 s). The install then took seconds, and the app's data was kept (`firstInstallTime` unchanged).
+**Rule:**
+- If an adb command on the emulator hangs for more than 2 minutes, check that the guest is alive (`adb shell cat /proc/uptime` twice, a few seconds apart). If it's stalled, don't wait and don't `adb reboot`: stop your own Gradle daemon, then `emu kill` and cold-boot with `-no-snapshot-load`. Ask the owner first, and tell the other sessions: they share the emulator.
+- `adb install -r` keeps the app's data across an emulator restart; check `firstInstallTime` to be sure.
+- (Session 22: 1.17 GB free while the 1h session was busy.) Before driving the emulator, check free memory (`powershell -NoProfile -Command "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB"`, in GB). Under 2 GB, ask the other sessions not to run Gradle or `flutter build` until you're done (another session's build can stall the emulator as surely as your own), and skip `adb reboot` checks.
+
+## L-069 (2026-12-16) Scripted emulator gestures that quietly did something else
+**Symptom:** Session 21, four times, a scripted adb step reported no error but didn't do what was meant:
+1. A dish dropped on today's "Dinner +" at y = 1870 px landed on Fri 18's lunch.
+2. `input text pad` into the Must include picker typed nothing.
+3. Swiping Meal Planner out of Recents with `input swipe 540 1000 540 100 300` left it there (the task and the process stayed), so a "removed from Recents" check would have tested nothing.
+4. `adb shell screencap -p /sdcard/u7.png` (unquoted, in Git Bash) printed screencap's usage, and the next `adb pull` found no file.
+
+**Root cause:**
+1. The target was inside the plan list's 48 dp bottom edge zone (`_edge` in `plan_screen.dart`), so the list kept scrolling under the finger until UP. The edge scroll was doing its job.
+2. The search field had no focus until it was tapped.
+3. A slow swipe ending mid-screen reads as a scroll of the Recents carousel, not a fling that dismisses.
+4. Git Bash rewrote the unquoted `/sdcard/…` argument to a Windows path. PROGRESS's note covered only `adb pull` and `adb shell rm`.
+
+**Fix:**
+1. Dragged the dish back to the right meal.
+2. Tapped the field, then typed.
+3. A fast swipe starting on the card, `input swipe 540 1000 540 50 150`, removed it. Checked with `dumpsys activity recents | grep 'Recent #'` and `pidof com.personal.meal_planner` (empty).
+4. `export MSYS_NO_PATHCONV=1` at the start of the command.
+
+**Rule:**
+- In a list that scrolls at its edges, aim a scripted drop at least 150 px (about 55 dp) inside the list's top and bottom (the Plan tab's list spans y ≈ 362–1980 px), and screenshot before UP to see where it will land.
+- Tap a text field before `input text`.
+- After any gesture whose result a check depends on (removed from Recents, dismissed, dropped), confirm it from `dumpsys` or a screenshot before going on.
+- Start every Git Bash command that drives adb with `export MSYS_NO_PATHCONV=1;`.

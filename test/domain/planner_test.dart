@@ -97,6 +97,7 @@ void main() {
         meals: {MealSlot.lunch, MealSlot.dinner},
         people: 3,
         leftovers: LeftoverRule.off,
+        perDay: true,
         days: {
           1: DayRule(maxMinutes: 20),
           2: DayRule(maxEffort: Effort.easy, excludedTagIds: {'oven'}),
@@ -125,7 +126,7 @@ void main() {
         },
       );
       expect(PlanSettings.fromJson(dated.toJson()).dates, dated.dates);
-      expect(dated.withoutDates.dates, isEmpty);
+      expect(dated.forPreset.dates, isEmpty);
       expect(dated.ruleFor(Day(2026, 12, 22)), const DayRule());
       expect(dated.ruleFor(Day(2026, 12, 29)), s.days[2]);
 
@@ -511,6 +512,7 @@ void main() {
         plain(10),
         settings: PlanSettings(
           leftovers: LeftoverRule.off,
+          perDay: true,
           days: const {
             1: DayRule(meals: {MealSlot.lunch, MealSlot.dinner}),
             2: DayRule.off,
@@ -535,6 +537,7 @@ void main() {
         ],
         settings: PlanSettings(
           leftovers: LeftoverRule.off,
+          perDay: true,
           dates: {
             week.start: const DayRule(excludedTagIds: {'oven'}),
           },
@@ -554,6 +557,7 @@ void main() {
         settings: PlanSettings(
           meals: const {MealSlot.lunch, MealSlot.dinner},
           leftovers: LeftoverRule.off,
+          perDay: true,
           dates: {
             tue: const DayRule(leftovers: {MealSlot.lunch}),
           },
@@ -574,6 +578,7 @@ void main() {
       final first = plan(
         plain(10),
         settings: PlanSettings(
+          perDay: true,
           dates: {
             week.start: const DayRule(leftovers: {MealSlot.dinner}),
           },
@@ -588,6 +593,7 @@ void main() {
       final afterKept = plan(
         plain(10),
         settings: PlanSettings(
+          perDay: true,
           dates: {
             tue: const DayRule(leftovers: {MealSlot.dinner}),
           },
@@ -602,6 +608,7 @@ void main() {
       PlanResult mondayAnd(int weekday) => plan(
         plain(10),
         settings: PlanSettings(
+          perDay: true,
           dates: {
             week.start.add(weekday - 1): const DayRule(
               leftovers: {MealSlot.dinner},
@@ -629,6 +636,7 @@ void main() {
         plain(10),
         period: period,
         settings: PlanSettings(
+          perDay: true,
           dates: {
             week.start.add(2): const DayRule(leftovers: {MealSlot.dinner}),
           },
@@ -709,8 +717,9 @@ void main() {
       final only = plan([salad], settings: settings.onlyOn({6}), shop: sunday);
       expect(only.meals.single.recipeId, 'salad');
       expect(only.warnings, [
-        'Nothing fits dinner on Sat 26 Dec with food that keeps: Greek '
-            "salad's cucumber keeps about 4 days from the shop.",
+        'Nothing fits dinner on Sat 26 Dec with food that keeps. Greek '
+            "salad's cucumber may not keep until then: about 4 days from the "
+            'shop.',
       ]);
     });
 
@@ -801,4 +810,406 @@ void main() {
       );
     });
   });
+
+  group(
+    'plan-wide settings, Set each day on its own, Must include (D-057)',
+    () {
+      test('with the switch off, day rules are kept but not applied', () {
+        final settings = PlanSettings(
+          leftovers: LeftoverRule.off,
+          days: const {2: DayRule.off},
+          dates: {week.start: const DayRule(maxMinutes: 5)},
+          maxMinutes: 30,
+        );
+        expect(settings.perDay, isFalse);
+        expect(settings.ruleFor(week.start), const DayRule());
+        expect(settings.limitsOn(week.start), const TimeLimits(total: 30));
+        // 20 minutes each: a time that isn't known would fit any limit.
+        final timed = [
+          for (var i = 0; i < 10; i++)
+            PlannerRecipe(id: 't$i', title: 'Timed $i', totalMinutes: 20),
+        ];
+        final off = plan(timed, settings: settings);
+        expect(off.meals, hasLength(7));
+        expect(off.warnings, isEmpty);
+
+        final on = plan(timed, settings: settings.copyWith(perDay: true));
+        expect(on.meals.map((m) => m.day.weekday), isNot(contains(2)));
+        expect(on.warnings, [
+          'Nothing fits dinner on Mon 21 Dec (5-minute limit).',
+        ]);
+        // Presets keep them, switch and all.
+        final back = PlanSettings.fromJson(settings.toJson());
+        expect(back.perDay, isFalse);
+        expect(back.days, settings.days);
+      });
+
+      test('JSON: the new fields round-trip; old JSON with day rules turns '
+          'the switch on; old limits by weekday are no plan-wide limit', () {
+        final s = PlanSettings(
+          maxMinutes: 45,
+          maxPrepMinutes: 15,
+          maxCookMinutes: 30,
+          maxEffort: Effort.medium,
+          perDay: true,
+          days: const {
+            3: DayRule(
+              maxMinutes: DayRule.anyTime,
+              maxPrepMinutes: 10,
+              maxCookMinutes: 20,
+              maxEffort: Effort.hard,
+            ),
+          },
+          dates: {week.start: const DayRule(maxCookMinutes: DayRule.anyTime)},
+          includedRecipeIds: const {'chili', 'tacos'},
+        );
+        final back = PlanSettings.fromJson(s.toJson());
+        expect(back.toJson(), s.toJson());
+        expect(back.limits, const TimeLimits(total: 45, prep: 15, cook: 30));
+        expect(back.maxEffort, Effort.medium);
+        expect(back.perDay, isTrue);
+        expect(back.days, s.days);
+        expect(back.dates, s.dates);
+        expect(back.includedRecipeIds, {'chili', 'tacos'});
+        // Presets keep neither dates nor Must include.
+        expect(s.forPreset.includedRecipeIds, isEmpty);
+        expect(s.forPreset.dates, isEmpty);
+        expect(s.forPreset.days, s.days);
+
+        // Saved before 1c4: no "perDay"; day rules always applied.
+        final legacy = PlanSettings.fromJson({
+          'days': {
+            '2': {
+              'meals': ['lunch', 'dinner'],
+              'leftovers': ['lunch'],
+            },
+          },
+        });
+        expect(legacy.perDay, isTrue);
+        expect(PlanSettings.fromJson({'days': {}}).perDay, isFalse);
+        expect(
+          PlanSettings.fromJson({
+            'dates': {'2026-12-21': {}},
+          }).perDay,
+          isTrue,
+        );
+        // Older still: limits by weekday (D-046's legacy format) under the
+        // keys that now hold the plan-wide limits.
+        final older = PlanSettings.fromJson({
+          'weekdays': [1, 2, 3, 4, 5, 6, 7],
+          'maxMinutes': {'3': 30},
+          'maxEffort': {'3': 'easy'},
+        });
+        expect(older.maxMinutes, isNull);
+        expect(older.maxEffort, isNull);
+        expect(older.perDay, isTrue);
+        expect(
+          older.ruleFor(week.start.add(2)),
+          const DayRule(maxMinutes: 30, maxEffort: Effort.easy),
+        );
+        // A day's 0 is "any time"; a plan's 0 is nothing.
+        expect(DayRule.fromJson({'maxMinutes': 0}).maxMinutes, DayRule.anyTime);
+        expect(PlanSettings.fromJson({'maxMinutes': 0}).maxMinutes, isNull);
+      });
+
+      test("a day's own limits beat the plan's, looser or stricter", () {
+        final wed = week.start.add(2);
+        final s = PlanSettings(
+          maxMinutes: 30,
+          maxPrepMinutes: 10,
+          maxEffort: Effort.easy,
+          perDay: true,
+          days: const {
+            // Every Wednesday: any time, any effort; cook within 20.
+            3: DayRule(
+              maxMinutes: DayRule.anyTime,
+              maxCookMinutes: 20,
+              maxEffort: Effort.hard,
+            ),
+          },
+          dates: {
+            // Monday 21: stricter.
+            week.start: const DayRule(maxMinutes: 15, maxEffort: Effort.easy),
+          },
+        );
+        expect(s.limitsOn(week.start), const TimeLimits(total: 15, prep: 10));
+        expect(s.effortOn(week.start), Effort.easy);
+        expect(s.limitsOn(wed), const TimeLimits(prep: 10, cook: 20));
+        expect(s.effortOn(wed), isNull);
+        expect(s.limitsOn(week.start.add(1)), s.limits);
+        expect(s.effortOn(week.start.add(1)), Effort.easy);
+
+        // In a plan: the hour-long roast only on Wednesday.
+        const roast = PlannerRecipe(
+          id: 'roast',
+          title: 'Roast',
+          totalMinutes: 60,
+          prepMinutes: 10,
+          cookMinutes: 50,
+          effort: Effort.medium,
+        );
+        final r = plan(
+          [roast],
+          settings: s.copyWith(
+            leftovers: LeftoverRule.off,
+            maxCookMinutes: () => null,
+            days: const {3: DayRule(maxMinutes: DayRule.anyTime)},
+            maxEffort: () => null,
+          ),
+          period: PlanPeriod(week.start, wed),
+        );
+        expect(r.meals.single.day, wed);
+      });
+
+      test('prep and cook limits: a recipe, or the variant that fits; a time '
+          'a recipe does not give fits', () {
+        const recipes = [
+          PlannerRecipe(
+            id: 'marinade',
+            title: 'Marinated',
+            prepMinutes: 30,
+            cookMinutes: 10,
+          ),
+          PlannerRecipe(
+            id: 'stew',
+            title: 'Stew',
+            prepMinutes: 10,
+            cookMinutes: 120,
+            variants: [
+              PlannerVariant(
+                id: 'stove',
+                totalMinutes: 130,
+                prepMinutes: 10,
+                cookMinutes: 120,
+              ),
+              PlannerVariant(
+                id: 'pressure',
+                totalMinutes: 40,
+                prepMinutes: 10,
+                cookMinutes: 30,
+              ),
+            ],
+          ),
+          PlannerRecipe(id: 'mystery', title: 'No times'),
+        ];
+        Map<String?, String?> ways(PlanSettings s) => {
+          for (final m in plan(recipes, settings: s, seed: 3).meals)
+            m.recipeId: m.variantId,
+        };
+        const base = PlanSettings(leftovers: LeftoverRule.off, noRepeatDays: 0);
+        expect(ways(base.copyWith(maxPrepMinutes: () => 15)), {
+          'stew': null,
+          'mystery': null,
+        });
+        expect(ways(base.copyWith(maxCookMinutes: () => 30)), {
+          'marinade': null,
+          'stew': 'pressure',
+          'mystery': null,
+        });
+        expect(
+          ways(base.copyWith(maxPrepMinutes: () => 5, maxCookMinutes: () => 5)),
+          {'mystery': null},
+        );
+      });
+
+      // Chili among ten other dinners.
+      const chili = PlannerRecipe(id: 'chili', title: 'Chili');
+      int chiliCooked(PlanResult r) => r.meals
+          .where((m) => m.recipeId == 'chili' && m.mode == MealMode.cook)
+          .length;
+
+      test('Must include: planned exactly once, on a random meal, with its '
+          'leftovers as usual; never by the other picks', () {
+        final recipes = [...plain(10), chili];
+        final days = <Day>{};
+        for (var seed = 1; seed <= 20; seed++) {
+          final r = plan(
+            recipes,
+            settings: const PlanSettings(includedRecipeIds: {'chili'}),
+            seed: seed,
+          );
+          expect(chiliCooked(r), 1, reason: 'seed $seed');
+          expect(r.warnings, isEmpty);
+          final cooked = r.meals.singleWhere(
+            (m) => m.recipeId == 'chili' && m.mode == MealMode.cook,
+          );
+          days.add(cooked.day);
+          if (cooked.day != week.end) {
+            // Dinner for two, then the next day's dinner.
+            expect(cooked.servings, 2);
+            expect(
+              r.meals.singleWhere((m) => m.leftoverOf == cooked.key).recipeId,
+              'chili',
+            );
+          }
+        }
+        expect(days.length, greaterThan(3));
+        // Without it, Chili is just one of eleven.
+        final without = [
+          for (var seed = 1; seed <= 20; seed++)
+            chiliCooked(plan(recipes, seed: seed)),
+        ];
+        expect(without.where((n) => n != 1), isNotEmpty);
+      });
+
+      test("Must include goes only on a meal it fits: its meal type, the "
+          "day's time limit, food that keeps; even if left out by name or "
+          'not to be planned automatically', () {
+        const oats = PlannerRecipe(
+          id: 'oats',
+          title: 'Oats',
+          mealSlots: {MealSlot.breakfast},
+          autoPlan: false,
+          totalMinutes: 40,
+        );
+        final recipes = [...plain(10), oats];
+        for (var seed = 1; seed <= 20; seed++) {
+          final r = plan(
+            recipes,
+            settings: PlanSettings(
+              meals: const {
+                MealSlot.breakfast,
+                MealSlot.lunch,
+                MealSlot.dinner,
+              },
+              includedRecipeIds: const {'oats'},
+              excludedRecipeIds: const {'oats'},
+              maxMinutes: 30,
+              perDay: true,
+              dates: {
+                // Only Thursday's breakfast has time for it.
+                week.start.add(3): const DayRule(maxMinutes: 45),
+              },
+            ),
+            seed: seed,
+          );
+          final oatMeals = r.meals.where((m) => m.recipeId == 'oats');
+          expect(oatMeals.single.key, (week.start.add(3), MealSlot.breakfast));
+        }
+
+        // Cod keeps a day and isn't frozen: the shopping day or the next.
+        const fresh = PlannerRecipe(
+          id: 'fish',
+          title: 'Fish',
+          perishables: [Perishable('cod', ShelfLife(1))],
+        );
+        for (var seed = 1; seed <= 10; seed++) {
+          final r = plan(
+            [...plain(10), fresh],
+            settings: const PlanSettings(includedRecipeIds: {'fish'}),
+            seed: seed,
+          );
+          final day = r.meals
+              .singleWhere(
+                (m) => m.recipeId == 'fish' && m.mode == MealMode.cook,
+              )
+              .day;
+          expect(day.difference(week.start), lessThanOrEqualTo(1));
+          expect(r.warnings, isEmpty);
+        }
+
+        // Monday and Tuesday are kept: no open meal is in time for the
+        // cod, so the earliest open one, every time (D-058).
+        for (var seed = 1; seed <= 10; seed++) {
+          final r = plan(
+            [...plain(10), fresh],
+            settings: const PlanSettings(includedRecipeIds: {'fish'}),
+            kept: [
+              for (final d in [0, 1])
+                KeptMeal(
+                  day: week.start.add(d),
+                  slot: MealSlot.dinner,
+                  recipeId: 'r0$d',
+                ),
+            ],
+            seed: seed,
+          );
+          expect(
+            r.meals
+                .singleWhere(
+                  (m) => m.recipeId == 'fish' && m.mode == MealMode.cook,
+                )
+                .day,
+            week.start.add(2),
+            reason: 'seed $seed',
+          );
+          expect(r.warnings, [
+            'Fish is on the earliest meal it fits, dinner on Wed 23 Dec, but '
+                'its cod may not keep until then: about 1 day from the shop.',
+          ]);
+        }
+      });
+
+      test('Must include: not again when a kept meal has it; a warning when it '
+          'fits nowhere; a recipe no longer there changes nothing', () {
+        final recipes = [...plain(10), chili];
+        final kept = plan(
+          recipes,
+          settings: const PlanSettings(includedRecipeIds: {'chili'}),
+          kept: [
+            KeptMeal(
+              day: week.start.add(4),
+              slot: MealSlot.dinner,
+              recipeId: 'chili',
+            ),
+          ],
+        );
+        expect(chiliCooked(kept), 0);
+        expect(kept.warnings, isEmpty);
+
+        const slowChili = PlannerRecipe(
+          id: 'chili',
+          title: 'Chili',
+          totalMinutes: 90,
+        );
+        final noRoom = plan(
+          [...plain(10), slowChili],
+          settings: const PlanSettings(
+            includedRecipeIds: {'chili'},
+            maxMinutes: 30,
+          ),
+        );
+        expect(chiliCooked(noRoom), 0);
+        expect(noRoom.meals, hasLength(7));
+        expect(noRoom.warnings, [
+          "Chili didn't fit any meal of this plan (its meal type, a time or "
+              "effort limit, or what's left out).",
+        ]);
+
+        // No draw for a recipe that's gone: the same plan as without it.
+        for (var seed = 1; seed <= 5; seed++) {
+          expect(
+            plan(
+              plain(10),
+              settings: const PlanSettings(includedRecipeIds: {'gone'}),
+              seed: seed,
+            ).meals.join(),
+            plan(plain(10), seed: seed).meals.join(),
+          );
+        }
+      });
+
+      test("Must include and leftovers a day asks for: never on the meal "
+          'made of leftovers; on the meal before it, cooked for more', () {
+        final tue = week.start.add(1);
+        for (var seed = 1; seed <= 10; seed++) {
+          final r = plan(
+            [...plain(10), chili],
+            settings: PlanSettings(
+              leftovers: LeftoverRule.off,
+              includedRecipeIds: const {'chili'},
+              perDay: true,
+              dates: {
+                tue: const DayRule(leftovers: {MealSlot.dinner}),
+              },
+            ),
+            period: PlanPeriod(week.start, tue),
+            seed: seed,
+          );
+          expect(lines(r), ['Mon dinner cook ×2', 'Tue dinner leftovers ×1']);
+          expect(r.meals.map((m) => m.recipeId), ['chili', 'chili']);
+        }
+      });
+    },
+  );
 }

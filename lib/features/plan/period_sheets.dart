@@ -304,14 +304,39 @@ class _DateRow extends StatelessWidget {
   }
 }
 
-/// What [pickShownPeriod] returns for "New shopping period": period ids
-/// are UUIDs, so it can't be one.
-const newPeriodChoice = 'new';
+/// What the owner picked in the list of periods ([pickShownPeriod]).
+sealed class PeriodChoice {
+  const PeriodChoice();
+}
+
+/// Show the period [id].
+class ShowPeriod extends PeriodChoice {
+  const ShowPeriod(this.id);
+  final String id;
+}
+
+/// "New shopping period".
+class NewPeriod extends PeriodChoice {
+  const NewPeriod();
+}
+
+/// A row's ⋮ → Change dates (D-056).
+class ChangePeriodDates extends PeriodChoice {
+  const ChangePeriodDates(this.period);
+  final ShoppingPeriod period;
+}
+
+/// A row's ⋮ → Delete period (D-056).
+class DeletePeriod extends PeriodChoice {
+  const DeletePeriod(this.period);
+  final ShoppingPeriod period;
+}
 
 /// Every shopping period, to show one, or "New shopping period". Today's
-/// and later ones first, then earlier ones, most recent first. Returns a
-/// period's id or [newPeriodChoice]; null when closed.
-Future<String?> pickShownPeriod(
+/// and later ones first, then earlier ones, most recent first. Each row's
+/// ⋮ changes its dates or deletes it (D-056): the sheet closes first, so
+/// the caller's snack with Undo isn't hidden behind it. Null when closed.
+Future<PeriodChoice?> pickShownPeriod(
   BuildContext context, {
   required List<ShoppingPeriod> periods,
   required String? shownId,
@@ -341,14 +366,36 @@ Future<String?> pickShownPeriod(
           shop,
         ].join(' · '),
       ),
-      trailing: p.id == shownId
-          ? Icon(Icons.check, color: theme.colorScheme.primary)
-          : null,
-      onTap: () => Navigator.pop(ctx, p.id),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (p.id == shownId)
+            Icon(
+              Icons.check,
+              color: theme.colorScheme.primary,
+              semanticLabel: 'Shown',
+            ),
+          PopupMenuButton<PeriodChoice>(
+            tooltip: 'Options for ${periodRange(p.range)}',
+            onSelected: (choice) => Navigator.pop(ctx, choice),
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: ChangePeriodDates(p),
+                child: const Text('Change dates'),
+              ),
+              PopupMenuItem(
+                value: DeletePeriod(p),
+                child: const Text('Delete period'),
+              ),
+            ],
+          ),
+        ],
+      ),
+      onTap: () => Navigator.pop(ctx, ShowPeriod(p.id)),
     );
   }
 
-  return showAppSheet<String>(
+  return showAppSheet<PeriodChoice>(
     context,
     scrollControlled: true,
     builder: (ctx) => SheetScaffold(
@@ -360,7 +407,7 @@ Future<String?> pickShownPeriod(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.add),
             title: const Text('New shopping period'),
-            onTap: () => Navigator.pop(ctx, newPeriodChoice),
+            onTap: () => Navigator.pop(ctx, const NewPeriod()),
           ),
           for (final p in coming) tile(ctx, p),
           if (earlier.isNotEmpty) ...[

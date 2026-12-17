@@ -27,11 +27,16 @@ const _tagKinds = [
 Set<T> _toggled<T>(Set<T> set, T value) =>
     set.contains(value) ? ({...set}..remove(value)) : {...set, value};
 
-/// The plan wizard (D-009, D-030, D-046): everything a plan is generated
-/// from, with each day of the plan listed by date. Changes are for this
-/// plan only, unless saved to a preset from the ⋮ menu (presets keep the
-/// "every Monday" rules, never a single date's). Generate makes the plan;
-/// back leaves without one.
+/// The time limits' choices, in minutes (D-057).
+const _timeChoices = [10, 15, 20, 30, 45, 60, 90];
+
+/// The plan wizard (D-009, D-030, D-046, D-057): everything a plan is
+/// generated from. Its options apply to every day, unless "Set each day on
+/// its own" is on: then each day of the plan is listed by date, to set on
+/// its own. Changes are for this plan only, unless saved to a preset from
+/// the ⋮ menu (presets keep the "every Monday" rules, never a single
+/// date's or Must include). Generate makes the plan; back leaves without
+/// one.
 class PlanSettingsScreen extends ConsumerStatefulWidget {
   const PlanSettingsScreen({super.key, required this.args});
 
@@ -115,6 +120,27 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
     _set(_s.copyWith(noRepeatDays: days.clamp(1, 60)));
   }
 
+  void _setTime(_Time kind, int? minutes) => _set(switch (kind) {
+    _Time.total => _s.copyWith(maxMinutes: () => minutes),
+    _Time.prep => _s.copyWith(maxPrepMinutes: () => minutes),
+    _Time.cook => _s.copyWith(maxCookMinutes: () => minutes),
+  });
+
+  /// Must include and Leave out never hold the same recipe.
+  void _include(String id) => _set(
+    _s.copyWith(
+      includedRecipeIds: {..._s.includedRecipeIds, id},
+      excludedRecipeIds: {..._s.excludedRecipeIds}..remove(id),
+    ),
+  );
+
+  void _exclude(String id) => _set(
+    _s.copyWith(
+      excludedRecipeIds: {..._s.excludedRecipeIds, id},
+      includedRecipeIds: {..._s.includedRecipeIds}..remove(id),
+    ),
+  );
+
   void _openDay(Day day) => showAppSheet<void>(
     context,
     scrollControlled: true,
@@ -148,6 +174,7 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
     final customRepeat = _repeatDays.contains(s.noRepeatDays)
         ? null
         : s.noRepeatDays;
+    final hasDayRules = s.days.isNotEmpty || s.dates.isNotEmpty;
 
     Widget heading(String text, [String? help]) => Padding(
       padding: const EdgeInsets.only(top: 20, bottom: 8),
@@ -200,7 +227,10 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
             ].join(' '),
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
-          heading('Meals', 'Every day, unless a day below says otherwise.'),
+          heading(
+            'Meals',
+            s.perDay ? 'Every day, unless a day below says otherwise.' : null,
+          ),
           chips([
             for (final m in MealSlot.values)
               FilterChip(
@@ -260,8 +290,10 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
             padding: const EdgeInsets.only(top: 6),
             child: Text(switch ((s.leftovers, target)) {
               (LeftoverRule.off, _) =>
-                'Every meal is cooked fresh, unless a day below asks for '
-                    'leftovers.',
+                s.perDay
+                    ? 'Every meal is cooked fresh, unless a day below asks '
+                          'for leftovers.'
+                    : 'Every meal is cooked fresh.',
               (_, null) =>
                 'Plan ${s.leftovers == LeftoverRule.nextDayLunch ? 'lunches' : 'dinners'} '
                     'to use this.',
@@ -274,23 +306,68 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
                     '${t.label.toLowerCase()}.',
             }, style: theme.textTheme.bodySmall?.copyWith(color: muted)),
           ),
-          heading(
-            'Days',
-            'Tap a day for its meals, time, leftovers and what to leave '
-                'out.',
-          ),
-          for (final day in args.days.days)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(dayHeading(day, today)),
-              subtitle: Text(describeDay(s, day, tagNames: tagNames)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _openDay(day),
+          heading('Time', 'A recipe with no time given always fits.'),
+          _TimeRows(values: s.limits, onChanged: _setTime),
+          heading('Effort'),
+          chips([
+            ChoiceChip(
+              label: const Text('Any'),
+              selected: s.maxEffort == null || s.maxEffort == Effort.hard,
+              onSelected: (_) => _set(s.copyWith(maxEffort: () => null)),
             ),
+            for (final e in [Effort.easy, Effort.medium])
+              ChoiceChip(
+                label: Text(effortLimit(e)),
+                selected: s.maxEffort == e,
+                onSelected: (_) => _set(s.copyWith(maxEffort: () => e)),
+              ),
+          ]),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Set each day on its own'),
+            subtitle: Text(
+              s.perDay
+                  ? 'Tap a day for its own meals, time, leftovers and what '
+                        'to leave out'
+                  : hasDayRules
+                  ? 'Every day as above; days set on their own are kept '
+                        'for when this is on'
+                  : 'Every day as above',
+            ),
+            value: s.perDay,
+            onChanged: (v) => _set(s.copyWith(perDay: v)),
+          ),
+          if (s.perDay)
+            for (final day in args.days.days)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(dayHeading(day, today)),
+                subtitle: Text(describeDay(s, day, tagNames: tagNames)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _openDay(day),
+              ),
+          heading('Must include', 'Each planned once, on a meal it fits.'),
+          _RecipeChips(
+            ids: s.includedRecipeIds,
+            pickTitle: 'Must include a recipe',
+            onAdded: _include,
+            onRemoved: (id) => _set(
+              s.copyWith(
+                includedRecipeIds: {...s.includedRecipeIds}..remove(id),
+              ),
+            ),
+          ),
           heading('Leave out'),
-          _ExcludedRecipes(
+          _RecipeChips(
             ids: s.excludedRecipeIds,
-            onChanged: (ids) => _set(s.copyWith(excludedRecipeIds: ids)),
+            pickTitle: 'Leave out a recipe',
+            onAdded: _exclude,
+            onRemoved: (id) => _set(
+              s.copyWith(
+                excludedRecipeIds: {...s.excludedRecipeIds}..remove(id),
+              ),
+            ),
           ),
           const SizedBox(height: 8),
           chips([
@@ -405,8 +482,6 @@ class _DaySheet extends StatefulWidget {
 }
 
 class _DaySheetState extends State<_DaySheet> {
-  static const _minutes = [15, 30, 45, 60];
-
   /// The weekday's rule when the sheet opened. With "Every Monday" off it
   /// stays as it was, so switching it on and off again changes no other
   /// Monday.
@@ -480,11 +555,38 @@ class _DaySheetState extends State<_DaySheet> {
     );
   }
 
+  /// Picking the plan's own limit means "as the plan" (null), so a later
+  /// change to the plan reaches this day; "Any time" under a plan limit is
+  /// [DayRule.anyTime].
+  void _setTime(_Time kind, int? minutes, TimeLimits plan) {
+    final planned = switch (kind) {
+      _Time.total => plan.total,
+      _Time.prep => plan.prep,
+      _Time.cook => plan.cook,
+    };
+    final own = minutes == planned ? null : minutes ?? DayRule.anyTime;
+    _change(switch (kind) {
+      _Time.total => _rule.copyWith(maxMinutes: () => own),
+      _Time.prep => _rule.copyWith(maxPrepMinutes: () => own),
+      _Time.cook => _rule.copyWith(maxCookMinutes: () => own),
+    });
+  }
+
+  /// The same for effort: "Any" under a plan limit is [Effort.hard].
+  void _setEffort(Effort? effort, Effort? plan) => _change(
+    _rule.copyWith(
+      maxEffort: () => effort == plan ? null : effort ?? Effort.hard,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final planMeals = widget.settings().meals;
+    final plan = widget.settings();
+    final planMeals = plan.meals;
+    final planEffort = plan.maxEffort == Effort.hard ? null : plan.maxEffort;
+    final effort = _rule.effortWith(planEffort);
     final meals = _rule.meals ?? planMeals;
     final weekday = weekdayName(_weekday);
     Widget label(String text, [String? help]) => Padding(
@@ -554,36 +656,23 @@ class _DaySheetState extends State<_DaySheet> {
                   ),
               ]),
             ],
-            label('Ready in'),
-            chips([
-              ChoiceChip(
-                label: const Text('Any time'),
-                selected: _rule.maxMinutes == null,
-                onSelected: (_) =>
-                    _change(_rule.copyWith(maxMinutes: () => null)),
-              ),
-              for (final m in _minutes)
-                ChoiceChip(
-                  label: Text('Up to ${formatMinutes(m)}'),
-                  selected: _rule.maxMinutes == m,
-                  onSelected: (_) =>
-                      _change(_rule.copyWith(maxMinutes: () => m)),
-                ),
-            ]),
+            label('Time'),
+            _TimeRows(
+              values: _rule.limitsWith(plan.limits),
+              onChanged: (kind, m) => _setTime(kind, m, plan.limits),
+            ),
             label('Effort'),
             chips([
               ChoiceChip(
                 label: const Text('Any'),
-                selected: _rule.maxEffort == null,
-                onSelected: (_) =>
-                    _change(_rule.copyWith(maxEffort: () => null)),
+                selected: effort == null,
+                onSelected: (_) => _setEffort(null, planEffort),
               ),
               for (final e in [Effort.easy, Effort.medium])
                 ChoiceChip(
                   label: Text(effortLimit(e)),
-                  selected: _rule.maxEffort == e,
-                  onSelected: (_) =>
-                      _change(_rule.copyWith(maxEffort: () => e)),
+                  selected: effort == e,
+                  onSelected: (_) => _setEffort(e, planEffort),
                 ),
             ]),
             label('Leave out', 'On top of what the whole plan leaves out.'),
@@ -621,12 +710,83 @@ class _DaySheetState extends State<_DaySheet> {
   }
 }
 
-/// Recipes left out of the plan, by name, with "Recipe…" to add one.
-class _ExcludedRecipes extends ConsumerWidget {
-  const _ExcludedRecipes({required this.ids, required this.onChanged});
+/// A time limit's choice in words: "Any time", "Up to 30 min".
+String _timeText(int? minutes) =>
+    minutes == null ? 'Any time' : 'Up to ${formatMinutes(minutes)}';
+
+enum _Time {
+  total('Total'),
+  prep('Prep'),
+  cook('Cook');
+
+  const _Time(this.label);
+  final String label;
+}
+
+/// The three time limits (D-057), a row each: Total, Prep and Cook, with a
+/// menu of choices. [values]: what applies (null: any time). [onChanged]
+/// gets the row and the minutes picked (null: any time).
+class _TimeRows extends StatelessWidget {
+  const _TimeRows({required this.values, required this.onChanged});
+
+  final TimeLimits values;
+  final void Function(_Time kind, int? minutes) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    Widget row(_Time kind, int? value) => PopupMenuButton<int>(
+      tooltip: '${kind.label} time',
+      // 0 stands for "Any time": a menu item with no value cancels.
+      initialValue: value ?? 0,
+      onSelected: (m) => onChanged(kind, m == 0 ? null : m),
+      itemBuilder: (context) => [
+        for (final m in [0, ..._timeChoices])
+          PopupMenuItem(value: m, child: Text(_timeText(m == 0 ? null : m))),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            Expanded(child: Text(kind.label, style: theme.textTheme.bodyLarge)),
+            Text(
+              _timeText(value),
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: value == null ? muted : theme.colorScheme.primary,
+              ),
+            ),
+            Icon(Icons.arrow_drop_down, color: muted),
+          ],
+        ),
+      ),
+    );
+    return Column(
+      children: [
+        row(_Time.total, values.total),
+        row(_Time.prep, values.prep),
+        row(_Time.cook, values.cook),
+      ],
+    );
+  }
+}
+
+/// Recipes chosen by name (Must include, Leave out), with "Recipe…" to add
+/// one.
+class _RecipeChips extends ConsumerWidget {
+  const _RecipeChips({
+    required this.ids,
+    required this.pickTitle,
+    required this.onAdded,
+    required this.onRemoved,
+  });
 
   final Set<String> ids;
-  final ValueChanged<Set<String>> onChanged;
+
+  /// The recipe picker's title: "Leave out a recipe".
+  final String pickTitle;
+  final ValueChanged<String> onAdded;
+  final ValueChanged<String> onRemoved;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -640,16 +800,15 @@ class _ExcludedRecipes extends ConsumerWidget {
       children: [
         for (final id in ids)
           if (titles[id] case final title?)
-            InputChip(
-              label: Text(title),
-              onDeleted: () => onChanged({...ids}..remove(id)),
-            ),
+            InputChip(label: Text(title), onDeleted: () => onRemoved(id)),
         ActionChip(
           avatar: const Icon(Icons.add),
           label: const Text('Recipe…'),
+          // Two of these on the screen: which list it adds to.
+          tooltip: pickTitle,
           onPressed: () async {
-            final card = await pickRecipe(context, title: 'Leave out a recipe');
-            if (card != null) onChanged({...ids, card.id});
+            final card = await pickRecipe(context, title: pickTitle);
+            if (card != null) onAdded(card.id);
           },
         ),
       ],

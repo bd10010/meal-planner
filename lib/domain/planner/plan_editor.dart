@@ -166,14 +166,18 @@ class PlanEditor {
     final offered = _offered.putIfAbsent(key, () => {});
     if (current?.recipeId case final id?) offered.add(id);
 
-    // That one meal, cooked, with the day's limits and tags.
+    // That one meal, cooked, with the day's limits and tags: a rule for
+    // its date, which applies only with day rules on (whatever the
+    // owner's switch says). No Must include: it would come straight back.
     final rule = settings
         .ruleFor(key.$1)
         .copyWith(meals: () => {key.$2}, leftovers: const {});
     PlannedMealDraft? attempt() => generatePlan(
       settings: settings.copyWith(
+        perDay: true,
         dates: {...settings.dates, key.$1: rule},
         leftovers: LeftoverRule.off,
+        includedRecipeIds: const {},
         excludedRecipeIds: {...settings.excludedRecipeIds, ...offered},
       ),
       period: PlanPeriod(key.$1, key.$1),
@@ -206,13 +210,13 @@ class PlanEditor {
   }
 
   /// The owner's pick for the meal at [key]: cooked the way that fits the
-  /// day's time limit, if one does. The meal is then locked, with its
+  /// day's time limits, if one does. The meal is then locked, with its
   /// leftovers.
   void setRecipe(MealKey key, String recipeId) {
     final r = _byId[recipeId];
     final variantId = r == null
         ? null
-        : wayToCook(r, settings.ruleFor(key.$1).maxMinutes).variantId;
+        : wayToCook(r, settings.limitsOn(key.$1)).variantId;
     _replaceRecipe(key, recipeId, variantId);
     for (final m in _group(key)) {
       _locked.add(m.key);

@@ -13,6 +13,7 @@ import '../../domain/planner/periods.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../plan/plan_format.dart';
+import '../plan/plan_providers.dart';
 import 'shopping_providers.dart';
 
 /// The Shopping tab (D-036): everything the next shopping period's meals
@@ -70,6 +71,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
             tooltip: 'More options',
             enabled: trip != null && rows != null,
             itemBuilder: (_) => [
+              PopupMenuItem(onTap: _refresh, child: const Text('Refresh list')),
               PopupMenuItem(
                 enabled: rows != null && rows.ticked > 0,
                 onTap: () => _untickAll(trip!, rows!),
@@ -83,46 +85,79 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
           ? const _NoPeriods()
           : trip == null || trips == null
           ? const SizedBox.shrink()
-          : ListView(
-              // Room at the bottom for the "+".
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-              children: [
-                _Header(trips: trips, shown: trip, today: today, rows: rows),
-                if (rows == null)
-                  const SizedBox.shrink()
-                else if (rows.isEmpty)
-                  _Empty(period: trip.range)
-                else ...[
-                  if (rows.nothingPlanned) const _NoMeals(),
-                  for (final (aisle, list) in rows.byAisle)
-                    _AisleSection(
-                      key: ValueKey(aisle),
-                      title: aisle.label,
-                      rows: list,
-                      onTap: (r) => _toggle(trip, r),
-                      onHold: (r) => _openItem(r, today),
-                    ),
-                  if (rows.toBuy.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: Text(
-                        'Nothing else to buy.',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  if (rows.staples.isNotEmpty)
-                    _Staples(
-                      key: const ValueKey('staples'),
-                      rows: rows.staples,
-                      onTap: (r) => _toggle(trip, r),
-                      onHold: (r) => _openItem(r, today),
-                    ),
-                ],
-              ],
+          : RefreshIndicator(
+              onRefresh: _refresh,
+              child: _list(trips, trip, today, rows),
             ),
     );
+  }
+
+  Widget _list(
+    List<ShoppingPeriod> trips,
+    ShoppingPeriod trip,
+    Day today,
+    ShoppingRows? rows,
+  ) => ListView(
+    // Pull down to refresh even when the list is short.
+    physics: const AlwaysScrollableScrollPhysics(),
+    // Room at the bottom for the "+".
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+    children: [
+      _Header(trips: trips, shown: trip, today: today, rows: rows),
+      if (rows == null)
+        const SizedBox.shrink()
+      else if (rows.isEmpty)
+        _Empty(period: trip.range)
+      else ...[
+        if (rows.nothingPlanned) const _NoMeals(),
+        for (final (aisle, list) in rows.byAisle)
+          _AisleSection(
+            key: ValueKey(aisle),
+            title: aisle.label,
+            rows: list,
+            onTap: (r) => _toggle(trip, r),
+            onHold: (r) => _openItem(r, today),
+          ),
+        if (rows.toBuy.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text(
+              'Nothing else to buy.',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        if (rows.staples.isNotEmpty)
+          _Staples(
+            key: const ValueKey('staples'),
+            rows: rows.staples,
+            onTap: (r) => _toggle(trip, r),
+            onHold: (r) => _openItem(r, today),
+          ),
+      ],
+    ],
+  );
+
+  /// Reads the periods, today's date and the plan again (D-052 item 7,
+  /// D-054). The list follows the plan by itself (D-036); this is for
+  /// peace of mind, and for a day that turned over while the app was open.
+  Future<void> _refresh() async {
+    final messenger = ScaffoldMessenger.of(context);
+    ref.invalidate(periodsProvider);
+    ref.invalidate(shoppingTripsProvider);
+    ref.invalidate(shoppingSourcesProvider);
+    ref.invalidate(shoppingItemsProvider);
+    ref.invalidate(shoppingPrefsProvider);
+    setState(() {});
+    final trip = ref.read(shownTripProvider);
+    if (trip != null) {
+      await Future.wait([
+        ref.read(shoppingSourcesProvider(trip.range).future),
+        ref.read(shoppingItemsProvider(trip.end).future),
+      ]);
+    }
+    showSnackOn(messenger, 'The list matches the plan');
   }
 
   void _toggle(ShoppingPeriod trip, ShoppingRow row) {

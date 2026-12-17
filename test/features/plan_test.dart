@@ -102,8 +102,6 @@ void main() {
     expect(find.text('Tue 15 – Thu 17'), findsOneWidget);
     expect(find.text('Nothing planned yet'), findsOneWidget);
     expect(find.text('Today · Tue 15 Dec'), findsOneWidget);
-    expect(find.text('Thu 17 Dec'), findsOneWidget);
-    expect(find.text('Fri 18 Dec', skipOffstage: false), findsNothing);
     expect(
       find.descendant(
         of: dayRow('Today · Tue 15 Dec'),
@@ -112,6 +110,9 @@ void main() {
       findsOneWidget,
     );
     expect(inList('Shopping'), findsOneWidget);
+    await scrollTo(tester, find.text('Thu 17 Dec'));
+    expect(find.text('Thu 17 Dec'), findsOneWidget);
+    expect(find.text('Fri 18 Dec', skipOffstage: false), findsNothing);
     expect(
       tester
           .widget<IconButton>(
@@ -226,14 +227,16 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(find.text('Tue 15 – Mon 21'), findsOneWidget);
-    expect(find.text('Chili', skipOffstage: false), findsNWidgets(2));
+    expect(find.text('Chili'), findsOneWidget);
+    expect(await liveMeals(db), hasLength(2));
 
     await menu('Clear all meals');
     expect(find.text('Cleared 2 meals'), findsOneWidget);
     expect(find.text('Chili', skipOffstage: false), findsNothing);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
-    expect(find.text('Chili', skipOffstage: false), findsNWidgets(2));
+    expect(find.text('Chili'), findsOneWidget);
+    expect(await liveMeals(db), hasLength(2));
 
     await menu('Delete period');
     expect(find.text('Deleted Tue 15 – Mon 21 and 2 meals'), findsOneWidget);
@@ -243,6 +246,68 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tue 15 – Mon 21'), findsOneWidget);
     expect((await PeriodRepository(db, plans).periods()).first.id, p.id);
+  });
+
+  testWidgets('each period in the list has ⋮: delete with Undo, change '
+      'dates, also for one that is over (D-056)', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 6, 12);
+    final now = await addPeriod(db, 13, 19);
+    final next = await addPeriod(db, 20, 26);
+    final plans = PlanRepository(db);
+    await plans.addMeal(
+      day: Day(2026, 12, 11),
+      slot: MealSlot.dinner,
+      recipeId: await addRecipe(db, 'Chili'),
+      servings: 1,
+      people: 1,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sun 13 – Sat 19'), findsOneWidget);
+
+    Future<void> rowMenu(String range, String item) async {
+      await tester.tap(find.text('Sun 13 – Sat 19'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Options for $range'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item));
+      await tester.pumpAndSettle();
+    }
+
+    // The next period, not the one shown: deleted, the tab stays put.
+    await rowMenu('Sun 20 – Sat 26', 'Delete period');
+    expect(find.text('Shopping periods'), findsNothing);
+    expect(find.text('Deleted Sun 20 – Sat 26'), findsOneWidget);
+    expect(find.text('Sun 13 – Sat 19'), findsOneWidget);
+    expect((await PeriodRepository(db, plans).periods()).map((p) => p.id), [
+      isNot(next.id),
+      now.id,
+    ]);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(
+      (await PeriodRepository(db, plans).periods()).map((p) => p.id),
+      contains(next.id),
+    );
+    expect(find.text('Sun 13 – Sat 19'), findsOneWidget);
+
+    // One that's over, under "Earlier": its meal on Fri 11 counts.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await rowMenu('Sun 6 – Sat 12', 'Change dates');
+    expect(find.text('Change dates'), findsOneWidget);
+    await tapChip(tester, '3 days');
+    expect(
+      find.text('1 meal on the days left out will be deleted.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Now Sun 6 – Tue 8 · deleted 1 meal'), findsOneWidget);
+    expect(await liveMeals(db), isEmpty);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(await liveMeals(db), hasLength(1));
   });
 
   testWidgets('a new first day moves a new period; on Change dates it keeps '
@@ -348,7 +413,8 @@ void main() {
     await addRecipe(db, 'Chili');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Add a meal on Thursday').first);
+    await scrollTo(tester, find.byTooltip('Add a meal on Thursday'));
+    await tester.tap(find.byTooltip('Add a meal on Thursday'));
     await tester.pumpAndSettle();
     expect(find.text('Add a meal'), findsOneWidget);
     ChoiceChip chip(String label) =>
@@ -383,7 +449,7 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(find.text('Chili'), findsNothing);
-    expect(find.text('Nothing planned yet'), findsOneWidget);
+    expect(await liveMeals(db), isEmpty);
   });
 
   testWidgets('"Add to plan" on a recipe page starts on its meal', (
@@ -412,7 +478,9 @@ void main() {
     await tester.tap(navTab('Plan'));
     await tester.pumpAndSettle();
     expect(find.text('Chili'), findsOneWidget);
-    expect(find.text('Lunch'), findsOneWidget);
+    // Tomorrow's lunch has it: no empty Lunch row there, unlike today's.
+    expect(find.byTooltip("Add tomorrow's lunch"), findsNothing);
+    expect(find.byTooltip("Add today's lunch"), findsOneWidget);
   });
 
   testWidgets('the meal sheet: made, people, lock, another recipe, move, '
@@ -483,7 +551,7 @@ void main() {
               matching: find.byType(Column),
             )
             .first,
-        matching: find.text('Nothing planned'),
+        matching: find.byTooltip("Add today's dinner"),
       ),
       findsOneWidget,
     );
@@ -748,7 +816,13 @@ void main() {
       (Day(2026, 12, 18), MealSlot.dinner, true),
     ]);
     expect(inDay('Thu 17 Dec', 'Chili'), findsOneWidget);
-    expect(inDay('Today · Tue 15 Dec', 'Nothing planned'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: dayColumn('Today · Tue 15 Dec'),
+        matching: find.byTooltip("Add today's dinner"),
+      ),
+      findsOneWidget,
+    );
     // Let go on a target, it's a move, not the start of a selection.
     expect(find.textContaining('selected'), findsNothing);
 
@@ -761,14 +835,17 @@ void main() {
     g = await lift(tester, inDay('Today · Tue 15 Dec', 'Chili'));
     await g.moveTo(tester.getCenter(find.text('Oats')));
     await tester.pump();
-    final label = tester.widget<Text>(find.text('Breakfast'));
+    final label = tester.widget<Text>(inDay('Thu 17 Dec', 'Breakfast'));
     expect(
       label.style?.color,
       Theme.of(tester.element(find.text('Oats'))).colorScheme.primary,
     );
     // Outlined outside its card, where the dragged copy doesn't cover it.
     final group = find
-        .ancestor(of: find.text('Breakfast'), matching: find.byType(Stack))
+        .ancestor(
+          of: inDay('Thu 17 Dec', 'Breakfast'),
+          matching: find.byType(Stack),
+        )
         .first;
     final outline = tester.widget<DecoratedBox>(
       find.descendant(of: group, matching: find.byType(DecoratedBox)).first,
@@ -800,6 +877,114 @@ void main() {
       MealSlot.breakfast,
       true,
     ));
+  });
+
+  testWidgets('every day shows Breakfast, Lunch and Dinner: a dish dragged '
+      'into an empty one can be dragged back; "+" on an empty one asks only '
+      'for the recipe (D-055, L-060)', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
+    final chili = await PlanRepository(db).addMeal(
+      day: today,
+      slot: MealSlot.lunch,
+      recipeId: await addRecipe(db, 'Chili'),
+      servings: 1,
+      people: 1,
+    );
+    await tester.pumpAndSettle();
+    const todayHeading = 'Today · Tue 15 Dec';
+    Finder addTo(String meal) => find.descendant(
+      of: dayColumn(todayHeading),
+      matching: find.byTooltip("Add today's $meal"),
+    );
+    // Breakfast and Dinner are empty rows; Lunch has Chili; no Snack row.
+    expect(addTo('breakfast'), findsOneWidget);
+    expect(addTo('lunch'), findsNothing);
+    expect(addTo('dinner'), findsOneWidget);
+    expect(inDay(todayHeading, 'Snack'), findsNothing);
+
+    Future<void> dragOnto(String meal) async {
+      final g = await lift(tester, inDay(todayHeading, 'Chili'));
+      // Over its own meal: the dragged copy shows its usual details.
+      expect(find.textContaining('Move to'), findsNothing);
+      final target = inDay(todayHeading, meal);
+      await g.moveTo(tester.getCenter(target));
+      await tester.pump();
+      // The empty row under the finger lights up, and the dragged copy,
+      // which covers it, says where it would land (D-058).
+      expect(
+        tester.widget<Text>(target).style?.color,
+        Theme.of(tester.element(target)).colorScheme.primary,
+      );
+      final landing = find.text("Move to today's ${meal.toLowerCase()}");
+      expect(landing, findsOneWidget);
+      // The copy has no lock or ⋮, so the line has room for "Move to
+      // Wednesday's breakfast" on the phone (D-058).
+      expect(
+        find.descendant(
+          of: find.ancestor(of: landing, matching: find.byType(ListTile)),
+          matching: find.byTooltip('Meal options'),
+        ),
+        findsNothing,
+      );
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Move to'), findsNothing);
+    }
+
+    // Lunch → the empty Dinner row.
+    await dragOnto('Dinner');
+    expect(find.text("Moved to today's dinner"), findsOneWidget);
+    expect((await liveMeals(db))[chili]!.slot, MealSlot.dinner);
+    expect(addTo('lunch'), findsOneWidget);
+    expect(addTo('dinner'), findsNothing);
+
+    // Once the snack (and its Undo) is gone, the same drag takes it back.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsNothing);
+    await dragOnto('Lunch');
+    expect(find.text("Moved to today's lunch"), findsOneWidget);
+    expect((await liveMeals(db))[chili]!.slot, MealSlot.lunch);
+    expect(addTo('dinner'), findsOneWidget);
+
+    // "+" on Thursday's empty Breakfast: straight to the recipe picker.
+    await scrollTo(tester, find.byTooltip("Add Thursday's breakfast"));
+    await tester.tap(find.byTooltip("Add Thursday's breakfast"));
+    await tester.pumpAndSettle();
+    expect(find.text('Add a meal'), findsNothing);
+    expect(find.text("For Thursday's breakfast"), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Chili'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text("Added Chili to Thursday's breakfast"), findsOneWidget);
+    expect(inDay('Thu 17 Dec', 'Chili'), findsOneWidget);
+    expect(find.byTooltip("Add Thursday's breakfast"), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip("Add Thursday's breakfast"), findsOneWidget);
+
+    // While selecting, an empty row adds nothing.
+    await tester.ensureVisible(find.text('Chili', skipOffstage: false));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Chili'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    expect(
+      tester
+          .widget<InkWell>(
+            find.descendant(
+              of: addTo('dinner'),
+              matching: find.byType(InkWell),
+            ),
+          )
+          .onTap,
+      isNull,
+    );
   });
 
   testWidgets('held near an edge, a dragged dish scrolls the list (up into '
@@ -849,14 +1034,32 @@ void main() {
       return null;
     }
 
-    /// Whether [day] has the drop outline: the first box of its section's
-    /// highlight.
-    bool outlined(Day day) {
+    /// [day]'s meal [slot] (its label), or the day itself (its heading).
+    Finder anchor(Day day, MealSlot? slot) => slot == null
+        ? find.text(dayHeading(day, today))
+        : inDay(dayHeading(day, today), slot.label);
+
+    /// The meal of [day] under [finger], if it's over one (an empty
+    /// meal's box or a meal group, D-055) rather than the day around it.
+    MealSlot? slotAt(Day day, Offset finger) {
+      for (final slot in [
+        MealSlot.breakfast,
+        MealSlot.lunch,
+        MealSlot.dinner,
+      ]) {
+        final label = anchor(day, slot);
+        if (label.evaluate().isEmpty) continue;
+        final spot = find.ancestor(of: label, matching: find.byType(MetaData));
+        if (tester.getRect(spot.first).contains(finger)) return slot;
+      }
+      return null;
+    }
+
+    /// Whether [day] (or its meal [slot]) has the drop outline: the first
+    /// box of its highlight.
+    bool outlined(Day day, [MealSlot? slot]) {
       final stack = find
-          .ancestor(
-            of: find.text(dayHeading(day, today)),
-            matching: find.byType(Stack),
-          )
+          .ancestor(of: anchor(day, slot), matching: find.byType(Stack))
           .first;
       final box = tester.widget<DecoratedBox>(
         find.descendant(of: stack, matching: find.byType(DecoratedBox)).first,
@@ -891,6 +1094,8 @@ void main() {
     // The bottom edge: it keeps scrolling while held (by the frame, not
     // once by 20 dp), and letting go mid-list drops the dish on the day
     // now under the finger, not on the one there when it last moved.
+    await tester.ensureVisible(find.text('Chili', skipOffstage: false));
+    await tester.pumpAndSettle();
     final start = position.pixels;
     g = await lift(tester, inDay(todayHeading, 'Chili'));
     final low = Offset(100, bottom - 10);
@@ -898,19 +1103,26 @@ void main() {
     await tester.pump();
     final firstUnder = dayAt(low);
     await hold(8);
+    // One frame with the finger still and no time passing, so the outline
+    // catches up with the last scroll step (each frame scrolls ~50 dp,
+    // more than an empty meal's height).
+    await tester.pump();
     expect(position.pixels, greaterThan(start + 100));
     expect(position.pixels, lessThan(position.maxScrollExtent));
     final under = dayAt(low);
     expect(under, isNotNull);
     expect(under, isNot(firstUnder));
-    expect(outlined(under!), isTrue);
+    // The day, or one of its empty meals if the finger is over one.
+    final slot = slotAt(under!, low);
+    expect(outlined(under, slot), isTrue);
     await g.up();
     await tester.pumpAndSettle();
     expect(
-      find.text('Moved to ${mealName(under, MealSlot.dinner, today)}'),
+      find.text('Moved to ${mealName(under, slot ?? MealSlot.dinner, today)}'),
       findsOneWidget,
     );
     expect((await liveMeals(db))[cooked]!.day, under);
+    expect((await liveMeals(db))[cooked]!.slot, slot ?? MealSlot.dinner);
 
     // Held there until the list ends, the finger is below the last day,
     // over the room left for the button, and over the snack of the move
@@ -1001,6 +1213,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2 selected'), findsOneWidget);
     // A press, too, picks or drops a dish while selecting.
+    await tester.ensureVisible(find.text('Pie', skipOffstage: false));
+    await tester.pumpAndSettle();
     await tester.longPress(find.text('Pie'));
     await tester.pumpAndSettle();
     expect(find.text('1 selected'), findsOneWidget);
@@ -1017,6 +1231,8 @@ void main() {
     expect(reported.last, isFalse);
 
     // Select all, Delete, Undo.
+    await tester.ensureVisible(find.text('Oats', skipOffstage: false));
+    await tester.pumpAndSettle();
     await tester.longPress(find.text('Oats'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Select all'));
@@ -1029,9 +1245,11 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(await liveMeals(db), hasLength(4));
-    expect(find.text('Chili'), findsOneWidget);
+    expect(find.text('Chili', skipOffstage: false), findsOneWidget);
 
     // ✕ ends selecting; so does showing another period.
+    await tester.ensureVisible(find.text('Chili', skipOffstage: false));
+    await tester.pumpAndSettle();
     await tester.longPress(find.text('Chili'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Cancel selection'));
