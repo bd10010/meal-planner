@@ -512,6 +512,7 @@ Entry format:
 **Rule:**
 - If an adb command on the emulator hangs for more than 2 minutes, check that the guest is alive (`adb shell cat /proc/uptime` twice, a few seconds apart). If it's stalled, don't wait and don't `adb reboot`: stop your own Gradle daemon, then `emu kill` and cold-boot with `-no-snapshot-load`. Ask the owner first, and tell the other sessions: they share the emulator.
 - `adb install -r` keeps the app's data across an emulator restart; check `firstInstallTime` to be sure.
+- (Session 22: 1.17 GB free while the 1h session was busy.) Before driving the emulator, check free memory (`powershell -NoProfile -Command "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB"`, in GB). Under 2 GB, ask the other sessions not to run Gradle or `flutter build` until you're done (another session's build can stall the emulator as surely as your own), and skip `adb reboot` checks.
 
 ## L-069 (2026-12-16) Scripted emulator gestures that quietly did something else
 **Symptom:** Session 21, four times, a scripted adb step reported no error but didn't do what was meant:
