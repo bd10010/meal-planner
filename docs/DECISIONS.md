@@ -652,6 +652,7 @@ Entry format:
 **Why:** the owner's asks (D-052 items 4 and 5; "Chili on one day", D-054). Plan-wide first keeps the usual case to one screen; the switch keeps day rules for those who want them without making everyone open seven sheets.
 **Rejected:** chips for the three time limits (three rows of 8 chips each on a 384 dp screen); "plan Chili more often" (the owner chose once); keeping Must include in "Last used" (a craving for one period would follow every later plan); removing day rules when the switch goes off (turning it back on would lose them).
 **Revisit if:** the owner wants a recipe twice in a period, wants Must include on a chosen day, or finds the time menus fiddly (then chips for Total only).
+**To change later (D-060, the owner, 2026-12-17):** the switch goes to the top of the screen, and the screen shows either the per-day planning or the plan-wide settings, never both. Not built yet.
 
 ## D-058 (2026-12-16) Fixes from 1c4's emulator check: the dragged dish says where it lands; storage warnings say "may not keep"; Must include whose food can't keep goes on the earliest meal
 **Decision:** Made by Claude after the 1c4 emulator check (session 20); the owner can overrule any.
@@ -671,11 +672,37 @@ Entry format:
 - **Fixes the owner asks for after trying it** go on `combined-1c4-1f-1h` (a commit there, the full suite, the emulator, the phone again) before the fast-forward.
 **Why:** the owner wants it all on the phone soon, and three phone installs (each with a try and a merge) would take three times as long. Merging each branch on its own keeps `main`'s history one merge per sub-phase. Installing schema v5 once, with everything, means the phone sees one upgrade.
 **Rejected:** merging each into `main` before the phone (D-023's rule: merge after the owner's try); installing 1c4, then 1f, then 1h one at a time (three installs and tries, and the schema question each time); squashing the three into one commit (loses each sub-phase's own history and message).
-**Revisit if:** the owner runs parallel sessions again (then D-054's rules come back, with new number blocks, decisions from D-090 and lessons from L-100). **Next free numbers while one session runs:** decisions from D-060 (skip the used D-070 to D-072 and D-080 to D-086); lessons from L-091 (L-090 is the emulator's clock, session 23).
+**Revisit if:** the owner runs parallel sessions again (then D-054's rules come back, with new number blocks, decisions from D-090 and lessons from L-100). **Next free numbers while one session runs:** decisions from D-061 (D-060 is the owner's try; skip the used D-070 to D-072 and D-080 to D-086); lessons from L-091 (L-090 is the emulator's clock, session 23).
+
+## D-060 (2026-12-17) The owner's try of the combined build (1c4, 1f, 1h part 1): what works, and notes for later
+**The owner** (session 23, right after the install at 17:31, in one message). Each item marked "later" is **not to be fixed yet** (the owner: "dont fix yet, but make a note"); ask the owner before starting any of them.
+- **Works:** dragging meals on the Plan tab; Change dates; the shopping list's refresh ("works i think (although it is automatic when plan changes, so)"); the estimated totals; allowing notifications; making timers; nutrition on the recipe page.
+- **The screen staying on while a recipe is open** (D-072): not tested yet; the owner will try it later.
+- **Pulling down the notification shade silences a ringing timer** (D-070's known gap): "does not bother me". Closed; no change.
+- **Later, a bug: a finished timer only vibrated, with no sound.** The phone was set to vibrate. D-070's owner choice was that a timer rings at alarm volume even on vibrate or silent, like the Clock app, so this doesn't do what was decided. The emulator check (session 23) ran with the ringer on normal only, so vibrate mode was never tested. Not diagnosed. Ways in:
+  - Put the emulator's ringer on vibrate, start a 1-min timer, and when it rings look at `dumpsys audio` (is a `USAGE_ALARM` player started?) and `dumpsys notification` (the record's sound).
+  - On the phone (with Meal Planner in front, L-031), check the alarm volume and repeat the same.
+  - Likely cause, unproven: Android or One UI doesn't play a notification's own sound in vibrate mode, even with alarm audio attributes. The fix would then be to play the alarm sound from the app (a full-screen alarm or a service playing on the alarm stream, as clock apps do). That's a design choice for then.
+- **Later: costs look too low for produce, and it isn't clear what a cost counts.** The owner tried onion and bell pepper ("too cheap"), and milk ("not sure what the cost was to match — the amount needed, or the amount expected to be bought (gallon, quart, etc)"). What the app uses now (`tool/food_data/foods.py` → `food_table.dart`):
+  - **Onion:** ERS 2023 $1.06/lb × CPI 1.0507 ≈ $2.46/kg. A medium onion is 110 g eaten, trim 0.9, so about 122 g bought: **≈ $0.30 an onion**.
+  - **Red, yellow and orange bell pepper:** ERS "Red peppers" $1.71/lb × 1.0507 ≈ $3.95/kg. One pepper is 119 g eaten, trim 0.82: **≈ $0.57 a pepper**.
+  - **Green pepper:** ERS "Green peppers".
+  - **Whole milk:** BLS ≈ $4.15 a gallon. A recipe's cost counts what it uses (1 cup ≈ $0.26, D-080). The shopping total counts whole half gallons (`packageGrams` ≈ 1951 g).
+  - Likely causes:
+    - ERS's averages are national, from 2023, and over every way the item is sold (bags included). That's below what one loose onion or pepper costs.
+    - USDA's "medium" is smaller than store produce.
+  - For then:
+    - Ask the owner what they pay for an onion, a bell pepper and a gallon of milk, and where (loose or bagged), as a scene (L-046).
+    - Consider per-each store prices for produce sold by the piece, and bigger "each" weights.
+    - Say on the recipe page and in its sheet that a recipe's cost is what it uses, while the shopping list counts what you buy (for example "1 cup milk · $0.26 of a ≈ $2.10 half gallon").
+    - Diff the samples' and saved pages' costs before and after (L-040, L-042).
+- **Later: the settings screen** (Plan meals → Adjust; changes D-057's layout once built). **"Set each day on its own" goes at the top.** When it's on, only the per-day planning shows (the Days list). When it's off, only the settings for the whole plan show. Never both at once. Work out with the owner, when building it, which settings stay common to both (People, Leftovers, Must include, Leave out, Variety?), asking as a scene (L-046).
+**Why:** the owner's words after trying it on the phone.
+**Revisit if:** the owner tries the screen-on behaviour and reports back (add it here), or asks for any of the "later" items.
 
 ## D-070 (2026-12-16) Timers (1f): kept in a file; one notification each, a quiet countdown that turns into an alarm; the owner's choices
 **Decision:** Built in session 18 by the timers session, in the worktree `B:\Personal\Meal-Plan_1f` (branch `phase-1f-timers`), while two other sessions did 1c4 and 1h at the same time (the owner's choice). That setup is recorded in D-054 on `phase-1c4-plan-tweaks`, not visible on this branch. In short: doc numbers go by block (1c4/1d2 D-054–D-069 and L-061–L-069; **1f D-070–D-079 and L-070–L-079**; 1h D-080–D-089 and L-080–L-089); 1f has no schema change, and 1d2 and 1h each take the next free version when they reach the phone; nobody installs a schema-changing build on the phone without telling the others; whoever merges second resolves the conflicts. D-010's spec, with these choices:
-- **The owner's answers** (session 18): a finished timer **rings anyway**, at alarm volume, also when the phone is on vibrate or silent, like the Clock app; it **rings until Stop** (or +1 min).
+- **The owner's answers** (session 18): a finished timer **rings anyway**, at alarm volume, also when the phone is on vibrate or silent, like the Clock app; it **rings until Stop** (or +1 min). **On the owner's phone set to vibrate it only vibrated (D-060, 2026-12-17): a bug, to fix later when the owner says.** The shade silencing it is fine with the owner (D-060).
 - **Storage: `timers.json` in the documents folder, not the database** (`lib/data/timers/timer_repository.dart`): `{version: 1, counter, timers: [...]}`. Timers last minutes and belong to this phone (nothing to sync, D-005). A notification's button changes them from the plugin's own Flutter engine, which can't share the app's database connection. With no schema change there's no clash with 1d2 or 1h. Every change reads the file, changes it and writes it back synchronously (`TimerRepository._edit`; the write goes to `timers.json.tmp`, then a rename), then queues a sync of the notifications (one at a time; each sync reads the file when it runs). Ids come from the stored counter (`timerIdFor`: `0x01000001` to `0x01FFFFFF`, a range kept for timers; `id*16+15` stays inside a Java int, the Reminders app's L-032).
 - **A timer** (`CookTimer`, `lib/domain/timers/cook_timer.dart`) stores its end time while it runs (`endsAt`), or its time left while paused (`leftMs`), plus `addedMs` from +1 min for the progress bar. +1 min on a ringing timer gives one minute from now. Reset makes it paused at its full length.
 - **One notification per timer**, with the timer's id and the tag `timer` (`lib/services/local_timer_alerts.dart`):

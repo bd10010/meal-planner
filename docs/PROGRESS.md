@@ -8,7 +8,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ## Status as of 2026-12-17 (session 23)
 
-**One session again (D-059).** The owner: "i am only gonna run one session for a bit. i want to get things on my phone soon, so finish running your necessary checks … and get ready to build on my phone". This session (in `b:\Personal\Meal-Plan_Repo`) now owns 1c4, 1f and 1h. They're combined on the branch **`combined-1c4-1f-1h`** (pushed): `main` (`126f2b0`) plus three `--no-ff` merges, `7dd6edb` (1c4), `e40c5f2` (1f) and `b1fe738` (1h part 1). **482 tests pass**, and `flutter analyze` is clean. Everything was checked on the emulator in session 23 and passed. **On the phone since 2026-12-17 17:31:46** (the APK from `b1fe738`, SHA-1 `a617f192…`, signer `fc952658…77de`; `install -r`, `firstInstallTime` 2026-12-15 00:26:57 kept; **the phone is on schema v5 now**; USE_EXACT_ALARM granted, POST_NOTIFICATIONS not yet: the first timer asks). **Next: the owner's try**, then fast-forward `main` to it ("Next steps" §1, from item 2).
+**One session again (D-059).** The owner: "i am only gonna run one session for a bit. i want to get things on my phone soon, so finish running your necessary checks … and get ready to build on my phone". This session (in `b:\Personal\Meal-Plan_Repo`) now owns 1c4, 1f and 1h. They're combined on the branch **`combined-1c4-1f-1h`** (pushed): `main` (`126f2b0`) plus three `--no-ff` merges, `7dd6edb` (1c4), `e40c5f2` (1f) and `b1fe738` (1h part 1). **482 tests pass**, and `flutter analyze` is clean. Everything was checked on the emulator in session 23 and passed. **On the phone since 2026-12-17 17:31:46** (the APK from `b1fe738`, SHA-1 `a617f192…`, signer `fc952658…77de`; `install -r`, `firstInstallTime` 2026-12-15 00:26:57 kept; **the phone is on schema v5 now**; USE_EXACT_ALARM granted, POST_NOTIFICATIONS not yet: the first timer asks). **The owner tried it the same evening** (D-060): everything they tried works. Their notes are for later, not to fix yet: a timer only vibrated on a phone set to vibrate (a bug), produce costs look too low, and the settings screen's layout should change. The screen staying on isn't tested yet. **Next: the owner's OK to make it `main`** (asked at the end of session 23), then the fast-forward ("Next steps" §1, item 4).
 
 | Phase | State |
 |---|---|
@@ -20,9 +20,9 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | 1c. Planner + calendar | ✅ **Merged into `main` as `b03fbb1`** (session 9). |
 | 1d. Shopping list | ✅ **Merged into `main` as `1148d8c`** (session 9). On the phone since session 9, 20:11 (the build from `86efbbf`, same code as `main`). |
 | 1c2. Shopping periods + calendar | ✅ **Merged into `main` as `1feeb09`** (session 17; the owner: "functioning without bugs from what I've done so far"). On the phone since session 17, 09:33:48 (the APK from `8c423be`, the same code as `main`; schema v4). 318 tests. |
-| 1c4. Plan tab and settings, from the owner's try of 1c2 | **Merged into `combined-1c4-1f-1h` as `7dd6edb`** (D-052 to D-058; branch `phase-1c4-plan-tweaks`, sessions 18 to 21). Checked on the emulator in sessions 20 and 21, and again on the combined build in session 23. 337 tests on its own. Waiting for the phone and the owner's try. |
-| 1f. Timers | **Merged into `combined-1c4-1f-1h` as `e40c5f2`** (D-070 to D-072; branch `phase-1f-timers`, worktree `B:\Personal\Meal-Plan_1f`). Its whole emulator checklist passed (half in session 21 on its own build, the rest in session 23 on the combined build, including `adb reboot` with a timer running). 360 tests on its own. Waiting for the phone and the owner's try. No Cook mode switch (D-072). No schema change. |
-| 1h. Nutrition and cost estimates | **Part 1 merged into `combined-1c4-1f-1h` as `b1fe738`** (D-080 to D-086; branch `phase-1h-nutrition-cost`, worktree `B:\Personal\Meal-Plan_1h`): the estimator and food table, the recipe page, a recipe's own numbers (**schema v5**), protein and cost on Library tiles, the shopping list's total. Step 5's tests were written in session 23 (`b56db4a`, 421 tests on its own). First seen on a device in session 23 (emulator): all fine. **Part 2** (the Plan tab's day totals, targets in the settings, the planner aiming for them) comes after the fast-forward, on its own branch ("Phase 1h" below, item 6). |
+| 1c4. Plan tab and settings, from the owner's try of 1c2 | **Merged into `combined-1c4-1f-1h` as `7dd6edb`** (D-052 to D-058; branch `phase-1c4-plan-tweaks`, sessions 18 to 21). Checked on the emulator in sessions 20 and 21, and again on the combined build in session 23. 337 tests on its own. On the phone since 2026-12-17; the owner's try went well (D-060). Waiting for the OK to fast-forward. |
+| 1f. Timers | **Merged into `combined-1c4-1f-1h` as `e40c5f2`** (D-070 to D-072; branch `phase-1f-timers`, worktree `B:\Personal\Meal-Plan_1f`). Its whole emulator checklist passed (half in session 21 on its own build, the rest in session 23 on the combined build, including `adb reboot` with a timer running). 360 tests on its own. On the phone since 2026-12-17; timers work for the owner, but on vibrate a finished timer only vibrated (D-060, to fix later). No Cook mode switch (D-072). No schema change. |
+| 1h. Nutrition and cost estimates | **Part 1 merged into `combined-1c4-1f-1h` as `b1fe738`** (D-080 to D-086; branch `phase-1h-nutrition-cost`, worktree `B:\Personal\Meal-Plan_1h`): the estimator and food table, the recipe page, a recipe's own numbers (**schema v5**), protein and cost on Library tiles, the shopping list's total. Step 5's tests were written in session 23 (`b56db4a`, 421 tests on its own). First seen on a device in session 23 (emulator): all fine. On the phone since 2026-12-17: the owner finds produce costs too low (D-060, later). **Part 2** (the Plan tab's day totals, targets in the settings, the planner aiming for them) comes after the fast-forward, on its own branch ("Phase 1h" below, item 6). |
 | 1d2. Shop for recipes | Planned, next after 1h part 2 or before it (ask the owner): a recipe's own shopping list, "Shop for these" from the Library's selection, the Shopping tab showing a period's list or everything (D-052 item 2, D-053 item 1). **Schema v6** (1h has v5, D-059), with the `step(N)` pattern (L-087). |
 | 1c3 | Planned (D-039, D-052): sides/desserts/drinks. |
 | 1e, 1g, 2–5 | Not started. Proposed order (D-053, to confirm with the owner): 1d2 → 1c3 → 1e → 1g → Phase 2 → Phase 3 (with a month calendar and history, D-053) → … → Phase 5 (sharing). |
@@ -76,7 +76,16 @@ The owner (2026-12-17): "okay, i am only gonna run one session for a bit. i want
     - Plan meals → Adjust: the settings screen as in session 21 (Time rows, Effort, "Set each day on its own" on, the Days list).
   - **Known, not new:** opening the shade silences a ringing alarm (D-070); the notification's large icon is Flutter's logo (the app has no icon of its own yet); an unnamed quick timer's notification says "3 min timer" as both its title and its text.
 - **The emulator's clock ran about 26 s behind the PC's** and made a timer look late (L-090).
-- **Not done:** the phone ("Next steps" §1). The worktrees and the branches `phase-1c4-plan-tweaks`, `phase-1f-timers` and `phase-1h-nutrition-cost` stay until the fast-forward.
+- **The phone** (2026-12-17 17:31:46): the owner plugged in. The phone asked how to use USB; "Transferring files" with "USB controlled by: This device" is fine (adb worked). The signer was checked, then `install -r`. `firstInstallTime` 2026-12-15 00:26:57 was kept, and the installed APK's SHA-1 is `a617f192…`. **The phone is on schema v5.**
+- **The owner's try** (D-060, all of it):
+  - **Works:** dragging meals, Change dates, the shopping refresh, the estimated totals, allowing notifications, making timers, nutrition.
+  - **Fine as is:** the shade silencing an alarm.
+  - **Not tested yet:** the screen staying on with a recipe open.
+  - **Notes for later, not to fix yet:**
+    - On vibrate, a finished timer only vibrated, with no sound (a bug against D-070).
+    - Onion and bell pepper cost too little, and it isn't clear whether milk's cost is the amount used or the carton bought.
+    - Adjust: "Set each day on its own" at the top, and either the per-day planning or the plan-wide settings shown, not both.
+- **Not done:** the fast-forward of `main` (waiting for the owner's OK). The worktrees and the branches `phase-1c4-plan-tweaks`, `phase-1f-timers` and `phase-1h-nutrition-cost` stay until the fast-forward.
 
 ### Done in session 22 (short: 1f's checklist set up again, then a hand-off; nothing new checked)
 The owner said "continue app" (2026-12-16, about 14:30), then, after a pause, "document lessons and progress for handoff" (2026-12-17). This session ran as a fork ("Continue app (fork)") sharing this folder with another "Continue app" session, which committed `28fecd7` (the emulator is off) meanwhile: run `git status` and `git log -3` before editing docs here, and message the others first (memory note on parallel worktrees).
@@ -684,7 +693,7 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
    - `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-release.apk`.
    - Then `adb -s R5GL40DL5CR shell dumpsys package com.personal.meal_planner | grep -E "firstInstallTime|lastUpdateTime"`: `firstInstallTime` must still be 2026-12-15 00:26:57.
    - It's the owner's own phone: screenshot only with Meal Planner in front, and ask the owner for screenshots of glitches (L-031).
-2. **Tell the owner what to try**, in plain words:
+2. ✅ **Told the owner what to try** (session 23); their answers are D-060. Kept for the next build's try:
    - **Plan tab (1c4):**
      - Each day's empty Breakfast, Lunch and Dinner boxes: drag a dish into one and back, or tap one to add a recipe there.
      - ⋮ on a period in the list of periods (tap the dates at the top).
@@ -704,8 +713,8 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
      - Does it matter that pulling down the notification shade silences the alarm (D-070)?
      - Do the costs look about right for what they pay?
    - If a timer rings late: Samsung's battery settings, Meal Planner in "Never sleeping apps".
-3. **Fixes the owner asks for** go on `combined-1c4-1f-1h` (D-059): code, tests, the emulator, then the phone again.
-4. **Once the owner says it works:**
+3. **Fixes the owner asks for** go on `combined-1c4-1f-1h` (D-059): code, tests, the emulator, then the phone again. The owner's notes so far (D-060) are **not** to fix before the fast-forward: they asked for notes only.
+4. **Once the owner OKs it** (asked at the end of session 23: "Should I make this the main version now, with your notes kept as later fixes?"; if they haven't answered, ask again in one line):
    - `git checkout main && git pull --ff-only && git merge --ff-only combined-1c4-1f-1h && git push origin main`.
    - A docs-only hand-off on `main`:
      - The Status rows say merged (`7dd6edb`, `e40c5f2`, `b1fe738`).
@@ -715,7 +724,12 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
      - First check `git status` is clean in each.
      - Each holds a git-ignored copy of `android/key.properties`. The key itself is in `B:/Personal/MealPlanner_Keys/`, and this folder keeps its own `key.properties`.
      - If git refuses only because of ignored build files, use `--force`.
-5. **Then ask the owner what's next:**
+5. **Then ask the owner what's next.** The choices:
+   - **D-060's notes:**
+     - the timer that only vibrates on vibrate (a bug against D-070);
+     - produce prices, and saying what a cost counts;
+     - the Adjust screen's layout;
+     - and their answer on the screen staying on, once they've tried it.
    - **1h part 2:** the day totals on the Plan tab, and targets in the settings. Ask how strict targets should be, as a scene with real dates (L-046).
    - **1d2:** schema v6 (§2).
    - Branch from the new `main`.
@@ -785,7 +799,7 @@ The design is **D-040** (the owner's ask in D-039: "plan tab should show shoppin
 **Timers (1f)** (the plan before session 18; what was built is D-070 to D-072, and what's left is "1f (this branch)" above): D-010 has the full spec: several named timers at once; each stores its **end time**; pause, resume, +1 min, reset, cancel; a timer bar above the bottom nav (and in cook mode) showing the next to finish; a live countdown notification, and an alarm-style one with sound, vibration, Stop and +1 min when it ends; ask once for the exact-alarm permission ("Alarms & reminders"). The owner's entry points (D-024): a **Timer** button on the recipe page where Cook was, and tapping a step's "⏱ 9 min" label (`TimerLabel` in `recipe_parts.dart`) to start that step's timer. Per CLAUDE.md, only a notification service schedules notifications, never a screen; 1e's prep reminders use the same service, so design it for both. The timer math goes in `lib/domain/` with unit tests. Notification packages have native Android parts: build the APK in the same session (L-008), and check the manifest permissions (notifications, exact alarms) and Samsung's battery settings on the phone. Timers could also suggest a step's time from its text ("bake for 25 minutes"), for imported recipes.
 
 ### Unverified spots to watch
-- Timers (1f): D-070's known gaps (the ringing stops when the shade opens; a swiped-away alarm; no sound without notifications; Samsung's sleeping apps; a restart; saving at the same instant).
+- Timers (1f): on vibrate, a finished timer only vibrated on the owner's phone (D-060, a bug, later). D-070's known gaps (the ringing stops when the shade opens; a swiped-away alarm; no sound without notifications; Samsung's sleeping apps; a restart; saving at the same instant).
 - Imported photos aren't resized (sizes weren't measured; the cap is 15 MB, and the photo choice prefers about 1000 px when a site offers sizes). Worth a look before backup (1g) zips them.
 - A photo downloaded by an import that's still loading when Android kills the app stays behind (the same gap as photos picked mid-edit).
 - Pages that need JavaScript to show their recipe data won't import (none seen among the sites tried).
