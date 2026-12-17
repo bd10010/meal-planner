@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../domain/nutrition/estimate.dart';
+
 import 'db/database.dart';
 import 'import/recipe_importer.dart';
 import 'photos/photo_store.dart';
@@ -109,3 +111,13 @@ final recipeCountProvider = StreamProvider<int>(
 final recipeProvider = StreamProvider.autoDispose.family<RecipeDetail?, String>(
   (ref, id) => ref.watch(recipeRepositoryProvider).watchRecipe(id),
 );
+
+/// A recipe's nutrition and cost per serving, estimated from its
+/// ingredients (1h, D-080, D-082): worked out when shown, never stored
+/// (D-083). Null while the recipe loads, or when it's gone.
+final recipeEstimateProvider = Provider.autoDispose
+    .family<RecipeEstimate?, String>((ref, id) {
+      final d = ref.watch(recipeProvider(id)).value;
+      if (d == null) return null;
+      return estimateRecipe(d.ingredientDrafts, d.recipe.servings);
+    });

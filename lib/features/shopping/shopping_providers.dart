@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
+import '../../domain/nutrition/shopping_cost.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/shopping/aisles.dart';
@@ -245,6 +246,20 @@ class ShoppingRows {
 
   /// How many items are still to buy (staples aside).
   int get left => toBuy.where((r) => !r.ticked).length;
+
+  /// What the items still to buy cost (staples aside): whole items and
+  /// packages, at US average prices (1h, D-080, D-086). Items added by
+  /// hand are read like ingredient lines ("2 lemons").
+  late final ShoppingCost leftCost = shoppingCost(
+    [
+      for (final r in toBuy)
+        if (!r.ticked) ?r.line,
+    ],
+    typed: [
+      for (final r in toBuy)
+        if (!r.ticked && r.added != null) r.name,
+    ],
+  );
 
   int get ticked =>
       toBuy.where((r) => r.ticked).length +

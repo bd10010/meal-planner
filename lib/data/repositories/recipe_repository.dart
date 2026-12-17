@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/nutrition/estimate.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/recipes/recipe_names.dart';
@@ -90,22 +91,44 @@ class RecipeRepository {
         );
       }
     }
-    return [
-      for (final r in rows)
-        RecipeCard(
-          id: r.id,
-          title: r.title,
-          isFavorite: r.isFavorite,
-          coverPhoto: r.coverPhoto,
-          totalMinutes: effectiveTotalMinutes(
-            r.totalMinutes,
-            r.prepMinutes,
-            r.cookMinutes,
-          ),
-          cuisine: cuisine[r.id],
-          rating: r.rating,
-        ),
-    ];
+    final lines = <String, List<IngredientDraft>>{};
+    if (ids.isNotEmpty) {
+      final q = _db.select(_db.recipeIngredients)
+        ..where((i) => i.recipeId.isIn(ids))
+        ..orderBy([(i) => OrderingTerm.asc(i.position)]);
+      for (final i in await q.get()) {
+        lines.putIfAbsent(i.recipeId, () => []).add(ingredientDraftOf(i));
+      }
+    }
+    return [for (final r in rows) _card(r, cuisine[r.id], lines[r.id])];
+  }
+
+  /// A library tile, with protein and cost per serving (1h, D-086): the
+  /// recipe's own numbers where it has them, else the estimate, worked out
+  /// here from its ingredients, never stored (D-083).
+  RecipeCard _card(Recipe r, String? cuisine, List<IngredientDraft>? lines) {
+    final estimate = estimateRecipe(lines ?? const [], r.servings);
+    final own = r.costPerServingCents;
+    final cents =
+        own?.toDouble() ?? (estimate.cents > 0 ? estimate.cents : null);
+    return RecipeCard(
+      id: r.id,
+      title: r.title,
+      isFavorite: r.isFavorite,
+      coverPhoto: r.coverPhoto,
+      totalMinutes: effectiveTotalMinutes(
+        r.totalMinutes,
+        r.prepMinutes,
+        r.cookMinutes,
+      ),
+      cuisine: cuisine,
+      rating: r.rating,
+      protein:
+          r.proteinGramsPerServing ??
+          (estimate.isEmpty ? null : estimate.protein),
+      cents: cents,
+      costIsEstimate: own == null && cents != null,
+    );
   }
 
   /// How many recipes exist (not deleted). Updates live.
@@ -236,6 +259,16 @@ class RecipeRepository {
       freezeInstructions: Value(_blankToNull(d.freezeInstructions)),
       reheatInstructions: Value(_blankToNull(d.reheatInstructions)),
       costPerServingCents: Value(d.costPerServingCents),
+      caloriesPerServing: Value(d.nutrition.kcal),
+      proteinGramsPerServing: Value(d.nutrition.protein),
+      fatGramsPerServing: Value(d.nutrition.fat),
+      carbsGramsPerServing: Value(d.nutrition.carbs),
+      // No numbers, no source; numbers with none were typed in.
+      nutritionSource: Value(
+        d.nutrition.isEmpty
+            ? null
+            : d.nutritionSource ?? NutritionSource.manual,
+      ),
       autoPlan: Value(d.autoPlan),
       sourceType: Value(d.sourceType),
       sourceUrl: Value(_blankToNull(d.sourceUrl)),

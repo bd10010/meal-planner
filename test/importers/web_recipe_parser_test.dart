@@ -123,6 +123,41 @@ void main() {
     expect(r.imageUrl.toString(), 'https://img.example.com/lasagna.jpg');
   });
 
+  test('the site\'s nutrition comes along (Allrecipes, D-085)', () {
+    // As on allrecipes.com/recipe/23600 (session 2's saved page).
+    final r = parse(
+      ldPage([
+        {
+          '@context': 'http://schema.org',
+          '@type': ['Recipe'],
+          'name': 'World\'s Best Lasagna',
+          'recipeYield': '12',
+          'recipeIngredient': ['1 pound sweet Italian sausage'],
+          'nutrition': {
+            '@type': 'NutritionInformation',
+            'calories': '448 kcal',
+            'carbohydrateContent': '37 g',
+            'cholesterolContent': '82 mg',
+            'fiberContent': '4 g',
+            'proteinContent': '30 g',
+            'saturatedFatContent': '10 g',
+            'sodiumContent': '1400 mg',
+            'sugarContent': '9 g',
+            'fatContent': '21 g',
+            'unsaturatedFatContent': '0 g',
+          },
+        },
+      ]),
+    )!;
+    final n = r.draft.nutrition;
+    expect([n.kcal, n.protein, n.fat, n.carbs], [448, 30, 21, 37]);
+    expect(r.draft.nutritionSource, NutritionSource.site);
+    // Adding the photo and tags keeps them.
+    final kept = r.draft.withPhotoAndTags(coverPhoto: 'photos/x.jpg');
+    expect(kept.nutrition, n);
+    expect(kept.nutritionSource, NutritionSource.site);
+  });
+
   test('instructions as one HTML string', () {
     final r = parse(
       ldPage({

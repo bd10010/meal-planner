@@ -9,6 +9,9 @@ import 'package:image_picker/image_picker.dart';
 import '../../app/router.dart';
 import '../../data/providers.dart';
 import '../../domain/format/durations.dart';
+import '../../domain/nutrition/display.dart';
+import '../../domain/nutrition/estimate.dart';
+import '../../domain/nutrition/serving_nutrition.dart';
 import '../../domain/recipes/ingredient_text.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
@@ -59,6 +62,10 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
   final _freezeHow = TextEditingController();
   final _reheatHow = TextEditingController();
   final _cost = TextEditingController();
+  final _kcal = TextEditingController();
+  final _protein = TextEditingController();
+  final _fat = TextEditingController();
+  final _carbs = TextEditingController();
   final _tools = TextEditingController();
   final _notes = TextEditingController();
   final _sourceUrl = TextEditingController();
@@ -75,10 +82,20 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     _freezeHow,
     _reheatHow,
     _cost,
+    _kcal,
+    _protein,
+    _fat,
+    _carbs,
     _tools,
     _notes,
     _sourceUrl,
   ];
+
+  late final _nutritionBoxes = [_kcal, _protein, _fat, _carbs];
+
+  /// The nutrition boxes' text as filled in: unchanged, the recipe keeps
+  /// its numbers exactly as they were, and where they came from (D-085).
+  String _loadedNutrition = '';
 
   String? _cover;
   int _servings = 4;
@@ -184,6 +201,12 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     _cost.text = d.costPerServingCents == null
         ? ''
         : (d.costPerServingCents! / 100).toStringAsFixed(2);
+    String whole(double? v) => v?.round().toString() ?? '';
+    _kcal.text = whole(d.nutrition.kcal);
+    _protein.text = whole(d.nutrition.protein);
+    _fat.text = whole(d.nutrition.fat);
+    _carbs.text = whole(d.nutrition.carbs);
+    _loadedNutrition = _nutritionText();
     _tools.text = d.tools.join(', ');
     _notes.text = d.notes ?? '';
     _sourceUrl.text = d.sourceUrl ?? '';
@@ -260,6 +283,34 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
 
   static int? _int(TextEditingController c) => int.tryParse(c.text.trim());
 
+  String _nutritionText() =>
+      _nutritionBoxes.map((c) => c.text.trim()).join('|');
+
+  /// The recipe's own nutrition: as it was while the boxes are unchanged
+  /// (the site's exact numbers stay the site's); otherwise what's typed,
+  /// as the owner's. All empty = the estimate (D-085).
+  (ServingNutrition, NutritionSource?) _nutrition() {
+    final o = _original!;
+    if (_nutritionText() == _loadedNutrition) {
+      return (o.nutrition, o.nutritionSource);
+    }
+    double? n(TextEditingController c) => double.tryParse(c.text.trim());
+    final typed = ServingNutrition(
+      kcal: n(_kcal),
+      protein: n(_protein),
+      fat: n(_fat),
+      carbs: n(_carbs),
+    );
+    return (typed, typed.isEmpty ? null : NutritionSource.manual);
+  }
+
+  /// The estimate from the ingredients as typed so far, for the grey hints
+  /// in the empty boxes.
+  RecipeEstimate _liveEstimate() => estimateRecipe(
+    ingredientDraftsFromText(_ingredients.text, newId: () => ''),
+    _servings,
+  );
+
   static int? _cents(String text) {
     final value = double.tryParse(
       text.trim().replaceAll(',', '.').replaceAll(RegExp(r'[^\d.]'), ''),
@@ -269,6 +320,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
 
   RecipeDraft _draft() {
     final o = _original!;
+    final (nutrition, nutritionSource) = _nutrition();
     return RecipeDraft(
       id: o.id,
       title: _title.text.trim(),
@@ -286,6 +338,8 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
       freezeInstructions: _freezeHow.text,
       reheatInstructions: _reheatHow.text,
       costPerServingCents: _cents(_cost.text),
+      nutrition: nutrition,
+      nutritionSource: nutritionSource,
       autoPlan: _autoPlan,
       sourceType: o.sourceType,
       sourceUrl: _sourceUrl.text,
@@ -1133,19 +1187,17 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
         ],
       ),
       FoldSection(
-        icon: Icons.tune,
-        title: 'Cost, tools, planning',
+        icon: Icons.pie_chart_outline,
+        title: 'Nutrition and cost',
         initiallyExpanded:
-            o.costPerServingCents != null || o.tools.isNotEmpty || !o.autoPlan,
+            !o.nutrition.isEmpty || o.costPerServingCents != null,
+        children: [_nutritionFields(o)],
+      ),
+      FoldSection(
+        icon: Icons.tune,
+        title: 'Tools and planning',
+        initiallyExpanded: o.tools.isNotEmpty || !o.autoPlan,
         children: [
-          TextField(
-            controller: _cost,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'Cost per serving',
-              prefixText: r'$ ',
-            ),
-          ),
           TextField(
             controller: _tools,
             textCapitalization: TextCapitalization.sentences,
@@ -1168,4 +1220,72 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
       ),
     ];
   }
+
+  /// Calories, protein, fat, carbs and cost per serving. An empty box shows
+  /// the app's estimate in grey, worked out from the ingredients as they're
+  /// typed (D-085).
+  Widget _nutritionFields(RecipeDraft o) => ListenableBuilder(
+    listenable: _ingredients,
+    builder: (context, _) {
+      final theme = Theme.of(context);
+      final e = _liveEstimate();
+      String? approx(String text) => e.isEmpty ? null : '≈ $text';
+      Widget box(TextEditingController c, String label, String? hint) =>
+          Expanded(
+            child: NumberField(
+              controller: c,
+              label: label,
+              suffix: c == _kcal ? 'kcal' : 'g',
+              hint: hint,
+              floatHint: true,
+            ),
+          );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            o.nutritionSource == NutritionSource.site
+                ? 'Per serving. These came with the recipe from its site. '
+                      "An empty box uses the app's estimate (in grey)."
+                : "Per serving. An empty box uses the app's estimate "
+                      '(in grey), worked out from the ingredients.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              box(_kcal, 'Calories', approx(kcalNumber(e.kcal))),
+              const SizedBox(width: 8),
+              box(_protein, 'Protein', approx('${roundGrams(e.protein)}')),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              box(_fat, 'Fat', approx('${roundGrams(e.fat)}')),
+              const SizedBox(width: 8),
+              box(_carbs, 'Carbs', approx('${roundGrams(e.carbs)}')),
+            ],
+          ),
+          const SizedBox(height: 4),
+          TextField(
+            controller: _cost,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Cost per serving',
+              prefixText: r'$ ',
+              hintText: e.cents > 0
+                  ? '≈ ${(roundCents(e.cents) / 100).toStringAsFixed(2)}'
+                  : null,
+              floatingLabelBehavior: e.cents > 0
+                  ? FloatingLabelBehavior.always
+                  : null,
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }

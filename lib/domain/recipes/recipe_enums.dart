@@ -20,6 +20,11 @@ enum Effort {
 /// which can be removed all at once (D-021).
 enum RecipeSource { manual, url, photo, sample }
 
+/// Where a recipe's own nutrition numbers came from (D-083, D-085):
+/// `site`, the imported page's JSON-LD; `manual`, typed in the editor. No
+/// numbers of its own (null) = the app's estimate.
+enum NutritionSource { site, manual }
+
 /// The kinds of tags. A recipe can have any number of each (several
 /// cuisines, for example).
 enum TagKind {

@@ -10,6 +10,7 @@ import '../../domain/planner/day.dart';
 import '../../domain/shopping/aisles.dart';
 import '../../domain/shopping/shopping_list.dart';
 import '../../domain/planner/periods.dart';
+import '../common/money.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../plan/plan_format.dart';
@@ -317,6 +318,10 @@ class _Header extends ConsumerWidget {
       if (rows != null && rows.toBuy.isNotEmpty)
         rows.left == 0 ? 'all ticked' : '${rows.left} to buy',
     ].join(' · ');
+    final cost = rows == null ? null : costSummary(rows);
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -343,15 +348,25 @@ class _Header extends ConsumerWidget {
             ],
           ),
         const SizedBox(height: 4),
-        Text(
-          summary,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
+        Text(summary, style: muted),
+        if (cost != null) Text(cost, style: muted),
       ],
     );
   }
+}
+
+/// What's left to buy costs (1h, D-086): "≈ \$34 in all · 2 items not
+/// priced", or "≈ \$21 for what's left" once some are ticked. Null when
+/// nothing left could be priced.
+String? costSummary(ShoppingRows rows) {
+  if (rows.left == 0) return null;
+  final cost = rows.leftCost;
+  if (cost.cents <= 0) return null;
+  final money = approxTotal(cost.cents);
+  return [
+    rows.left == rows.toBuy.length ? '$money in all' : "$money for what's left",
+    if (cost.notPriced > 0) '${plural(cost.notPriced, 'item')} not priced',
+  ].join(' · ');
 }
 
 /// Nothing planned for the trip, and nothing added by hand.
