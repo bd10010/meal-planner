@@ -801,6 +801,73 @@ Entry format:
 - An online food database as the main search: the app works offline (D-002).
 **Revisit if:** the owner answers the questions above, wants it sooner than Phase 3, or wants to share any of it with someone.
 
+## D-064 (2026-12-17) Phase 2 next: the pantry first (2a), then receipt scanning (2b); the owner's answers
+**The owner** (session 26): asked how quickly receipt scanning could be built, noting "some things other than food might be purchased and would have to be ignored". Told: a first version (prices only) is about 2–3 sessions, the pantry about as much again, and how non-food is handled (below). They have no receipts yet: "i dont usually shop anywhere. i guess kroger and public [Publix] is slightly most frequent, but literally anywhere. i dont have any receipts right now, but ill try to start collecting some... lets start in the meantime. what makes most sesnse for you? A first? B first? or both concurrently??"
+**Decision** (Claude's, as the owner asked):
+- **2a. The pantry first** (branch `phase-2a-pantry`, from `combined-1c4-1f-1h` at `4a6abad`, which `main` will fast-forward to). It needs no receipts, so it's built and tried while the owner collects them. **2b. Receipt scanning** next, calibrated on the owner's real receipts (Kroger, Publix, any other store), saving into the pantry and into price history. **2c. Recipes from photos** (the same scanner and OCR, D-026) after that.
+- **One session, one after the other**, not both at once: the receipt review saves into the pantry's tables, both change the schema, and parallel sessions cost the owner coordination (D-054).
+- Phase 2 goes ahead of D-053's remaining order (1d2 → 1c3 → 1e → 1g), which comes after, unless the owner says otherwise. D-063's 3b/3c are unchanged.
+- **Non-food on receipts (2b), as told to the owner:**
+  1. Lines that aren't purchases (subtotal, tax, total, card, change, bag fees, coupons, deposits, points) are dropped by rules.
+  2. Items are checked against 1h's food table and a list of non-food words (paper towels, detergent, shampoo, batteries, trash bags, pet food…). Food is kept; non-food goes into a folded "Ignored" group, one tap to bring one back.
+  3. Lines it can't read come first, as "What's this?". Save always works: unanswered lines are skipped. Every answer, "not food" included, is remembered per store (`receipt_aliases`, D-004).
+**The owner's answers for the pantry** (AskUserQuestion in session 26, asked as scenes):
+- **Ticking the shopping list doesn't add to the pantry:** "No, I'll add them myself." The pantry holds what the owner adds (and, from 2b, what receipts add).
+- **Food comes off the pantry when a meal is marked Made:** "only when i mark made but add an option in settings or something for automatically." So marking Made subtracts the recipe's ingredients, and a setting counts meals as made once their day has passed.
+- **The shopping list:** what the pantry has moves to "You probably have" (the staples' section, D-036). The owner asked "are you planning on accounting for the possibility the milk could expire?" Yes: an item counts only if it will still be good on the day a meal needs it (D-065).
+- **Locking the combined build in as `main`:** the owner asked "why do you ask? if i say lock in, is there no changing after that???". Told: nothing is frozen. It only makes that version the base that new work starts from, and the rule is to move it only with their OK. Not answered yet. The pantry branch starts from the combined branch either way, so nothing waits on the answer.
+**Why:** the pantry is useful on its own and needs nothing the owner doesn't have yet. A scanner without real receipts would be calibrated on guesses (L-040, L-042: read real data).
+**Revisit if:** the owner wants scanning sooner (prices only, before the pantry is done), or would rather have 1d2, 1e or the food log first.
+
+## D-065 (2026-12-17) The pantry (2a): what's stored, how it's shown, how food comes off, how the shopping list uses it
+**Decision** (the rules are the owner's, D-064; the details are Claude's; the owner can overrule any):
+- **Data (schema v6):**
+  - `pantry_items` (`SyncedRow`; rows are `PantryItemRow`, L-039): `name` as typed ("chicken thighs"), `itemKey` (its shopping key, as for a hand-added shopping item, `keyOfTyped`), `quantity`/`unit` as added (null: "some"), `left` (the share still there, 1 down to 0), `place` (fridge, freezer, cupboard), `addedOn` (a `Day`), `expiresOn` (a `Day`; null: keeps), `goneAt` and `goneReason` (used / thrown out). Gone items stay as a record (for Undo, and later for what gets wasted); `deletedAt` is for mistakes.
+  - `pantry_uses` (`SyncedRow`): what marking a meal Made took: `mealId`, `itemId`, `taken` (a share of the item) and `finished` (it used the item up). Un-marking puts back exactly that.
+  - `app_settings` (`key`, `value`; not `SyncedRow`, because settings belong to this phone). The first setting is `auto_made_since`: the day "Count meals as made" was turned on, or none when it's off.
+  - No locations ("Home" and others, PLAN.md): one home for now.
+- **Adding** (the Pantry tab's "+", in `HomeShell`, L-018): a sheet with one line to type ("2 lb chicken thighs", "milk", "12 eggs"), read by the ingredient parser. Enter adds it and clears the line, so several go in quickly, and the sheet lists what was just added. **Chips with the shopping list's items** (the period under way, else the next) add one with its amount in one tap. That isn't automatic (the owner's answer), but it saves typing.
+- **Where it goes, and how long it keeps:**
+  - The place comes from the aisle: Meat & fish and Dairy & eggs go in the fridge. Frozen, or "frozen" in the name, goes in the freezer. Produce goes in the fridge when the storage table gives it a shelf life, else in the cupboard (onions, potatoes, tomatoes, bananas). Everything else goes in the cupboard.
+  - The date is `addedOn` plus the storage table's days (D-048, the lower end), in the fridge or the cupboard. There's no date in the freezer, or for food that keeps.
+  - Moving an item into the freezer clears its date. Moving it out gives it a fresh date from that day. The owner can set any date, or none.
+- **The Pantry tab:** "Use soon" first (past its date, or 2 days or fewer left, by date), then Fridge, Freezer and Cupboard (each by date, then name).
+  - A row has the name, what's left ("2 lb", "about ½ of 1 gal", "some") and how long it keeps ("Keeps until about Fri 25", "Use by tomorrow", "Past its date: Wed 16", "Frozen since Sat 19").
+  - **Swipe right: used up. Swipe left: thrown out.** Both happen at once, with Undo (D-022).
+  - **Tap** opens a sheet: how much is left (a slider in quarters, with the amount when it's known), the place (chips), the date (a picker, or "No date"), and Used up, Thrown out and Delete ("added by mistake").
+  - No search for now (a few dozen items).
+- **Marking a meal Made** (`PlanRepository.setStatus`) takes its recipe's ingredients off the pantry: the lines scaled to the meal's servings, optional lines left out, cooked meals only (as the shopping list counts them).
+  - For each line: the items with the same shopping key, or the same food in 1h's table, oldest date first.
+  - Amounts convert within weight or within volume, by count when the units are the same, and otherwise through 1h's grams (`measure`) when both sides match a food.
+  - When they can't be compared, or the item has no amount, nothing is taken: it stays until the owner swipes it away.
+  - An item with under 2% left counts as used up.
+  - Un-marking Made puts back what was taken.
+- **"Count meals as made"** (the owner's setting) is a switch on the More tab: "Count meals as made when their day is over: from today on, a planned meal counts as made the day after, unless you mark it Skipped, and its food comes off the pantry."
+  - Turning it on stores today's date.
+  - When the app starts or comes back, it marks as Made the meals from that day up to yesterday that are still Planned (any mode but skip), through the same `setStatus`. That also counts as cooking the recipe (D-032).
+  - Meals from before the switch was turned on are never touched.
+- **The shopping list:** a planned item (not a hand-added one, not a staple) moves to **"You probably have"** when the pantry covers it on the day it's needed.
+  - What counts: the items with its key or food that will still be good on the first day a meal needs it (no date, or a date that day or later), minus what the meals planned before the period's shopping day will use first (for a period that hasn't started yet).
+  - These must add up to at least what the list needs. An item with no amount covers whatever is needed, and a line with no amount ("salt") is covered by any item.
+  - The row says where it is: "In the fridge · 1 gal".
+  - A partly covered item stays on the list, with "You have 1 cup".
+  - **Its sheet gets "I'm out of it"**, which marks those pantry items used up (with Undo), so the item comes straight back onto the list.
+- **Not yet:** the planner preferring what's about to expire (PLAN.md), prices (2b), a summary of what was thrown out.
+**Why:**
+- The owner's answers (D-064).
+- Swipes and a slider, so removing things takes no effort (CLAUDE.md).
+- Amounts go through tables the app already has (units, 1h's grams).
+- A conservative date, so nothing spoiled is counted on.
+**Rejected:**
+- Adding ticked shopping items automatically (the owner said no).
+- A quantity overwritten as it's used: `left` keeps the size as added, for "about ½ of 1 gal".
+- Locations.
+- Sweeping past meals when the switch is turned on (months of history would hit the pantry at once).
+**Revisit if:**
+- The owner finds adding items too slow (then the receipt scan, or "Add ticked items" on the list).
+- The owner wants the planner to use up what's about to expire.
+- The cupboard dates for bread look wrong (the storage table's 14 days is for the fridge).
+
 ## D-070 (2026-12-16) Timers (1f): kept in a file; one notification each, a quiet countdown that turns into an alarm; the owner's choices
 **Decision:** Built in session 18 by the timers session, in the worktree `B:\Personal\Meal-Plan_1f` (branch `phase-1f-timers`), while two other sessions did 1c4 and 1h at the same time (the owner's choice). That setup is recorded in D-054 on `phase-1c4-plan-tweaks`, not visible on this branch. In short: doc numbers go by block (1c4/1d2 D-054–D-069 and L-061–L-069; **1f D-070–D-079 and L-070–L-079**; 1h D-080–D-089 and L-080–L-089); 1f has no schema change, and 1d2 and 1h each take the next free version when they reach the phone; nobody installs a schema-changing build on the phone without telling the others; whoever merges second resolves the conflicts. D-010's spec, with these choices:
 - **The owner's answers** (session 18): a finished timer **rings anyway**, at alarm volume, also when the phone is on vibrate or silent, like the Clock app; it **rings until Stop** (or +1 min). **On the owner's phone set to vibrate it only vibrated (D-060, 2026-12-17): a bug, to fix later when the owner says.** The shade silencing it is fine with the owner (D-060).

@@ -181,6 +181,24 @@ void main() {
     });
   });
 
+  test('a unit taken out of the name keeps the day planned and made', () {
+    final s = unitFromName(
+      ShoppingSource(
+        mealId: 'm',
+        day: Day(2026, 12, 20),
+        slot: MealSlot.dinner,
+        recipeTitle: 'Stew',
+        name: 'large package chicken thighs',
+        quantity: 1,
+        addedOn: Day(2026, 12, 17),
+        made: true,
+      ),
+    );
+    expect((s.unit, s.name), ('package', 'chicken thighs'));
+    expect(s.addedOn, Day(2026, 12, 17));
+    expect(s.made, isTrue);
+  });
+
   group('buildShoppingLines', () {
     test('meat for a meal days after the shop is frozen, counted from the '
         'day the meal was planned when that came later (D-048, D-050)', () {

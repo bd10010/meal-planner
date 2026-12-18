@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/db/database.dart';
+import 'package:meal_planner/domain/pantry/pantry.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 
@@ -10,6 +11,7 @@ import '../generated_migrations/schema_v1.dart' as v1;
 import '../generated_migrations/schema_v2.dart' as v2;
 import '../generated_migrations/schema_v3.dart' as v3;
 import '../generated_migrations/schema_v4.dart' as v4;
+import '../generated_migrations/schema_v5.dart' as v5;
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
 /// After a schema change: bump `schemaVersion`, add the step, then
@@ -212,6 +214,71 @@ void main() {
     )..where((r) => r.id.equals('r4'))).getSingle();
     expect(lasagna.carbsGramsPerServing, 37.5);
     expect(lasagna.nutritionSource, NutritionSource.site);
+    await db.close();
+  });
+
+  test('v5 → v6 adds the pantry and settings, and keeps the meals', () async {
+    final schema = await verifier.schemaAt(5);
+    final old = v5.DatabaseAtV5(schema.newConnection());
+    const at = "'2026-12-17T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
+      "VALUES ('me', $at, $at, 'Me', 1)",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, owner_id, title, '
+      'calories_per_serving) '
+      "VALUES ('r1', $at, $at, 'me', 'Chili', 520)",
+    );
+    await sql(
+      'INSERT INTO planned_meals (id, created_at, updated_at, day, slot, '
+      'mode, recipe_id, servings, people, status) '
+      "VALUES ('m1', $at, $at, '2026-12-18', 'dinner', 'cook', 'r1', 2, 1, "
+      "'made')",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 6);
+
+    final meal = await db.select(db.plannedMeals).getSingle();
+    expect(meal.day, Day(2026, 12, 18));
+    expect(meal.recipeId, 'r1');
+    expect((await db.select(db.recipes).getSingle()).caloriesPerServing, 520);
+    expect(await db.select(db.pantryItems).get(), isEmpty);
+    expect(await db.select(db.appSettings).get(), isEmpty);
+
+    // The new tables take rows: an item, what a meal took, a setting.
+    await db
+        .into(db.pantryItems)
+        .insert(
+          PantryItemsCompanion.insert(
+            id: const Value('p1'),
+            name: 'milk',
+            itemKey: 'milk',
+            quantity: const Value(1),
+            unit: const Value('gallon'),
+            place: PantryPlace.fridge,
+            addedOn: Day(2026, 12, 19),
+            expiresOn: Value(Day(2026, 12, 26)),
+          ),
+        );
+    await db
+        .into(db.pantryUses)
+        .insert(
+          PantryUsesCompanion.insert(mealId: 'm1', itemId: 'p1', taken: 0.125),
+        );
+    await db
+        .into(db.appSettings)
+        .insert(
+          AppSettingsCompanion.insert(name: 'auto_made_since', value: 'x'),
+        );
+    final milk = await db.select(db.pantryItems).getSingle();
+    expect(milk.shareLeft, 1);
+    expect(milk.expiresOn, Day(2026, 12, 26));
+    expect(milk.goneReason, isNull);
+    expect((await db.select(db.pantryUses).getSingle()).finished, isFalse);
     await db.close();
   });
 }

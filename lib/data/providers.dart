@@ -10,14 +10,18 @@ import 'import/recipe_importer.dart';
 import 'photos/photo_store.dart';
 import 'repositories/period_repository.dart';
 import 'repositories/plan_repository.dart';
+import 'repositories/pantry_repository.dart';
 import 'repositories/recipe_repository.dart';
+import 'repositories/settings_repository.dart';
 import 'repositories/shopping_repository.dart';
 import 'repositories/tag_repository.dart';
 
 export 'db/database.dart';
 export 'repositories/period_repository.dart';
 export 'repositories/plan_repository.dart';
+export 'repositories/pantry_repository.dart';
 export 'repositories/recipe_repository.dart';
+export 'repositories/settings_repository.dart';
 export 'repositories/shopping_repository.dart';
 export 'repositories/tag_repository.dart';
 
@@ -78,6 +82,17 @@ final periodRepositoryProvider = Provider<PeriodRepository>(
 
 final shoppingRepositoryProvider = Provider<ShoppingRepository>(
   (ref) => ShoppingRepository(ref.watch(databaseProvider)),
+);
+
+final pantryRepositoryProvider = Provider<PantryRepository>(
+  (ref) => PantryRepository(
+    ref.watch(databaseProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+final settingsRepositoryProvider = Provider<SettingsRepository>(
+  (ref) => SettingsRepository(ref.watch(databaseProvider)),
 );
 
 final tagsProvider = StreamProvider<List<Tag>>(

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../../domain/pantry/pantry.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_enums.dart';
@@ -36,6 +37,9 @@ part 'database.g.dart';
     ShoppingItems,
     ShoppingPrefs,
     ShoppingPeriods,
+    PantryItems,
+    PantryUses,
+    AppSettings,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -46,7 +50,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -92,6 +96,14 @@ class AppDatabase extends _$AppDatabase {
           await customStatement('ALTER TABLE recipes ADD COLUMN $column');
         }
         await _clearSampleCosts();
+      }
+      // v6 (2a): the pantry, what cooking takes from it, and the phone's
+      // settings (D-065).
+      if (step(6)) {
+        await m.createTable(pantryItems);
+        await m.createTable(pantryUses);
+        await m.createIndex(pantryUsesMeal);
+        await m.createTable(appSettings);
       }
     },
     beforeOpen: (details) async {

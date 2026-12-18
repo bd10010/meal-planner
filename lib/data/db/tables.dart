@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../domain/pantry/pantry.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/recipes/recipe_enums.dart';
@@ -296,4 +297,60 @@ class ShoppingPrefs extends Table with SyncedRow {
 
   /// The aisle the owner moved it to; null: guessed from the name.
   TextColumn get aisle => textEnum<Aisle>().nullable()();
+}
+
+/// Something at home (2a, schema v6, D-065). Rows are `PantryItemRow`:
+/// `PantryItem` is the domain's (L-039).
+@DataClassName('PantryItemRow')
+class PantryItems extends Table with SyncedRow {
+  /// What it is, as typed without its amount ("chicken thighs").
+  TextColumn get name => text()();
+
+  /// Its shopping key, so the shopping list finds it.
+  TextColumn get itemKey => text()();
+
+  /// How much was added, in [unit] (a units.dart key; null: a plain
+  /// count). Null: no amount given ("some").
+  RealColumn get quantity => real().nullable()();
+  TextColumn get unit => text().nullable()();
+
+  /// The share still there, 1 down to 0 (the domain's `left`).
+  RealColumn get shareLeft => real().withDefault(const Constant(1.0))();
+  TextColumn get place => textEnum<PantryPlace>()();
+  TextColumn get addedOn => text().map(const DayConverter())();
+
+  /// The last day it's good on; null: it keeps.
+  TextColumn get expiresOn => text().nullable().map(const DayConverter())();
+
+  /// When it was used up or thrown out, and which; null while it's there.
+  /// Gone items stay as a record ([deletedAt] is for mistakes).
+  DateTimeColumn get goneAt => dateTime().nullable()();
+  TextColumn get goneReason => textEnum<PantryGone>().nullable()();
+}
+
+/// What marking a meal Made took from the pantry (D-065), so un-marking
+/// it puts back exactly that. Rows are `PantryUseRow`.
+@DataClassName('PantryUseRow')
+@TableIndex(name: 'pantry_uses_meal', columns: {#mealId})
+class PantryUses extends Table with SyncedRow {
+  TextColumn get mealId => text().references(PlannedMeals, #id)();
+  TextColumn get itemId => text().references(PantryItems, #id)();
+
+  /// A share of the item as added (what its share left went down by).
+  RealColumn get taken => real()();
+
+  /// It used the item up (and marked it gone).
+  BoolColumn get finished => boolean().withDefault(const Constant(false))();
+}
+
+/// Settings of this phone, by [name] (D-065). Not a [SyncedRow]: they
+/// belong to the phone, not to the owner's data.
+@DataClassName('AppSettingRow')
+class AppSettings extends Table {
+  TextColumn get name => text()();
+  TextColumn get value => text()();
+  DateTimeColumn get updatedAt => dateTime().clientDefault(DateTime.now)();
+
+  @override
+  Set<Column> get primaryKey => {name};
 }

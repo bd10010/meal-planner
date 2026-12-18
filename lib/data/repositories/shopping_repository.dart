@@ -42,12 +42,14 @@ class ShoppingRepository {
     return q.watch().map(
       (rows) => [
         for (final row in rows)
-          _source(row.readTable(m), row.readTable(r), row.readTable(i)),
+          sourceOf(row.readTable(m), row.readTable(r), row.readTable(i)),
       ],
     );
   }
 
-  static ShoppingSource _source(
+  /// One ingredient line of [meal], scaled to its servings (also what the
+  /// pantry takes when it's made, D-065).
+  static ShoppingSource sourceOf(
     PlannedMeal meal,
     Recipe recipe,
     RecipeIngredient ing,
@@ -63,6 +65,7 @@ class ShoppingRepository {
     factor: recipe.servings <= 0 ? 1 : meal.servings / recipe.servings,
     optional: ing.optional,
     addedOn: Day.of(meal.createdAt.toLocal()),
+    made: meal.status == MealStatus.made,
   );
 
   // ---------------------------------------------------------------------

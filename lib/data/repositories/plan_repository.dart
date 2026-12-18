@@ -12,6 +12,8 @@ import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/storage/shelf_life.dart';
 import '../db/database.dart';
+import 'pantry_repository.dart';
+import 'settings_repository.dart';
 
 /// A meal on the calendar with what's needed to show it.
 class MealView {
@@ -54,10 +56,14 @@ class PlanRepository {
   /// the day it was put on the plan, which decides when its food is bought
   /// (D-050), so tests set it.
   PlanRepository(this._db, {DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+    : _now = now ?? DateTime.now,
+      _pantry = PantryRepository(_db, now: now);
 
   final AppDatabase _db;
   final DateTime Function() _now;
+
+  /// Marking a meal Made takes its food off the pantry (D-065).
+  final PantryRepository _pantry;
 
   static const lastUsedName = 'Last used';
 
@@ -609,8 +615,9 @@ class PlanRepository {
   );
 
   /// Made, skipped or back to planned. Making a cooked meal counts as
-  /// cooking its recipe (times cooked, last cooked); undoing that takes
-  /// the count back.
+  /// cooking its recipe (times cooked, last cooked) and takes its food off
+  /// the pantry (D-065); undoing that takes the count back and puts the
+  /// food back.
   Future<void> setStatus(String id, MealStatus status) =>
       _db.transaction(() async {
         final meal = await _meal(id);
@@ -620,6 +627,11 @@ class PlanRepository {
         if (meal.mode != MealMode.cook || recipeId == null) return;
         final made = status == MealStatus.made;
         if (!made && meal.status != MealStatus.made) return;
+        if (made) {
+          await _pantry.takeFor(id);
+        } else {
+          await _pantry.putBackFor(id);
+        }
         final recipe = await (_db.select(
           _db.recipes,
         )..where((r) => r.id.equals(recipeId))).getSingleOrNull();
@@ -637,6 +649,36 @@ class PlanRepository {
           ),
         );
       });
+
+  /// The owner's "Count meals as made" (D-065): the meals from the day it
+  /// was turned on up to yesterday that are still planned (any mode but
+  /// skip) become made, through [setStatus], so their food comes off the
+  /// pantry. Returns how many. Nothing while it's off.
+  Future<int> markPastMealsMade() async {
+    final since = await SettingsRepository(_db).autoMadeSinceDay();
+    if (since == null) return 0;
+    final yesterday = Day.of(_now()).add(-1);
+    if (yesterday.isBefore(since)) return 0;
+    final meals =
+        await (_db.select(_db.plannedMeals)
+              ..where(
+                (m) =>
+                    m.deletedAt.isNull() &
+                    m.status.equalsValue(MealStatus.planned) &
+                    m.mode.equalsValue(MealMode.skip).not() &
+                    m.day.isBetweenValues(since.iso, yesterday.iso),
+              )
+              ..orderBy([
+                (m) => OrderingTerm.asc(m.day),
+                (m) => OrderingTerm.asc(m.slot),
+                (m) => OrderingTerm.asc(m.position),
+              ]))
+            .get();
+    for (final m in meals) {
+      await setStatus(m.id, MealStatus.made);
+    }
+    return meals.length;
+  }
 
   /// Deletes a meal and the leftovers made from it. Returns every id
   /// deleted, for Undo ([restoreMeals]). Deleting leftovers alone makes

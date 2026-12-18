@@ -39,6 +39,7 @@ class ShoppingSource {
     this.factor = 1,
     this.optional = false,
     this.addedOn,
+    this.made = false,
   });
 
   final String mealId;
@@ -57,6 +58,10 @@ class ShoppingSource {
   final String? unit;
   final double factor;
   final bool optional;
+
+  /// Its meal is marked made: its food has come off the pantry already
+  /// (D-065).
+  final bool made;
 
   /// What to buy for this line: the top of a range, scaled. Null when the
   /// recipe gives no amount ("salt").
@@ -84,6 +89,8 @@ class ShoppingSource {
     unit: unit,
     factor: factor,
     optional: optional,
+    addedOn: addedOn,
+    made: made,
   );
 }
 
