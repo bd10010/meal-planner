@@ -652,7 +652,7 @@ Entry format:
 **Why:** the owner's asks (D-052 items 4 and 5; "Chili on one day", D-054). Plan-wide first keeps the usual case to one screen; the switch keeps day rules for those who want them without making everyone open seven sheets.
 **Rejected:** chips for the three time limits (three rows of 8 chips each on a 384 dp screen); "plan Chili more often" (the owner chose once); keeping Must include in "Last used" (a craving for one period would follow every later plan); removing day rules when the switch goes off (turning it back on would lose them).
 **Revisit if:** the owner wants a recipe twice in a period, wants Must include on a chosen day, or finds the time menus fiddly (then chips for Total only).
-**To change later (D-060, the owner, 2026-12-17):** the switch goes to the top of the screen, and the screen shows either the per-day planning or the plan-wide settings, never both. Not built yet.
+**Changed by D-062 (2026-12-17):** the switch became a choice at the top ("All days at once" | "Each day on its own"), the screen shows one or the other, and a day also has its own People, Must include and Leave out. The screen's order above is out of date; D-062 has the new one.
 
 ## D-058 (2026-12-16) Fixes from 1c4's emulator check: the dragged dish says where it lands; storage warnings say "may not keep"; Must include whose food can't keep goes on the earliest meal
 **Decision:** Made by Claude after the 1c4 emulator check (session 20); the owner can overrule any.
@@ -672,7 +672,7 @@ Entry format:
 - **Fixes the owner asks for after trying it** go on `combined-1c4-1f-1h` (a commit there, the full suite, the emulator, the phone again) before the fast-forward.
 **Why:** the owner wants it all on the phone soon, and three phone installs (each with a try and a merge) would take three times as long. Merging each branch on its own keeps `main`'s history one merge per sub-phase. Installing schema v5 once, with everything, means the phone sees one upgrade.
 **Rejected:** merging each into `main` before the phone (D-023's rule: merge after the owner's try); installing 1c4, then 1f, then 1h one at a time (three installs and tries, and the schema question each time); squashing the three into one commit (loses each sub-phase's own history and message).
-**Revisit if:** the owner runs parallel sessions again (then D-054's rules come back, with new number blocks, decisions from D-090 and lessons from L-100). **Next free numbers while one session runs:** decisions from D-062 (D-060 is the owner's try, D-061 the day blocks; skip the used D-070 to D-072 and D-080 to D-086); lessons from L-091 (L-090 is the emulator's clock, session 23).
+**Revisit if:** the owner runs parallel sessions again (then D-054's rules come back, with new number blocks, decisions from D-090 and lessons from L-100). **Next free numbers while one session runs:** decisions from D-063 (D-060 is the owner's try, D-061 the day blocks, D-062 each day on its own; skip the used D-070 to D-072 and D-080 to D-086); lessons from L-091 (L-090 is the emulator's clock, session 23).
 
 ## D-060 (2026-12-17) The owner's try of the combined build (1c4, 1f, 1h part 1): what works, and notes for later
 **The owner** (session 23, right after the install at 17:31, in one message). Each item marked "later" is **not to be fixed yet** (the owner: "dont fix yet, but make a note"); ask the owner before starting any of them.
@@ -696,7 +696,7 @@ Entry format:
     - Consider per-each store prices for produce sold by the piece, and bigger "each" weights.
     - Say on the recipe page and in its sheet that a recipe's cost is what it uses, while the shopping list counts what you buy (for example "1 cup milk · $0.26 of a ≈ $2.10 half gallon").
     - Diff the samples' and saved pages' costs before and after (L-040, L-042).
-- **Later: the settings screen** (Plan meals → Adjust; changes D-057's layout once built). **"Set each day on its own" goes at the top.** When it's on, only the per-day planning shows (the Days list). When it's off, only the settings for the whole plan show. Never both at once. Work out with the owner, when building it, which settings stay common to both (People, Leftovers, Must include, Leave out, Variety?), asking as a scene (L-046).
+- **Later: the settings screen** (Plan meals → Adjust; changes D-057's layout once built). **"Set each day on its own" goes at the top.** When it's on, only the per-day planning shows (the Days list). When it's off, only the settings for the whole plan show. Never both at once. Work out with the owner, when building it, which settings stay common to both (People, Leftovers, Must include, Leave out, Variety?), asking as a scene (L-046). **Built in session 25 (D-062).**
 **Why:** the owner's words after trying it on the phone.
 **Revisit if:** the owner tries the screen-on behaviour and reports back (add it here), or asks for any of the "later" items.
 
@@ -711,6 +711,40 @@ Entry format:
 **Why:** the owner's ask; blocks with a gap separate days at a glance, and one colour for today makes it easy to find after scrolling through the earlier days above it.
 **Rejected:** a different colour per day or weekday (wallpaper colours give one accent hue; seven tints would fight the cuisine-coloured placeholder tiles and the selection colour, and would need hand-picked colours that ignore dark mode); lines between days (weaker than blocks); alternating tints (the gaps already separate).
 **Revisit if:** the owner wants more colour (per weekday), the blocks look off with the phone's own wallpaper colours, or the proposed plan's screen ("Plan meals" → Generate, `plan_result_screen.dart`, still the old look) should match.
+
+## D-062 (2026-12-17) Plan settings: "All days at once" or "Each day on its own"; each day has its own People, Must include and Leave out
+**The owner** (session 25, about Plan meals → Adjust): "next, i want you to change set each day as its own, so either set all at once or individually". Asked as a scene which settings stay common to both ways, they answered: "meals, people, time, effort, must include, leave out, should all be day specific only when that option checked, and the rest still apply to whole week".
+**Decision** (the rule is the owner's; the details are Claude's; built in `a43da9d` on `combined-1c4-1f-1h`; the owner can overrule any). This builds D-060's settings-screen note and replaces D-057's switch and the screen's order.
+- **The screen:** the intro, then a choice of two (`SegmentedButton<bool>` on `PlanSettings.perDay`): **"All days at once" | "Each day on its own"**. Under it, one or the other, never both:
+  - **All days at once:** Meals, People, Time, Effort, Must include, Leave out (the plan's). If any day has its own rule, a note first: 'What you set on each day is kept for when you pick "Each day on its own".'
+  - **Each day on its own:** 'Tap a day to set it. Each starts as "All days at once" has it.', then the days. A day's row lists what applies that day, for example "Lunch, dinner · 2 people · up to 30 min · with Chili · no mushrooms".
+  - **Then, in both ways, for the whole plan:** Leftovers (with "Each day on its own" its help starts "For every day: …"), Variety, "Favorites come up more often" and "Recipes that need prep ahead".
+- **A day's sheet:** Meals, People, Leftovers (the day's own "Lunch/Dinner from leftovers" chips, D-046; kept because they choose that day's meals, while the plan-wide Leftovers rule stays for the whole plan), Time, Effort, Must include ("Each planned once this day."), Leave out (recipes, tags, ingredient words), and "Every Monday". It opens showing the plan's values. A field set back to the plan's value is stored as null ("as the plan"), so a later change to the plan reaches the day.
+- **Data** (settings are JSON, so no schema change):
+  - `DayRule` gains `people`, `includedRecipeIds` and `leaveOut`, and loses `excludedTagIds`.
+  - The new `LeaveOut {recipeIds, tagIds, ingredients}`: null means the plan's. A day's own Leave out **replaces** the plan's whole, so a day can put back something the plan leaves out.
+  - `PlanSettings` gains `leaveOut` / `withLeaveOut`, `peopleOn(day)`, `leaveOutOn(day)` and `includesIn(period)`.
+  - A date's rule still replaces its weekday's rule whole.
+- **Old JSON:** a day's `excludedTagIds` (before this, they were added to the plan's tags) reads as the plan's Leave out plus those tags. Old presets plan the same.
+- **Must include:**
+  - **All days at once:** the plan's list, each planned once anywhere in the period (D-057).
+  - **Each day on its own:** each day's own list, each planned once on that day. If it doesn't fit, the warning is "Chili didn't fit any meal on Tue 22 Dec (its meal type, a time or effort limit, or what's left out)." A kept meal that day with the recipe counts. The plan-wide list is ignored; it only shows with "All days at once".
+  - **Weekday rules keep their includes in presets** ("Every Wednesday: chili" is a habit). Date rules and the plan's own list stay with one plan (`forPreset`, as in D-057).
+- **People by day:** each meal is cooked for its day's people. Leftovers are servings for the people of the day they're eaten. A dinner that feeds the next day's leftovers is cooked for both days' people (Wed 2 + Thu 1 = 3 servings; checked on the emulator).
+- **Leftovers respect the eating day's Leave out** (by name, tag or ingredient word):
+  - The plan-wide "next day's lunch or dinner" rule doesn't send leftovers to a day that leaves the recipe out. That day is planned as usual instead.
+  - A day that asks for leftovers takes them only from a meal neither day leaves out (`candidates(eatenOn:)`, `LeaveOut.plus`).
+- **"Another suggestion"** keeps to the day's own Leave out and people. It plans one meal with the day's rule, Leave out = the day's own plus the recipes already offered.
+- **A day's row** (`describeDay`):
+  - "2 people" whenever the day's people isn't 1.
+  - "with Chili, Tacos".
+  - What's left out that day, own or the plan's: "no oven, mushrooms, Stew" (tags, then ingredient words, then recipes). More than 3 are counted instead: "4 left out".
+**Why:** the owner's ask and answer. One way at a time keeps the screen short. "Each day on its own" now really is each day's own: everything the owner named as by-day is on the day's sheet, and nothing hidden from the plan-wide list still applies.
+**Rejected:**
+- A day's Leave out added to the plan's (as the old day tags were): with "Each day on its own" the plan's list isn't shown, so it would apply out of sight.
+- Showing the plan's Must include with "Each day on its own" too: that's two places for one craving.
+- Leftovers rule or Variety by day: the owner wants those for the whole week.
+**Revisit if:** the owner wants a Leave out for every day on top of each day's ("never mushrooms"), wants a recipe included on several days to be planned more than once, or misses the plan-wide settings while setting days.
 
 ## D-070 (2026-12-16) Timers (1f): kept in a file; one notification each, a quiet countdown that turns into an alarm; the owner's choices
 **Decision:** Built in session 18 by the timers session, in the worktree `B:\Personal\Meal-Plan_1f` (branch `phase-1f-timers`), while two other sessions did 1c4 and 1h at the same time (the owner's choice). That setup is recorded in D-054 on `phase-1c4-plan-tweaks`, not visible on this branch. In short: doc numbers go by block (1c4/1d2 D-054–D-069 and L-061–L-069; **1f D-070–D-079 and L-070–L-079**; 1h D-080–D-089 and L-080–L-089); 1f has no schema change, and 1d2 and 1h each take the next free version when they reach the phone; nobody installs a schema-changing build on the phone without telling the others; whoever merges second resolves the conflicts. D-010's spec, with these choices:

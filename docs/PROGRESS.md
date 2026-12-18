@@ -6,7 +6,9 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-17 (session 24)
+## Status as of 2026-12-17 (session 25)
+
+**Session 25: the owner's second change, the Adjust screen (D-062).** "next, i want you to change set each day as its own, so either set all at once or individually"; asked which settings stay shared, they answered "meals, people, time, effort, must include, leave out, should all be day specific only when that option checked, and the rest still apply to whole week". Built on `combined-1c4-1f-1h` as **`a43da9d`**: Adjust starts with **"All days at once" | "Each day on its own"** and shows one or the other; a day's sheet gained People, Must include and Leave out; Leftovers, Variety and the two switches stay for the whole plan. **491 tests**, analyze clean, 17 mutations caught, checked on the emulator. **Not on the phone yet**: the APK in `build/` is from this code (SHA-1 `2782fdca…`). Next: ask the owner whether to install it ("Next steps" §1, item 3).
 
 **Session 24: the owner's first change to the combined build (D-061).** "for the meal plan tab, days of the period need to be better/more obviously separated from eachother -- maybe each day gets its own colored section. maybe also each day is a little bigger/darker font?" (their words; "first thing", so more changes may follow). Built on `combined-1c4-1f-1h` as **`7195bbc`**: each day is a rounded tinted block with a gap between days, today's in the theme colour, bigger and heavier headings, dish cards lighter than their block. **483 tests**, analyze clean, checked on the emulator in light and dark mode and with a drag. **On the phone since 2026-12-17 18:10:01** (the owner: "install on phone"; APK SHA-1 `478e7f81…`, the installed `base.apk` matches; `firstInstallTime` 2026-12-15 00:26:57 kept). Next: the owner's reaction to the day blocks, and any further changes ("Next steps" §1, item 3).
 
@@ -22,7 +24,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | 1c. Planner + calendar | ✅ **Merged into `main` as `b03fbb1`** (session 9). |
 | 1d. Shopping list | ✅ **Merged into `main` as `1148d8c`** (session 9). On the phone since session 9, 20:11 (the build from `86efbbf`, same code as `main`). |
 | 1c2. Shopping periods + calendar | ✅ **Merged into `main` as `1feeb09`** (session 17; the owner: "functioning without bugs from what I've done so far"). On the phone since session 17, 09:33:48 (the APK from `8c423be`, the same code as `main`; schema v4). 318 tests. |
-| 1c4. Plan tab and settings, from the owner's try of 1c2 | **Merged into `combined-1c4-1f-1h` as `7dd6edb`** (D-052 to D-058; branch `phase-1c4-plan-tweaks`, sessions 18 to 21). Checked on the emulator in sessions 20 and 21, and again on the combined build in session 23. 337 tests on its own. On the phone since 2026-12-17; the owner's try went well (D-060). **Session 24:** the day blocks on the Plan tab (D-061, `7195bbc` on the combined branch, 483 tests), on the phone since 18:10. Waiting for the OK to fast-forward. |
+| 1c4. Plan tab and settings, from the owner's try of 1c2 | **Merged into `combined-1c4-1f-1h` as `7dd6edb`** (D-052 to D-058; branch `phase-1c4-plan-tweaks`, sessions 18 to 21). Checked on the emulator in sessions 20 and 21, and again on the combined build in session 23. 337 tests on its own. On the phone since 2026-12-17; the owner's try went well (D-060). **Session 24:** the day blocks on the Plan tab (D-061, `7195bbc` on the combined branch, 483 tests), on the phone since 18:10. **Session 25:** Adjust's "All days at once" or "Each day on its own" (D-062, `a43da9d`, 491 tests), checked on the emulator, not on the phone yet. Waiting for the OK to fast-forward. |
 | 1f. Timers | **Merged into `combined-1c4-1f-1h` as `e40c5f2`** (D-070 to D-072; branch `phase-1f-timers`, worktree `B:\Personal\Meal-Plan_1f`). Its whole emulator checklist passed (half in session 21 on its own build, the rest in session 23 on the combined build, including `adb reboot` with a timer running). 360 tests on its own. On the phone since 2026-12-17; timers work for the owner, but on vibrate a finished timer only vibrated (D-060, to fix later). No Cook mode switch (D-072). No schema change. |
 | 1h. Nutrition and cost estimates | **Part 1 merged into `combined-1c4-1f-1h` as `b1fe738`** (D-080 to D-086; branch `phase-1h-nutrition-cost`, worktree `B:\Personal\Meal-Plan_1h`): the estimator and food table, the recipe page, a recipe's own numbers (**schema v5**), protein and cost on Library tiles, the shopping list's total. Step 5's tests were written in session 23 (`b56db4a`, 421 tests on its own). First seen on a device in session 23 (emulator): all fine. On the phone since 2026-12-17: the owner finds produce costs too low (D-060, later). **Part 2** (the Plan tab's day totals, targets in the settings, the planner aiming for them) comes after the fast-forward, on its own branch ("Phase 1h" below, item 6). |
 | 1d2. Shop for recipes | Planned, next after 1h part 2 or before it (ask the owner): a recipe's own shopping list, "Shop for these" from the Library's selection, the Shopping tab showing a period's list or everything (D-052 item 2, D-053 item 1). **Schema v6** (1h has v5, D-059), with the `step(N)` pattern (L-087). |
@@ -44,6 +46,33 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - Installed on the **phone** (`aae097a`, over 1a, data kept) and on the **emulator** (`05dfec9`).
 
 ---
+
+### Done in session 25 (Adjust: all days at once or each day on its own, D-062)
+The owner's message and answer are in the status above. They were asked one question, as a scene with real dates (L-046): which settings stay shared between the two ways. Every choice is in **D-062**.
+- **`a43da9d`:**
+  - **Domain:**
+    - `plan_settings.dart`: the `LeaveOut` class. `DayRule.people`, `includedRecipeIds` and `leaveOut` replace `excludedTagIds`, with the legacy conversion in `DayRule.fromJson(json, plan:)`. `PlanSettings.peopleOn`, `leaveOut`, `withLeaveOut`, `leaveOutOn` and `includesIn`.
+    - `planner.dart`: per-day people and servings; Must include by day; `candidates(eatenOn:)`; the next-day leftovers target skips a day that leaves the recipe out; `_leavesOut`.
+    - `plan_editor.dart`: "Another suggestion" keeps to the day's own rule.
+  - **Screens:**
+    - `plan_format.dart`: `describeDay` gained `recipeTitles`, people, "with …" and "no …".
+    - `plan_settings_screen.dart`: the top part was rewritten (the choice, one way or the other, then the shared part). New `_PeopleRow` and `_LeaveOutChips`. `_DaySheet` gained People, Must include and Leave out.
+- **Tests:** 8 new: 5 planner tests in the group "Each day on its own…", plus one each for the editor, `describeDay` and the widget test 'Each day on its own (D-062)…' in `plan_week_test.dart`. Older tests were updated for the new fields and the choice:
+  - `setEachDay(on:)` taps a segment.
+  - `eachDayShown` reads the `SegmentedButton`.
+  - `openDay` uses `scrollFromTop`.
+- **Mutations:** 17, all caught. Restored from a copy (L-058). The mutation script crashed once on decoding `flutter test`'s output and left one mutation in the screen; it was restored and diffed against the copy, and L-071 got a line about it.
+- **Checks:** **491 tests**, analyze clean, format with 0 changes.
+- **APK** from this code: 64.5 MB, SHA-1 `2782fdca55999ae730184b1c06b6da67f2bfa4dc`, signer `fc952658…77de`. The Gradle daemon was stopped afterwards.
+- **Emulator** (cold boot, 5.7 GB free; `ListAgents`: the other sessions idle): `install -r`, `firstInstallTime` 2026-12-14 22:45:42 kept.
+  - Adjust opened in "Each day on its own": the emulator's Last used has a Tuesday rule.
+  - Both labels of the choice fit on one line at 384 dp.
+  - Wed 23's sheet: People +1 to 2, Must include Spaghetti aglio e olio. Its row read "Dinner · 2 people · with Spaghetti aglio e olio". The sheet clears the 3-button bar.
+  - "All days at once" showed the note, Meals, People, Time, Effort, Must include, Leave out, Leftovers and Variety.
+  - Back in "Each day on its own", Generate gave Wed 23 Spaghetti, "Dinner · 3 servings" (2 people plus Thursday's 1 for the leftovers), and Thu 24 its leftovers.
+  - Then back twice without saving: the Plan tab is as before. No Flutter errors in logcat.
+  - **Not checked:** dark mode on this screen.
+  - The emulator is shut down.
 
 ### Done in session 24 (the Plan tab's day blocks, D-061)
 The owner's message is in the status above. `ListAgents`: every other session idle. The emulator was cold-booted (`-no-snapshot-load`, 5 GB free on the PC).
@@ -691,7 +720,7 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
 ## Next steps (start here in a new session)
 
 ### 1. Next: the combined build on the phone, the owner's try, then `main` fast-forwards (D-059)
-**Where things stand:** the branch `combined-1c4-1f-1h` (pushed) is `b1fe738` plus docs commits. The APK at `build/app/outputs/flutter-apk/app-release.apk` was built from `b1fe738` (SHA-1 `a617f192…`, the same file the emulator has); docs-only commits don't change it. If anything in `lib/`, `android/` or `pubspec.*` changes, rebuild: check free memory first (L-068), and stop the Gradle daemon afterwards (`android/gradlew.bat --stop`). After a rebuild, check the APK as session 23 did:
+**Where things stand:** the branch `combined-1c4-1f-1h` (pushed) is `b1fe738`, plus the owner's changes `7195bbc` (D-061) and `a43da9d` (D-062), plus docs commits. The APK at `build/app/outputs/flutter-apk/app-release.apk` was built from `a43da9d` (SHA-1 `2782fdca…`, the same build the emulator has). The phone has `7195bbc`'s build (SHA-1 `478e7f81…`). Docs-only commits don't change the APK. If anything in `lib/`, `android/` or `pubspec.*` changes, rebuild: check free memory first (L-068), and stop the Gradle daemon afterwards (`android/gradlew.bat --stop`). After a rebuild, check the APK as session 23 did:
 - The signer: `build-tools/36.1.0/apksigner.bat verify --print-certs <apk>` gives `fc952658…77de`, `CN=Meal Planner, O=Personal` (L-015).
 - The manifest: `build-tools/36.1.0/aapt2.exe dump xmltree --file AndroidManifest.xml <apk>` lists INTERNET, USE_EXACT_ALARM, RECEIVE_BOOT_COMPLETED, VIBRATE and POST_NOTIFICATIONS, and the three `com.dexterous.flutterlocalnotifications…` receivers.
 - The notification icon: `aapt2.exe dump resources <apk> | grep ic_stat_timer` (it must survive the shrinking).
@@ -706,7 +735,7 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
    - **Plan tab (1c4):**
      - Each day's empty Breakfast, Lunch and Dinner boxes: drag a dish into one and back, or tap one to add a recipe there.
      - ⋮ on a period in the list of periods (tap the dates at the top).
-     - Plan meals → Adjust: time (total, prep, cook) and effort for the whole plan, "Set each day on its own", Must include a recipe.
+     - Plan meals → Adjust: time (total, prep, cook) and effort for the whole plan, Must include a recipe. Since session 25, the choice "All days at once" | "Each day on its own" at the top. A day's sheet has its own People, Must include and Leave out (D-062).
    - **Shopping:** pull down to refresh; the "≈ $… in all" line under the dates.
    - **Timers (1f):**
      - Tap a step's time on a recipe (Beef tacos has three). The first timer asks to allow notifications.
@@ -723,7 +752,12 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
      - Do the costs look about right for what they pay?
    - If a timer rings late: Samsung's battery settings, Meal Planner in "Never sleeping apps".
 3. **Fixes the owner asks for** go on `combined-1c4-1f-1h` (D-059): code, tests, the emulator, then the phone again. The owner's notes so far (D-060) are **not** to fix before the fast-forward: they asked for notes only.
-   - **Session 24: D-061's day blocks (`7195bbc`) are on the branch, the emulator and the phone (18:10:01).** The APK in `build/` is from `7195bbc` (SHA-1 `478e7f81…`); rebuild if `lib/` changes again. Ask the owner how the days look on their phone's own colours. The owner said "first thing", so expect more changes.
+   - **Session 24: D-061's day blocks (`7195bbc`) are on the branch, the emulator and the phone (18:10:01).** Its APK was SHA-1 `478e7f81…` (`build/` now has session 25's). Ask the owner how the days look on their phone's own colours. The owner said "first thing", so expect more changes.
+   - **Session 25: D-062's Adjust screen (`a43da9d`) is on the branch and checked on the emulator, not yet on the phone.** The APK in `build/` is from it (SHA-1 `2782fdca…`). To install: the owner plugs the phone in with Auto Blocker off, then follow item 1 (signer, `install -r`, `firstInstallTime` 2026-12-15 00:26:57). The schema is still v5, so the phone's data needs no upgrade. What to tell them to try:
+     - Plan meals → Adjust → "Each day on its own".
+     - Tap Wednesday and set People 2, Must include a recipe and Leave out something. Its row says so.
+     - Generate: Wednesday gets that recipe, cooked for 2 (more if the next day eats the leftovers).
+     - "All days at once" shows the settings for the whole plan instead. Leftovers, Variety and the two switches are under both.
 4. **Once the owner OKs it** (asked at the end of session 23: "Should I make this the main version now, with your notes kept as later fixes?"; if they haven't answered, ask again in one line):
    - `git checkout main && git pull --ff-only && git merge --ff-only combined-1c4-1f-1h && git push origin main`.
    - A docs-only hand-off on `main`:
@@ -738,7 +772,7 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
    - **D-060's notes:**
      - the timer that only vibrates on vibrate (a bug against D-070);
      - produce prices, and saying what a cost counts;
-     - the Adjust screen's layout;
+     - (the Adjust screen's layout was built in session 25, D-062);
      - and their answer on the screen staying on, once they've tried it.
    - **1h part 2:** the day totals on the Plan tab, and targets in the settings. Ask how strict targets should be, as a scene with real dates (L-046).
    - **1d2:** schema v6 (§2).
