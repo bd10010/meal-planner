@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/library/library_screen.dart';
+import '../features/pantry/pantry_add.dart';
 import '../features/plan/plan_providers.dart';
 import '../features/plan/plan_week.dart';
 import '../features/shopping/shopping_screen.dart';
@@ -87,6 +88,7 @@ class HomeShell extends ConsumerWidget {
           0 when !planSelecting && !planDragging => const PlanFab(),
           1 when !selecting => const LibraryFab(),
           2 => const ShoppingFab(),
+          3 => const PantryFab(),
           _ => null,
         },
         bottomNavigationBar: Column(

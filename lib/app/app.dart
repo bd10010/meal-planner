@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../data/providers.dart';
 import '../features/common/snack.dart';
 import '../features/import/import_screen.dart';
 import '../features/timers/timer_providers.dart';
@@ -46,10 +49,26 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
   );
 
   /// Timers that rang and were dealt with from their notification go when
-  /// the app comes back (D-070).
-  late final _life = AppLifecycleListener(onResume: _refreshTimers);
+  /// the app comes back (D-070); so do past meals, with "Count meals as
+  /// made" on (D-065).
+  late final _life = AppLifecycleListener(
+    onResume: () {
+      _refreshTimers();
+      _countPastMeals();
+    },
+  );
 
   void _refreshTimers() => ref.read(timersProvider.notifier).refresh();
+
+  /// With "Count meals as made" on, a planned meal whose day is over counts
+  /// as made, and its food comes off the pantry (D-065). Does nothing
+  /// while the setting is off.
+  void _countPastMeals() => unawaited(
+    ref.read(planRepositoryProvider).markPastMealsMade().catchError((Object e) {
+      debugPrint('Count meals as made: $e');
+      return 0;
+    }),
+  );
 
   /// A tap on a timer's notification (`main.dart`).
   void _openTimers() => openTimersOn(_router);
@@ -60,6 +79,7 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
     _share.start();
     _life;
     _refreshTimers();
+    _countPastMeals();
     // The app was started by a tap on a timer's notification.
     if (ref.read(openTimersRequestProvider) > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openTimers());

@@ -62,6 +62,9 @@ Future<void> tapText(WidgetTester tester, String text) async {
 }
 
 void main() {
+  pantryTabTests();
+  countMadeTests();
+
   testWidgets('the shopping list: what the pantry has moves to You probably '
       'have, says where it is, and leaves the count (D-065)', (tester) async {
     final (db, chili) = await pumpPantry(tester);
@@ -188,5 +191,282 @@ void main() {
     expect((await pantry.items()).length, 1);
     expect(find.text('Shopping day: Mon 21 · 2 to buy'), findsOneWidget);
     expect(probablyHave(2), findsOneWidget);
+  });
+}
+
+/// Opens the Pantry tab.
+Future<void> openPantry(WidgetTester tester) async {
+  await tester.tap(navTab('Pantry'));
+  await tester.pumpAndSettle();
+}
+
+/// The pantry's rows as the database has them, live or gone.
+Future<PantryItemRow> itemRow(AppDatabase db, String id) =>
+    (db.select(db.pantryItems)..where((p) => p.id.equals(id))).getSingle();
+
+/// The app goes to the background and comes back.
+void resume(WidgetTester tester) {
+  for (final s in [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(s);
+  }
+}
+
+void pantryTabTests() {
+  testWidgets('the Pantry tab: empty, then Use soon first, then Fridge, '
+      'Freezer and Cupboard', (tester) async {
+    final (db, _) = await pumpPantry(tester);
+    await openPantry(tester);
+    expect(find.text('Nothing here yet'), findsOneWidget);
+
+    final pantry = PantryRepository(db, now: now);
+    await pantry.add('1 gallon milk');
+    await pantry.add('1 lb ground beef'); // good until tomorrow
+    final yogurt = (await pantry.add('yogurt'))!;
+    await pantry.setExpiry(yogurt, Day(2026, 12, 14));
+    await pantry.add('2 lb frozen peas');
+    await pantry.add('rice');
+    await tester.pumpAndSettle();
+
+    final order = [
+      'Use soon',
+      'Yogurt',
+      'Ground beef',
+      'Fridge',
+      'Milk',
+      'Freezer',
+      'Frozen peas',
+      'Cupboard',
+      'Rice',
+    ];
+    for (var i = 1; i < order.length; i++) {
+      expect(
+        tester.getTopLeft(find.text(order[i])).dy,
+        greaterThan(tester.getTopLeft(find.text(order[i - 1])).dy),
+        reason: '${order[i]} below ${order[i - 1]}',
+      );
+    }
+    expect(find.text('Past its date: Mon 14'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('Past its date: Mon 14')).style?.color,
+      Theme.of(tester.element(find.text('Rice'))).colorScheme.error,
+    );
+    expect(find.text('Use by tomorrow'), findsOneWidget);
+    expect(find.text('Keeps until about Tue 22'), findsOneWidget);
+    expect(find.text('Frozen since today'), findsOneWidget);
+    expect(find.text('Added today'), findsOneWidget);
+    expect(find.text('1 lb'), findsOneWidget);
+    expect(find.text('2 lb'), findsOneWidget);
+  });
+
+  testWidgets('swipe right: used up; swipe left: thrown out; each with '
+      'Undo', (tester) async {
+    final (db, _) = await pumpPantry(tester);
+    final pantry = PantryRepository(db, now: now);
+    final milk = (await pantry.add('1 gallon milk'))!;
+    final rice = (await pantry.add('rice'))!;
+    await openPantry(tester);
+
+    await tester.drag(find.text('Milk'), const Offset(300, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Milk used up'), findsOneWidget);
+    expect(find.text('Milk'), findsNothing);
+    expect((await itemRow(db, milk)).goneReason, PantryGone.used);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Milk'), findsOneWidget);
+    expect((await itemRow(db, milk)).goneAt, isNull);
+
+    await tester.drag(find.text('Rice'), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Rice thrown out'), findsOneWidget);
+    expect((await itemRow(db, rice)).goneReason, PantryGone.thrownOut);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rice'), findsOneWidget);
+  });
+
+  testWidgets("a tap opens the item's sheet: how much is left, the place, "
+      'the date, Delete; each with Undo', (tester) async {
+    final (db, _) = await pumpPantry(tester);
+    final pantry = PantryRepository(db, now: now);
+    final milk = (await pantry.add('1 gallon milk'))!;
+    await openPantry(tester);
+
+    Future<void> openMilk() async {
+      await tester.tap(find.text('Milk'));
+      await tester.pumpAndSettle();
+    }
+
+    await openMilk();
+    expect(find.text('How much is left'), findsOneWidget);
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'All'))
+          .selected,
+      isTrue,
+    );
+    await tapText(tester, '½');
+    expect((await itemRow(db, milk)).shareLeft, 0.5);
+    expect(find.textContaining('Milk: about ½ of'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect((await itemRow(db, milk)).shareLeft, 1);
+
+    await openMilk();
+    await tapText(tester, 'Freezer');
+    expect(find.text('Moved Milk to the freezer'), findsOneWidget);
+    expect((await itemRow(db, milk)).expiresOn, isNull);
+    expect(find.text('Frozen since today'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    final back = await itemRow(db, milk);
+    expect(back.place, PantryPlace.fridge);
+    expect(back.expiresOn, Day(2026, 12, 22));
+
+    await openMilk();
+    expect(find.text('Good until Tue 22 Dec'), findsOneWidget);
+    await tapText(tester, 'No date');
+    expect(find.text('Milk has no date now'), findsOneWidget);
+    expect((await itemRow(db, milk)).expiresOn, isNull);
+
+    await openMilk();
+    await tapText(tester, 'Delete');
+    expect(find.text('Deleted Milk'), findsOneWidget);
+    expect(find.text('Nothing here yet'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Milk'), findsOneWidget);
+  });
+
+  testWidgets('"+": a typed line is added, the box clears and keeps the '
+      'keyboard; ✕ takes it back out', (tester) async {
+    final (db, _) = await pumpPantry(tester);
+    await openPantry(tester);
+    await tester.tap(find.byTooltip('Add to the pantry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add to the pantry'), findsOneWidget);
+    // Nothing on the shopping list: straight to typing.
+    final field = find.byType(EditableText);
+    expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+
+    await tester.enterText(find.byType(TextField), '2 lb chicken thighs');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('Chicken thighs · 2 lb'), findsOneWidget);
+    expect(find.text('In the fridge · Use by tomorrow'), findsOneWidget);
+    expect(tester.widget<EditableText>(field).controller.text, isEmpty);
+    expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+
+    await tester.enterText(find.byType(TextField), 'a dozen eggs');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('Eggs · 12'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Remove Chicken thighs'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chicken thighs · 2 lb'), findsNothing);
+    expect((await PantryRepository(db).items()).map((i) => i.name), ['eggs']);
+
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Eggs'), findsOneWidget);
+  });
+
+  testWidgets('"+": chips with the shopping list\'s items add one with its '
+      'amount, into the freezer when the list says so', (tester) async {
+    final (db, chili) = await pumpPantry(tester);
+    await planChili(db, chili, thursday);
+    await openPantry(tester);
+    await tester.tap(find.byTooltip('Add to the pantry'));
+    await tester.pumpAndSettle();
+    expect(find.text('From the shopping list'), findsOneWidget);
+    expect(find.text('Onion · 1'), findsOneWidget);
+    expect(find.text('Garlic · 2 cloves'), findsOneWidget);
+    // Chips to tap: the keyboard waits.
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isFalse,
+    );
+
+    await tapText(tester, 'Ground beef · 1 lb');
+    expect(find.text('Ground beef · 1 lb'), findsOneWidget); // just added
+    expect(find.byType(ActionChip), findsNWidgets(2));
+    expect(find.text('In the freezer · Frozen since today'), findsOneWidget);
+    final beef = (await PantryRepository(db).items()).single;
+    expect((beef.quantity, beef.unit), (1.0, 'lb'));
+
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(navTab('Shopping'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shopping day was Mon 14 · 2 to buy'), findsOneWidget);
+  });
+}
+
+void countMadeTests() {
+  testWidgets('More: "Count meals as made" turns on from today', (
+    tester,
+  ) async {
+    final (db, _) = await pumpPantry(tester);
+    await tester.tap(navTab('More'));
+    await tester.pumpAndSettle();
+    final tile = find.widgetWithText(SwitchListTile, 'Count meals as made');
+    expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+    expect(await SettingsRepository(db).autoMadeSinceDay(), Day(2026, 12, 15));
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(await SettingsRepository(db).autoMadeSinceDay(), isNull);
+  });
+
+  testWidgets('with it on, past meals count as made when the app starts and '
+      'when it comes back, and take their food', (tester) async {
+    var time = DateTime(2026, 12, 15, 12);
+    final db = testDatabase();
+    await SettingsRepository(db).setAutoMadeSince(Day(2026, 12, 14));
+    final chili = await addRecipe(db, 'Chili', ingredients: chiliIngredients);
+    final plans = PlanRepository(db, now: () => time);
+    Future<String> dinner(int day) => plans.addMeal(
+      day: Day(2026, 12, day),
+      slot: MealSlot.dinner,
+      recipeId: chili,
+      servings: 4,
+      people: 1,
+    );
+    final before = await dinner(13); // before the switch: never touched
+    final mon = await dinner(14);
+    final tue = await dinner(15);
+    final pantry = PantryRepository(db, now: () => time);
+    await pantry.add('3 onions');
+
+    Future<MealStatus> status(String id) async => (await (db.select(
+      db.plannedMeals,
+    )..where((m) => m.id.equals(id))).getSingle()).status;
+
+    await pumpApp(
+      tester,
+      db: db,
+      overrides: [clockProvider.overrideWithValue(() => time)],
+    );
+    await tester.pumpAndSettle();
+    expect(await status(before), MealStatus.planned);
+    expect(await status(mon), MealStatus.made);
+    expect(await status(tue), MealStatus.planned);
+    expect((await pantry.items()).single.quantityLeft, closeTo(2, 1e-9));
+
+    time = DateTime(2026, 12, 16, 9);
+    resume(tester);
+    await tester.pumpAndSettle();
+    expect(await status(tue), MealStatus.made);
+    expect((await pantry.items()).single.quantityLeft, closeTo(1, 1e-9));
   });
 }

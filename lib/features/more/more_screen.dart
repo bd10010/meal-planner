@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/providers.dart';
+import '../../domain/planner/day.dart';
+import '../pantry/pantry_providers.dart';
 import '../plan/plan_format.dart';
 import '../timers/timer_providers.dart';
 import '../timers/timer_widgets.dart';
@@ -11,6 +14,7 @@ class MoreScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final timers = ref.watch(timersProvider);
+    final countMade = ref.watch(autoMadeSinceProvider);
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return Scaffold(
       appBar: AppBar(title: const Text('More')),
@@ -26,6 +30,25 @@ class MoreScreen extends ConsumerWidget {
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => openTimers(context),
+          ),
+          // The owner's setting (D-064, D-065): on from the day it's
+          // turned on; meals before then are never touched.
+          SwitchListTile(
+            secondary: const Icon(Icons.task_alt),
+            title: const Text('Count meals as made'),
+            subtitle: const Text(
+              "When a meal's day is over, it counts as made unless you mark "
+              'it Skipped, and its food comes off the pantry. Only from today '
+              'on.',
+            ),
+            value: countMade.value != null,
+            onChanged: countMade.hasValue
+                ? (on) => ref
+                      .read(settingsRepositoryProvider)
+                      .setAutoMadeSince(
+                        on ? Day.of(ref.read(clockProvider)()) : null,
+                      )
+                : null,
           ),
           ListTile(
             enabled: false,

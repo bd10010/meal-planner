@@ -76,10 +76,16 @@ class PantryRepository {
   }
 
   /// Adds [name] with an amount: from a typed line, or from a shopping
-  /// list item (D-065). Its place and date come from the storage rules.
-  Future<String> addItem(String name, {double? quantity, String? unit}) async {
+  /// list item (D-065). Its place and date come from the storage rules,
+  /// unless [place] is given (the list said to freeze it).
+  Future<String> addItem(
+    String name, {
+    double? quantity,
+    String? unit,
+    PantryPlace? place,
+  }) async {
     final key = keyOf(name);
-    final place = placeFor(key, unit: unit, name: name);
+    place ??= placeFor(key, unit: unit, name: name);
     final today = _today;
     final id = newId();
     await _db
@@ -143,6 +149,17 @@ class PantryRepository {
   /// The last day it's good on; null: no date.
   Future<void> setExpiry(String id, Day? day) =>
       _write(id, PantryItemsCompanion(expiresOn: Value(day)));
+
+  /// Puts back how much was left, the place and the date [before] had
+  /// (Undo after the item's sheet).
+  Future<void> revert(PantryItem before) => _write(
+    before.id,
+    PantryItemsCompanion(
+      shareLeft: Value(before.left),
+      place: Value(before.place),
+      expiresOn: Value(before.expiresOn),
+    ),
+  );
 
   /// Used up or thrown out (the swipes, D-065). [restoreGone] undoes it.
   Future<void> markGone(Iterable<String> ids, PantryGone reason) async {
