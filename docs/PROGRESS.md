@@ -8,7 +8,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ## Status as of 2026-12-17 (session 28)
 
-**Session 28: the pantry (2a) is built and checked on the emulator; next is the phone.** Branch **`phase-2a-pantry`** (pushed), last code commit **`1dcc907`**, **537 tests**, analyze clean, every new branch mutation-checked. On screen now: the shopping list leaves out what the pantry has ("You probably have"), the Pantry tab (sections, swipes, the item's sheet), its "+" (typing, and chips from the shopping list), the More tab's "Count meals as made", and Made taking food off the pantry. The emulator check (§0 step 8) found six things, all fixed and rechecked (D-065's "After the emulator check"): chips carrying a recipe's spoonfuls, dates in January without their month, "8" eggs next to "6 at home", the snack's wording, and chips moving under the finger (twice). **On the phone since 2026-12-17 23:40:53** (the owner: "plugged in. update", after being told about v6; signer `fc952658…77de`, `install -r`, `firstInstallTime` 2026-12-15 00:26:57 kept, the installed `base.apk`'s SHA-1 is `80a36f05…8337`, the same as the APK). **The phone is on schema v6 now: never install a build without it** (no more builds of `combined-1c4-1f-1h` alone). Next: the owner's try, then step 10.
+**Session 28: the pantry (2a) is built and checked on the emulator; next is the phone.** Branch **`phase-2a-pantry`** (pushed), last code commit **`1dcc907`**, **537 tests**, analyze clean, every new branch mutation-checked. On screen now: the shopping list leaves out what the pantry has ("You probably have"), the Pantry tab (sections, swipes, the item's sheet), its "+" (typing, and chips from the shopping list), the More tab's "Count meals as made", and Made taking food off the pantry. The emulator check (§0 step 8) found six things, all fixed and rechecked (D-065's "After the emulator check"): chips carrying a recipe's spoonfuls, dates in January without their month, "8" eggs next to "6 at home", the snack's wording, and chips moving under the finger (twice). **On the phone since 2026-12-17 23:40:53** (the owner: "plugged in. update", after being told about v6; signer `fc952658…77de`, `install -r`, `firstInstallTime` 2026-12-15 00:26:57 kept, the installed `base.apk`'s SHA-1 is `80a36f05…8337`, the same as the APK). **The phone is on schema v6 now: never install a build without it** (no more builds of `combined-1c4-1f-1h` alone). The owner: "good enough for now. document lessons" (lessons L-094 to L-096). Next: ask whether the pantry works for them and whether `main` can take the combined build and then the pantry (§1, then §0 step 10); then 2b, receipt scanning, on their receipts.
 
 ### Status as of session 27
 
@@ -57,7 +57,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-### Done in session 28 (Phase 2a, the pantry, parts 2 and 3: the shopping list, the Pantry tab, its "+", the switch; D-065 amended, L-092, L-093)
+### Done in session 28 (Phase 2a, the pantry, parts 2 and 3: the shopping list, the Pantry tab, its "+", the switch; the emulator; the phone; D-065 amended, L-092 to L-096, L-041 and L-058 extended)
 The owner: "continue pantry i think (continuation of last session at least)", then "progress?" (told where things stand) and "sounds good". `ListAgents`: every other session idle.
 - **`eccbbe5`, L-092 fixed:** `RecipeRepository.watchLibrary` orders by `createdAt`, then `r.rowId` (drift's `RowIdExtension`), both descending. Proven: the two files passed 5 runs of 5; without the tie-breaker 4 of 5 failed.
 - **`9bfd953`, the shopping list uses the pantry (§0 step 2):**
@@ -80,6 +80,8 @@ The owner: "continue pantry i think (continuation of last session at least)", th
   - Not watched on a device: "Count meals as made" doing its sweep after a day ends (widget tests cover it; the owner asked why Claude was waiting for midnight to see it, so it was left to the tests and the phone).
 - **The APK** from `1dcc907`: SHA-1 `80a36f05…8337`, signer `fc952658…77de`, the same package and permissions (INTERNET, USE_EXACT_ALARM, RECEIVE_BOOT_COMPLETED, VIBRATE, POST_NOTIFICATIONS).
 - **L-058** got a line: a file `diff -r` flags whole may only have new line endings (Python on Windows writes CRLF); use `newline=''`.
+- **On the phone** at 23:40:53 (the owner: "plugged in. update"). Then the owner: "good enough for now. document lessons". Not taken as the OK to merge: ask again after they've used it, together with §1's fast-forward.
+- **Lessons:** L-094 (taps that move the other targets; test every target's rect after tapping the first), L-095 (recipe amounts aren't what's bought; two amounts on a row count the same meals), L-096 (a date format made for this month), plus lines in L-041 (nothing slow before an Undo tap), L-058 (`grep` can't see CR in Git Bash) and L-093 (the field it named is now `_chips`).
 - **Tests:** 537, analyze clean.
 
 ### Done in session 27 (Phase 2a, the pantry, part 1: data, domain, repository; D-064, D-065, L-091, L-092)

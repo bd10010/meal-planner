@@ -304,6 +304,7 @@ Entry format:
 **Root cause:** A snack bar closes after about 4 s. Reading the screenshot and sending the next command took longer, so the tap hit whatever was underneath.
 **Fix:** Unticked Thyme by hand. Garlic was left as a staple on the emulator (PROGRESS.md notes it).
 **Rule:** Never tap a snack's action in a command after the one that showed it. Either chain it in the same command (`input tap <choice>; sleep 1; input tap <Undo>`), with the coordinates taken from an earlier screenshot of the same snack, or undo through the app's own controls. Before any tap aimed at something short-lived, screenshot in the same command and check it's still there (L-038).
+- Nothing slow between the action and the Undo tap: a `uiautomator dump` takes 2 to 3 s, and one put there in session 28 made the Undo miss its snack.
 
 ## L-042 (2026-12-15) The imported recipe broke shopping rules the samples never tested
 **Symptom:** The shopping list built from the 25 samples read well (L-040). On the emulator, the imported Food Network "Perfect Roast Chicken" showed "Bunch thyme · 1", and "Bulb of fennel" and "Carrots cut into 2-inch chunks" under Other.
@@ -436,6 +437,7 @@ Entry format:
 - Before mutating code to check a test, either commit first or copy the files (`cp -r lib "$TEMP/lib_backup"`), and restore from the copy (`cp`), never with `git checkout`, unless `git status` shows the file clean.
 - After the mutations, `diff -r` the copy against `lib/` before going on.
 - A file that `diff -r` flags whole is likely only its line endings: Python's text mode on Windows writes CRLF, and git's `core.autocrlf` is on here. Compare with the line endings normalized (or `git diff --stat`) before restoring anything; a mutation script reads and writes with `newline=''` to keep them (session 28).
+- Don't check line endings with `grep -c $'\r'` in Git Bash: it reported 0 for files git lists as `w/crlf`. Read the bytes (Python, `b'\r\n' in data`) or use `git ls-files --eol`.
 - Read why a mutation run failed (the assertion, or `Error:` lines) before counting it: a compile error also "fails".
 
 ## L-059 (2026-12-16) A plan made at noon put a 12-hour marinade on tonight's dinner
@@ -647,5 +649,30 @@ Entry format:
 ## L-093 (2026-12-17) The "+" sheet's keyboard came up although there were chips to tap
 **Symptom:** Session 28, the pantry's "+" sheet (2a): the text box was meant to take the focus by itself only when the shopping list offered no chips (`autofocus: chips.isEmpty`). The widget test with a meal planned found the keyboard up anyway.
 **Root cause:** `autofocus` is read once, on the sheet's first build. The chips come from `shoppingRowsProvider`, which is still loading then (its streams answer a frame later), and the provider gave an empty list both while loading and when there was nothing to offer.
-**Fix:** `pantryChipsProvider` returns null while loading and `[]` when there's nothing; the sheet decides once the value isn't null, and then calls `requestFocus()` after the frame (`pantry_add.dart`, `_focusChosen`).
+**Fix:** `pantryChipsProvider` returns null while loading and `[]` when there's nothing; the sheet decides once the value isn't null, and then calls `requestFocus()` after the frame (`pantry_add.dart`; since `d70b7ce` the first non-null value is kept as `_chips`, L-094).
 **Rule:** A one-time choice that depends on data from a provider (focus, a first tab, a scroll position) waits until the data has loaded. Such a provider says "loading" (null) apart from "nothing" (empty), and the test for the choice runs with data that arrives a frame late, as the app's streams do.
+
+## L-094 (2026-12-17) Tapping one chip moved the others, so the next quick tap hit the wrong thing
+**Symptom:** Session 28, the emulator check of the pantry's "+" sheet (2a). Tapping "Eggs · 8" added it and put a "Just added" list above the chips: every chip moved down a row, and the next tap, aimed at Ginger from the same screenshot, hit nothing. Someone unloading their shopping taps chips one after another, and would have added the wrong item. After the first fix (the chips stay, a tapped one selected), a selected chip grew by Material's checkmark, so the next chip wrapped to another row and every chip after it moved. The widget test passed both times: it compared one chip's position, after tapping the last chip in the row, whose growing moves nothing.
+**Root cause:** The sheet was built as a record of what happened (a tapped chip left the chips, and "Just added" grew above them), not as something to tap quickly again and again. `FilterChip`'s checkmark adds its width only while the chip is selected.
+**Fix:** D-065's amendment (`d70b7ce`, `1dcc907`): the chips are taken once when the sheet opens; a tapped chip stays, selected, with an icon that's always there ("+", then ✓; `showCheckmark: false`); a second tap takes the item back out; "Just added" lists only typed lines. The test taps the first chip and compares every chip's `getRect` before and after.
+**Rule:**
+- In a group of targets meant to be tapped one after another (chips, a checklist), a tap must not add, remove or resize anything above or among them. Show the result in place (a selected state), at the same size.
+- Test it by recording every target's rect, tapping the **first** target (a change there moves the most), and comparing every rect again.
+- Material chips: `FilterChip`'s checkmark changes the width; use `showCheckmark: false` with an avatar that's always there.
+- In widget tests, Drift's in-memory database finishes between two `tester.tap` calls, so two quick taps never overlap. A guard against overlapping taps can't be tested that way: session 28 dropped it, and a second tap means "take it back out".
+
+## L-095 (2026-12-17) Recipe amounts reused as what's at home: "Ginger · ⅔ tbsp", and "8" eggs next to "6" in the fridge
+**Symptom:** Session 28's emulator check, on the sample and imported recipes. The "+" chips offered "Ginger · ⅔ tbsp", "Lemon juice · ½ tbsp", "Rice · 3 cups" and "Bread · 1 slice": one tap would have put a spoonful of ginger in the pantry. On the shopping list, Eggs under "You probably have" showed "8" next to "In the fridge · 6", which looks like too few: 2 of the 8 (1⅓, rounded up) were for a meal already made. Every test passed: their chili has "1 lb ground beef", "1 onion" and "2 cloves garlic", whose chips read fine, and no meal made.
+**Root cause:** A shopping line's amount adds up the recipes' measures: how much the recipes use, not what a shop sells or what came home. And the two numbers on the Eggs row counted different meals: the line's total counts every meal of the period, the pantry's cover only those not made yet.
+**Fix:** `boughtAmount` in `pantry_use.dart` (a weight, a plain number or a pack, else "some"); a row the pantry has some of gives what the meals not made yet need, and its sheet keeps the total and marks made meals "· made" (D-065's amendment, `750227a`).
+**Rule:**
+- When a recipe's amount turns into something else (what's bought, what's at home), decide by the kind of unit: spoons, cups, cloves, slices and pinches measure a recipe, not a purchase.
+- Two amounts side by side on a row count the same meals (the same days, the same statuses). If one leaves some out, so does the other, or the row says why.
+- Tests for these include a line in spoons or cups and a meal already Made. L-040 and L-042 again: the emulator's real recipes found what the test chili couldn't.
+
+## L-096 (2026-12-17) "Keeps until about Thu 7" meant 7 January: the format assumed this month
+**Symptom:** Session 28, the emulator on 17 Dec: eggs just added said "Keeps until about Thu 7" (21 days on, 7 Jan). Every test passed: their clock is Tue 15 Dec, and every date they checked was in December.
+**Root cause:** `keepsText` reused `dayChip` ("Today", "Tomorrow", "Thu 17"), made for the planner's day pickers, where every day falls within a period of at most four weeks, under a heading with its month. Pantry dates run weeks ahead ("Keeps until") or months back ("Frozen since").
+**Fix:** `_when` in `pantry_format.dart`: the month when it's another month, the year when more than half a year away; `test/features/pantry_format_test.dart` checks dates across the new year (`750227a`).
+**Rule:** Before reusing a date format, check the range of dates it was made for. Test date wording with dates in another month and another year (a test clock near 31 December).
