@@ -37,6 +37,7 @@ ShoppingSource line(
   Day? day,
   bool optional = false,
   double factor = 1,
+  bool made = false,
 }) => ShoppingSource(
   mealId: 'm',
   day: day ?? sat,
@@ -48,6 +49,7 @@ ShoppingSource line(
   unit: unit,
   optional: optional,
   factor: factor,
+  made: made,
 );
 
 void main() {
@@ -61,6 +63,21 @@ void main() {
       expect(placeFor('potato'), PantryPlace.cupboard);
       expect(placeFor('spinach'), PantryPlace.fridge);
       expect(placeFor('pea', name: 'frozen peas'), PantryPlace.freezer);
+    });
+
+    test('fresh herbs and greens in the fridge with no date; bananas out; '
+        'bread in the cupboard keeps 3 days (session 28)', () {
+      for (final k in ['parsley', 'cilantro', 'bean sprout', 'kale']) {
+        expect(placeFor(k), PantryPlace.fridge, reason: k);
+        expect(keepsUntil(k, PantryPlace.fridge, sat), isNull, reason: k);
+      }
+      expect(placeFor('dried oregano'), PantryPlace.cupboard);
+      expect(placeFor('banana'), PantryPlace.cupboard);
+      expect(keepsUntil('banana', PantryPlace.cupboard, sat), sat.add(3));
+      expect(placeFor('bread'), PantryPlace.cupboard);
+      expect(keepsUntil('bread', PantryPlace.cupboard, sat), sat.add(3));
+      expect(keepsUntil('bread', PantryPlace.fridge, sat), sat.add(14));
+      expect(keepsUntil('milk', PantryPlace.cupboard, sat), sat.add(7));
     });
 
     test(
@@ -267,6 +284,26 @@ void main() {
         before: [line('milk', quantity: 15, unit: 'cup', day: sat)],
       );
       expect(c.kind, CoverKind.part);
+    });
+
+    test('a meal on the list already made took its food: what the rest '
+        'need counts', () {
+      final c = cover(
+        [
+          line('milk', quantity: 15, unit: 'cup', day: sat, made: true),
+          line('milk', quantity: 2, unit: 'cup', day: tue),
+        ],
+        [milk],
+      );
+      expect(c.kind, CoverKind.full);
+      // All of them made: nothing left to cover.
+      expect(
+        cover(
+          [line('milk', quantity: 2, unit: 'cup', day: tue, made: true)],
+          [milk],
+        ).kind,
+        CoverKind.none,
+      );
     });
 
     test('no amount on either side: any of it will do', () {

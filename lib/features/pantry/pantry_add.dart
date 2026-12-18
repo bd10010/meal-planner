@@ -84,8 +84,8 @@ class _PantryAddSheetState extends ConsumerState<PantryAddSheet> {
   Future<void> _addTyped(String text) async {
     final id = await ref.read(pantryRepositoryProvider).add(text);
     if (!mounted) return;
+    // The keyboard stays up: `onEditingComplete` keeps the focus.
     _text.clear();
-    _focus.requestFocus();
     if (id != null) setState(() => _added.add(id));
   }
 

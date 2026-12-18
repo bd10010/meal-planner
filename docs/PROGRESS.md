@@ -53,6 +53,21 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+### Done in session 28 (Phase 2a, the pantry, parts 2 and 3: the shopping list, the Pantry tab, its "+", the switch; D-065 amended, L-092, L-093)
+The owner: "continue pantry i think (continuation of last session at least)", then "progress?" (told where things stand) and "sounds good". `ListAgents`: every other session idle.
+- **`eccbbe5`, L-092 fixed:** `RecipeRepository.watchLibrary` orders by `createdAt`, then `r.rowId` (drift's `RowIdExtension`), both descending. Proven: the two files passed 5 runs of 5; without the tie-breaker 4 of 5 failed.
+- **`9bfd953`, the shopping list uses the pantry (§0 step 2):**
+  - `shoppingRowsProvider` watches `pantryItemsProvider` and, when the period starts after today, `shoppingSourcesProvider(PlanPeriod(today, start − 1))` as `before`; `pantryCover` over the planned lines that aren't staples.
+  - `ShoppingRow.cover` (a `PantryCover`), `atHome` (planned, not a staple, `CoverKind.full`), `probablyHave` (staple or at home). `ShoppingRows.staples` = "You probably have" = `probablyHave` rows, so they leave the count, the cost and the shared text. An at-home row's `freezeDays` is empty. `detail`: at home → `atHomeText` ("In the cupboard · 2"); a part → "Chili · Freeze it · You have ½ lb".
+  - The item sheet (`shopping_screen.dart`): "At home" (each item: "Onions · 2 · in the cupboard · Added today") and "I'm out of it" (`_OutOfIt` → `markGone(ids, used)`; snack "Onion is back on the list" or, for a part, "Ground beef is out of the pantry"; Undo → `restoreGone`). `onResume` also invalidates `shoppingRowsProvider`.
+  - Order ties (L-092): `PantryRepository._live`, comments and `ShoppingRepository.watchItems` got the rowid tie-breaker (the pantry's flaked once this session).
+- **`cc8dacc`, the Pantry tab, the "+" and the switch (§0 steps 3 to 5):**
+  - `lib/features/pantry/pantry_screen.dart`: `PantryScreen` (a `ConsumerStatefulWidget`; refreshes on resume; `_dismissed` hides a swiped row until the stream drops it, cleared by `ref.listen`, and on Undo), `pantrySections` (`@visibleForTesting`), `_Empty`, `_Section`, `_ItemRow` (a `Dismissible`: start to end = used, end to start = thrown out; `_SwipeBack`), the sheet `_ItemSheet` with the sealed `_Choice` (`_SetLeft`, `_SetPlace`, `_SetDate`, `_Gone`, `_Delete`), `leftChoices`, `nearestLeftChoice`. Undo of a sheet choice: `PantryRepository.revert(item)` (new).
+  - `lib/features/pantry/pantry_add.dart`: `PantryFab` (in `HomeShell`'s switch, index 3), `pantryChipsProvider` (null while loading, L-093), `PantryAddSheet` (controller and focus node in its `State`, L-023; `onEditingComplete: () {}` keeps the keyboard up; Done unfocuses, L-010). `PantryRepository.addItem(place:)` (new parameter).
+  - `lib/features/more/more_screen.dart`: the `SwitchListTile` "Count meals as made". `lib/app/app.dart`: `_countPastMeals()` (`markPastMealsMade`, errors only printed) in `initState` and on resume.
+  - Choices made while building: D-065's "Amended" part.
+- **Tests:** `test/features/pantry_test.dart`, 12 (the list: covered, past its date, a part, "I'm out of it" both ways, the next period's `before` with a meal made; the tab's sections and colours; swipes with Undo; the sheet; the "+" typing and chips; the switch; the sweep at start and on resume). **531 tests**, analyze clean.
+
 ### Done in session 27 (Phase 2a, the pantry, part 1: data, domain, repository; D-064, D-065, L-091, L-092)
 The owner: "how quickly could you implement the receipt scanning function? note that some things other than food might be purchased and would have to be ignored...", then "lets start in the meantime. what makes most sesnse for you? A first? B first? or both concurrently??", then, mid-session, "get to a good stopping point document progress and lessons for handoff".
 - **Order and answers:** D-064 (the pantry first, receipts next; one session; non-food on receipts in three layers). The pantry's design: D-065.

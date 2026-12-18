@@ -2,6 +2,8 @@
 /// left and how long it keeps. Pure Dart; the screens word the dates.
 library;
 
+import 'dart:math';
+
 import '../ingredients/scaler.dart';
 import '../ingredients/units.dart';
 import '../planner/day.dart';
@@ -102,13 +104,37 @@ class PantryItem {
       '${place.name}, until ${expiresOn ?? '-'})';
 }
 
+/// Produce the storage table has no days for (no source gave a number,
+/// `shelf_life.dart`) that lives in the fridge all the same: fresh herbs,
+/// leafy cooking greens, sprouts, pea pods. It goes in with no date.
+final _fridgeProduce = RegExp(
+  r'\b(?:parsley|cilantro|coriander|basil|chives?|dill|mint|thyme|rosemary|'
+  r'sage|tarragon|oregano|lime leaf|kale|collards?|chard|choy|arugula|'
+  r'watercress|sprouts?|snow peas?|snap peas?|leeks?|coleslaw|scallions?|'
+  r'spring onions?)\b',
+);
+
+/// Produce kept out of the fridge though the table gives it days (D-065).
+final _counterProduce = RegExp(r'\b(?:bananas?|plantains?)\b');
+
+/// How long bread keeps in the cupboard: the table's days are the
+/// fridge's (UNL, 2–3 weeks); at room temperature NDSU's cupboard chart
+/// gives about 3 days, Clemson HGIC 3–7 (the lower end, as D-048).
+const cupboardBreadDays = 3;
+
 /// Where an item with shopping key [key] usually goes (D-065): by its
 /// aisle, the freezer when it says it's frozen, and produce in the fridge
-/// only when it doesn't keep (onions and potatoes stay out).
+/// only when it doesn't keep (onions and potatoes stay out), unless it's
+/// fresh herbs or greens (in) or bananas (out).
 PantryPlace placeFor(String key, {String? unit, String name = ''}) {
   final words = '${name.toLowerCase()} $key';
   if (RegExp(r'\bfrozen\b').hasMatch(words)) return PantryPlace.freezer;
-  return switch (aisleFor(key, unitKeys: [unit])) {
+  final aisle = aisleFor(key, unitKeys: [unit]);
+  if (aisle == Aisle.produce || aisle == Aisle.other) {
+    if (_counterProduce.hasMatch(words)) return PantryPlace.cupboard;
+    if (_fridgeProduce.hasMatch(words)) return PantryPlace.fridge;
+  }
+  return switch (aisle) {
     Aisle.meat || Aisle.dairy => PantryPlace.fridge,
     Aisle.frozen => PantryPlace.freezer,
     Aisle.produce =>
@@ -121,7 +147,8 @@ PantryPlace placeFor(String key, {String? unit, String name = ''}) {
 
 /// The last day an item with shopping key [key], kept in [place] from
 /// [from], is good on: [from] plus the storage table's days (D-048, the
-/// lower end). Null in the freezer, and for food that keeps.
+/// lower end); bread in the cupboard [cupboardBreadDays]. Null in the
+/// freezer, and for food that keeps.
 Day? keepsUntil(
   String key,
   PantryPlace place,
@@ -131,7 +158,11 @@ Day? keepsUntil(
 }) {
   if (place == PantryPlace.freezer) return null;
   final life = shelfLifeFor(key, unitKeys: [unit], name: name);
-  return life == null ? null : from.add(life.days);
+  if (life == null) return null;
+  final bread =
+      place == PantryPlace.cupboard &&
+      aisleFor(key, unitKeys: [unit]) == Aisle.bakery;
+  return from.add(bread ? min(life.days, cupboardBreadDays) : life.days);
 }
 
 /// A share left in words, to the nearest quarter: "¾", "½", "¼", or "a
