@@ -6,6 +6,10 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-18 (session 30)
+
+**Sessions 29 and 30: receipt scanning (2b), built on `phase-2b-receipts` (from `phase-2a-pantry`); not on the phone yet.** Session 29 (the owner: "start working on receipt scanning", 2026-12-17 23:45) committed part 1 (`95ecd5e`: ML Kit, rows, the rules, 22 tests) and wrote part 2, then hit the usage limit at 00:04 with nothing documented and two compile errors (L-098). Session 30 (the owner: "continue with receipt scanning", then "you can also check previous session. i dont remember if it updated progress") checked session 29's transcript (no owner decisions in it), finished part 2 and wrote D-066, D-067, L-097 and L-098. Part 2 adds: **schema v7** (receipts, their lines as the price history, remembered answers per store), the review screen, "Scan a receipt" in the Pantry's "+", saving into the pantry with Undo, and the text of every scan kept in a file for calibrating (D-068). **Committed and pushed as `63df36d`; 582 tests, analyze clean, 58 mutations all caught.** The owner then asked for a stopping point and a hand-off, so **nothing of part 2 has been built, run on the emulator or installed**: the phone still has the pantry build (schema v6), and the emulator too (session 28's). **Next: "Next steps" §0b step 4 (the emulator), then step 5 (the phone, schema v7: ask first).** Still open from before: the owner's try of the pantry and their OK for `main` (§1, §0 step 10). A second session named "Receipt scanning" was open and idle all through session 30 (started by the owner, never messaged, made no commits): if two are open again, ask the owner which one works here (L-086).
+
 ## Status as of 2026-12-17 (session 28)
 
 **Session 28: the pantry (2a) is built and checked on the emulator; next is the phone.** Branch **`phase-2a-pantry`** (pushed), last code commit **`1dcc907`**, **537 tests**, analyze clean, every new branch mutation-checked. On screen now: the shopping list leaves out what the pantry has ("You probably have"), the Pantry tab (sections, swipes, the item's sheet), its "+" (typing, and chips from the shopping list), the More tab's "Count meals as made", and Made taking food off the pantry. The emulator check (§0 step 8) found six things, all fixed and rechecked (D-065's "After the emulator check"): chips carrying a recipe's spoonfuls, dates in January without their month, "8" eggs next to "6 at home", the snack's wording, and chips moving under the finger (twice). **On the phone since 2026-12-17 23:40:53** (the owner: "plugged in. update", after being told about v6; signer `fc952658…77de`, `install -r`, `firstInstallTime` 2026-12-15 00:26:57 kept, the installed `base.apk`'s SHA-1 is `80a36f05…8337`, the same as the APK). **The phone is on schema v6 now: never install a build without it** (no more builds of `combined-1c4-1f-1h` alone). The owner: "good enough for now. document lessons" (lessons L-094 to L-096). Next: ask whether the pantry works for them and whether `main` can take the combined build and then the pantry (§1, then §0 step 10); then 2b, receipt scanning, on their receipts.
@@ -36,8 +40,8 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | 1f. Timers | **Merged into `combined-1c4-1f-1h` as `e40c5f2`** (D-070 to D-072; branch `phase-1f-timers`, worktree `B:\Personal\Meal-Plan_1f`). Its whole emulator checklist passed (half in session 21 on its own build, the rest in session 23 on the combined build, including `adb reboot` with a timer running). 360 tests on its own. On the phone since 2026-12-17; timers work for the owner, but on vibrate a finished timer only vibrated (D-060, to fix later). No Cook mode switch (D-072). No schema change. |
 | 1h. Nutrition and cost estimates | **Part 1 merged into `combined-1c4-1f-1h` as `b1fe738`** (D-080 to D-086; branch `phase-1h-nutrition-cost`, worktree `B:\Personal\Meal-Plan_1h`): the estimator and food table, the recipe page, a recipe's own numbers (**schema v5**), protein and cost on Library tiles, the shopping list's total. Step 5's tests were written in session 23 (`b56db4a`, 421 tests on its own). First seen on a device in session 23 (emulator): all fine. On the phone since 2026-12-17: the owner finds produce costs too low (D-060, later). **Part 2** (the Plan tab's day totals, targets in the settings, the planner aiming for them) comes after the fast-forward, on its own branch ("Phase 1h" below, item 6). |
 | 2a. Pantry | **Built and checked on the emulator, on `phase-2a-pantry`** (D-064, D-065; sessions 27 and 28). Schema v6 (`51ebdcf`), the shopping list's "You probably have" (`9bfd953`), the Pantry tab, its "+" and the More tab's switch (`cc8dacc`), real-data and mutation checks (`8554634`), the emulator's fixes (`750227a`, `d70b7ce`, `1dcc907`). 537 tests. **On the phone since 2026-12-17 23:40:53** (schema v6). Next: the owner's try, then the merge (§0 step 10). |
-| 2b. Receipt scanning | Next after 2a (D-064), on the owner's real receipts (they're collecting some). Non-food handling as D-064 says. |
-| 1d2. Shop for recipes | Planned, next after 1h part 2 or before it (ask the owner): a recipe's own shopping list, "Shop for these" from the Library's selection, the Shopping tab showing a period's list or everything (D-052 item 2, D-053 item 1). **Schema v6** (1h has v5, D-059), with the `step(N)` pattern (L-087). |
+| 2b. Receipt scanning | **Built on `phase-2b-receipts`, not yet on a device** (D-066 to D-068; sessions 29 and 30). Part 1 `95ecd5e` (ML Kit, rows, rules), part 2 `63df36d` (schema v7, the review, saving, the text log). 582 tests. Next: the emulator, the phone, then calibration on the owner's receipts (§0b). |
+| 1d2. Shop for recipes | Planned, next after 1h part 2 or before it (ask the owner): a recipe's own shopping list, "Shop for these" from the Library's selection, the Shopping tab showing a period's list or everything (D-052 item 2, D-053 item 1). **Schema v8** (v5 is 1h's, v6 the pantry's, v7 the receipts'), with the `step(N)` pattern (L-087). |
 | 1c3 | Planned (D-039, D-052): sides/desserts/drinks. |
 | 1e, 1g, 2c–5 | Not started. Proposed order (D-053, to confirm with the owner): 1d2 → 1c3 → 1e → 1g → Phase 2 → Phase 3 (with a month calendar and history, D-053) → … → Phase 5 (sharing). |
 
@@ -56,6 +60,19 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - Installed on the **phone** (`aae097a`, over 1a, data kept) and on the **emulator** (`05dfec9`).
 
 ---
+
+### Done in sessions 29 and 30 (2b, receipt scanning: parts 1 and 2; D-066, D-067, L-097, L-098)
+Session 29 (2026-12-17 23:45 to 00:04, transcript `a68dc69f-….jsonl`): the owner said only "start working on receipt scanning". `ListAgents`: every other session idle. Branch `phase-2b-receipts` from `phase-2a-pantry` (receipts save into the pantry, which isn't merged yet).
+- **`95ecd5e`, part 1** (pushed): the packages (D-066), R8's `-dontwarn` lines (L-097; the release APK built, 94.8 MB, signer `fc952658…77de`, no camera permission), and `lib/domain/receipts/`: `receipt_ocr.dart` (`OcrLine`, `OcrPage`, JSON), `receipt_rows.dart` (`rowsOf`, `rowsOfPages`, `ReceiptRow`), `receipt_parser.dart` (`ReceiptItem`, `ReceiptDraft`, `ReceiptParser`, `RuleReceiptParser`, `receiptStores`, `storeIn`, `dateIn`), `receipt_words.dart` (abbreviations, brands, selling words, `receiptNotFood`), `receipt_match.dart` (`ReceiptKind`, `ReceiptGuess`, `ReceiptAnswer`, `receiptTextKey`, `readReceiptText`, `guessItem`). `test/domain/receipts_test.dart`: 22 tests on made-up Kroger-like and Publix-like receipts (said so in the file), with near misses for every rule that drops a line. The web had no real receipt layouts to read (only receipt-generator sites).
+- **Part 2, written, uncommitted when the usage limit hit:** schema v7 (`tables.dart`, `database.dart` step 7, the snapshot `drift_schemas/drift_schema_v7.json`, `test/generated_migrations/schema_v7.dart`, the test "v6 → v7 adds receipts, and keeps the pantry and settings"), `lib/domain/receipts/receipt_review.dart` (`ReviewedLine`, `ReviewedReceipt`, `unreadCents`), `lib/data/repositories/receipt_repository.dart` (`answers(store)`, `save`, `undo`, `SavedReceipt`; `receiptRepositoryProvider`), `PantryRepository.addItem(addedOn:)` and `typedItem`, `test/data/receipt_repository_test.dart` (5), `lib/services/receipt_scanner.dart`, `lib/features/receipts/receipt_providers.dart` (`receiptScannerProvider`, `scanReceiptInteractive`) and `receipt_screen.dart` (two compile errors: `Paths.receipt` and `GoRouterHelper`).
+
+Session 30 (2026-12-18): read session 29's transcript (its own messages, and the owner's: only the one above), checked that the generated `database.g.dart` and the v7 snapshot match the tables (regenerated: identical), then:
+- **Finished part 2:** the route `Paths.receipt` (`/receipt`, the photos as `extra`); "Scan a receipt" at the top of the Pantry's "+" sheet (`_scan`: takes the scanner, router and messenger, closes the sheet, then scans); the empty Pantry says "Tap + to add what you have at home, or to scan a receipt."; the review's ✕ and Back ask "Leave without saving?" only after a change (`_changed`, `_onBack`, as the recipe editor); a line's field starts selected; `receiptAmount` shows a scale's weight as printed ("2.31 lb", not "2⅓ lb", which opening the line would have saved as 2.333).
+- **Tests:** `test/features/receipts_test.dart` (6, with `FakeScanner`, which lays rows out as ML Kit does: the names as one column, the prices as another): the whole path from the "+" with Undo; answers remembered on the next receipt; food / not food / skip and the shopping list's chips; leaving, the store sheet; lines missing; backing out, "No prices found" → Scan again, a scanner that fails. Two unit tests for the review (`unreadCents`'s $1 and 5%, `answered`). 571 tests at that point.
+- **The text log (D-068):** `lib/services/receipt_text_log.dart` (`ReceiptTextLog`, `FileReceiptTextLog`: `getExternalStorageDirectory()/receipts/<yyyyMMdd-HHmmss>.json`), `receiptTextLogProvider` in `receipt_providers.dart`; `_read()` keeps the text right after reading, before the parse (so "No prices found" ones too). `_read()` now takes the scanner, the log, the repository and the time before its first wait, and checks `mounted` after each: backing out during "Reading the receipt…" used `ref` after dispose. Tests: `FakeScanner` also records what's kept; a 7th widget test leaves while it reads (`hold`). **Not yet seen on a device:** that the file appears and `adb pull` can read `/sdcard/Android/data/…` on Android 16.
+- **Mutation check** (L-044; `lib/` copied to the scratchpad first and compared afterwards, L-058; the script is gone with the scratchpad, L-083, but it's the same kind as session 19's): 58 mutations over the screen, the "+" sheet, the repository, the review and part 1's rules. The first run caught 46; the 9 misses were all part 1's rules with no test (the store read from an item row, "3 @ 2/5.00", a weight in a name read as a price, a stray mark as a name, the longest shopping list name, a food bought by the piece, the food table, the aisle fallback, store brands of several words) and one mutation of mine didn't compile. 8 tests added (`receipts_test.dart`'s groups "more rules" and "more of what each line is"); the second run caught all 12 (the 9, the redone one, and two for the text log and the `mounted` guard).
+- Seen on the way, not fixed (1h's matching, not 2b's): "tortilla chips" matches 1h's food "flour tortilla" (`matchFood`), so its cost and macros are a tortilla's.
+- **`63df36d`**, pushed: everything above plus D-066 to D-068 and L-097, L-098. **582 tests**, analyze clean, format clean. No APK built from part 2 (part 1's built in session 29). The made-up receipt for the emulator is `scratch/receipt_kroger_like.jpg` (drawn by `scratch/make_receipt.py`: a white strip turned 2° on a dark background, Courier; its lines add up to its subtotal, $31.71).
 
 ### Done in session 28 (Phase 2a, the pantry, parts 2 and 3: the shopping list, the Pantry tab, its "+", the switch; the emulator; the phone; D-065 amended, L-092 to L-096, L-041 and L-058 extended)
 The owner: "continue pantry i think (continuation of last session at least)", then "progress?" (told where things stand) and "sounds good". `ListAgents`: every other session idle.
@@ -798,7 +815,15 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
    - More → "Count meals as made", if they'd rather not mark meals by hand.
 10. **Merge** after their OK, and after `main` has fast-forwarded to `combined-1c4-1f-1h` (§1): `git merge --no-ff phase-2a-pantry -F scratch/merge_msg.txt` (L-003).
 
-**Then 2b, receipt scanning** (D-064): ask the owner for photos of their receipts first (Kroger, Publix, any other); the plan in PLAN.md Phase 2 and D-004. Packages: `google_mlkit_document_scanner` + `google_mlkit_text_recognition` (check they work with Flutter 3.38.7 and AGP 8 before relying on them, L-008; build the APK in the same session).
+### 0b. 2b, receipt scanning, on `phase-2b-receipts` (D-064, D-066 to D-068)
+`git checkout phase-2b-receipts` (from `phase-2a-pantry`; if that gets more commits, merge it in). Steps:
+1. ✅ (session 29, `95ecd5e`) Part 1: ML Kit, rows, the rules, what each line is.
+2. ✅ (sessions 29 and 30, `63df36d`) Part 2: schema v7, the repository, the review screen, "Scan a receipt", tests, the mutation check.
+3. ✅ (session 30, `63df36d`) The text of every scan kept in a file for calibration (D-068).
+4. **The emulator** (free memory first, L-068; `ListAgents`): build the APK, `install -r` over the pantry build (the v6 → v7 upgrade keeps the pantry), Pantry → + → Scan a receipt → Play services' scanner → import the made-up receipt from the gallery (`scratch/receipt_kroger_like.jpg`, made up, drawn by `python -I scratch/make_receipt.py <out.jpg>`; pushed to `/sdcard/Pictures/`) → the review: rows right, 384 dp, the sheet, the store sheet, dark mode; save → the pantry dated the receipt's day; Undo. The text file appears under `/sdcard/Android/data/com.personal.meal_planner/files/receipts/` and `adb pull` can read it.
+5. **The phone** (schema **v7**: tell the owner an older version can't go back on afterwards; their data stays; ask before installing, Auto Blocker off, L-013). Then tell them what to try, as scenes: after a shop, Pantry → + → Scan a receipt, hold the phone over the receipt (a long one in several photos, top to bottom), fix what it got wrong, Add to the pantry. And that **what the app read is kept as text on the phone** (not the photo) so Claude can improve the reading: scan every receipt they have, even ones that read badly, and back out of those if they like.
+6. **Calibrate on their receipts** (L-040, L-042), with the owner's OK to copy them: `adb -s R5GL40DL5CR pull /sdcard/Android/data/com.personal.meal_planner/files/receipts/` into `B:\Personal\MealPlanner_Receipts\` (outside the repo: receipts carry card digits, addresses and member numbers). A throwaway test reads every file through `rowsOfPages`, `RuleReceiptParser` and `guessItem` and prints each line; compare with the photo's lines as the owner sees them (or ask for a photo of a hard one). Fix the rules; add each real receipt as a test with its personal lines removed. Diff the output of every file before and after each rule change.
+7. **Merge** after the owner's OK, after `phase-2a-pantry` (§0 step 10): `git merge --no-ff phase-2b-receipts -F scratch/merge_msg.txt` (L-003).
 
 
 ### 1. Next: the combined build on the phone, the owner's try, then `main` fast-forwards (D-059)
@@ -926,6 +951,7 @@ The design is **D-040** (the owner's ask in D-039: "plan tab should show shoppin
 **Timers (1f)** (the plan before session 18; what was built is D-070 to D-072, and what's left is "1f (this branch)" above): D-010 has the full spec: several named timers at once; each stores its **end time**; pause, resume, +1 min, reset, cancel; a timer bar above the bottom nav (and in cook mode) showing the next to finish; a live countdown notification, and an alarm-style one with sound, vibration, Stop and +1 min when it ends; ask once for the exact-alarm permission ("Alarms & reminders"). The owner's entry points (D-024): a **Timer** button on the recipe page where Cook was, and tapping a step's "⏱ 9 min" label (`TimerLabel` in `recipe_parts.dart`) to start that step's timer. Per CLAUDE.md, only a notification service schedules notifications, never a screen; 1e's prep reminders use the same service, so design it for both. The timer math goes in `lib/domain/` with unit tests. Notification packages have native Android parts: build the APK in the same session (L-008), and check the manifest permissions (notifications, exact alarms) and Samsung's battery settings on the phone. Timers could also suggest a step's time from its text ("bake for 25 minutes"), for imported recipes.
 
 ### Unverified spots to watch
+- Receipts (2b): nothing has run on a device yet. The document scanner is a Google Play services module that may download on first use (needs the internet once; the emulator is a Play image); the "Operation cancelled" message the plugin gives when backing out (`MlKitReceiptScanner.scan`) was read from its source, not seen; ML Kit's real lines and boxes may group differently from `FakeScanner`'s two clean columns; the text log's folder under `/sdcard/Android/data/` must be readable by `adb pull` on Android 16 / One UI 8. The rules are from typical US receipts, not the owner's (D-066).
 - Timers (1f): on vibrate, a finished timer only vibrated on the owner's phone (D-060, a bug, later). D-070's known gaps (the ringing stops when the shade opens; a swiped-away alarm; no sound without notifications; Samsung's sleeping apps; a restart; saving at the same instant).
 - Imported photos aren't resized (sizes weren't measured; the cap is 15 MB, and the photo choice prefers about 1000 px when a site offers sizes). Worth a look before backup (1g) zips them.
 - A photo downloaded by an import that's still loading when Android kills the app stays behind (the same gap as photos picked mid-edit).
@@ -967,6 +993,37 @@ Phase 2a: the pantry
 
 Tests: 537 (491 at the combined build). Checked on the emulator (incl.
 the v5 → v6 upgrade) and on the phone.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+```
+
+### Merge message for `phase-2b-receipts` (§0b step 7; update "Checked" and the test count first)
+```
+Phase 2b: receipt scanning
+
+- Pantry → + → "Scan a receipt": Google Play services' document
+  scanner (edges, crop, several photos for a long receipt, or from
+  the gallery; no camera permission) and on-device text recognition
+  (D-066). The photos are deleted once read.
+- The rules (D-066): rows rebuilt from where the text is (names and
+  prices come as two columns), items with their prices, weights and
+  counts matched by their arithmetic, savings taken off, tax, fees and
+  deposits dropped, the store, the day and the total. Receipt
+  shorthand spelled out, brands dropped, sizes read as amounts.
+- What each line is: the owner's earlier answer for that store, not
+  food (paper towels, cat food…), a shopping list name, 1h's food
+  table, the aisles; else "What's this?".
+- The review (D-067): store and day, "What's this?" first, then Food,
+  then Not food folded; a line's sheet (type what it is, a shopping
+  list name, Not food, Skip); a warning when lines are missing.
+  "Add N items to the pantry" dates them the day shopped, with Undo.
+- Schema v7: receipts, their lines (the price history) and the
+  answers remembered per store (D-004).
+- What each scan read is kept as text in the app's folder on the
+  phone, to calibrate the rules on real receipts (D-068).
+
+Tests: N (537 at the pantry). Checked on the emulator (incl. the
+v6 → v7 upgrade) and on the phone.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
