@@ -576,6 +576,7 @@ Entry format:
 **Why:** the owner's list after using 1c2; the order puts first what fixes daily friction on the screens they use most.
 
 ## D-053 (2026-12-16) More of the owner's asks (session 17): a recipe's own shopping list, cook mode as a switch, timers, a month calendar with history, sharing
+**Amended by D-063:** item 4's month calendar is now Phase 3b, together with a food log, weight and graphs.
 **The owner's words** (session 17, after D-052, during the hand-off), with what already exists:
 1. "In a recipe, there should be a button to view the shopping list for that recipe. There should also be a button to append that list to the shopping list already made." Nothing like it yet; it's the recipe-page side of D-052 item 2.
 2. "When using a recipe, there should be a cook mode toggle that keeps the screen on while the recipe is open." **Since D-024 the recipe page already keeps the screen on whenever it's open** (`ScreenAwake` with `wakelock_plus`, counted with the step-by-step cook mode in ⋮), with no switch. It was never checked on the phone (PROGRESS "Not checked on the emulator… the screen staying on"), so either the owner didn't know, or it doesn't work on their phone.
@@ -672,7 +673,7 @@ Entry format:
 - **Fixes the owner asks for after trying it** go on `combined-1c4-1f-1h` (a commit there, the full suite, the emulator, the phone again) before the fast-forward.
 **Why:** the owner wants it all on the phone soon, and three phone installs (each with a try and a merge) would take three times as long. Merging each branch on its own keeps `main`'s history one merge per sub-phase. Installing schema v5 once, with everything, means the phone sees one upgrade.
 **Rejected:** merging each into `main` before the phone (D-023's rule: merge after the owner's try); installing 1c4, then 1f, then 1h one at a time (three installs and tries, and the schema question each time); squashing the three into one commit (loses each sub-phase's own history and message).
-**Revisit if:** the owner runs parallel sessions again (then D-054's rules come back, with new number blocks, decisions from D-090 and lessons from L-100). **Next free numbers while one session runs:** decisions from D-063 (D-060 is the owner's try, D-061 the day blocks, D-062 each day on its own; skip the used D-070 to D-072 and D-080 to D-086); lessons from L-091 (L-090 is the emulator's clock, session 23).
+**Revisit if:** the owner runs parallel sessions again (then D-054's rules come back, with new number blocks, decisions from D-090 and lessons from L-100). **Next free numbers while one session runs:** decisions from D-064 (D-060 is the owner's try, D-061 the day blocks, D-062 each day on its own, D-063 the food and health log in the plan; skip the used D-070 to D-072 and D-080 to D-086); lessons from L-091 (L-090 is the emulator's clock, session 23).
 
 ## D-060 (2026-12-17) The owner's try of the combined build (1c4, 1f, 1h part 1): what works, and notes for later
 **The owner** (session 23, right after the install at 17:31, in one message). Each item marked "later" is **not to be fixed yet** (the owner: "dont fix yet, but make a note"); ask the owner before starting any of them.
@@ -745,6 +746,60 @@ Entry format:
 - Showing the plan's Must include with "Each day on its own" too: that's two places for one craving.
 - Leftovers rule or Variety by day: the owner wants those for the whole week.
 **Revisit if:** the owner wants a Leave out for every day on top of each day's ("never mushrooms"), wants a recipe included on several days to be planned more than once, or misses the plan-wide settings while setting days.
+
+## D-063 (2026-12-17) A food and health log, a month calendar, weight and meal times: in the plan, not built yet
+**The owner** (session 26, "i have another idea i want to add to the plan (but not implement yet)"): "i want a way for people to track eating and health. i dont know a lot about this, so i dont know exactly what should be included, but could be useful. so like, have a calendar view that shows past meals, macros for each meal/day. there will be a graph somewhere that shows weight over time (which would require person to track weight each day. might need a reminder for this...). probably need some sort of way to add things you've eaten besides what was in your plan... i guess calendar view should also show things like when scheduled grocery shopping days are. calendar should also be able to input when you want to start a meal or finish a meal, so it knows when to send you a notification if you want to start/end by that time"
+**Decision:** The asks are the owner's. Since they said they don't know what such tracking should include, the rest is Claude's proposal; confirm it with the questions below before building. Nothing is built now. PLAN.md has it in 1e (meal times) and Phase 3b/3c.
+- **Four pieces, each placed with what it builds on:**
+  1. **A day's planned totals and targets:** 1h part 2, as already planned (D-059).
+  2. **Meal times and "start cooking" reminders → 1e.** Prep reminders already need a time for each meal (PLAN.md: "meal time minus the lead time"). Both use 1f's notification service.
+  3. **The month calendar and the food log → Phase 3b.** D-053 item 4's "month calendar with history" becomes this, next to Phase 3's "I made this" (now 3a), which records what was cooked.
+  4. **Weight, its reminder and the graphs → Phase 3c.**
+  Phase 5's "Tracking what you eat, your weight and exercise, with graphs" moves here, except exercise beyond steps. 3b and 3c don't need the pantry (Phase 2), so they can come before it if the owner wants them sooner: ask when Phase 1 is done.
+- **Meal times (1e):**
+  - A default time for each meal in the settings (say breakfast 8:00, lunch 12:30, dinner 18:30), changeable for one day or one meal on the Plan tab and the calendar.
+  - Each meal has **"eat at"** (the app works out the start from the recipe's total time, or its chosen variant's) or **"start at"**. Chili takes 45 min and dinner is at 6:30, so at 5:45: "Start Chili now to eat at 6:30". Leftovers get a reheat reminder only if wanted; eat out and skip get none.
+  - The same times place 1e's prep and thaw reminders ("Take the chicken out tonight for tomorrow's dinner").
+  - Data: one nullable time on `planned_meals` (null means the meal's default). That is a schema change.
+- **The month calendar (3b):** a month grid on the Plan tab, switched with the period view (D-053 item 4). On each day: dots for meals, 🛒 on shopping days (each period's first day, D-040), and the day's calories against its target once there's a log. Tap a day to see its meals, planned and eaten, past days included, each with calories, protein, fat and carbs, plus the day's totals, its cost and that day's weight.
+- **The food log (3b):**
+  - **The plan is the log:** a planned meal counts as eaten unless you say otherwise ("Skipped", "Ate half", "Ate 2 servings"), so a day that went as planned takes no taps at all. This is a proposal; ask (question 1).
+  - **Food off the plan:** "+ Add food" on any day and meal. It searches one list: recent entries first, then your recipes, then 1h's food table (an apple, 2 slices of bread, a cup of milk), in everyday amounts. **Quick entry** for restaurant or dining-hall food: a name and calories, with protein, fat and carbs optional. It joins the recents, so the next "Chipotle bowl" is one tap. **"Same as yesterday"** copies a meal.
+  - **Later, if the owner wants them:** a packaged food's barcode, looked up in Open Food Facts (a free online database; the app identifies itself honestly, D-025), and a nutrition label read with Phase 2's OCR.
+  - An entry keeps its numbers as they were when eaten, so editing a recipe later doesn't change past days.
+- **Weight (3c):**
+  - **A daily reminder at a time you choose** (say 7:30 am), with a box **in the notification itself** to type the number, so the app doesn't have to open. `flutter_local_notifications` 22.3.3 (already in the app) has `AndroidNotificationActionInput` for this.
+  - Pounds or kilograms, chosen once. Stored as grams (D-020's permanent-unit idea).
+  - **Shown as a trend:** weight goes up and down by 1–2 kg (2–4 lb) from day to day with water and salt. The graph shows the day's dots plus a smoothed line through them, and a line such as "−0.4 lb a week over the last 4 weeks". This keeps a normal jump from looking like a gain.
+  - Missing a day is fine: no streaks, no nagging.
+  - **Optional:** weight and steps from Samsung Health through Android's Health Connect (on the phone, no internet), if the owner has a smart scale or a watch.
+- **Graphs (3c):** weight over time (a month, 3 months, a year, all); calories a day against the target (bars, a week at a time); protein a day; maybe what food cost each week (1h's estimates; receipts from Phase 2). Where they live is a question: a screen in More, or a tab (Pantry is a placeholder until Phase 2).
+- **Targets:** typed in (1h part 2), or worked out from height, age, weight and activity with the usual formula (Mifflin–St Jeor), labelled as estimates. Much later, possibly from the log itself: what was eaten against how the weight trend moved gives the calories that really keep weight steady.
+- **Principles:**
+  - Everything stays on the phone (D-002) and goes into the backup (1g).
+  - When sharing comes (Phase 5), food logs and weights are never shared. They are each person's own rows, always private (D-005).
+  - Every number is an estimate and says so.
+  - Nothing scolds: no red "over" warnings.
+  - Each part can be turned off. Some people would rather not see calories or weight.
+- **Data (a sketch; settle it when building):**
+  - `food_log` (`SyncedRow`): day, meal, what it was (a planned meal, a recipe, a food or a typed name), the amount, and calories, protein, fat, carbs and cost as eaten.
+  - `weight_log` (`SyncedRow`): when, grams, and where it came from (typed or Health Connect).
+  - Meal times: the defaults in the settings, plus the time on `planned_meals` above.
+  - An optional profile for targets: height, birth year, sex, activity.
+  - Each step takes the next schema version after 1d2's v6.
+**Questions for the owner when it's built** (as scenes, L-046; give them the dates of that week):
+1. "Say Chili was your dinner on Tue 12 Jan and you ate it. Should Meal Planner count it as eaten by itself, or only when you tap 'Ate it'?" (Recommended: by itself, with a quick "Skipped" or "Ate half".)
+2. "On Tue 12 Jan you want dinner at 6:30 and Chili takes 45 min. Do you set 'eat at 6:30' and get 'start now' at 5:45, or set 'start at 5:45' yourself?" Also: when they said "finish a meal", did they mean the food being ready by a time, or being done eating by a time (for example before a class)?
+3. "What do you eat that isn't from your plan: snacks, the dining hall, restaurants, packaged food?" The answer decides whether barcodes matter.
+4. Pounds or kilos; what time for the weigh-in reminder; anything else to track (waist, body fat, water, steps, workouts)?
+5. A goal (lose, keep or gain weight) with targets worked out by the app, or targets typed in?
+6. Where the graphs go: a screen in More, or a tab of their own?
+**Why:** the owner's idea. Splitting it lets each piece come with what it builds on: meal times with the reminders that already need them, the log with "I made this", the graphs once there's data to draw. Counting the plan as eaten keeps logging close to no effort (CLAUDE.md: laziness must never get in the way). A trend line keeps normal day-to-day swings from looking like real changes.
+**Rejected:**
+- A separate diary that ignores the plan: it would mean typing every meal twice.
+- A full nutrient tracker with vitamins and minerals: the food table has macros only, and the owner asked for macros.
+- An online food database as the main search: the app works offline (D-002).
+**Revisit if:** the owner answers the questions above, wants it sooner than Phase 3, or wants to share any of it with someone.
 
 ## D-070 (2026-12-16) Timers (1f): kept in a file; one notification each, a quiet countdown that turns into an alarm; the owner's choices
 **Decision:** Built in session 18 by the timers session, in the worktree `B:\Personal\Meal-Plan_1f` (branch `phase-1f-timers`), while two other sessions did 1c4 and 1h at the same time (the owner's choice). That setup is recorded in D-054 on `phase-1c4-plan-tweaks`, not visible on this branch. In short: doc numbers go by block (1c4/1d2 D-054–D-069 and L-061–L-069; **1f D-070–D-079 and L-070–L-079**; 1h D-080–D-089 and L-080–L-089); 1f has no schema change, and 1d2 and 1h each take the next free version when they reach the phone; nobody installs a schema-changing build on the phone without telling the others; whoever merges second resolves the conflicts. D-010's spec, with these choices:
