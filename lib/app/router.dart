@@ -9,6 +9,7 @@ import '../features/plan/plan_result_screen.dart';
 import '../features/plan/plan_screen.dart';
 import '../features/plan/plan_settings_screen.dart';
 import '../features/plan/plan_week.dart';
+import '../features/receipts/receipt_screen.dart';
 import '../features/recipe/cook_mode_screen.dart';
 import '../features/recipe/recipe_screen.dart';
 import '../features/recipe_edit/recipe_editor_screen.dart';
@@ -34,6 +35,10 @@ abstract final class Paths {
   /// Every timer (1f). Pushed from the timer bar, the More tab, a step's
   /// running timer and a timer's notification.
   static const timers = '/timers';
+
+  /// A scanned receipt's review (2b); push with the photos taken (a
+  /// `List<String>` of file paths) as `extra`.
+  static const receipt = '/receipt';
 
   static const newRecipe = '/recipe/new';
   static String importRecipe(String url) =>
@@ -84,6 +89,11 @@ GoRouter buildRouter() => GoRouter(
     GoRoute(
       path: Paths.timers,
       builder: (context, state) => const TimersScreen(),
+    ),
+    GoRoute(
+      path: Paths.receipt,
+      builder: (context, state) =>
+          ReceiptScreen(photos: state.extra as List<String>? ?? const []),
     ),
     // Before '/recipe/:id', or "new", "import" and "paste" would be taken
     // for ids.

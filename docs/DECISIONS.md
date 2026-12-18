@@ -673,7 +673,7 @@ Entry format:
 - **Fixes the owner asks for after trying it** go on `combined-1c4-1f-1h` (a commit there, the full suite, the emulator, the phone again) before the fast-forward.
 **Why:** the owner wants it all on the phone soon, and three phone installs (each with a try and a merge) would take three times as long. Merging each branch on its own keeps `main`'s history one merge per sub-phase. Installing schema v5 once, with everything, means the phone sees one upgrade.
 **Rejected:** merging each into `main` before the phone (D-023's rule: merge after the owner's try); installing 1c4, then 1f, then 1h one at a time (three installs and tries, and the schema question each time); squashing the three into one commit (loses each sub-phase's own history and message).
-**Revisit if:** the owner runs parallel sessions again (then D-054's rules come back, with new number blocks, decisions from D-090 and lessons from L-100). **Next free numbers while one session runs:** decisions from D-066 (D-060 is the owner's try, D-061 the day blocks, D-062 each day on its own, D-063 the food and health log in the plan, D-064 Phase 2's order, D-065 the pantry; skip the used D-070 to D-072 and D-080 to D-086); lessons from L-093 (L-090 is the emulator's clock, L-091 and L-092 are from session 27).
+**Revisit if:** the owner runs parallel sessions again (then D-054's rules come back, with new number blocks, decisions from D-090 and lessons from L-100). **Next free numbers while one session runs:** decisions from D-069 (D-060 is the owner's try, D-061 the day blocks, D-062 each day on its own, D-063 the food and health log in the plan, D-064 Phase 2's order, D-065 the pantry, D-066 to D-068 receipts; then skip the used D-070 to D-072 and D-080 to D-086: D-073 to D-079 and D-087 to D-089 are free); lessons from L-099 (L-090 is the emulator's clock, L-091 to L-096 the pantry, L-097 and L-098 receipts).
 
 ## D-060 (2026-12-17) The owner's try of the combined build (1c4, 1f, 1h part 1): what works, and notes for later
 **The owner** (session 23, right after the install at 17:31, in one message). Each item marked "later" is **not to be fixed yet** (the owner: "dont fix yet, but make a note"); ask the owner before starting any of them.
@@ -886,6 +886,73 @@ Entry format:
   - **A shopping row the pantry has some of gives what the meals not made yet need**, so it compares with "You have…": the period's 8 eggs, 1⅓ of them in a fried rice already made, showed "8" next to "In the fridge · 6" under You probably have. Now it shows 6. Rows the pantry doesn't touch keep the period's total, as before. The item sheet keeps the total ("8 in all") and marks a made meal's line "· made".
   - The "How much is left" snack says "Eggs: 6 left" (it said "Eggs: 6").
   - **The "+" chips stay put** (supersedes "a tapped chip goes at once" and the ✓ for ticked ones above): they're taken once when the sheet opens; a tapped chip stays where it is, selected (a `FilterChip`), and a second tap takes its item back out. "Just added" lists only typed lines. On the emulator, adding Eggs put "Just added" above the chips and pushed them all down a row, so the next tap, aimed at Ginger, hit nothing; unloading shopping with quick taps would add the wrong thing. Ticked ones still come first, said in words ("Tap what you bought: what you ticked comes first"), since a ✓ now means "added". Each chip has an icon in the same spot, "+" before and ✓ after, so it keeps its width: Material's own checkmark widened a chip when it came, which wrapped the next one to another row (seen on the emulator).
+
+## D-066 (2026-12-17) Receipts (2b): ML Kit's scanner and text recognition, rows rebuilt from where the text is, rules for what each row is
+**The owner** (session 29): "start working on receipt scanning". They have no receipts collected yet (D-064), so the rules were written from what US receipts usually print, to be calibrated on theirs. Every choice here is Claude's (D-064: the owner left the how to Claude).
+**Decision** (session 29 built it as `95ecd5e`; session 29 ran out of usage before writing this entry, so session 30 wrote it from the code):
+- **Packages:** `google_mlkit_document_scanner` 0.5.0 and `google_mlkit_text_recognition` 0.16.0 (they resolve with Flutter 3.38.7, AGP 8 and Kotlin 2.2.20).
+  - **The document scanner** is Google Play services' own screen: it finds the receipt's edges, crops and straightens it, and allows photos from the gallery. Up to 5 photos per receipt, top to bottom, for a long one. The app needs **no camera permission** (the manifest gains only ML Kit's `ACCESS_NETWORK_STATE`).
+  - **Text recognition** runs on the phone, Latin script, with its model inside the APK: **64.5 MB → 94.8 MB**. R8 needs `-dontwarn` lines for the optional Chinese, Devanagari, Japanese and Korean recognizers (`android/app/proguard-rules.pro`, L-097).
+  - `lib/services/receipt_scanner.dart` (`ReceiptScanner`: `scan`, `read`, `discard`; `MlKitReceiptScanner`) is the only code that touches ML Kit, so tests put a fake in `receiptScannerProvider`.
+- **Photos are deleted once read**; only the text is kept, as plain data (`OcrPage`/`OcrLine`: each line's text, its box and its slope, as JSON), so the rules can read a receipt again once they get better, and be calibrated on real ones.
+- **Rows** (`receipt_rows.dart`): the recognizer groups text by how it looks, so on a receipt the names and the prices come back as two columns. A row is rebuilt from the lines' places: straightened by the lines' usual slope (a crooked photo), a line joins a row whose middle is within half a line's height and has nothing already where it is across the page. Where a second photo starts with rows the first ended with (2 or more in a run), they're kept once.
+- **The rules** (`RuleReceiptParser`, behind the `ReceiptParser` interface, D-004):
+  - Items end at the first subtotal, total or payment row. Those are matched on the **whole** description ("TOTAL CEREAL" and "CHANGE MAKER CANDY" are items, L-029).
+  - A price ends a row: "3.49 B", "$3.49", "1.00-", "-1.00", "3,49". A weight row ("2.31 lb @ 0.59 /lb") or a count row ("2 @ 1.25", "3 @ 2/5.00") belongs to the item above or below whose price its arithmetic gives (within 2¢), else the one above. A name on its own row followed by a weight row with the price is one item ("BANANAS" / "2.31 lb @ 0.59 /lb 1.36").
+  - Savings (a negative amount, or savings words: "SC KROGER SAVINGS 1.00-") come off the item above. "You Saved 2.00" under a price already paid is information only.
+  - **D-064's layer 1:** tax, deposits, CRV, fuel points, round-ups, donations, cash back and bag fees are dropped ("BAGELS" and "BAG SALAD" are items).
+  - The total is the largest total-like amount after the items ("Grand Total" over "Order Total"); the subtotal likewise.
+  - The store: the first of 29 US chains named on a row that isn't an item ("TARGET" could be a product). The day: the first US-order date that exists, isn't after today and is within a year; else the day scanned.
+- **What each line is** (`receipt_match.dart`, `guessItem`), in order:
+  1. The owner's answer for the same text on an earlier receipt: this store's first, then any store's (D-004).
+  2. **D-064's layer 2:** words that aren't food (paper towels, detergent, cat food, batteries…; about 85) → **Not food**. Words food uses too are left out (cups, plant, sponge, vitamin, bulbs: L-029).
+  3. A name on the shopping list all of whose words are in the line (the longest): the owner's own name for it.
+  4. 1h's food table; else a shopping key whose aisle isn't "Other" → **Food**.
+  5. Else **What's this?**, with the app's best reading as a start.
+  - Before matching, about 150 receipt abbreviations are spelled out ("GRND BF" → ground beef, "CHKN BRST BNLS"), store brands ("KRO", "Great Value", "Simple Truth") and selling words ("organic", "premium") dropped, and sizes read as amounts ("GAL" → 1 gallon, "12CT" → 12, "1/2 GAL", "DZ" → 12, "16 OZ").
+  - How much was bought: the weight printed, else the size in the name (times the count), else the count, else 1 for a food bought by the piece (1h's `buyEach`), else nothing ("some").
+**Why:**
+- D-004: on-device and free, with an interface a model or an AI can take over later.
+- The document scanner does the cropping, straightening and gallery import, with no camera permission and no camera code to maintain.
+- Keeping the text, not the photos, is small and private, and lets the rules be improved on what was really read.
+**Rejected:**
+- The `camera` or `image_picker` plugin plus our own cropping: more code, and a camera permission.
+- Keeping the photos: space, and receipts carry card digits and addresses.
+- A cloud OCR or AI now (D-004: later, with the owner's own key, if the rules aren't good enough).
+**Revisit if:** the owner's real receipts read badly (calibrate on the kept text, D-068); the APK's size matters (the unbundled model downloads through Play services instead, at the cost of a first-use download).
+
+## D-067 (2026-12-17) Receipts (2b): the review screen, and what saving does (schema v7)
+**Decision** (Claude's; sessions 29 and 30):
+- **Where it starts:** the Pantry tab's "+" → **"Scan a receipt"**, at the top of the sheet. The sheet closes and the scanner opens; backing out of the scanner does nothing.
+- **The review** (`/receipt`, `ReceiptScreen`): "Reading the receipt…", then:
+  - **Store** (tap: the known stores as chips, or type another) and **Day shopped** (a date picker, up to a year back).
+  - A summary: "5 lines · $21.33 · total $21.99". When the lines come to more than $1 **and** 5% less than the subtotal, a red line says "Some lines may not have been read: the subtotal is …, the lines come to …". Bag fees and deposits are left out on purpose, so a little is always missing.
+  - **"What's this? (n)"** first, then **"Food (n)"** ("Goes into the pantry"), then **"Not food (n)"** folded ("Left out of the pantry"). D-064 called that group "Ignored"; "Not food" says why.
+  - A food row: "Whole milk · 1 gallon" over what was printed, and the price. A weight from the store's scale shows as printed ("2.31 lb", not the kitchen's "2⅓ lb", so opening the line keeps it).
+- **A line's sheet:** the printed text, the price (and any savings), a field "What is it?" with the amount and the name in it, **selected** (typing replaces it, a tap edits it), the shopping list's names as chips (one tap), and **Not food**, **Skip**, and **It's food** (**Done** on a food line). What's typed is read like the pantry's "+" ("8 oz mozzarella", `typedItem`).
+- **Saving:** "Add 4 items to the pantry" (or "Save receipt" with no food) at the foot. Food lines go into the pantry, **dated the day shopped**, their place and date by D-065's rules. A snack with **Undo** takes back the receipt, its lines, the pantry items and the answers.
+- **Leaving:** Back or ✕ leaves at once, unless the owner changed something; then "Leave without saving?" (Keep reviewing, Leave), as the recipe editor does.
+- **When it goes wrong:** a photo with no prices → "No prices found on this receipt.", tips (flat, good light, the whole width; a long one in several photos) and **Scan again**. A scanner that can't start → a snack with the error (L-031).
+- **Schema v7** (`tables.dart`, `database.dart` step 7; every table `SyncedRow`):
+  - `receipts` (rows `ReceiptScanRow`, since the domain has a `ReceiptRow`, L-039): `store` (null: not known), `shoppedOn` (a `Day`), `totalCents`, `ocr` (the `OcrPage`s as JSON).
+  - `receipt_lines` (`ReceiptLineRow`): `receiptId`, `position`, `printed`, `cents` (savings taken off), `savedCents`, `kind` (food, notFood, unknown), and for food `name`, `itemKey`, `quantity`, `unit`, `pantryItemId`. Index on `item_key`: **the price history**.
+  - `receipt_aliases` (`ReceiptAliasRow`): `store` ('' when not known), `printedKey` (`receiptTextKey`: lower case, letters and digits), `name` (null: not food). Index on both.
+- **Answers remembered:** food and not food, per store; a changed answer replaces the old one. Skipped and unanswered lines aren't remembered. Every line is kept with its price either way.
+- `PantryRepository.addItem(addedOn:)` (a receipt's day), and `typedItem` taken out of `add` for the review's sheet.
+**Not yet:** 1h's cost estimates using the price history; a list of past receipts; scanning from the Shopping tab; ticking the shopping list from a receipt.
+**Why:** D-004 (always a review before saving), D-064's three layers, and the pantry's own rules for places and dates. What can't be read comes first, so the owner's few taps go where they're needed; save always works.
+**Rejected:** saving without a review (D-004); a confirm before saving (Undo instead, D-022); a sheet that closes the review for each answer (the review stays, and each answer moves its line to its group at once).
+**Revisit if:** the owner finds the review slow (then fewer questions: e.g. unknown lines skipped without showing, or a cloud parser, D-004), or wants the receipts' history.
+
+## D-068 (2026-12-18) Receipts (2b): the text of every scan is kept in a file on the phone, so the rules can be calibrated on the owner's receipts
+**Decision** (Claude's, session 30; a process choice, D-064 left calibration to Claude; tell the owner in plain words when it reaches the phone):
+- Each time a receipt has been read, before the review shows, `ReceiptTextLog.keep` writes what text recognition read (the `OcrPage`s as JSON, the same as `receipts.ocr`) to `receipts/<yyyyMMdd-HHmmss>.json` in the app's own folder on the phone's storage (`getExternalStorageDirectory()`: `/sdcard/Android/data/com.personal.meal_planner/files/`). **Saved or not**: the receipts that read badly, which the owner may back out of, are the ones the rules most need.
+- Only text and where it was on the photo; never the photo. Nothing leaves the phone: Claude copies the files over USB with `adb pull`, with the owner's OK each time (L-031), into `B:\Personal\MealPlanner_Receipts\`, outside the repo. Tests made from them leave out the lines that are personal (card digits, member numbers, addresses, cashier names).
+- A failure to write is printed and ignored: the review never waits on it.
+- `lib/services/receipt_text_log.dart` (`ReceiptTextLog`, `FileReceiptTextLog`); `receiptTextLogProvider` (tests record instead).
+**Why:** D-064 and D-066: the rules were written from what receipts usually print, and must be calibrated on the owner's real ones (L-040, L-042). The database keeps the text of saved receipts only, and a release build's database can't be read from the PC (not debuggable, so no `run-as`). Asking the owner to photograph receipts separately and send them is more work for them than scanning them in the app.
+**Rejected:** keeping the photos (receipts carry personal details, and text is enough to re-run the rules); a "Send what was read" button (the owner would have to send each one); reading the database over USB (impossible on a release build).
+**Revisit if:** the rules read the owner's stores well (then stop writing the files, or only for a store not seen before), or the owner would rather it didn't keep them.
 
 ## D-070 (2026-12-16) Timers (1f): kept in a file; one notification each, a quiet countdown that turns into an alarm; the owner's choices
 **Decision:** Built in session 18 by the timers session, in the worktree `B:\Personal\Meal-Plan_1f` (branch `phase-1f-timers`), while two other sessions did 1c4 and 1h at the same time (the owner's choice). That setup is recorded in D-054 on `phase-1c4-plan-tweaks`, not visible on this branch. In short: doc numbers go by block (1c4/1d2 D-054–D-069 and L-061–L-069; **1f D-070–D-079 and L-070–L-079**; 1h D-080–D-089 and L-080–L-089); 1f has no schema change, and 1d2 and 1h each take the next free version when they reach the phone; nobody installs a schema-changing build on the phone without telling the others; whoever merges second resolves the conflicts. D-010's spec, with these choices:

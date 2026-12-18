@@ -58,35 +58,25 @@ class PantryRepository {
   /// Adds one line the owner typed ("2 lb chicken thighs", "milk", "a
   /// dozen eggs"). Returns its id, or null for a blank line.
   Future<String?> add(String text) async {
-    final t = typedAmount(text.trim());
-    if (t.isEmpty) return null;
-    final parsed = parseIngredientLine(t);
-    if (parsed is IngredientLine && parsed.name.trim().isNotEmpty) {
-      var (name, unit) = (parsed.name.trim(), parsed.unit);
-      if (unit == null && parsed.quantity != null) {
-        // "1 large bunch thyme": the unit the parser left in the name.
-        final split = splitUnitFromName(name);
-        if (split?.unit case final u?) {
-          (name, unit) = (split!.name, u);
-        }
-      }
-      return addItem(name, quantity: parsed.quantity, unit: unit);
-    }
-    return addItem(t);
+    final t = typedItem(text);
+    if (t == null) return null;
+    return addItem(t.name, quantity: t.quantity, unit: t.unit);
   }
 
-  /// Adds [name] with an amount: from a typed line, or from a shopping
-  /// list item (D-065). Its place and date come from the storage rules,
-  /// unless [place] is given (the list said to freeze it).
+  /// Adds [name] with an amount: from a typed line, a shopping list item
+  /// (D-065) or a receipt (D-067). Its place and date come from the
+  /// storage rules, unless [place] is given (the list said to freeze it).
+  /// [addedOn] is the day it was bought (a receipt's day), else today.
   Future<String> addItem(
     String name, {
     double? quantity,
     String? unit,
     PantryPlace? place,
+    Day? addedOn,
   }) async {
     final key = keyOf(name);
     place ??= placeFor(key, unit: unit, name: name);
-    final today = _today;
+    final today = addedOn ?? _today;
     final id = newId();
     await _db
         .into(_db.pantryItems)
@@ -279,6 +269,26 @@ class PantryRepository {
       PantryUsesCompanion(deletedAt: Value(now), updatedAt: Value(now)),
     );
   }
+}
+
+/// A line typed as the owner would say it ("2 lb chicken thighs", "milk",
+/// "a dozen eggs") read as a name and an amount; null for a blank line.
+({String name, double? quantity, String? unit})? typedItem(String text) {
+  final t = typedAmount(text.trim());
+  if (t.isEmpty) return null;
+  final parsed = parseIngredientLine(t);
+  if (parsed is IngredientLine && parsed.name.trim().isNotEmpty) {
+    var (name, unit) = (parsed.name.trim(), parsed.unit);
+    if (unit == null && parsed.quantity != null) {
+      // "1 large bunch thyme": the unit the parser left in the name.
+      final split = splitUnitFromName(name);
+      if (split?.unit case final u?) {
+        (name, unit) = (split!.name, u);
+      }
+    }
+    return (name: name, quantity: parsed.quantity, unit: unit);
+  }
+  return (name: t, quantity: null, unit: null);
 }
 
 /// A typed line with its amount in words made a number: "a dozen eggs" →

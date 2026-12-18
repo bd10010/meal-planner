@@ -676,3 +676,21 @@ Entry format:
 **Root cause:** `keepsText` reused `dayChip` ("Today", "Tomorrow", "Thu 17"), made for the planner's day pickers, where every day falls within a period of at most four weeks, under a heading with its month. Pantry dates run weeks ahead ("Keeps until") or months back ("Frozen since").
 **Fix:** `_when` in `pantry_format.dart`: the month when it's another month, the year when more than half a year away; `test/features/pantry_format_test.dart` checks dates across the new year (`750227a`).
 **Rule:** Before reusing a date format, check the range of dates it was made for. Test date wording with dates in another month and another year (a test clock near 31 December).
+
+## L-097 (2026-12-17) The release build failed in R8 after adding text recognition: "Missing class …ChineseTextRecognizerOptions"
+**Symptom:** Session 29, right after adding `google_mlkit_text_recognition` 0.16.0 (and the document scanner): `flutter build apk --release` stopped in `:app:minifyReleaseWithR8` with "Missing classes detected while running R8", for the Chinese, Devanagari, Japanese and Korean `…TextRecognizerOptions` (and their `$Builder`), referenced from the plugin's `TextRecognizer.initialize`. Debug builds and `flutter test` don't run R8, so nothing else showed it. The background task that ran the build reported exit code 0: the command ended in `; echo "exit $?"`, so the task's code was the echo's (the log said "exit 1").
+**Root cause:** The plugin's Android code can create every script's recognizer, but declares the four non-Latin libraries `compileOnly`, so an app bundles only the ones it adds. R8 sees the references and refuses classes it can't find.
+**Fix:** `-dontwarn` lines for the eight classes in `android/app/proguard-rules.pro` (R8 writes the exact list to `build/app/outputs/mapping/release/missing_rules.txt`). The app only asks for the Latin recognizer, so they're never loaded. The release APK then built (94.8 MB), with the same signer (`95ecd5e`).
+**Rule:**
+- L-008 again: build the release APK in the same session as a package with native code; R8 problems show only there.
+- When R8 reports missing classes, read `missing_rules.txt` and check that the classes are optional parts the app never calls before adding `-dontwarn`; if the app does call them, add the dependency instead.
+- Judge a background build by its log ("√ Built", "BUILD FAILED"), not the task's exit code, when the command ends with an `echo`.
+
+## L-098 (2026-12-18) A session ran out of usage mid-piece and left no notes: the next one rebuilt them from the code and the transcript
+**Symptom:** Session 29 (2b) committed part 1 (`95ecd5e`), then wrote schema v7, the repository, the scanner service and the review screen, and stopped at "You've hit your 5-hour limit" while the screen still had two compile errors. Nothing was in the docs: the code named D-066, D-067 and L-097, which didn't exist, PROGRESS still ended at session 28, and the work wasn't committed. Session 30 had to read the code and the old transcript (`~/.claude/projects/b--Personal-Meal-Plan-Repo/<id>.jsonl`) to find out what was decided and where it stopped.
+**Root cause:** The docs were left for the end of the session, and a usage limit ends a session without warning.
+**Fix:** Session 30 wrote D-066, D-067 and L-097 from the code, and checked the transcript for anything the owner had said (only "start working on receipt scanning").
+**Rule:**
+- When code first cites a D- or L-number, write that entry (a few lines are enough) in the same step, and commit it with the code.
+- After each commit of a piece, add a line to PROGRESS's status ("part N committed as …; next: …"). Uncommitted work at a session's end should be rare, and when it happens the next session checks `git status` and the last transcript first.
+- To read a transcript: the newest `.jsonl` files in `C:\Users\bcdav\.claude\projects\b--Personal-Meal-Plan-Repo\`; the owner's messages are `"type": "user"` entries with text content; print with `PYTHONIOENCODING=utf-8` (L-071).

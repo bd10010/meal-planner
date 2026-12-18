@@ -205,9 +205,9 @@ class _Empty extends StatelessWidget {
           Text('Nothing here yet', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
           Text(
-            'Tap + to add what you have at home. The shopping list then '
-            "leaves out what you have, and marking a meal Made takes what it "
-            'used.',
+            'Tap + to add what you have at home, or to scan a receipt. The '
+            'shopping list then leaves out what you have, and marking a meal '
+            'Made takes what it used.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),

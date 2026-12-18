@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../data/providers.dart';
 import '../../domain/pantry/pantry.dart';
 import '../../domain/pantry/pantry_use.dart';
 import '../../domain/planner/day.dart';
 import '../common/sheets.dart';
+import '../receipts/receipt_providers.dart';
 import '../shopping/shopping_providers.dart';
 import 'pantry_format.dart';
 import 'pantry_providers.dart';
@@ -113,6 +115,17 @@ class _PantryAddSheetState extends ConsumerState<PantryAddSheet> {
     if (mounted) setState(() {});
   }
 
+  /// Closes the sheet and opens the receipt scanner (2b, D-067).
+  void _scan() {
+    // Taken now: the sheet and its `ref` are gone once it closes.
+    final scanner = ref.read(receiptScannerProvider);
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    unfocus(); // L-010
+    Navigator.pop(context);
+    scanReceiptInteractive(scanner, router, messenger);
+  }
+
   Future<void> _remove(String id) async {
     await ref.read(pantryRepositoryProvider).delete(id);
     if (mounted) setState(() => _added.remove(id));
@@ -169,6 +182,14 @@ class _PantryAddSheetState extends ConsumerState<PantryAddSheet> {
                     child: const Text('Done'),
                   ),
                 ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.document_scanner_outlined),
+                label: const Text('Scan a receipt'),
+                onPressed: _scan,
               ),
             ),
             Padding(

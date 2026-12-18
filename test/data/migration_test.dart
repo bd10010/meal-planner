@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/db/database.dart';
 import 'package:meal_planner/domain/pantry/pantry.dart';
 import 'package:meal_planner/domain/planner/day.dart';
+import 'package:meal_planner/domain/receipts/receipt_match.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 
 import '../generated_migrations/schema.dart';
@@ -12,6 +13,7 @@ import '../generated_migrations/schema_v2.dart' as v2;
 import '../generated_migrations/schema_v3.dart' as v3;
 import '../generated_migrations/schema_v4.dart' as v4;
 import '../generated_migrations/schema_v5.dart' as v5;
+import '../generated_migrations/schema_v6.dart' as v6;
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
 /// After a schema change: bump `schemaVersion`, add the step, then
@@ -279,6 +281,75 @@ void main() {
     expect(milk.expiresOn, Day(2026, 12, 26));
     expect(milk.goneReason, isNull);
     expect((await db.select(db.pantryUses).getSingle()).finished, isFalse);
+    await db.close();
+  });
+
+  test('v6 → v7 adds receipts, and keeps the pantry and settings', () async {
+    final schema = await verifier.schemaAt(6);
+    final old = v6.DatabaseAtV6(schema.newConnection());
+    const at = "'2026-12-17T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO pantry_items (id, created_at, updated_at, name, item_key, '
+      'quantity, unit, share_left, place, added_on, expires_on) '
+      "VALUES ('p1', $at, $at, 'milk', 'milk', 1, 'gallon', 0.5, 'fridge', "
+      "'2026-12-17', '2026-12-24')",
+    );
+    await sql(
+      "INSERT INTO app_settings (name, value, updated_at) "
+      "VALUES ('auto_made_since', '2026-12-17', $at)",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 7);
+
+    final milk = await db.select(db.pantryItems).getSingle();
+    expect(
+      (milk.name, milk.shareLeft, milk.expiresOn),
+      ('milk', 0.5, Day(2026, 12, 24)),
+    );
+    expect((await db.select(db.appSettings).getSingle()).value, '2026-12-17');
+    expect(await db.select(db.receipts).get(), isEmpty);
+
+    // The new tables take rows: a receipt, a line that added the milk, and
+    // an answer.
+    await db
+        .into(db.receipts)
+        .insert(
+          ReceiptsCompanion.insert(
+            id: const Value('r1'),
+            store: const Value('Kroger'),
+            shoppedOn: Day(2026, 12, 17),
+          ),
+        );
+    await db
+        .into(db.receiptLines)
+        .insert(
+          ReceiptLinesCompanion.insert(
+            receiptId: 'r1',
+            position: 0,
+            printed: 'KRO WHOLE MILK GAL',
+            cents: 349,
+            kind: ReceiptKind.food,
+            pantryItemId: const Value('p1'),
+          ),
+        );
+    await db
+        .into(db.receiptAliases)
+        .insert(
+          ReceiptAliasesCompanion.insert(
+            store: 'Kroger',
+            printedKey: 'kro whole milk gal',
+            name: const Value('whole milk'),
+          ),
+        );
+    final line = await db.select(db.receiptLines).getSingle();
+    expect(
+      (line.kind, line.savedCents, line.pantryItemId),
+      (ReceiptKind.food, 0, 'p1'),
+    );
+    expect((await db.select(db.receiptAliases).getSingle()).name, 'whole milk');
     await db.close();
   });
 }

@@ -8,6 +8,7 @@ import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/plan_settings.dart';
+import '../../domain/receipts/receipt_match.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/shopping/aisles.dart';
 import '../seed/tags.dart';
@@ -40,6 +41,9 @@ part 'database.g.dart';
     PantryItems,
     PantryUses,
     AppSettings,
+    Receipts,
+    ReceiptLines,
+    ReceiptAliases,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -50,7 +54,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -104,6 +108,15 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(pantryUses);
         await m.createIndex(pantryUsesMeal);
         await m.createTable(appSettings);
+      }
+      // v7 (2b): scanned receipts, their lines (the price history) and
+      // what the owner said each text is (D-067).
+      if (step(7)) {
+        await m.createTable(receipts);
+        await m.createTable(receiptLines);
+        await m.createIndex(receiptLinesKey);
+        await m.createTable(receiptAliases);
+        await m.createIndex(receiptAliasesText);
       }
     },
     beforeOpen: (details) async {

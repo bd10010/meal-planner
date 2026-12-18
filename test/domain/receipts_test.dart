@@ -3,6 +3,7 @@ import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/receipts/receipt_match.dart';
 import 'package:meal_planner/domain/receipts/receipt_ocr.dart';
 import 'package:meal_planner/domain/receipts/receipt_parser.dart';
+import 'package:meal_planner/domain/receipts/receipt_review.dart';
 import 'package:meal_planner/domain/receipts/receipt_rows.dart';
 
 /// A row typed out: its pieces, far apart.
@@ -401,6 +402,122 @@ void main() {
 
     test('answers are remembered by the text\'s letters and digits', () {
       expect(receiptTextKey(' KRO  Whole-Milk GAL* '), 'kro whole milk gal');
+    });
+  });
+
+  group('the review (D-067)', () {
+    ReviewedReceipt receipt(List<int> cents, {int? subtotal}) =>
+        ReviewedReceipt(
+          day: today,
+          subtotalCents: subtotal,
+          lines: [
+            for (final c in cents)
+              ReviewedLine(ReceiptItem('X', c), kind: ReceiptKind.food),
+          ],
+        );
+
+    test('lines missing are said only when it is more than a bag fee', () {
+      // \$21.33 of lines.
+      final lines = [349, 136, 299, 899, 450];
+      expect(receipt(lines).unreadCents, isNull); // no subtotal
+      expect(receipt(lines, subtotal: 2133).unreadCents, isNull);
+      // A bag fee and a deposit (left out on purpose) are under \$1.
+      expect(receipt(lines, subtotal: 2153).unreadCents, isNull);
+      // Over \$1, but under 5% of a big receipt.
+      expect(
+        receipt([...lines, 10000], subtotal: 12133 + 150).unreadCents,
+        isNull,
+      );
+      // A line not read.
+      expect(receipt(lines, subtotal: 3000).unreadCents, 867);
+      expect(receipt(lines, subtotal: 2000).unreadCents, -133);
+    });
+
+    test('an answer gives the line its kind, name and amount', () {
+      final guessed = ReviewedLine(
+        const ReceiptItem('KRO WHOLE MILK GAL', 349),
+        kind: ReceiptKind.food,
+        name: 'whole milk',
+        quantity: 1,
+        unit: 'gallon',
+        remembered: true,
+      );
+      // Said to be something else, with no amount: the receipt's goes too.
+      final oat = guessed.answered(ReceiptKind.food, name: 'oat milk');
+      expect(
+        (oat.kind, oat.name, oat.quantity, oat.unit, oat.remembered),
+        (ReceiptKind.food, 'oat milk', null, null, false),
+      );
+      // Not food keeps what it was called, for when it's brought back.
+      final not = guessed.answered(ReceiptKind.notFood);
+      expect(
+        (not.kind, not.name, not.quantity),
+        (ReceiptKind.notFood, 'whole milk', 1),
+      );
+      expect(guessed.printedKey, 'kro whole milk gal');
+    });
+  });
+
+  // Each found untested by session 30's mutation check (L-044).
+  group('more rules (D-066)', () {
+    test('the store is read from rows that are not items', () {
+      final d = parse([
+        row('KROGER BRAND PASTA', '1.29'),
+        row('SUBTOTAL', '1.29'),
+        row('THANK YOU FOR SHOPPING PUBLIX'),
+      ]);
+      expect(d.store, 'Publix');
+    });
+
+    test('"3 @ 2/5.00" costs 7.50, so it belongs to the item that does', () {
+      final d = parse([
+        row('KRO BREAD', '2.00 B'),
+        row('3 @ 2/5.00'),
+        row('KRO YOGURT', '7.50 B'),
+      ]);
+      expect(itemsOf(d), ['KRO BREAD 200', 'KRO YOGURT 750 ×3.0']);
+    });
+
+    test('a weight in a name is not a price', () {
+      final d = parse([
+        row('ROMA TOMATOES 1.52 lb'),
+        row('1.52 lb @ 1.49 /lb', '2.26 B'),
+      ]);
+      expect(itemsOf(d), ['ROMA TOMATOES 1.52 lb 226 1.52 lb']);
+    });
+
+    test('a stray mark above a weight row is not its name', () {
+      final d = parse([row('--'), row('2.31 lb @ 0.59 /lb', '1.36 B')]);
+      expect(itemsOf(d), [' 136 2.31 lb']);
+    });
+  });
+
+  group('more of what each line is (D-066)', () {
+    ReceiptGuess guess(String text, {List<String> wanted = const []}) =>
+        guessItem(ReceiptItem(text, 100), wanted: wanted);
+
+    test('the longest shopping list name wins', () {
+      expect(
+        guess('KRO GRND BF 80/20 1LB', wanted: ['Beef', 'Ground beef']).name,
+        'ground beef',
+      );
+    });
+
+    test('a food bought by the piece is one of it', () {
+      final avocado = guess('AVOCADOS');
+      expect(
+        (avocado.kind, avocado.name, avocado.quantity, avocado.unit),
+        (ReceiptKind.food, 'avocados', 1, null),
+      );
+    });
+
+    test('a food the aisles know, not in the food table, is food', () {
+      expect(guess('KRO FROZEN PIZZA').kind, ReceiptKind.food);
+    });
+
+    test('store brands of several words are dropped', () {
+      expect(guess('GREAT VALUE WHOLE MILK GAL').name, 'whole milk');
+      expect(guess('SIMPLE TRUTH ORGANIC LARGE EGGS').name, 'large eggs');
     });
   });
 }

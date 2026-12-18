@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../domain/pantry/pantry.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
+import '../../domain/receipts/receipt_match.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/shopping/aisles.dart';
 
@@ -353,4 +354,70 @@ class AppSettings extends Table {
 
   @override
   Set<Column> get primaryKey => {name};
+}
+
+/// A scanned receipt (2b, schema v7, D-067). Rows are `ReceiptScanRow`:
+/// the domain has a `ReceiptRow` (a printed row, L-039).
+@DataClassName('ReceiptScanRow')
+class Receipts extends Table with SyncedRow {
+  /// The store, as the app or the owner named it; null: not known.
+  TextColumn get store => text().nullable()();
+
+  /// The day shopped: the day printed on it, else the day scanned.
+  TextColumn get shoppedOn => text().map(const DayConverter())();
+
+  /// The total printed on it (tax included), if one was read.
+  IntColumn get totalCents => integer().nullable()();
+
+  /// What text recognition read, as JSON (a list of `OcrPage`s), so the
+  /// rules can read it again once they get better, and be calibrated on
+  /// real receipts.
+  TextColumn get ocr => text().nullable()();
+}
+
+/// One line of a scanned receipt, as the owner left it on the review: what
+/// was paid for what. The price history (D-067). Rows are
+/// `ReceiptLineRow`.
+@DataClassName('ReceiptLineRow')
+@TableIndex(name: 'receipt_lines_key', columns: {#itemKey})
+class ReceiptLines extends Table with SyncedRow {
+  TextColumn get receiptId => text().references(Receipts, #id)();
+  IntColumn get position => integer()();
+
+  /// As printed ("KRO WHOLE MILK GAL").
+  TextColumn get printed => text()();
+
+  /// Paid, savings taken off; and the savings.
+  IntColumn get cents => integer()();
+  IntColumn get savedCents => integer().withDefault(const Constant(0))();
+
+  /// Food (added to the pantry), not food, or unknown (left unanswered,
+  /// so skipped).
+  TextColumn get kind => textEnum<ReceiptKind>()();
+
+  /// For food: what it was called, its shopping key, and how much.
+  TextColumn get name => text().nullable()();
+  TextColumn get itemKey => text().nullable()();
+  RealColumn get quantity => real().nullable()();
+  TextColumn get unit => text().nullable()();
+
+  /// The pantry item it added.
+  TextColumn get pantryItemId =>
+      text().nullable().references(PantryItems, #id)();
+}
+
+/// What the owner said a receipt text is, by store (D-004, D-067): the
+/// next receipt with the same text is read the same way. Rows are
+/// `ReceiptAliasRow`.
+@DataClassName('ReceiptAliasRow')
+@TableIndex(name: 'receipt_aliases_text', columns: {#store, #printedKey})
+class ReceiptAliases extends Table with SyncedRow {
+  /// The store's name; '' when it wasn't known.
+  TextColumn get store => text()();
+
+  /// The printed text as `receiptTextKey` makes it.
+  TextColumn get printedKey => text()();
+
+  /// What it is; null: not food.
+  TextColumn get name => text().nullable()();
 }

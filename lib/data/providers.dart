@@ -11,6 +11,7 @@ import 'photos/photo_store.dart';
 import 'repositories/period_repository.dart';
 import 'repositories/plan_repository.dart';
 import 'repositories/pantry_repository.dart';
+import 'repositories/receipt_repository.dart';
 import 'repositories/recipe_repository.dart';
 import 'repositories/settings_repository.dart';
 import 'repositories/shopping_repository.dart';
@@ -20,6 +21,7 @@ export 'db/database.dart';
 export 'repositories/period_repository.dart';
 export 'repositories/plan_repository.dart';
 export 'repositories/pantry_repository.dart';
+export 'repositories/receipt_repository.dart';
 export 'repositories/recipe_repository.dart';
 export 'repositories/settings_repository.dart';
 export 'repositories/shopping_repository.dart';
@@ -87,6 +89,15 @@ final shoppingRepositoryProvider = Provider<ShoppingRepository>(
 final pantryRepositoryProvider = Provider<PantryRepository>(
   (ref) => PantryRepository(
     ref.watch(databaseProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+/// Scanned receipts (2b, D-067).
+final receiptRepositoryProvider = Provider<ReceiptRepository>(
+  (ref) => ReceiptRepository(
+    ref.watch(databaseProvider),
+    ref.watch(pantryRepositoryProvider),
     now: ref.watch(clockProvider),
   ),
 );
