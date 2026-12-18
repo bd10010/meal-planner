@@ -84,7 +84,10 @@ class ShoppingRepository {
                     t.checkedAt.isNull() &
                     t.tripEnd.isSmallerThanValue(tripEnd.iso))),
       )
-      ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]);
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.createdAt),
+        (t) => OrderingTerm.asc(t.rowId),
+      ]);
     return q.watch();
   }
 

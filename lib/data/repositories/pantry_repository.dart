@@ -38,9 +38,10 @@ class PantryRepository {
   SimpleSelectStatement<$PantryItemsTable, PantryItemRow> _live() =>
       _db.select(_db.pantryItems)
         ..where((p) => p.deletedAt.isNull() & p.goneAt.isNull())
+        // Added in the same millisecond: the order they were added (L-092).
         ..orderBy([
           (p) => OrderingTerm.asc(p.createdAt),
-          (p) => OrderingTerm.asc(p.id),
+          (p) => OrderingTerm.asc(p.rowId),
         ]);
 
   /// What's at home now: not used up, thrown out or deleted.

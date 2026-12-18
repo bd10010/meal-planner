@@ -2,10 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../domain/nutrition/shopping_cost.dart';
+import '../../domain/pantry/pantry.dart';
+import '../../domain/pantry/pantry_use.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/shopping/aisles.dart';
 import '../../domain/shopping/shopping_list.dart';
+import '../pantry/pantry_format.dart';
+import '../pantry/pantry_providers.dart';
 import '../plan/plan_format.dart';
 import '../plan/plan_providers.dart';
 
@@ -91,22 +95,53 @@ final shownTripProvider = Provider.autoDispose<ShoppingPeriod?>((ref) {
 });
 
 /// A period's list, ready to show; null while loading.
+///
+/// What the pantry has moves to "You probably have" (D-065): for a period
+/// that starts after today, the meals before its shopping day use the
+/// pantry first.
 final shoppingRowsProvider = Provider.autoDispose
     .family<ShoppingRows?, ShoppingPeriod>((ref, trip) {
       final sources = ref.watch(shoppingSourcesProvider(trip.range)).value;
       final items = ref.watch(shoppingItemsProvider(trip.end)).value;
       final prefs = ref.watch(shoppingPrefsProvider).value;
-      if (sources == null || items == null || prefs == null) return null;
+      final pantry = ref.watch(pantryItemsProvider).value;
+      final today = Day.of(ref.watch(clockProvider)());
+      final before = today.isBefore(trip.start)
+          ? ref
+                .watch(
+                  shoppingSourcesProvider(
+                    PlanPeriod(today, trip.start.add(-1)),
+                  ),
+                )
+                .value
+          : const <ShoppingSource>[];
+      if (sources == null ||
+          items == null ||
+          prefs == null ||
+          pantry == null ||
+          before == null) {
+        return null;
+      }
       final ticks = {
         for (final i in items)
           if (i.name == null && i.checkedAt != null) i.itemKey,
       };
+      final lines = buildShoppingLines(sources, prefs: prefs);
+      final cover = pantryCover(
+        [
+          for (final l in lines)
+            if (!l.staple) l,
+        ],
+        pantry,
+        before: before,
+      );
       return ShoppingRows([
-        for (final line in buildShoppingLines(sources, prefs: prefs))
+        for (final line in lines)
           ShoppingRow.planned(
             line,
             ticked: ticks.contains(line.key),
             shoppingDay: trip.shoppingDay,
+            cover: cover[line.key] ?? PantryCover.nothing,
           ),
         for (final i in items)
           if (i.name != null)
@@ -124,20 +159,28 @@ class ShoppingRow {
     ShoppingLine this.line, {
     required this.ticked,
     required Day this.shoppingDay,
+    this.cover = PantryCover.nothing,
   }) : added = null,
        aisle = line.aisle,
-       freezeDays = line.freezeDays(shoppingDay);
+       // Nothing to freeze when it's at home already.
+       freezeDays = !line.staple && cover.kind == CoverKind.full
+           ? const []
+           : line.freezeDays(shoppingDay);
 
   ShoppingRow.added(ShoppingItem this.added, {required this.aisle})
     : line = null,
       shoppingDay = null,
       freezeDays = const [],
+      cover = PantryCover.nothing,
       ticked = added.checkedAt != null;
 
   final ShoppingLine? line;
   final ShoppingItem? added;
   final Aisle aisle;
   final bool ticked;
+
+  /// What the pantry has of it (D-065): planned items only, not staples.
+  final PantryCover cover;
 
   /// The period's shopping day (its first day), for a planned item.
   final Day? shoppingDay;
@@ -152,7 +195,7 @@ class ShoppingRow {
 
   /// Whether what's bought for [s] goes in the freezer.
   bool freezes(ShoppingSource s) =>
-      shoppingDay != null && line!.mustFreeze(s, shoppingDay!);
+      freezeDays.isNotEmpty && line!.mustFreeze(s, shoppingDay!);
 
   /// "Freeze it", "Freeze what's for Sat 26 Dec", or null.
   String? get freezeText {
@@ -177,19 +220,39 @@ class ShoppingRow {
 
   bool get staple => line?.staple ?? false;
 
+  /// The pantry has all of it, good on the days it's needed (D-065).
+  bool get atHome => planned && !staple && cover.kind == CoverKind.full;
+
+  /// Under "You probably have": a staple, or what the pantry has.
+  bool get probablyHave => staple || atHome;
+
   /// "3 cloves", "4 slices + 1 cup", or "".
   String get amount => line?.amountText ?? '';
 
-  /// "Chili, Tacos", "Optional · Chili", "Salmon · Freeze it", "Added by
-  /// you".
+  /// "Chili, Tacos", "Optional · Chili", "Salmon · Freeze it", "Chili ·
+  /// You have 1 cup", "In the fridge · 1 gal", "Added by you".
   String get detail => switch (line) {
     null => 'Added by you',
+    final l when atHome => [
+      if (l.optional) 'Optional',
+      atHomeText(cover.items),
+    ].join(' · '),
     final l => [
       if (l.optional) 'Optional',
       l.recipeTitles.join(', '),
       ?freezeText,
+      if (cover.kind == CoverKind.part) 'You have ${_have()}',
     ].join(' · '),
   };
+
+  /// "1 cup", "2 + ½ lb", or "some".
+  String _have() {
+    final amounts = [
+      for (final i in cover.items)
+        if (leftText(i) case final t when t.isNotEmpty) t,
+    ];
+    return amounts.isEmpty ? 'some' : amounts.join(' + ');
+  }
 
   /// The aisle the rules give it, before any choice of the owner's.
   Aisle get guessedAisle =>
@@ -227,15 +290,17 @@ class ShoppingRows {
       });
     toBuy = [
       for (final r in sorted)
-        if (!r.staple) r,
+        if (!r.probablyHave) r,
     ];
     staples = [
       for (final r in sorted)
-        if (r.staple) r,
+        if (r.probablyHave) r,
     ];
   }
 
   late final List<ShoppingRow> toBuy;
+
+  /// "You probably have": staples, and what the pantry has (D-065).
   late final List<ShoppingRow> staples;
 
   bool get isEmpty => toBuy.isEmpty && staples.isEmpty;

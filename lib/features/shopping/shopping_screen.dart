@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/router.dart';
 import '../../app/share_receiver.dart';
 import '../../data/providers.dart';
+import '../../domain/pantry/pantry.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/shopping/aisles.dart';
 import '../../domain/shopping/shopping_list.dart';
@@ -13,6 +14,7 @@ import '../../domain/planner/periods.dart';
 import '../common/money.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
+import '../pantry/pantry_format.dart';
 import '../plan/plan_format.dart';
 import '../plan/plan_providers.dart';
 import 'shopping_providers.dart';
@@ -39,6 +41,8 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
       onResume: () {
         if (!mounted) return;
         ref.invalidate(shoppingTripsProvider);
+        // The pantry's dates count from today (D-065).
+        ref.invalidate(shoppingRowsProvider);
         setState(() {});
       },
     );
@@ -214,6 +218,19 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
           'Deleted ${row.name}',
           actionLabel: 'Undo',
           onAction: () => repo.restoreItem(id),
+        );
+      case _OutOfIt():
+        // What the pantry said it had is gone: used up (D-065).
+        final pantry = ref.read(pantryRepositoryProvider);
+        final ids = [for (final i in row.cover.items) i.id];
+        await pantry.markGone(ids, PantryGone.used);
+        showSnackOn(
+          messenger,
+          row.atHome
+              ? '${row.name} is back on the list'
+              : '${row.name} is out of the pantry',
+          actionLabel: 'Undo',
+          onAction: () => pantry.restoreGone(ids),
         );
     }
   }
@@ -634,8 +651,13 @@ class _Delete extends _Choice {
   const _Delete();
 }
 
-/// An item's sheet: which meals need it and how much, "I always have
-/// this", its aisle; Delete for an item added by hand.
+class _OutOfIt extends _Choice {
+  const _OutOfIt();
+}
+
+/// An item's sheet: which meals need it and how much, what the pantry has
+/// of it with "I'm out of it" (D-065), "I always have this", its aisle;
+/// Delete for an item added by hand.
 class _ItemSheet extends StatelessWidget {
   const _ItemSheet({required this.row, required this.today});
 
@@ -670,6 +692,27 @@ class _ItemSheet extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Text(_sourceText(s), style: muted),
               ),
+            if (row.cover.items.isNotEmpty) ...[
+              const Divider(height: 24),
+              Text('At home', style: heading),
+              const SizedBox(height: 4),
+              for (final i in row.cover.items)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text(_atHome(i), style: muted),
+                ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.remove_shopping_cart_outlined),
+                title: const Text("I'm out of it"),
+                subtitle: Text(
+                  row.atHome
+                      ? 'Takes it off the pantry and puts it back on the list'
+                      : 'Takes it off the pantry',
+                ),
+                onTap: () => close(const _OutOfIt()),
+              ),
+            ],
             const Divider(height: 24),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -707,6 +750,15 @@ class _ItemSheet extends StatelessWidget {
       ),
     );
   }
+
+  /// "Milk · 1 gal · in the fridge · Keeps until about Fri 25", "Rice ·
+  /// in the cupboard · Added today".
+  String _atHome(PantryItem i) => [
+    capitalized(i.name),
+    if (leftText(i) case final t when t.isNotEmpty) t,
+    i.place.inThe,
+    keepsText(i, today),
+  ].join(' · ');
 
   /// "Mon 21 · Chili · 2 cups", "Today · Tacos · 1 (optional)", "Sat 26 ·
   /// Salmon · 2 · freeze it".

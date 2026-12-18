@@ -214,7 +214,10 @@ class RecipeRepository {
       comments:
           await (_db.select(_db.comments)
                 ..where((c) => c.recipeId.equals(id) & c.deletedAt.isNull())
-                ..orderBy([(c) => OrderingTerm.asc(c.createdAt)]))
+                ..orderBy([
+                  (c) => OrderingTerm.asc(c.createdAt),
+                  (c) => OrderingTerm.asc(c.rowId),
+                ]))
               .get(),
     );
   }
