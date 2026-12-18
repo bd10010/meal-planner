@@ -1088,3 +1088,8 @@ Entry format:
 **Why:** protein and cost are the two numbers the owner asked for on tiles (D-080), and they help pick a recipe at a glance. A total that drops as items are ticked says how much is left to spend.
 **Rejected:** the line under the title (it would part the time from the other facts); a sheet listing the unpriced items (step 5 was meant as a small edit; the item sheet could show each item's price later).
 **Revisit if:** the tile's line is cut off on the phone (larger font), the owner wants calories on tiles or to sort or filter by protein or cost, or a total looks wrong for a real week's list.
+
+## D-087 (2026-12-18) The app's icon: a calendar page whose binder rings are a fork and a knife
+- The owner asked for "something clever". An Android adaptive icon (`res/mipmap-anydpi-v26/ic_launcher.xml`): background the seed green `#3B7A57` (`values/ic_launcher_background.xml`), foreground a vector (`drawable/ic_launcher_foreground.xml`): cream page, tomato `#E4572E` header, the fork and the knife as its two rings, six day "plates", today's ticked. A `monochrome` layer (`drawable/ic_launcher_monochrome.xml`) for One UI's themed icons. The `mipmap-*/ic_launcher.png` files (only used before Android 8) are renders of the same design.
+- To change it, edit the vectors (108-unit canvas; keep everything inside the circle of radius 33 around 54,54, the safe zone). Committed on `phase-2b-receipts`, the branch the phone runs.
+**Revisit if:** the owner wants another design or colour.

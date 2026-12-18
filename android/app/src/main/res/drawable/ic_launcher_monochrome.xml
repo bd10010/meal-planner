@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Meal Planner launcher icon: a calendar page whose binder rings are a fork and a knife. 108dp adaptive canvas, content inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.4" android:pathData="M37,41.2 H71 A4.8,4.8 0 0 1 75.8,46 V75 A4.8,4.8 0 0 1 71,79.8 H37 A4.8,4.8 0 0 1 32.2,75 V46 A4.8,4.8 0 0 1 37,41.2 Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M31,51 V46 A6,6 0 0 1 37,40 H71 A6,6 0 0 1 77,46 V51 Z"/>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:pathData="M39.4,59 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0 M50.4,59 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0 M61.4,59 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0 M39.4,71 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0 M61.4,71 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M49,71 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0"/>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:pathData="M40,27 V33 M43,27 V33 M46,27 V33 M40,33 Q40,37 43,37 Q46,37 46,33"/>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M43,37 V39 M65,38 V39"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M63.2,38.5 V30 C63.2,27.2 65,25.6 66.9,25.6 V38.5 Z"/>
+</vector>
