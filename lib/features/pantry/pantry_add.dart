@@ -52,7 +52,8 @@ final pantryChipsProvider = Provider.autoDispose<List<ShoppingRow>?>((ref) {
 
 /// Adds to the pantry: one typed line at a time (Enter adds it and clears
 /// the box, so several go in quickly), or a shopping list item in one tap.
-/// Lists what was just added, each with ✕.
+/// Lists what was just typed, each with ✕; a tapped chip stays where it is,
+/// selected, and a second tap takes it back out.
 class PantryAddSheet extends ConsumerStatefulWidget {
   const PantryAddSheet({super.key});
 
@@ -65,15 +66,16 @@ class _PantryAddSheetState extends ConsumerState<PantryAddSheet> {
   final _text = TextEditingController();
   final _focus = FocusNode();
 
-  /// What this sheet added, in order.
+  /// What was typed in this sheet, in order.
   final _added = <String>[];
 
-  /// The shopping keys of chips tapped, so a chip goes at once.
-  final _chipKeys = <String>{};
+  /// The chips as the sheet first had them. They don't move while it's
+  /// open: what's added leaves the list's "to buy", and chips that jump
+  /// under a finger tapping one after another add the wrong thing.
+  List<ShoppingRow>? _chips;
 
-  /// Whether the keyboard has been brought up, or not, once the chips
-  /// were known: straight to typing unless there are chips to tap.
-  var _focusChosen = false;
+  /// The pantry items tapped chips added, by shopping key.
+  final _fromChips = <String, String>{};
 
   @override
   void dispose() {
@@ -90,20 +92,25 @@ class _PantryAddSheetState extends ConsumerState<PantryAddSheet> {
     if (id != null) setState(() => _added.add(id));
   }
 
-  Future<void> _addRow(ShoppingRow row) async {
-    final line = row.line!;
-    setState(() => _chipKeys.add(row.key));
-    final amount = boughtAmount(line.amounts);
-    final id = await ref
-        .read(pantryRepositoryProvider)
-        .addItem(
-          line.name,
-          quantity: amount?.quantity,
-          unit: amount?.unitKey,
-          // The list said to freeze it for its meals (D-048).
-          place: row.freezeAll ? PantryPlace.freezer : null,
-        );
-    if (mounted) setState(() => _added.add(id));
+  /// A chip: adds its item, or takes back out the one it added.
+  Future<void> _toggle(ShoppingRow row) async {
+    final repo = ref.read(pantryRepositoryProvider);
+    final had = _fromChips[row.key];
+    if (had != null) {
+      await repo.delete(had);
+      _fromChips.remove(row.key);
+    } else {
+      final line = row.line!;
+      final amount = boughtAmount(line.amounts);
+      _fromChips[row.key] = await repo.addItem(
+        line.name,
+        quantity: amount?.quantity,
+        unit: amount?.unitKey,
+        // The list said to freeze it for its meals (D-048).
+        place: row.freezeAll ? PantryPlace.freezer : null,
+      );
+    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _remove(String id) async {
@@ -124,18 +131,16 @@ class _PantryAddSheetState extends ConsumerState<PantryAddSheet> {
     };
     final added = [for (final id in _added) ?items[id]];
     final offered = ref.watch(pantryChipsProvider);
-    if (!_focusChosen && offered != null) {
-      _focusChosen = true;
+    if (_chips == null && offered != null) {
+      _chips = offered;
       if (offered.isEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _focus.requestFocus();
         });
       }
     }
-    final chips = [
-      for (final r in offered ?? <ShoppingRow>[])
-        if (!_chipKeys.contains(r.key)) r,
-    ];
+    final chips = _chips ?? const <ShoppingRow>[];
+    final ticked = chips.any((r) => r.ticked);
     final media = MediaQuery.of(context);
 
     return Padding(
@@ -219,19 +224,22 @@ class _PantryAddSheetState extends ConsumerState<PantryAddSheet> {
                       style: theme.textTheme.titleSmall,
                     ),
                     const SizedBox(height: 2),
-                    Text('Tap what you bought', style: muted),
+                    Text(
+                      ticked
+                          ? 'Tap what you bought: what you ticked comes first'
+                          : 'Tap what you bought',
+                      style: muted,
+                    ),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 4,
                       children: [
                         for (final r in chips)
-                          ActionChip(
-                            avatar: r.ticked
-                                ? const Icon(Icons.check, size: 18)
-                                : null,
+                          FilterChip(
+                            selected: _fromChips.containsKey(r.key),
                             label: Text(_chipLabel(r)),
-                            onPressed: () => _addRow(r),
+                            onSelected: (_) => _toggle(r),
                           ),
                       ],
                     ),

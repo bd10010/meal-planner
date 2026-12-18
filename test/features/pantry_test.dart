@@ -412,38 +412,63 @@ void pantryTabTests() {
   });
 
   testWidgets('"+": chips with the shopping list\'s items add one with its '
-      'amount, into the freezer when the list says so', (tester) async {
+      'amount, into the freezer when the list says so; they stay put, and a '
+      'second tap takes it back out', (tester) async {
     final (db, chili) = await pumpPantry(tester);
     await planChili(db, chili, thursday);
+    // Ticked at the shop: its chip comes first.
+    await ShoppingRepository(db).setTicked(Day(2026, 12, 20), 'onion', true);
     await openPantry(tester);
     await tester.tap(find.byTooltip('Add to the pantry'));
     await tester.pumpAndSettle();
     expect(find.text('From the shopping list'), findsOneWidget);
-    expect(find.text('Onion · 1'), findsOneWidget);
+    expect(
+      find.text('Tap what you bought: what you ticked comes first'),
+      findsOneWidget,
+    );
     // Cloves are the recipe's, not what's bought: the name alone.
-    expect(find.text('Garlic'), findsOneWidget);
+    final labels = [
+      for (final c in tester.widgetList<FilterChip>(find.byType(FilterChip)))
+        (c.label as Text).data,
+    ];
+    expect(labels, ['Onion · 1', 'Garlic', 'Ground beef · 1 lb']);
     // Chips to tap: the keyboard waits.
     expect(
       tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
       isFalse,
     );
 
+    bool selected(String label) => tester
+        .widget<FilterChip>(find.widgetWithText(FilterChip, label))
+        .selected;
+    final garlicAt = tester.getTopLeft(find.text('Garlic'));
     await tapText(tester, 'Ground beef · 1 lb');
-    expect(find.text('Ground beef · 1 lb'), findsOneWidget); // just added
-    expect(find.byType(ActionChip), findsNWidgets(2));
-    expect(find.text('In the freezer · Frozen since today'), findsOneWidget);
+    expect(selected('Ground beef · 1 lb'), isTrue);
+    expect(find.text('Just added'), findsNothing);
+    // Nothing moved under the finger.
+    expect(tester.getTopLeft(find.text('Garlic')), garlicAt);
     final beef = (await PantryRepository(db).items()).single;
-    expect((beef.quantity, beef.unit), (1.0, 'lb'));
+    expect(
+      (beef.quantity, beef.unit, beef.place),
+      (1.0, 'lb', PantryPlace.freezer),
+    );
     // Garlic came home as a head, not the recipe's 2 cloves: "some".
     await tapText(tester, 'Garlic');
     final garlic = (await PantryRepository(db).items()).last;
     expect((garlic.name, garlic.quantity), ('Garlic', null));
 
+    // A second tap: a mistake, taken back out.
+    await tapText(tester, 'Ground beef · 1 lb');
+    expect(selected('Ground beef · 1 lb'), isFalse);
+    expect((await PantryRepository(db).items()).map((i) => i.name), ['Garlic']);
+
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     await tester.tap(navTab('Shopping'));
     await tester.pumpAndSettle();
+    // The beef is back on the list; the onion is ticked, the garlic home.
     expect(find.text('Shopping day was Mon 14 · 1 to buy'), findsOneWidget);
+    expect(rowWith('Ground beef', 'Chili · Freeze it'), findsOneWidget);
   });
 }
 
