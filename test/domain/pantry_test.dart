@@ -122,6 +122,26 @@ void main() {
     });
   });
 
+  group('what was bought from the list', () {
+    test('a weight, a number or a pack; not a recipe\'s spoons, cups or '
+        'slices; not several amounts', () {
+      Amount? b(List<(double, String?)> a) =>
+          boughtAmount([for (final (q, u) in a) Amount(q, u)]);
+      expect(b([(1, 'lb')]), const Amount(1, 'lb'));
+      expect(b([(8, null)]), const Amount(8, null));
+      expect(b([(2, 'can')]), const Amount(2, 'can'));
+      expect(b([(1, 'bunch')]), const Amount(1, 'bunch'));
+      expect(b([(2 / 3, 'tbsp')]), isNull);
+      expect(b([(3, 'cup')]), isNull);
+      expect(b([(1, 'slice')]), isNull);
+      expect(b([(2, 'clove')]), isNull);
+      expect(b([(4, 'slice'), (1, 'cup')]), isNull);
+      expect(b([(1, 'lb'), (2, 'cup')]), isNull);
+      expect(b([]), isNull);
+      expect(b([(1, 'no-such-unit')]), isNull);
+    });
+  });
+
   group('comparing amounts', () {
     test('the same unit, converted units, and grams of the same food', () {
       expect(

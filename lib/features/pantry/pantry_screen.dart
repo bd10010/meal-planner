@@ -126,8 +126,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
       case _SetLeft(:final left):
         if (left == item.left) return;
         await repo.setLeft(item.id, left);
-        final text = leftText(item.copyWith(left: left));
-        undoable(text.isEmpty ? '$name: all of it' : '$name: $text');
+        undoable(leftChangedText(item.copyWith(left: left)));
       case _SetPlace(:final place):
         if (place == item.place) return;
         await repo.setPlace(item.id, place);

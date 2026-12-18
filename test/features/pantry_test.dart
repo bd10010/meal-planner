@@ -192,6 +192,38 @@ void main() {
     expect(find.text('Shopping day: Mon 21 · 2 to buy'), findsOneWidget);
     expect(probablyHave(2), findsOneWidget);
   });
+
+  testWidgets('a meal already made: the row gives what the rest still need, '
+      'and the sheet says which was made', (tester) async {
+    final (db, chili) = await pumpPantry(tester);
+    final monday = await planChili(db, chili, Day(2026, 12, 14));
+    await planChili(db, chili, thursday);
+    await PlanRepository(db, now: now).setStatus(monday, MealStatus.made);
+    final pantry = PantryRepository(db, now: now);
+    await pantry.add('1 onion');
+    await openShopping(tester);
+
+    // Not in the pantry: the period's total, Monday's too.
+    expect(
+      find.descendant(
+        of: rowWith('Garlic', 'Chili'),
+        matching: find.text('4 cloves'),
+      ),
+      findsOneWidget,
+    );
+    await tapText(tester, 'You probably have · 2');
+    final onion = rowWith('Onion', 'In the cupboard · 1');
+    // 2 for the period, but Monday's took its own: 1, not "2".
+    expect(
+      find.descendant(of: onion, matching: find.text('1')),
+      findsOneWidget,
+    );
+    await tester.longPress(find.text('Onion'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 in all'), findsOneWidget);
+    expect(find.text('Mon 14 · Chili · 1 · made'), findsOneWidget);
+    expect(find.text('Thu 17 · Chili · 1'), findsOneWidget);
+  });
 }
 
 /// Opens the Pantry tab.
@@ -314,7 +346,7 @@ void pantryTabTests() {
     );
     await tapText(tester, '½');
     expect((await itemRow(db, milk)).shareLeft, 0.5);
-    expect(find.textContaining('Milk: about ½ of'), findsOneWidget);
+    expect(find.text('Milk: about ½ of 1 gallon left'), findsOneWidget);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect((await itemRow(db, milk)).shareLeft, 1);
@@ -388,7 +420,8 @@ void pantryTabTests() {
     await tester.pumpAndSettle();
     expect(find.text('From the shopping list'), findsOneWidget);
     expect(find.text('Onion · 1'), findsOneWidget);
-    expect(find.text('Garlic · 2 cloves'), findsOneWidget);
+    // Cloves are the recipe's, not what's bought: the name alone.
+    expect(find.text('Garlic'), findsOneWidget);
     // Chips to tap: the keyboard waits.
     expect(
       tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
@@ -401,12 +434,16 @@ void pantryTabTests() {
     expect(find.text('In the freezer · Frozen since today'), findsOneWidget);
     final beef = (await PantryRepository(db).items()).single;
     expect((beef.quantity, beef.unit), (1.0, 'lb'));
+    // Garlic came home as a head, not the recipe's 2 cloves: "some".
+    await tapText(tester, 'Garlic');
+    final garlic = (await PantryRepository(db).items()).last;
+    expect((garlic.name, garlic.quantity), ('Garlic', null));
 
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     await tester.tap(navTab('Shopping'));
     await tester.pumpAndSettle();
-    expect(find.text('Shopping day was Mon 14 · 2 to buy'), findsOneWidget);
+    expect(find.text('Shopping day was Mon 14 · 1 to buy'), findsOneWidget);
   });
 }
 

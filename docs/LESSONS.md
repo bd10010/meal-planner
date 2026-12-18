@@ -435,6 +435,7 @@ Entry format:
 **Rule:**
 - Before mutating code to check a test, either commit first or copy the files (`cp -r lib "$TEMP/lib_backup"`), and restore from the copy (`cp`), never with `git checkout`, unless `git status` shows the file clean.
 - After the mutations, `diff -r` the copy against `lib/` before going on.
+- A file that `diff -r` flags whole is likely only its line endings: Python's text mode on Windows writes CRLF, and git's `core.autocrlf` is on here. Compare with the line endings normalized (or `git diff --stat`) before restoring anything; a mutation script reads and writes with `newline=''` to keep them (session 28).
 - Read why a mutation run failed (the assertion, or `Error:` lines) before counting it: a compile error also "fails".
 
 ## L-059 (2026-12-16) A plan made at noon put a 12-hour marinade on tonight's dinner

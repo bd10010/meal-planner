@@ -682,8 +682,12 @@ class _ItemSheet extends StatelessWidget {
           if (line == null)
             Text('Added by you', style: muted)
           else ...[
-            if (line.sources.length > 1 && row.amount.isNotEmpty)
-              Text('${row.amount} in all', style: theme.textTheme.bodyLarge),
+            // Every meal below, made ones too (the row may leave them out).
+            if (line.sources.length > 1 && line.amountText.isNotEmpty)
+              Text(
+                '${line.amountText} in all',
+                style: theme.textTheme.bodyLarge,
+              ),
             const SizedBox(height: 8),
             Text('For', style: heading),
             const SizedBox(height: 4),
@@ -761,7 +765,7 @@ class _ItemSheet extends StatelessWidget {
   ].join(' · ');
 
   /// "Mon 21 · Chili · 2 cups", "Today · Tacos · 1 (optional)", "Sat 26 ·
-  /// Salmon · 2 · freeze it".
+  /// Salmon · 2 · freeze it", "Today · Fried rice · 2 · made".
   String _sourceText(ShoppingSource s) {
     final amount = s.amountText;
     final text = [
@@ -770,6 +774,7 @@ class _ItemSheet extends StatelessWidget {
       if (amount.isNotEmpty) amount,
     ].join(' · ');
     final optional = s.optional ? '$text (optional)' : text;
+    if (s.made) return '$optional · made';
     return row.freezes(s) ? '$optional · freeze it' : optional;
   }
 }

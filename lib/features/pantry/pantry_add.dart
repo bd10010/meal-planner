@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../domain/pantry/pantry.dart';
+import '../../domain/pantry/pantry_use.dart';
 import '../../domain/planner/day.dart';
 import '../common/sheets.dart';
 import '../shopping/shopping_providers.dart';
@@ -92,7 +93,7 @@ class _PantryAddSheetState extends ConsumerState<PantryAddSheet> {
   Future<void> _addRow(ShoppingRow row) async {
     final line = row.line!;
     setState(() => _chipKeys.add(row.key));
-    final amount = line.amounts.length == 1 ? line.amounts.single : null;
+    final amount = boughtAmount(line.amounts);
     final id = await ref
         .read(pantryRepositoryProvider)
         .addItem(
@@ -244,10 +245,10 @@ class _PantryAddSheetState extends ConsumerState<PantryAddSheet> {
     );
   }
 
-  /// "Ground beef · 1 lb"; the name alone when the list has several
-  /// amounts for it ("4 slices + 1 cup") or none.
-  String _chipLabel(ShoppingRow r) {
-    final amounts = r.line!.amounts;
-    return amounts.length == 1 ? '${r.name} · ${amounts.single}' : r.name;
-  }
+  /// "Ground beef · 1 lb", "Eggs · 8"; the name alone when the amount
+  /// isn't what's bought ("⅔ tbsp" of ginger, [boughtAmount]).
+  String _chipLabel(ShoppingRow r) => switch (boughtAmount(r.line!.amounts)) {
+    final a? => '${r.name} · $a',
+    null => r.name,
+  };
 }

@@ -226,8 +226,17 @@ class ShoppingRow {
   /// Under "You probably have": a staple, or what the pantry has.
   bool get probablyHave => staple || atHome;
 
-  /// "3 cloves", "4 slices + 1 cup", or "".
-  String get amount => line?.amountText ?? '';
+  /// "3 cloves", "4 slices + 1 cup", or "". When the pantry has some, what
+  /// the meals not made yet need, to compare with it: a made meal took its
+  /// share already ("8" eggs next to "6" at home read as too few).
+  String get amount {
+    final l = line;
+    if (l == null) return '';
+    if (cover.kind == CoverKind.none || !l.sources.any((s) => s.made)) {
+      return l.amountText;
+    }
+    return addUpAmounts(l.sources.where((s) => !s.made)).join(' + ');
+  }
 
   /// "Chili, Tacos", "Optional · Chili", "Salmon · Freeze it", "Chili ·
   /// You have 1 cup", "In the fridge · 1 gal", "Added by you".

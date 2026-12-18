@@ -275,3 +275,33 @@ class _Pool {
             : PantryTake(i.id, _before[i.id]! - _left[i.id]!),
   ];
 }
+
+/// Count units a recipe measures with but a shop doesn't sell by.
+const _recipeCounts = {
+  'pinch',
+  'dash',
+  'clove',
+  'slice',
+  'sprig',
+  'handful',
+  'piece',
+  'stalk',
+  'sheet',
+};
+
+/// What to put in the pantry for a shopping line's [amounts] when it's
+/// bought from the list (D-065): the amount when there's one and it's how
+/// food is sold (a weight, a number, cans, bunches), else null ("some").
+/// A recipe's spoons, cups or slices aren't what came home: "⅔ tbsp" of
+/// ginger was a root, "1 slice" of bread a loaf.
+Amount? boughtAmount(List<Amount> amounts) {
+  if (amounts.length != 1) return null;
+  final a = amounts.single;
+  if (a.unitKey == null) return a;
+  final unit = unitByKey(a.unitKey);
+  return switch (unit?.dimension) {
+    Dimension.mass => a,
+    Dimension.count when !_recipeCounts.contains(unit!.key) => a,
+    _ => null,
+  };
+}
