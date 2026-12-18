@@ -236,11 +236,19 @@ class _PantryAddSheetState extends ConsumerState<PantryAddSheet> {
                       runSpacing: 4,
                       children: [
                         for (final r in chips)
-                          FilterChip(
-                            selected: _fromChips.containsKey(r.key),
-                            label: Text(_chipLabel(r)),
-                            onSelected: (_) => _toggle(r),
-                          ),
+                          if (_fromChips.containsKey(r.key) case final added)
+                            FilterChip(
+                              selected: added,
+                              // The same width either way: a checkmark that
+                              // comes and goes would move the chips after it.
+                              showCheckmark: false,
+                              avatar: Icon(
+                                added ? Icons.check : Icons.add,
+                                size: 18,
+                              ),
+                              label: Text(_chipLabel(r)),
+                              onSelected: (_) => _toggle(r),
+                            ),
                       ],
                     ),
                   ],

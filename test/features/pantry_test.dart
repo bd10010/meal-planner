@@ -441,12 +441,20 @@ void pantryTabTests() {
     bool selected(String label) => tester
         .widget<FilterChip>(find.widgetWithText(FilterChip, label))
         .selected;
-    final garlicAt = tester.getTopLeft(find.text('Garlic'));
+    // Nothing moves under the finger: not the chip, not the ones after it.
+    Map<String, Rect> where() => {
+      for (final l in labels) l!: tester.getRect(find.text(l)),
+    };
+    final before = where();
+    await tapText(tester, 'Onion · 1');
+    expect(selected('Onion · 1'), isTrue);
+    expect(where(), before);
+    await tapText(tester, 'Onion · 1');
+    expect(selected('Onion · 1'), isFalse);
+
     await tapText(tester, 'Ground beef · 1 lb');
     expect(selected('Ground beef · 1 lb'), isTrue);
     expect(find.text('Just added'), findsNothing);
-    // Nothing moved under the finger.
-    expect(tester.getTopLeft(find.text('Garlic')), garlicAt);
     final beef = (await PantryRepository(db).items()).single;
     expect(
       (beef.quantity, beef.unit, beef.place),
