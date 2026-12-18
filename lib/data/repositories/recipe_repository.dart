@@ -24,11 +24,17 @@ class RecipeRepository {
   // Library
 
   /// Recipes matching [filter], newest first. Updates live.
+  ///
+  /// Recipes saved in the same millisecond tie on `createdAt`; the rowid
+  /// keeps them in the order they were saved (L-092).
   Stream<List<RecipeCard>> watchLibrary(LibraryFilter filter) {
     final r = _db.recipes;
     final q = _db.select(r)
       ..where((r) => r.deletedAt.isNull())
-      ..orderBy([(r) => OrderingTerm.desc(r.createdAt)]);
+      ..orderBy([
+        (r) => OrderingTerm.desc(r.createdAt),
+        (r) => OrderingTerm.desc(r.rowId),
+      ]);
 
     if (filter.favoritesOnly) q.where((r) => r.isFavorite.equals(true));
 
