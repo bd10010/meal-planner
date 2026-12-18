@@ -630,3 +630,15 @@ Entry format:
 **Rule:**
 - When checking anything time-based on a device (timers, alarms, "today"), read the time from the device (`adb shell date`), never from the PC, and compare with the times the system logs (`dumpsys alarm`, `dumpsys audio`, `dumpsys notification`).
 - Before calling an alarm late, check its `origWhen` in `dumpsys alarm` and whether it's exact (`RTC_WAKEUP`, `exactAllowReason=policy_permission`).
+
+## L-091 (2026-12-17) A hand-written copy of `ShoppingSource` dropped a field added later
+**Symptom:** Found in session 27 while adding `made` to `ShoppingSource` (2a): `_withUnit`, which `unitFromName` uses to take a unit out of a name ("1 large package chicken thighs" → 1 package of "chicken thighs"), built the new source without `addedOn`. So for such a line, the shopping list's freeze check (D-050) counted from the shopping day instead of the day its meal was planned. No test had failed.
+**Root cause:** `addedOn` was added to `ShoppingSource` in session 16 (D-050), after `_withUnit` was written. The copy lists every field by hand, a missing optional field defaults to null without complaint, and no test fed a line with a unit in its name through a meal planned after the shop.
+**Fix:** `_withUnit` passes `addedOn` and the new `made`; `test/domain/shopping_test.dart` → "a unit taken out of the name keeps the day planned and made" (`51ebdcf`).
+**Rule:** When adding a field to a class, grep its own file for every place that constructs it (`_withUnit`, `copyWith`, converters) and pass the field through. A hand-written copy gets a test that the copy keeps every field.
+
+## L-092 (2026-12-17) The library's order tests fail now and then: recipes saved in the same millisecond tie
+**Symptom:** Session 26: the full suite failed 3 tests: `recipe_repository_test.dart` ("search finds titles and ingredient names, any case", "tags: OR within a kind, AND across kinds") and `sample_recipes_test.dart` ("the library shows them in the listed order"), each with two recipes swapped. The run just before had passed all 518 tests, and three runs of the two files gave fail, pass, fail. The pantry branch doesn't touch `recipe_repository.dart`.
+**Root cause (most likely, not yet proven):** `RecipeRepository.watchLibrary` orders by `createdAt` alone (newest first). Recipes saved one after another in a test can get the same `createdAt` (ISO text to the millisecond), and SQLite's order between equal rows is undefined (L-034).
+**Fix:** none yet. It's the first step of "Next steps" → 2a: add a tie-breaker that keeps the save order (`recipes.rowid` descending; qualify it, since the library query may join other tables), then run the two files five times in a row (L-033).
+**Rule:** A query ordered by a timestamp needs a tie-breaker that keeps insertion order (rowid), or tests that save several rows in a row and check their order will flake on a fast machine.

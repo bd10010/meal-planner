@@ -219,6 +219,7 @@ From Phase 2, it subtracts what's in the pantry at the chosen location, labels i
 - **Done when:** you can import about 10 real recipes, generate a week from a saved preset (with some exclusions), tweak it, see it on the calendar, shop from the list, get a reminder and cook with several timers running, all on your phone and offline except for fetching recipe links. Then install a release APK (`flutter build apk --release`) so you can use the app daily without the laptop.
 
 ### Phase 2: Pantry, receipts and photo recipes (one shared OCR pipeline)
+*Since D-064 (session 27) Phase 2 comes next, ahead of 1d2, 1c3, 1e and 1g: **2a** the pantry (D-065; no locations for now, items added by hand, Made takes food off, "You probably have" on the list), **2b** receipt scanning on the owner's real receipts (non-food handled as D-064 says), **2c** recipes from photos. Where D-065 differs from this section, D-065 wins.*
 - **Pantry page:**
   - Locations: Home, plus any others you add.
   - "Expiring soon" first, then a list by category, with search and storage (pantry/fridge/freezer).
