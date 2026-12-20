@@ -421,3 +421,41 @@ class ReceiptAliases extends Table with SyncedRow {
   /// What it is; null: not food.
   TextColumn get name => text().nullable()();
 }
+
+/// The food log (3b, schema v8, D-090): food eaten off the plan, and what
+/// was eaten of a planned meal ([mealId]) once its day is over, with its
+/// numbers as they were then, so changing a recipe later doesn't change
+/// past days. A planned meal with no row counts as one serving, as its
+/// recipe has it now. Rows are `FoodLogRow`: the domain has `LoggedFood`.
+@DataClassName('FoodLogRow')
+@TableIndex(name: 'food_log_day', columns: {#day})
+class FoodLog extends Table with SyncedRow {
+  TextColumn get day => text().map(const DayConverter())();
+  TextColumn get slot => textEnum<MealSlot>()();
+
+  /// The planned meal it is; null for food off the plan.
+  TextColumn get mealId => text().nullable().references(PlannedMeals, #id)();
+
+  /// The recipe eaten, if it was one.
+  TextColumn get recipeId => text().nullable().references(Recipes, #id)();
+
+  /// As shown: the recipe's title, or what was typed ("1 apple").
+  TextColumn get name => text()();
+
+  /// How much was eaten, in servings of the numbers below.
+  RealColumn get servings => real().withDefault(const Constant(1.0))();
+
+  /// One serving's calories, grams of protein, fat and carbs, and cost in
+  /// cents; null when not known.
+  RealColumn get kcal => real().nullable()();
+  RealColumn get protein => real().nullable()();
+  RealColumn get fat => real().nullable()();
+  RealColumn get carbs => real().nullable()();
+  RealColumn get cents => real().nullable()();
+
+  /// Some of the numbers are the app's estimate.
+  BoolColumn get estimated => boolean().withDefault(const Constant(false))();
+
+  /// The food table's id for typed food ("apple"), if it matched one.
+  TextColumn get foodId => text().nullable()();
+}

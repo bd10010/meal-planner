@@ -44,6 +44,7 @@ part 'database.g.dart';
     Receipts,
     ReceiptLines,
     ReceiptAliases,
+    FoodLog,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -54,7 +55,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -117,6 +118,11 @@ class AppDatabase extends _$AppDatabase {
         await m.createIndex(receiptLinesKey);
         await m.createTable(receiptAliases);
         await m.createIndex(receiptAliasesText);
+      }
+      // v8 (3b): the food log (D-090).
+      if (step(8)) {
+        await m.createTable(foodLog);
+        await m.createIndex(foodLogDay);
       }
     },
     beforeOpen: (details) async {
