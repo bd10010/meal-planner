@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -51,7 +53,9 @@ class MealTimesScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Meal times')),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: EdgeInsets.only(
+          bottom: 24 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -172,10 +176,11 @@ class MealTimeSheet extends ConsumerWidget {
       for (final r in ref.watch(mealRemindersProvider) ?? <MealReminder>[])
         if (mealIds.contains(r.mealId)) r,
     ];
-    final start = reminders
-        .where((r) => r.kind == ReminderKind.start)
-        .map((r) => r.at.add(headsUp))
-        .firstOrNull;
+    // When to start, from the recipes: also once the reminder has passed.
+    final cook = cookMinutesOf(
+      (ref.watch(dishesProvider((day, day))).value ?? const <ReminderDish>[])
+          .where((d) => d.slot == slot && mealIds.contains(d.mealId)),
+    );
 
     Future<void> save({MealTimeKind? kind, int? minutes, bool? remind}) =>
         repo.setTime(
@@ -209,12 +214,11 @@ class MealTimeSheet extends ConsumerWidget {
             onSelectionChanged: (s) {
               final kind = s.single;
               if (kind == time.kind) return;
-              // Keep the same meal: switching to "start at" starts when
-              // the reminder said to; back to "eat at", the usual time.
+              // Keep the same meal: switching to "start at" starts the
+              // recipe's time before eating; back to "eat at", the usual
+              // time.
               final minutes = kind == MealTimeKind.startAt
-                  ? (start == null
-                        ? time.minutes - usualCookMinutes
-                        : start.hour * 60 + start.minute)
+                  ? max(0, time.minutes - cook)
                   : usual[slot]!;
               save(kind: kind, minutes: minutes);
             },

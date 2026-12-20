@@ -1149,4 +1149,14 @@ Entry format:
 - **10 minutes before** the time to start ("Start Chili in 10 min").
 - **Also:** prep ahead, thaw, and preheat reminders.
 - **Usual times:** breakfast 8:00, lunch 12:30, dinner 18:30 (changeable).
-**Decision:** this is D-063's "meal times (1e)" piece, built with 3b on the same branch because the owner asked for it on the calendar. The details are written below as they're built.
+**Decision:** this is D-063's "meal times (1e)" piece, built with 3b on the same branch because the owner asked for it on the calendar (`478f803`, fixes in session 33's emulator check). As built:
+- **Where:** usual times on More → **Meal times** (breakfast 8:00 am, lunch 12:30 pm, dinner 6:30 pm, snack 3:00 pm; stored in `app_settings` as `meal_time_<slot>`, minutes after midnight), with a "Coming up" list of the next reminders and a "Turn on" row when notifications are off. On the Calendar, each meal of today or later has a time button ("6:30 pm", or "Start 5:45 pm") that opens a sheet: **Eat at | Start cooking at**, the time ("Your usual time" / "This day only"), **Remind me**, "Back to the usual time", and that meal's reminders. A day's own time is a `meal_times` row (schema v8: day, slot, kind, minutes, remind; soft delete).
+- **Which meals:** cooked meals (mode Cook, still planned) with a recipe. Leftovers, From the freezer, Eat out and Skip get none, and the Calendar line says which they are ("Leftovers · 1 serving · …").
+- **How long cooking takes:** the variant's or recipe's whole time (`effectiveTotalMinutes`), 30 min when it doesn't say. Switching a meal to "Start cooking at" starts it that long before its eat-at time (the longest dish, when there are several).
+- **The reminders** (`lib/domain/reminders/meal_reminders.dart`):
+  - **Start:** 10 min before the time to start. "Start Chili in 10 min", with "45 min, to eat at 6:30 pm." or "You planned to start today's dinner at 5:45 pm."
+  - **Preheat:** its own reminder 15 min before the prep is done, when a step says to preheat and that is more than 10 min after the start; otherwise the start reminder adds "First: preheat the oven to 425°F."
+  - **Prep ahead:** at the recipe's lead time (D-057's notes) before the start; between 10 pm and 7 am it moves to 9 pm the evening before.
+  - **Thaw:** at 8 pm the evening before, naming the frozen food (the pantry's storage rules, as the Plan's "Thaw today").
+- **Scheduling:** only `LocalMealAlerts` schedules (channel "Meal reminders", high importance, exact alarms like the timers), 14 days ahead, worked out again when anything changes and when the app comes back. Tapping a reminder opens the recipe.
+- **Revisit:** the planner's lead-time rule still uses `MealSlot.usualHour`; it could use these meal times.

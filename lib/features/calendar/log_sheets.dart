@@ -207,21 +207,23 @@ class NumbersForm extends StatefulWidget {
 }
 
 class _NumbersFormState extends State<NumbersForm> {
-  late final _kcal = _box(widget.initial.kcal);
-  late final _protein = _box(widget.initial.protein);
-  late final _fat = _box(widget.initial.fat);
-  late final _carbs = _box(widget.initial.carbs);
+  late final _kcal = _box(widget.initial.kcal, 0);
+  late final _protein = _box(widget.initial.protein, 1);
+  late final _fat = _box(widget.initial.fat, 1);
+  late final _carbs = _box(widget.initial.carbs, 1);
   late final _cost = _box(
     widget.initial.cents == null ? null : widget.initial.cents! / 100,
+    2,
   );
 
-  static TextEditingController _box(double? v) => TextEditingController(
-    text: v == null
-        ? ''
-        : v == v.roundToDouble()
-        ? '${v.round()}'
-        : v.toStringAsFixed(2),
-  );
+  /// [v] rounded to [places] decimals, without a trailing ".0": an estimate
+  /// of 12.56 g reads 12.6, not more exact than it is.
+  static TextEditingController _box(double? v, int places) {
+    if (v == null) return TextEditingController();
+    final text = v.toStringAsFixed(places);
+    final whole = double.parse(text) == v.roundToDouble();
+    return TextEditingController(text: whole ? '${v.round()}' : text);
+  }
 
   @override
   void dispose() {

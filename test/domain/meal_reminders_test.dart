@@ -178,4 +178,15 @@ void main() {
       ],
     );
   });
+
+  test('how long a meal takes: its longest dish, 30 min when unsaid', () {
+    expect(cookMinutesOf([chili(total: 20)]), 20);
+    expect(cookMinutesOf([chili(total: 20), chili(total: 45)]), 45);
+    expect(
+      cookMinutesOf([chili(total: 20), chili(total: null)]),
+      usualCookMinutes,
+    );
+    expect(cookMinutesOf([chili(total: 5)]), 5);
+    expect(cookMinutesOf(const []), usualCookMinutes);
+  });
 }

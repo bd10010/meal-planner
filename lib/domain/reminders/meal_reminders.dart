@@ -2,6 +2,8 @@
 /// prep ahead and thaw.
 library;
 
+import 'dart:math';
+
 import '../planner/day.dart';
 import '../planner/plan_enums.dart';
 
@@ -175,6 +177,14 @@ String _duration(int minutes) {
 
 DateTime _at(Day day, int minutes) =>
     DateTime(day.year, day.month, day.day, minutes ~/ 60, minutes % 60);
+
+/// How long [dishes] (one meal's) take to cook, for when to start: the
+/// longest, [usualCookMinutes] for one whose recipe doesn't say, or when
+/// there are none.
+int cookMinutesOf(Iterable<ReminderDish> dishes) => dishes.fold(
+  dishes.isEmpty ? usualCookMinutes : 0,
+  (most, d) => max(most, d.totalMinutes ?? usualCookMinutes),
+);
 
 /// The reminders of [dishes] (cooked meals still planned) after [now], with
 /// each meal's time from [timeOf] (D-091):

@@ -6,6 +6,7 @@ import 'package:meal_planner/domain/nutrition/display.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/features/calendar/calendar_screen.dart';
+import 'package:meal_planner/features/calendar/log_sheets.dart';
 
 import '../helpers.dart';
 
@@ -272,6 +273,74 @@ void main() {
     );
     final rows = await db.select(db.foodLog).get();
     expect(rows.single.day, sun);
+  });
+
+  test("an entry says it's leftovers, not a dish to cook", () {
+    LogEntry entry(MealMode mode) => LogEntry(
+      slot: MealSlot.dinner,
+      title: 'Chili',
+      state: EntryState.eaten,
+      servings: 1,
+      perServing: const FoodNumbers(kcal: 520, protein: 41),
+      mealId: 'm',
+      recipeId: 'r',
+      mode: mode,
+    );
+    expect(
+      entryLine(entry(MealMode.leftovers)),
+      'Leftovers · 1 serving · 520 kcal · 41 g protein',
+    );
+    expect(
+      entryLine(entry(MealMode.cook)),
+      '1 serving · 520 kcal · 41 g protein',
+    );
+  });
+
+  testWidgets('the numbers form shows estimates rounded, not 12.56 g', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NumbersForm(
+            initial: const FoodNumbers(
+              kcal: 143.4,
+              protein: 12.56,
+              fat: 9.02,
+              carbs: 0.72,
+              cents: 39,
+            ),
+            action: 'Save',
+            onSave: (_) {},
+          ),
+        ),
+      ),
+    );
+    String box(String label) => tester
+        .widget<TextField>(find.widgetWithText(TextField, label))
+        .controller!
+        .text;
+    expect(box('Calories'), '143');
+    expect(box('Protein'), '12.6');
+    expect(box('Fat'), '9');
+    expect(box('Carbs'), '0.7');
+    expect(box('Cost'), '0.39');
+  });
+
+  testWidgets("the page's end clears the phone's navigation buttons", (
+    tester,
+  ) async {
+    await pumpCalendar(tester);
+    final list = tester.widget<ListView>(
+      find
+          .descendant(
+            of: find.byType(CalendarScreen),
+            matching: find.byType(ListView),
+          )
+          .first,
+    );
+    // pumpApp's 48 dp bottom inset, plus the list's own 24.
+    expect(list.padding!.resolve(TextDirection.ltr).bottom, 72);
   });
 }
 

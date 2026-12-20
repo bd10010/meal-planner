@@ -22,7 +22,8 @@ final mealTimesProvider = StreamProvider.autoDispose
           ref.watch(mealTimeRepositoryProvider).watchTimes(range.$1, range.$2),
     );
 
-final _dishesProvider = StreamProvider.autoDispose
+/// The cooked meals of the days in range, with what reminders need.
+final dishesProvider = StreamProvider.autoDispose
     .family<List<ReminderDish>, (Day, Day)>(
       (ref, range) =>
           ref.watch(mealTimeRepositoryProvider).watchDishes(range.$1, range.$2),
@@ -52,7 +53,7 @@ final mealRemindersProvider = Provider.autoDispose<List<MealReminder>?>((ref) {
   final now = ref.watch(clockProvider)();
   final today = Day.of(now);
   final range = (today, today.add(reminderDays));
-  final dishes = ref.watch(_dishesProvider(range)).value;
+  final dishes = ref.watch(dishesProvider(range)).value;
   final own = ref.watch(mealTimesProvider(range)).value;
   final usual = ref.watch(usualMealTimesProvider).value;
   if (dishes == null || own == null || usual == null) return null;

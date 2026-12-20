@@ -698,3 +698,15 @@ Entry format:
 ## L-099 (2026-12-20) A real receipt lost 3 of 18 items: text recognition reads letters as look-alike digits
 **What happened:** the rules (D-066) were written and tested on receipts typed out by hand. The owner's first real Kroger receipt lost three items because the tax letter "B" came back as "8" ("3.29 8"), lost both weights because "/lb" came back as "/1b" and "/Tb", turned "P0TATOES" (a zero) into nothing, and "ASPARAĞUŠ" (accents on plain letters) into "aspara".
 **Rule:** a pattern that expects letters next to digits on scanned text must accept the look-alikes (B/8, O/0, l/1, lb/1b/Tb/ib, accents). Calibrate on real scans before trusting a rule (D-068 keeps them), and keep each real receipt as a test, with its personal lines removed.
+
+## L-100 (2026-12-20) The Calendar's last meal ran under the phone's navigation buttons
+**What happened:** `CalendarScreen` and `MealTimesScreen` set `ListView(padding: EdgeInsets.only(bottom: 24))`. A `ListView` with no padding adds the safe-area inset by itself; one given its own padding doesn't, so on the emulator the Snack row sat under the 3-button bar. The widget tests didn't notice: nothing checked how far down the list ends.
+**Rule:** a scrolling page with its own padding adds `MediaQuery.paddingOf(context).bottom` to the bottom (as the recipe, editor and timers screens do). `pumpApp` gives the view a 48 dp bottom inset, so a test can read the list's resolved padding (`calendar_test`, `meal_times_test`).
+
+## L-101 (2026-12-20) "Start cooking at" offered 12:00 for a 20-minute recipe eaten at 12:30
+**What happened:** the time sheet took the start time from the meal's start reminder (its time + 10 min), and fell back to 30 minutes when there was none. Reminders are only made for times still ahead, so once the reminder had passed, every meal got the 30-minute fallback. Seen on the emulator; the widget test only ever ran before the reminder.
+**Rule:** don't read a value back from a list that's filtered (here, by "after now") when the source still has it: work it out from the source (`cookMinutesOf(dishes)`). Test such a screen once before and once after the filter's cut-off.
+
+## L-102 (2026-12-20) Widget-test finders that missed in the Calendar's tests
+**What happened:** `find.widgetWithText(TextButton, '6:30 pm')` found nothing: `TextButton.icon` builds a private subclass, and `widgetWithText` matches the exact type. A snackbar ("Added … with Undo") sat over the day's lower "+" buttons and swallowed the next tap. And with a sheet open, `find.text` matched the same name on the page behind it too.
+**Rule:** find a `TextButton.icon` by its text (`find.text`); pump past a snackbar (6 s) before tapping near the bottom; scope finders in a sheet with `find.descendant(of: find.byType(BottomSheet), …)`.

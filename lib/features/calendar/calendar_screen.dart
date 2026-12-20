@@ -52,7 +52,9 @@ class CalendarScreen extends ConsumerWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: EdgeInsets.only(
+          bottom: 24 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           _MonthBar(
             month: month,
@@ -549,6 +551,8 @@ String entryLine(LogEntry e) {
   final t = e.total;
   return [
     if (e.state == EntryState.planned) 'Planned',
+    // Leftovers, the freezer or eating out: no cooking, so no reminder.
+    if (e.mode != null && e.mode != MealMode.cook) e.mode!.label,
     if (e.servings != 1 || e.fromPlan && e.recipeId != null)
       servingsText(e.servings),
     if (t.kcal != null) kcalText(t.kcal!) else 'Tap to add calories',
