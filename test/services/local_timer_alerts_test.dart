@@ -3,6 +3,7 @@
 // as the Reminders app tests it. The stand-in answers only with the fields
 // the Java code sends back: a showing notification comes back with its id
 // and tag but no payload (Reminders' L-029); a waiting one with its payload.
+// The app's own ring (packages/timer_ring, D-100) gets a stand-in too.
 
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -17,6 +18,8 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late List<MethodCall> calls;
+  late List<MethodCall> rings; // to the ring plugin
+  Object? ringFails; // what the ring plugin throws, if anything
   late List<Map<String, Object?>> pending; // alarms waiting
   late List<Map<String, Object?>> active; // in the notification shade
   late bool enabled;
@@ -29,6 +32,15 @@ void main() {
     active = [];
     enabled = true;
     launch = null;
+    rings = [];
+    ringFails = null;
+    messenger.setMockMethodCallHandler(LocalTimerAlerts.ringChannel, (
+      call,
+    ) async {
+      rings.add(call);
+      if (ringFails != null) throw ringFails!;
+      return null;
+    });
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       return switch (call.method) {
@@ -41,7 +53,10 @@ void main() {
       };
     });
   });
-  tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  tearDown(() {
+    messenger.setMockMethodCallHandler(channel, null);
+    messenger.setMockMethodCallHandler(LocalTimerAlerts.ringChannel, null);
+  });
 
   // Real time: the plugin refuses to schedule a moment already gone.
   final now = DateTime.now();
@@ -96,11 +111,12 @@ void main() {
     ]);
 
     final alarm = details(schedule);
-    expect(alarm['channelId'], 'timer_alarm');
+    expect(alarm['channelId'], 'timer_done');
     expect(alarm['scheduleMode'], 'alarmClock');
-    // Alarm volume, on vibrate and silent too; rings until Stop (D-070).
-    expect(alarm['audioAttributesUsage'], AudioAttributesUsage.alarm.value);
-    expect(alarm['additionalFlags'], [4]); // FLAG_INSISTENT
+    // Silent itself: the app's ring plays the sound (D-100).
+    expect(alarm['playSound'], isFalse);
+    expect(alarm['enableVibration'], isFalse);
+    expect(alarm['additionalFlags'], isNull);
     expect(alarm['ongoing'], isTrue);
     expect(alarm['autoCancel'], isFalse);
     expect(buttons(schedule), [
@@ -111,6 +127,27 @@ void main() {
       (schedule.arguments as Map)['scheduledDateTimeISO8601'] as String,
     );
     expect(at.isAtSameMomentAs(t.endsAt!), isTrue);
+
+    // The ring is set for the same moment, watching that notification.
+    expect(rings.single.method, 'schedule');
+    expect(rings.single.arguments, {
+      'id': t.id,
+      'at': t.endsAt!.millisecondsSinceEpoch,
+      'channel': 'timer_done',
+      'tag': 'timer',
+    });
+  });
+
+  test('a ring that fails, or no ring plugin, still leaves the countdown '
+      'and the alarm set', () async {
+    final a = await alerts();
+    ringFails = PlatformException(code: 'x');
+    await a.sync([timer(1)], now);
+    expect(named('zonedSchedule'), hasLength(1));
+
+    messenger.setMockMethodCallHandler(LocalTimerAlerts.ringChannel, null);
+    await a.sync([timer(2)], now);
+    expect(named('zonedSchedule'), hasLength(2));
   });
 
   test('nothing changed: nothing is made again; a moved end (+1 min) or a '
@@ -127,9 +164,15 @@ void main() {
     expect(named('show'), isEmpty);
     expect(named('zonedSchedule'), isEmpty);
 
-    await a.sync([t.plus(now)], now);
+    rings.clear();
+    final later = t.plus(now);
+    await a.sync([later], now);
     expect(named('show'), hasLength(1));
     expect(named('zonedSchedule'), hasLength(1));
+    expect(
+      (rings.single.arguments as Map)['at'],
+      later.endsAt!.millisecondsSinceEpoch,
+    );
 
     // Notifications were only just allowed: the alarm waits, but nothing
     // shows yet.
@@ -153,6 +196,7 @@ void main() {
     active.add({'id': timerIdFor(9), 'channelId': 'x', 'tag': null});
 
     calls.clear();
+    rings.clear();
     await a.sync([paused, ringing], now.add(const Duration(minutes: 2)));
     expect(
       [for (final c in named('cancel')) c.arguments],
@@ -162,6 +206,15 @@ void main() {
       ],
     );
     expect(named('show'), isEmpty);
+    // Their rings too; the ringing one's ring goes on while it shows.
+    expect([for (final c in rings) c.method], ['cancel', 'cancel']);
+    expect(
+      [for (final c in rings) c.arguments],
+      [
+        {'id': paused.id},
+        {'id': gone.id},
+      ],
+    );
   });
 
   test('a timer ending this very moment rings a second from now, instead '
@@ -187,7 +240,7 @@ void main() {
       'when notifications are off', () async {
     final a = await alerts();
     active.addAll([
-      {'id': timerIdFor(1), 'channelId': 'timer_alarm', 'tag': 'timer'},
+      {'id': timerIdFor(1), 'channelId': 'timer_done', 'tag': 'timer'},
       {'id': 5, 'channelId': 'other', 'tag': null},
     ]);
     expect(await a.showing(), {timerIdFor(1)});
@@ -201,14 +254,21 @@ void main() {
     final args = named('initialize').single.arguments as Map;
     expect(args['dispatcher_handle'], isA<int>());
     expect(args['callback_handle'], isA<int>());
-    // Both channels exist before anything is shown.
+    // Both channels exist before anything is shown; the alarm channel is
+    // silent (D-100), and the one before it, which rang itself, is gone.
     expect(
       [for (final c in named('createNotificationChannel')) c.arguments],
       [
         containsPair('id', 'timer_countdown'),
-        containsPair('id', 'timer_alarm'),
+        allOf(
+          containsPair('id', 'timer_done'),
+          containsPair('playSound', false),
+          containsPair('enableVibration', false),
+          containsPair('importance', Importance.max.value),
+        ),
       ],
     );
+    expect(named('deleteNotificationChannel').single.arguments, 'timer_alarm');
   });
 
   test("a tap on a timer's notification that started the app says so; "

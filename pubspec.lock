@@ -1021,6 +1021,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.6.12"
+  timer_ring:
+    dependency: "direct main"
+    description:
+      path: "packages/timer_ring"
+      relative: true
+    source: path
+    version: "1.0.0"
   timezone:
     dependency: "direct main"
     description:
