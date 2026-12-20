@@ -6,6 +6,16 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-20 (3b session 1, worktree `B:\Personal\Meal-Plan_3b`)
+
+**Phase 3b, the month calendar and food log (D-090), and meal times with reminders (D-091), are built on `phase-3b-month-calendar` (schema v8); checked on the emulator; last commit `a7f0bf7` (pushed), 650 tests. Not on the phone yet.** Called "3b session 1" so its numbers don't clash with the receipts session's (session 32 ran at the same time in `b:\Personal\Meal-Plan_Repo`).
+- **What the owner asked:** "there should also be a monthly calendar view that has all the tracking stuff, like meals eaten, macros for the day" (answers in D-090: the plan counts as eaten; off-plan snacks, dining hall, packaged food and unplanned cooking; meals first, weight later (3c); a page of its own under More for now). Then reminders to start cooking, prep ahead, thaw and preheat, from usual meal times they can change (D-091).
+- **Commits:** `a93514d` domain and schema v8 (`food_log`); `be2790c` the repository; `e7595b6` the Calendar screen; `c5c4bc4` D-090/D-091; `478f803` meal times and reminders (`meal_times` table, `LocalMealAlerts`); `ec5b51a` and `a7f0bf7` merges of `phase-2b-receipts` (up to `2264bf9`); `794974c` fixes from the emulator check (L-100 to L-102).
+- **Where things are:** `lib/domain/log/` (day logs, typed food), `lib/domain/reminders/meal_reminders.dart`, `lib/data/repositories/food_log_repository.dart` and `meal_time_repository.dart`, `lib/features/calendar/` (screens, sheets, providers), `lib/services/meal_alerts.dart` (wired in `main.dart`; `local_timer_alerts.dart` got `onOtherTap`/`openedFrom` so a meal reminder's tap opens its recipe). Past planned meals get a `food_log` row when the app starts (`keepPastMeals`), so later recipe edits don't change history.
+- **Checked on the emulator** (release build over the session-31 receipts build, so v7 → v8 ran on real data): More → Calendar and Meal times; the month with past days' calories, planned days in italics and the shopping cart; typing "2 eggs" (140 kcal estimated), ½ serving, Skipped and back; the time sheet; Meal times' "Coming up" (thaw 8 pm, prep ahead 9 pm, start 10 min ahead); **a real start reminder fired at 6:15 pm and tapping it opened the recipe.** Fixed from it: the pages ran under the navigation buttons (L-100); "Start cooking at" fell back to 30 min once the reminder had passed (L-101); leftovers looked like a dish to cook (the line now says "Leftovers"); the numbers form showed 12.56 g. **Not seen:** dark mode, and the fixes themselves (tests only; the emulator still has `ec5b51a`).
+- **Emulator test data changed:** today's (Sun 20) lunch got Spaghetti aglio e olio with a start time of 6:25 pm, breakfast got "2 eggs".
+- **Next:** see "Next steps" §0c.
+
 ## Status as of 2026-12-20 (session 32)
 
 **Session 32: the owner's first real receipts, and the Pantry's chips, search and one row per food (D-088, D-089, L-099), on `phase-2b-receipts`; committed and pushed as `c4cdc54`; on the phone since 2026-12-20 17:36:03, not seen on the emulator.** The owner asked for the pantry to be "searchable by category" (place and food group) and why a Kroger receipt's "KROGER 2% RF MILK" became "rf milk", and what happens to brands ("multiple entries, even though it is essentially the same milk"). They answered (AskUserQuestion): the same food bought twice is **one row**, and **yes, copy the receipts' text** (pulled over USB to `B:\Personal\MealPlanner_Receipts\receipts\`: a Lowe's hardware receipt, 10 Oct, and a Kroger one, 18 items, 18 Dec; the owner then unplugged the phone).
@@ -824,6 +834,25 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
    - mark tonight's dinner Made (⋮ on the dish): its food comes off the pantry;
    - More → "Count meals as made", if they'd rather not mark meals by hand.
 10. **Merge** after their OK, and after `main` has fast-forwarded to `combined-1c4-1f-1h` (§1): `git merge --no-ff phase-2a-pantry -F scratch/merge_msg.txt` (L-003).
+
+### 0c. 3b, the month calendar and meal times, on `phase-3b-month-calendar` (D-090, D-091; worktree `B:\Personal\Meal-Plan_3b`)
+1. **Before installing on the phone:** merge any newer `phase-2b-receipts` commits, and the timer session's fix ("Timer vibrates no ring": a native ring service; it conflicts with this branch in `lib/services/local_timer_alerts.dart` and `lib/main.dart`: keep its ring service **and** this branch's `onOtherTap`/`openedFrom`). Run analyze and the tests, build, check the signer (`fc952658…77de`).
+2. **Ask the owner before installing:** this build moves the phone to schema v8, and an older build can't be installed over it afterwards (only builds with v8 or later). Then `install -r`, check `firstInstallTime` 2026-12-15 00:26:57 is kept.
+3. **Tell the owner what to try, as scenes:** More → Calendar: today's meals already counted, tap one for "½ serving" or "Skipped"; "+" on Snack, type "1 apple"; More → Meal times: change dinner to 7:00 pm; on the Calendar, tomorrow's dinner time → "Start cooking at"; the reminder 10 min before. Ask whether reminders came when expected.
+4. **Then:** the owner's OK, and the merge (after `phase-2a-pantry` and `phase-2b-receipts` are merged, §0 and §0b). The merge message, for `scratch/merge_msg.txt`:
+
+    Phase 3b: the month calendar and food log, meal times and reminders (D-090, D-091)
+
+    - More → Calendar: a month with each day's calories, the shopping
+      days, and per meal what was eaten. The plan counts as eaten;
+      half a serving, Skipped, and food off the plan (typed with an
+      estimate, own numbers, recipes, "same as yesterday").
+    - More → Meal times: usual times; each cooked meal reminds 10 min
+      before it's time to start, and to prep ahead, thaw and preheat.
+      A day's meal can have its own time.
+    - Schema v8: food_log and meal_times.
+
+5. **Later (ask the owner):** 3c (weight, its reminder, graphs); the drawer of all tabs they mentioned (D-090); the planner's lead-time rule using these meal times (D-091 Revisit).
 
 ### 0b. 2b, receipt scanning, on `phase-2b-receipts` (D-064, D-066 to D-068)
 `git checkout phase-2b-receipts` (from `phase-2a-pantry`; if that gets more commits, merge it in). Steps:
