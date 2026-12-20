@@ -19,8 +19,16 @@ const receiptAbbreviations = <String, String>{
   'shrd': 'shredded', 'shred': 'shredded', 'slcd': 'sliced', 'slc': 'sliced',
   'frz': 'frozen', 'frzn': 'frozen', 'fz': 'frozen', 'fzn': 'frozen',
   'grk': 'greek', 'sr': 'sour', 'swt': 'sweet', 'unswt': 'unsweetened',
+  'ylw': 'yellow', 'yl': 'yellow', 'sqz': 'squeeze', 'sprdbl': 'spreadable',
+  'sprdel': 'spreadable', 'sprd': 'spread',
+  // Fat: "2% RF MILK" says reduced fat twice; the percentage stays.
+  'rf': 'reduced fat', 'lf': 'low fat',
+  'lowfat': 'low fat', 'ff': 'fat free', 'nf': 'nonfat', 'sk': 'skim',
   // Dairy and eggs.
   'mlk': 'milk', 'mk': 'milk', 'chs': 'cheese', 'ches': 'cheese',
+  'chse': 'cheese', 'chee': 'cheese',
+  // Kroger's Sargento "OTB": off the block, i.e. shredded.
+  'otb': 'shredded',
   'chz': 'cheese', 'mozz': 'mozzarella', 'moz': 'mozzarella',
   'ched': 'cheddar', 'chdr': 'cheddar', 'chedr': 'cheddar',
   'parm': 'parmesan', 'amer': 'american', 'btr': 'butter', 'bttr': 'butter',
@@ -32,6 +40,7 @@ const receiptAbbreviations = <String, String>{
   'thgh': 'thigh', 'thghs': 'thighs', 'thgs': 'thighs',
   'drmstk': 'drumsticks', 'wng': 'wings', 'wngs': 'wings',
   'bf': 'beef', 'trky': 'turkey', 'tky': 'turkey', 'prk': 'pork',
+  'ptty': 'patties', 'pty': 'patties', 'ptties': 'patties',
   'bcn': 'bacon', 'saus': 'sausage', 'sausg': 'sausage',
   'shrmp': 'shrimp', 'slmn': 'salmon', 'tlpa': 'tilapia',
   // Produce.
@@ -50,6 +59,9 @@ const receiptAbbreviations = <String, String>{
   'lem': 'lemon', 'garl': 'garlic', 'grlc': 'garlic',
   'mush': 'mushrooms', 'mshrm': 'mushrooms', 'zucc': 'zucchini',
   'cil': 'cilantro', 'cilan': 'cilantro',
+  'aspar': 'asparagus', 'asprgs': 'asparagus',
+  'horser': 'horseradish', 'horserad': 'horseradish',
+  'hrsrdsh': 'horseradish',
   // Pantry.
   'psta': 'pasta', 'spag': 'spaghetti', 'spagh': 'spaghetti',
   'rce': 'rice', 'tort': 'tortillas', 'trtla': 'tortillas',
@@ -57,12 +69,57 @@ const receiptAbbreviations = <String, String>{
   'pb': 'peanut butter', 'pnt': 'peanut', 'jly': 'jelly', 'crl': 'cereal',
   'oatml': 'oatmeal', 'grnla': 'granola', 'brth': 'broth',
   'oj': 'orange juice', 'jce': 'juice', 'jc': 'juice', 'orng': 'orange',
-  'brd': 'bread', 'veg': 'vegetables', 'vgtbl': 'vegetables',
+  'brd': 'bread',
+  'bn': 'buns',
+  'bns': 'buns',
+  'veg': 'vegetables',
+  'vgtbl': 'vegetables',
   'sld': 'salad', 'drsg': 'dressing', 'ktchp': 'ketchup', 'mstrd': 'mustard',
   'sug': 'sugar', 'cn': 'canned',
   // Store brands: dropped (the food is what matters).
   'kro': '', 'kroger': '', 'krgr': '', 'pbx': '', 'publix': '', 'gv': '',
   'kirkland': '', 'ks': '', 'hemisfares': '', 'pv': '',
+  'alum': 'aluminum',
+  // Kroger's: Private Selection, Smart Way, Heritage Farm.
+  'prsl': '', 'pvtsel': '', 'smrtwy': '', 'smartway': '', 'htgfm': '',
+  // Kroger's mark after a name ("FROZEN VEG PC"); "PO" is how it's misread.
+  'pc': '', 'po': '',
+};
+
+/// Phrases receipts shorten, spelled out before the words are
+/// ("WHITE HAM BN" → white hamburger buns, not ham).
+const receiptPhrases = <String, String>{
+  'ham bn': 'hamburger buns',
+  'ham bns': 'hamburger buns',
+  'hamb bn': 'hamburger buns',
+  'hamb buns': 'hamburger buns',
+  'ham buns': 'hamburger buns',
+  'hot dog bn': 'hot dog buns',
+  'hd bn': 'hot dog buns',
+  'hd buns': 'hot dog buns',
+  'frz veg': 'frozen vegetables',
+};
+
+/// Words that only say what kind (a colour or a size). A name that is a
+/// food then only these ("ONION YLW", "EGGS LARGE") is turned around:
+/// "yellow onion", "large eggs".
+const receiptDescriptors = {
+  'white',
+  'yellow',
+  'red',
+  'green',
+  'black',
+  'brown',
+  'purple',
+  'gold',
+  'golden',
+  'large',
+  'medium',
+  'small',
+  'extra',
+  'jumbo',
+  'mini',
+  'baby',
 };
 
 /// Store brands of more than one word, dropped from names.
@@ -100,6 +157,9 @@ const receiptSellingWords = {
   'new',
   'save',
   'sale',
+  'colossal',
+  'super',
+  'mega',
 };
 
 /// What isn't food, as whole words or phrases (D-064 layer 2). A line with
@@ -147,6 +207,13 @@ const receiptNotFood = [
   'garbage bags',
   'kitchen bags',
   'aluminum foil',
+  'aluminum',
+  'flashing',
+  'spray paint',
+  'paint',
+  'screws',
+  'nails',
+  'washers',
   'foil',
   'plastic wrap',
   'wax paper',
@@ -196,3 +263,61 @@ const receiptNotFood = [
   'bagged ice',
   'phone card',
 ];
+
+/// Words that say what kind, not who made it: kept when a brand before
+/// them is dropped ("SMRTWY CREAMY HORSERADISH" keeps creamy).
+const receiptKindWords = {
+  'creamy',
+  'crunchy',
+  'smooth',
+  'chunky',
+  'spicy',
+  'mild',
+  'hot',
+  'sharp',
+  'light',
+  'lite',
+  'plain',
+  'salted',
+  'unsalted',
+  'diced',
+  'crushed',
+  'chopped',
+  'minced',
+  'sliced',
+  'shredded',
+  'dried',
+  'instant',
+  'thin',
+  'thick',
+  'lean',
+  'whole',
+  'skim',
+  'nonfat',
+  'reduced',
+  'low',
+  'fat',
+  'free',
+  'vanilla',
+  'chocolate',
+  'strawberry',
+  'honey',
+  'squeeze',
+  'spreadable',
+  'frozen',
+  'canned',
+  'boneless',
+  'skinless',
+  'ground',
+  'fried',
+  'smoked',
+  'roasted',
+  'seasoned',
+  'italian',
+  'mexican',
+  'greek',
+};
+
+/// Stores that don't sell food (D-088): every line of theirs starts as
+/// Not food, unless the owner answered otherwise before.
+const receiptNonFoodStores = {"Lowe's", 'Home Depot'};

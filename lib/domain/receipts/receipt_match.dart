@@ -60,22 +60,60 @@ typedef ReceiptSize = ({double quantity, String? unit});
 
 /// [text] read as words (abbreviations spelled out; brands, codes, sizes
 /// and selling words dropped), and the size it printed, if any.
+///
+/// What says which kind stays ("KROGER 2% RF MILK" → 2% milk, "BF PTTY
+/// 80/20" → 80/20 beef patties). A brand the word lists don't know goes
+/// when it comes first and the rest is still a food ("TYSON CHKN BRST",
+/// "BARILLA SPAGHETTI"), so the same food reads the same at any store.
 ({String name, ReceiptSize? size}) readReceiptText(String text) {
   var t =
-      ' ${text.toLowerCase().replaceAll('&', ' and ').replaceAll(RegExp(r"['’]"), '')} ';
+      ' ${foldAccents(text).toLowerCase().replaceAll('&', ' and ').replaceAll(RegExp(r"['’]"), '')} ';
+  // Kroger's mark stuck to the name: "MOZZ CHEESEPC".
+  t = t.replaceAll(RegExp(r'(?<=[a-z]{4})pc(?=\s*$)'), ' ');
   ReceiptSize? size;
   t = t.replaceAllMapped(_size, (m) {
     size ??= _sizeOf(m);
     return ' ';
   });
+  // What says the kind: "2%", "93%", "80/20", kept as one word each.
+  t = t.replaceAllMapped(_kindMark, (m) {
+    if (m[1] case final pct?) return ' $_pct${pct.replaceAll('.', 'p')} ';
+    return ' $_ratio${m[2]}x${m[3]} ';
+  });
   t = ' ${t.replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim()} ';
+  // A zero read for an O inside a word: "P0TATOES", "0TB".
+  t = t.replaceAllMapped(
+    RegExp(r'(?<= )[a-z0-9]+(?= )'),
+    (m) =>
+        m[0]!.startsWith(_pct) ||
+            m[0]!.startsWith(_ratio) ||
+            !RegExp('[a-z]{2}').hasMatch(m[0]!)
+        ? m[0]!
+        : m[0]!.replaceAll('0', 'o'),
+  );
   for (final brand in receiptBrands) {
     t = t.replaceAll(' $brand ', ' ');
   }
-  final words = <String>[];
-  for (final w in t.trim().split(' ')) {
-    if (w.isEmpty) continue;
+  for (final MapEntry(key: short, value: long) in receiptPhrases.entries) {
+    t = t.replaceAll(' $short ', ' $long ');
+  }
+
+  final raw = t.trim().split(' ').where((w) => w.isNotEmpty).toList();
+  var words = <String>[];
+  for (var i = 0; i < raw.length; i++) {
+    final w = raw[i];
+    if (_kindWord(w) case final kind?) {
+      words.add(kind);
+      continue;
+    }
     final spelled = receiptAbbreviations[w] ?? w;
+    // A word split in two: "HORSERAD IS" is horseradish.
+    if (spelled.isNotEmpty &&
+        spelled != w &&
+        i + 1 < raw.length &&
+        spelled.replaceAll(' ', '').startsWith(w + raw[i + 1])) {
+      i++;
+    }
     for (final s in spelled.split(' ')) {
       if (s.length < 2 ||
           RegExp(r'\d').hasMatch(s) ||
@@ -85,7 +123,80 @@ typedef ReceiptSize = ({double quantity, String? unit});
       words.add(s);
     }
   }
+
+  // "2% reduced fat milk" says it twice: 2% milk.
+  if (words.any((w) => w.endsWith('%'))) {
+    for (var i = words.length - 2; i >= 0; i--) {
+      if ((words[i] == 'reduced' || words[i] == 'low') &&
+          words[i + 1] == 'fat') {
+        words.removeRange(i, i + 2);
+      }
+    }
+  }
+  // A brand nobody listed, before a food: "TYSON", "BARILLA", "STO". Not
+  // in what isn't food: "CAT FOOD SALMON" keeps its cat.
+  final notFood = _notFood(words.join(' '));
+  while (!notFood &&
+      words.length > 1 &&
+      !_knownWord(words.first) &&
+      _isFood(words.skip(1).join(' '))) {
+    words = words.sublist(1);
+  }
+  // The food first, then only its colour or size: "ONION YLW".
+  if (words.length > 1 &&
+      !receiptDescriptors.contains(words.first) &&
+      words.skip(1).every(receiptDescriptors.contains)) {
+    words = [...words.skip(1), words.first];
+  }
+  // "BF PTTY 80/20": the kind goes first, as it's said (80/20 beef patties).
+  words = [...words.where(_isKindMark), ...words.where((w) => !_isKindMark(w))];
   return (name: words.join(' '), size: size);
+}
+
+/// Whether [name] has a word or phrase of what isn't food (D-064 layer 2).
+bool _notFood(String name) {
+  final padded = ' $name ';
+  return receiptNotFood.any((w) => padded.contains(' $w '));
+}
+
+bool _isKindMark(String w) => w.endsWith('%') || w.contains('/');
+
+const _pct = 'zzpct', _ratio = 'zzratio';
+
+/// "2%", "1.5 %", "80/20" (not a date's "12/18/26", not a size's "1/2").
+final _kindMark = RegExp(
+  r'(?<![\d.])(\d{1,3}(?:\.\d)?)\s?%|(?<![\d/])(\d{2})/(\d{2})(?![\d/])',
+);
+
+String? _kindWord(String w) {
+  if (w.startsWith(_pct)) {
+    return '${w.substring(_pct.length).replaceAll('p', '.')}%';
+  }
+  if (w.startsWith(_ratio)) {
+    return w.substring(_ratio.length).replaceAll('x', '/');
+  }
+  return null;
+}
+
+/// Every word the abbreviations spell out.
+final _spelledWords = {
+  for (final v in receiptAbbreviations.values) ...v.split(' '),
+  for (final v in receiptPhrases.values) ...v.split(' '),
+};
+
+/// A word that says what the food is or what kind, not who made it.
+bool _knownWord(String w) =>
+    _isKindMark(w) ||
+    receiptDescriptors.contains(w) ||
+    receiptKindWords.contains(w) ||
+    _spelledWords.contains(w) ||
+    isFoodWord(w);
+
+/// Whether [name] is a food the app knows: in 1h's table, or in an aisle.
+bool _isFood(String name) {
+  if (matchFood(name) != null) return true;
+  final keys = shoppingKeys(name);
+  return keys.isNotEmpty && aisleFor(keys.first) != Aisle.other;
 }
 
 /// A size in a name. A number is needed for most units ("16 OZ"), not for
@@ -121,10 +232,13 @@ ReceiptSize _sizeOf(Match m) {
 /// What [item] is. [answer] is the owner's answer for the same text on an
 /// earlier receipt, if any. [wanted] are the names on the shopping list
 /// (what was meant to be bought), so a line matching one gets its name.
+/// At a [store] that doesn't sell food (Lowe's), a line not answered
+/// before is Not food.
 ReceiptGuess guessItem(
   ReceiptItem item, {
   ReceiptAnswer? answer,
   Iterable<String> wanted = const [],
+  String? store,
 }) {
   final (:name, :size) = readReceiptText(item.text);
 
@@ -146,9 +260,11 @@ ReceiptGuess guessItem(
         : food(n, matchFood(n));
   }
   if (name.isEmpty) return const ReceiptGuess(ReceiptKind.unknown);
+  if (receiptNonFoodStores.contains(store)) {
+    return ReceiptGuess(ReceiptKind.notFood, name: name);
+  }
 
-  final padded = ' $name ';
-  if (receiptNotFood.any((w) => padded.contains(' $w '))) {
+  if (_notFood(name)) {
     return ReceiptGuess(ReceiptKind.notFood, name: name);
   }
 

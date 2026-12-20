@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../domain/pantry/pantry.dart';
+import '../../domain/pantry/pantry_groups.dart';
+import '../../domain/shopping/aisles.dart';
 import '../../domain/planner/day.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
@@ -12,6 +14,10 @@ import 'pantry_providers.dart';
 /// The Pantry tab (2a, D-065): what's at home, "Use soon" first, then by
 /// place. Swipe right when it's used up, left when it's thrown out; a tap
 /// opens its sheet. The "+" is `PantryFab`, in `HomeShell` (L-018).
+///
+/// Chips at the top show only a place or a food group, and the search
+/// button finds by name (D-089). The same food bought twice is one row;
+/// a swipe takes the one to use first, a tap lists each.
 class PantryScreen extends ConsumerStatefulWidget {
   const PantryScreen({super.key});
 
@@ -27,6 +33,12 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
   /// must leave the list at once, before the database answers.
   final _dismissed = <String>{};
 
+  var _filter = const PantryFilter();
+
+  /// The title bar is a search box.
+  var _searching = false;
+  final _search = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -40,6 +52,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
   @override
   void dispose() {
     _life.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -51,39 +64,134 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
       _dismissed.removeWhere((id) => !ids.contains(id));
     });
     final items = ref.watch(pantryItemsProvider).value;
-    final shown = [
+    final all = [
       for (final i in items ?? <PantryItem>[])
         if (!_dismissed.contains(i.id)) i,
     ];
+    final shown = [
+      for (final i in all)
+        if (_filter.matches(i)) i,
+    ];
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Pantry')),
-      body: items == null
-          ? const SizedBox.shrink()
-          : shown.isEmpty
-          ? const _Empty()
-          : ListView(
-              // Room at the bottom for the "+".
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-              children: [
-                for (final (title, list) in pantrySections(shown, today))
-                  _Section(
-                    key: ValueKey(title),
-                    title: title,
-                    children: [
-                      for (final i in list)
-                        _ItemRow(
-                          key: ValueKey(i.id),
-                          item: i,
-                          today: today,
-                          onGone: (reason) => _gone(i, reason),
-                          onTap: () => _open(i, today),
-                        ),
-                    ],
+    return PopScope(
+      // Back first closes the search.
+      canPop: !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _stopSearching();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: _searching
+              ? TextField(
+                  controller: _search,
+                  autofocus: true,
+                  textInputAction: TextInputAction.search,
+                  decoration: const InputDecoration(
+                    hintText: 'Find in the pantry',
+                    border: InputBorder.none,
                   ),
-              ],
-            ),
+                  onChanged: (t) =>
+                      setState(() => _filter = _filter.copyWith(text: t)),
+                )
+              : const Text('Pantry'),
+          actions: [
+            if (_searching)
+              IconButton(
+                tooltip: 'Close search',
+                icon: const Icon(Icons.close),
+                onPressed: _stopSearching,
+              )
+            else if (all.isNotEmpty)
+              IconButton(
+                tooltip: 'Search',
+                icon: const Icon(Icons.search),
+                onPressed: () => setState(() => _searching = true),
+              ),
+          ],
+        ),
+        body: items == null
+            ? const SizedBox.shrink()
+            : all.isEmpty
+            ? const _Empty()
+            : ListView(
+                // Room at the bottom for the "+".
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                children: [
+                  _FilterChips(
+                    filter: _filter,
+                    groups: foodGroupsIn(all),
+                    onChanged: (f) => setState(() => _filter = f),
+                  ),
+                  if (shown.isEmpty)
+                    _NoMatch(
+                      onClear: () {
+                        _search.clear();
+                        setState(() => _filter = const PantryFilter());
+                      },
+                    ),
+                  for (final (title, list) in pantrySections(shown, today))
+                    _Section(
+                      key: ValueKey(title),
+                      title: title,
+                      children: [
+                        for (final same in sameFoodTogether(list))
+                          _ItemRow(
+                            key: ValueKey(same.first.id),
+                            items: same,
+                            today: today,
+                            onGone: (reason) => _gone(same.first, reason),
+                            onTap: () => same.length == 1
+                                ? _open(same.single, today)
+                                : _openSame(same, today),
+                          ),
+                      ],
+                    ),
+                ],
+              ),
+      ),
     );
+  }
+
+  void _stopSearching() {
+    _search.clear();
+    setState(() {
+      _searching = false;
+      _filter = _filter.copyWith(text: '');
+    });
+  }
+
+  /// The same food bought more than once: each one, to open its sheet.
+  Future<void> _openSame(List<PantryItem> same, Day today) async {
+    final picked = await showAppSheet<PantryItem>(
+      context,
+      scrollControlled: true,
+      builder: (context) => SheetScaffold(
+        title: capitalized(same.first.name),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final i in same)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  [
+                    if (leftText(i) case final t when t.isNotEmpty)
+                      capitalized(t)
+                    else
+                      'Some',
+                    'added ${shortDate(i.addedOn)}',
+                  ].join(' · '),
+                ),
+                subtitle: Text(keepsText(i, today)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.pop(context, i),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    await _open(picked, today);
   }
 
   /// Used up or thrown out (a swipe or the sheet), with Undo.
@@ -256,18 +364,19 @@ class _Section extends StatelessWidget {
 /// The green of "Used up" behind a row swiped right.
 const _usedGreen = Color(0xFF2E7D32);
 
-/// One item: its name, how long it keeps, how much is left. Swipe right:
-/// used up; left: thrown out.
+/// One food: its name, how long it keeps, how much is left. Swipe right:
+/// used up; left: thrown out. The same food bought more than once is one
+/// row: the dates are the first one's, a swipe takes the first one.
 class _ItemRow extends StatelessWidget {
   const _ItemRow({
     super.key,
-    required this.item,
+    required this.items,
     required this.today,
     required this.onGone,
     required this.onTap,
   });
 
-  final PantryItem item;
+  final List<PantryItem> items;
   final Day today;
   final ValueChanged<PantryGone> onGone;
   final VoidCallback onTap;
@@ -276,8 +385,10 @@ class _ItemRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final item = items.first;
     final past = (item.daysLeft(today) ?? 0) < 0;
-    final left = leftText(item);
+    final left = leftTogetherText(items);
+    final keeps = keepsText(item, today);
     return Dismissible(
       key: ValueKey('swipe:${item.id}'),
       background: _SwipeBack(
@@ -302,7 +413,7 @@ class _ItemRow extends StatelessWidget {
       child: ListTile(
         title: Text(capitalized(item.name)),
         subtitle: Text(
-          keepsText(item, today),
+          items.length == 1 ? keeps : '$keeps · first of ${items.length}',
           style: past ? TextStyle(color: scheme.error) : null,
         ),
         trailing: left.isEmpty
@@ -518,6 +629,92 @@ class _ItemSheet extends StatelessWidget {
             subtitle: const Text('Added by mistake'),
             onTap: () => close(const _Delete()),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Chips to show only some places or food groups (D-089). None picked:
+/// everything.
+class _FilterChips extends StatelessWidget {
+  const _FilterChips({
+    required this.filter,
+    required this.groups,
+    required this.onChanged,
+  });
+
+  final PantryFilter filter;
+  final List<Aisle> groups;
+  final ValueChanged<PantryFilter> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(List<Widget> chips) => SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final c in chips)
+            Padding(padding: const EdgeInsets.only(right: 8), child: c),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row([
+            for (final p in PantryPlace.values)
+              FilterChip(
+                label: Text(p.label),
+                selected: filter.places.contains(p),
+                onSelected: (on) => onChanged(
+                  filter.copyWith(
+                    places: on
+                        ? {...filter.places, p}
+                        : ({...filter.places}..remove(p)),
+                  ),
+                ),
+              ),
+          ]),
+          if (groups.length > 1)
+            row([
+              for (final g in groups)
+                FilterChip(
+                  label: Text(foodGroupLabel(g)),
+                  selected: filter.groups.contains(g),
+                  onSelected: (on) => onChanged(
+                    filter.copyWith(
+                      groups: on
+                          ? {...filter.groups, g}
+                          : ({...filter.groups}..remove(g)),
+                    ),
+                  ),
+                ),
+            ]),
+        ],
+      ),
+    );
+  }
+}
+
+/// Nothing at home is what the chips and the search ask for.
+class _NoMatch extends StatelessWidget {
+  const _NoMatch({required this.onClear});
+
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 32),
+      child: Column(
+        children: [
+          Text('Nothing like that at home', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          TextButton(onPressed: onClear, child: const Text('Show everything')),
         ],
       ),
     );
