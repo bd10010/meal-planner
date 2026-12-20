@@ -63,12 +63,21 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
   /// With "Count meals as made" on, a planned meal whose day is over counts
   /// as made, and its food comes off the pantry (D-065). Does nothing
   /// while the setting is off.
-  void _countPastMeals() => unawaited(
-    ref.read(planRepositoryProvider).markPastMealsMade().catchError((Object e) {
+  ///
+  /// Then the food log keeps the numbers of every meal whose day is over
+  /// (D-090), so changing a recipe later doesn't change past days.
+  void _countPastMeals() => unawaited(() async {
+    try {
+      await ref.read(planRepositoryProvider).markPastMealsMade();
+    } on Object catch (e) {
       debugPrint('Count meals as made: $e');
-      return 0;
-    }),
-  );
+    }
+    try {
+      await ref.read(foodLogRepositoryProvider).keepPastMeals();
+    } on Object catch (e) {
+      debugPrint('Food log: $e');
+    }
+  }());
 
   /// A tap on a timer's notification (`main.dart`).
   void _openTimers() => openTimersOn(_router);

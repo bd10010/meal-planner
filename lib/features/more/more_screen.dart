@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/router.dart';
 
 import '../../data/providers.dart';
 import '../../domain/planner/day.dart';
@@ -20,6 +23,15 @@ class MoreScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('More')),
       body: ListView(
         children: [
+          // Here for now; the owner may move every tab into a side menu
+          // later (D-090).
+          ListTile(
+            leading: const Icon(Icons.calendar_month_outlined),
+            title: const Text('Calendar'),
+            subtitle: const Text('What you ate each day, with calories'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Paths.calendar),
+          ),
           ListTile(
             leading: const Icon(Icons.timer_outlined),
             title: const Text('Timers'),

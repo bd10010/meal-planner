@@ -148,6 +148,7 @@ class LogEntry {
     this.logId,
     this.recipeId,
     this.mode,
+    this.mealStatus,
   });
 
   final MealSlot slot;
@@ -165,8 +166,9 @@ class LogEntry {
   final String? logId;
   final String? recipeId;
 
-  /// The planned meal's mode; null off the plan.
+  /// The planned meal's mode and status; null off the plan.
   final MealMode? mode;
+  final MealStatus? mealStatus;
 
   bool get fromPlan => mealId != null;
 
@@ -254,6 +256,7 @@ Map<Day, DayLog> buildDayLogs({
         logId: row?.id,
         recipeId: m.recipeId,
         mode: m.mode,
+        mealStatus: m.status,
       ),
     ));
   }
