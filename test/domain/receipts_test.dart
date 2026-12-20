@@ -5,6 +5,7 @@ import 'package:meal_planner/domain/receipts/receipt_ocr.dart';
 import 'package:meal_planner/domain/receipts/receipt_parser.dart';
 import 'package:meal_planner/domain/receipts/receipt_review.dart';
 import 'package:meal_planner/domain/receipts/receipt_rows.dart';
+import 'package:meal_planner/domain/shopping/aisles.dart';
 
 /// A row typed out: its pieces, far apart.
 ReceiptRow row(String a, [String? b]) => ReceiptRow.of([a, ?b]);
@@ -618,6 +619,21 @@ void calibrationTests() {
           'white hamburger buns',
         ],
       );
+    });
+
+    test('horseradish and fries are food (they were asked about)', () {
+      final d = const RuleReceiptParser().parse(
+        ownersKroger,
+        today: Day(2026, 12, 20),
+      );
+      expect([
+        for (final i in d.items)
+          if (guessItem(i, store: d.store).kind != ReceiptKind.food) i.text,
+      ], isEmpty);
+      expect(aisleFor('fry'), Aisle.frozen);
+      expect(aisleFor('horseradish'), Aisle.pantry);
+      // Not a stir fry's sauce.
+      expect(aisleFor('stir fry sauce'), Aisle.pantry);
     });
 
     test('a brand nobody listed goes, when the rest is a food', () {

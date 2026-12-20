@@ -195,7 +195,7 @@ bool _knownWord(String w) =>
 /// The version of the reading rules. Raise it when the rules read names
 /// better, so names saved from earlier receipts are read again once
 /// (`ReceiptRepository.rereadNames`, D-088).
-const receiptReadingVersion = 2;
+const receiptReadingVersion = 3;
 
 /// Whether [name] still has receipt shorthand in it, a word the rules
 /// don't know ("rf milk", "srgnto mozzarella cheesepc", "onion ylw"): a

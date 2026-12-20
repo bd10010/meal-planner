@@ -170,7 +170,8 @@ class ReceiptRepository {
   /// name still has shorthand in it ("rf milk") gets the new reading
   /// ("2% milk"), and so do its pantry item and the name remembered for
   /// that store. A name the owner typed has no shorthand and is kept, and
-  /// so is one the new rules can't read as food. Returns how many lines.
+  /// so is one the new rules read no better (not as food, and still with
+  /// shorthand). Returns how many lines.
   Future<int> rereadNames() => _db.transaction(() async {
     final done = await (_db.select(
       _db.appSettings,
@@ -202,9 +203,12 @@ class ReceiptRepository {
         store: store,
       );
       final name = guess.name;
-      if (guess.kind != ReceiptKind.food || name.isEmpty || name == old) {
-        continue;
-      }
+      // Food, or at least a reading with no shorthand left in it ("prsl
+      // creamy horser" the owner said was food: creamy horseradish).
+      final better =
+          guess.kind == ReceiptKind.food ||
+          (guess.kind == ReceiptKind.unknown && !hasReceiptShorthand(name));
+      if (!better || name.isEmpty || name == old) continue;
       final key = PantryRepository.keyOf(name);
       await (_db.update(
         _db.receiptLines,
