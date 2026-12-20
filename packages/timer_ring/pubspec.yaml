@@ -1,0 +1,23 @@
+name: timer_ring
+description: "Meal Planner's timer ring (D-100): the app plays a finished timer's alarm sound and vibration itself, also on vibrate and silent, while its notification shows."
+publish_to: 'none'
+version: 1.0.0
+
+environment:
+  sdk: ^3.10.7
+  flutter: ">=3.38.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+# A plugin (not code in MainActivity) so that every Flutter engine in the
+# app's process has the channel: the notification buttons run in the
+# notification plugin's own engine, which only registers plugins. The Dart
+# side is `lib/services/local_timer_alerts.dart` in the app.
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.personal.timer_ring
+        pluginClass: TimerRingPlugin

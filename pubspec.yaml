@@ -52,6 +52,11 @@ dependencies:
   # the versions the Reminders app runs on the same phone.
   flutter_local_notifications: 22.3.3
   timezone: 0.11.2
+  # The timers' ring (D-100): plays the alarm sound while a finished
+  # timer's notification shows. A local plugin, so the notification
+  # buttons' engine has it too.
+  timer_ring:
+    path: packages/timer_ring
   google_mlkit_text_recognition: ^0.16.0
   google_mlkit_document_scanner: ^0.5.0
 

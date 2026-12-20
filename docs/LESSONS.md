@@ -364,7 +364,6 @@ Entry format:
 **Fix:** a `Listener` wraps the Plan tab's `CustomScrollView`: it got the pointer-down, so it keeps receiving that pointer's moves for the whole gesture. Its `onPointerMove` feeds `EdgeDraggingAutoScroller` (global coordinates) and measures how far the finger went; the tile only reports start and end (`_PlanScreenState._dragStarted` / `_dragEnded`).
 **Rule:** In a lazily built list, anything that must keep running during a drag (auto-scroll, distance) belongs above the list (a `Listener`, the screen's state), never in the dragged item's own callbacks. Read the SDK's `drag_target.dart` / `reorderable_list.dart` before building drag features.
 
-
 ## L-051 (2026-12-15) Dragging to the list's edge scrolled 20 dp, then the drop did nothing
 **Symptom:** On the emulator (session 12), a dish held at the bottom edge of the Plan tab scrolled the list by 20 dp and stopped; letting go there did nothing (no move, no snack, no error in logcat). Also, the day under the finger was lit up, but only a thin band of it showed: the dragged copy covered the rest, and the tint was faint. All widget tests passed: none drove a drag to an edge.
 **Root cause:** Three things, all in the SDK (`widgets/scrollable_helpers.dart`, `scroll_activity.dart`, `scrollable.dart`, `drag_target.dart`):
@@ -710,3 +709,11 @@ Entry format:
 ## L-102 (2026-12-20) Widget-test finders that missed in the Calendar's tests
 **What happened:** `find.widgetWithText(TextButton, '6:30 pm')` found nothing: `TextButton.icon` builds a private subclass, and `widgetWithText` matches the exact type. A snackbar ("Added … with Undo") sat over the day's lower "+" buttons and swallowed the next tap. And with a sheet open, `find.text` matched the same name on the page behind it too.
 **Rule:** find a `TextButton.icon` by its text (`find.text`); pump past a snackbar (6 s) before tapping near the bottom; scope finders in a sheet with `find.descendant(of: find.byType(BottomSheet), …)`.
+
+## L-110 (2026-12-20) An alarm that relies on a notification's own sound only vibrates on a Samsung set to vibrate; and native code for the notification buttons must be a plugin
+**Symptom:** D-060: on the owner's phone (One UI 8, Android 16), set to vibrate, a finished timer only vibrated, although its channel had the alarm sound with `USAGE_ALARM`. The emulator check (session 23) had the ringer on normal, so it rang there.
+**Root cause:** stock Android plays a notification sound with alarm usage whenever the alarm stream's volume isn't zero (`NotificationAttentionHelper.playSound`), so One UI must be what mutes notification sounds on vibrate (inferred; Samsung's code isn't public). Second finding: native code in MainActivity only exists in the app's Flutter engine. A notification button runs in the notification plugin's own engine (`ActionBroadcastReceiver` → `new FlutterEngine(context)`), which registers only real plugins (`GeneratedPluginRegistrant`, by reflection), so a MethodChannel set up in `MainActivity.configureFlutterEngine` throws `MissingPluginException` there.
+**Fix:** D-100: the app plays the sound itself from a foreground service, for as long as the notification shows, and the notification is silent. The native code is a local plugin, `packages/timer_ring`, so every engine has it.
+**Rule:**
+- An alarm (a timer, a "start cooking" reminder in 1e) must not rely on a notification's own sound: play it from the app with `USAGE_ALARM` (as clock apps do), and check it with the ringer on **vibrate and silent**, not only normal.
+- Native code that Dart calls from a notification button, a background isolate or any engine other than the app's goes in a local plugin (`packages/<name>`, a path dependency with `flutter: plugin: platforms: android:`), not in MainActivity. Its `minSdkVersion` can't be above the app's (24): guard newer APIs instead.

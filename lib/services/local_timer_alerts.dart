@@ -10,8 +10,15 @@
 //   it rings at alarm volume, also on vibrate or silent, and keeps ringing
 //   until Stop or +1 min (the owner's choice, D-070), from the notification
 //   or the app.
+//
+// The ringing itself is the app's own (D-100): the alarm notification is
+// silent, and the `timer_ring` plugin (packages/timer_ring) plays the alarm
+// sound and vibrates for as long as that notification shows. A
+// notification's own sound is muted on vibrate on the owner's Samsung, even
+// with alarm usage (D-060).
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -105,6 +112,8 @@ class LocalTimerAlerts implements TimerAlerts {
   Future<void> _setUp() async {
     await _android?.createNotificationChannel(_runningChannel);
     await _android?.createNotificationChannel(_doneChannel);
+    // The alarm channel before D-100, which rang by itself.
+    await _android?.deleteNotificationChannel(channelId: _oldDoneChannel);
     _exact = await _android?.canScheduleExactNotifications() ?? true;
   }
 
@@ -124,24 +133,43 @@ class LocalTimerAlerts implements TimerAlerts {
 
   /// Android keeps a channel's sound and importance as first made; to change
   /// them, give the channel a new id.
-  static final _doneChannel = AndroidNotificationChannel(
-    'timer_alarm',
+  ///
+  /// Silent: the ring plays the sound and vibrates (D-100). Max importance
+  /// still pops it up over what's on screen.
+  static const _doneChannel = AndroidNotificationChannel(
+    'timer_done',
     'Timer alarm',
-    description: "Rings when a timer's time is up, until you stop it",
+    description: "Shows when a timer's time is up, until you stop it",
     importance: Importance.max,
-    sound: const UriAndroidNotificationSound(_alarmSound),
-    // The alarm stream: it rings on vibrate and silent too, at alarm
-    // volume, as the Clock app's timers do (the owner's choice, D-070).
-    audioAttributesUsage: AudioAttributesUsage.alarm,
-    vibrationPattern: Int64List.fromList([0, 800, 400, 800]),
+    playSound: false,
+    enableVibration: false,
   );
 
-  /// The phone's default alarm sound (`Settings.System.DEFAULT_ALARM_ALERT_URI`).
-  static const _alarmSound = 'content://settings/system/alarm_alert';
+  static const _oldDoneChannel = 'timer_alarm';
 
-  /// `Notification.FLAG_INSISTENT`: the sound and vibration repeat until
-  /// the notification is cancelled (Stop, +1 min) or the shade is opened.
-  static const _insistent = 4;
+  /// The app's own ring (packages/timer_ring, D-100).
+  static const ringChannel = MethodChannel('meal_planner/timer_ring');
+
+  /// At [at], ring for as long as timer [id]'s alarm notification shows.
+  static Future<void> _ring(int id, DateTime at) => _callRing('schedule', {
+    'id': id,
+    'at': at.millisecondsSinceEpoch,
+    'channel': _doneChannel.id,
+    'tag': tag,
+  });
+
+  static Future<void> _noRing(int id) => _callRing('cancel', {'id': id});
+
+  /// A ring that fails doesn't stop the notifications being set.
+  static Future<void> _callRing(String method, Map<String, Object> args) async {
+    try {
+      await ringChannel.invokeMethod<void>(method, args);
+    } on MissingPluginException {
+      // Not on Android.
+    } on PlatformException catch (e) {
+      debugPrint('Timer ring $method failed: $e');
+    }
+  }
 
   @override
   Future<void> sync(List<CookTimer> timers, DateTime now) async {
@@ -156,7 +184,10 @@ class LocalTimerAlerts implements TimerAlerts {
     // is left ringing.
     for (final id in {...waiting.keys, ...shown}) {
       final t = byId[id];
-      if (t == null || t.isPaused) await _plugin.cancel(id: id, tag: tag);
+      if (t == null || t.isPaused) {
+        await _plugin.cancel(id: id, tag: tag);
+        await _noRing(id);
+      }
     }
 
     for (final t in timers) {
@@ -189,6 +220,7 @@ class LocalTimerAlerts implements TimerAlerts {
             : AndroidScheduleMode.inexactAllowWhileIdle,
         payload: payload,
       );
+      await _ring(t.id, at);
     }
   }
 
@@ -240,9 +272,8 @@ class LocalTimerAlerts implements TimerAlerts {
         priority: Priority.max,
         category: AndroidNotificationCategory.alarm,
         visibility: NotificationVisibility.public,
-        sound: _doneChannel.sound,
-        audioAttributesUsage: AudioAttributesUsage.alarm,
-        vibrationPattern: _doneChannel.vibrationPattern,
+        playSound: false,
+        enableVibration: false,
         // Stays until Stop or +1 min: a tap on it opens the app, which shows
         // the timer ringing, rather than silencing it unseen.
         ongoing: true,
@@ -252,7 +283,6 @@ class LocalTimerAlerts implements TimerAlerts {
         styleInformation: t.detail == null
             ? null
             : BigTextStyleInformation("Time's up\n${t.detail}"),
-        additionalFlags: Int32List.fromList([_insistent]),
         actions: [
           AndroidNotificationAction(
             TimerButton.stop.id,
