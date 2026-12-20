@@ -192,6 +192,17 @@ bool _knownWord(String w) =>
     _spelledWords.contains(w) ||
     isFoodWord(w);
 
+/// The version of the reading rules. Raise it when the rules read names
+/// better, so names saved from earlier receipts are read again once
+/// (`ReceiptRepository.rereadNames`, D-088).
+const receiptReadingVersion = 2;
+
+/// Whether [name] still has receipt shorthand in it, a word the rules
+/// don't know ("rf milk", "srgnto mozzarella cheesepc", "onion ylw"): a
+/// name the app read, not one the owner typed ("potatoes").
+bool hasReceiptShorthand(String name) =>
+    name.split(' ').any((w) => w.isNotEmpty && !_knownWord(w));
+
 /// Whether [name] is a food the app knows: in 1h's table, or in an aisle.
 bool _isFood(String name) {
   if (matchFood(name) != null) return true;

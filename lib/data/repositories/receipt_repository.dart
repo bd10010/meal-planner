@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../domain/receipts/receipt_match.dart';
+import '../../domain/receipts/receipt_parser.dart';
 import '../../domain/receipts/receipt_review.dart';
 import '../db/database.dart';
 import 'pantry_repository.dart';
@@ -163,6 +164,94 @@ class ReceiptRepository {
       (_db.update(_db.receiptAliases)..where((a) => a.id.equals(id))).write(
         ReceiptAliasesCompanion(name: Value(name), updatedAt: Value(_now())),
       );
+
+  /// Names read from earlier receipts, read again with the rules of
+  /// [receiptReadingVersion], once per version (D-088). A food line whose
+  /// name still has shorthand in it ("rf milk") gets the new reading
+  /// ("2% milk"), and so do its pantry item and the name remembered for
+  /// that store. A name the owner typed has no shorthand and is kept, and
+  /// so is one the new rules can't read as food. Returns how many lines.
+  Future<int> rereadNames() => _db.transaction(() async {
+    final done = await (_db.select(
+      _db.appSettings,
+    )..where((s) => s.name.equals(_readingVersion))).getSingleOrNull();
+    if ((int.tryParse(done?.value ?? '') ?? 1) >= receiptReadingVersion) {
+      return 0;
+    }
+    final rows =
+        await (_db.select(_db.receiptLines).join([
+              innerJoin(
+                _db.receipts,
+                _db.receipts.id.equalsExp(_db.receiptLines.receiptId),
+              ),
+            ])..where(
+              _db.receiptLines.deletedAt.isNull() &
+                  _db.receipts.deletedAt.isNull() &
+                  _db.receiptLines.kind.equalsValue(ReceiptKind.food),
+            ))
+            .get();
+    final now = _now();
+    var changed = 0;
+    for (final row in rows) {
+      final line = row.readTable(_db.receiptLines);
+      final store = row.readTable(_db.receipts).store;
+      final old = line.name;
+      if (old == null || !hasReceiptShorthand(old)) continue;
+      final guess = guessItem(
+        ReceiptItem(line.printed, line.cents),
+        store: store,
+      );
+      final name = guess.name;
+      if (guess.kind != ReceiptKind.food || name.isEmpty || name == old) {
+        continue;
+      }
+      final key = PantryRepository.keyOf(name);
+      await (_db.update(
+        _db.receiptLines,
+      )..where((l) => l.id.equals(line.id))).write(
+        ReceiptLinesCompanion(
+          name: Value(name),
+          itemKey: Value(key),
+          updatedAt: Value(now),
+        ),
+      );
+      if (line.pantryItemId case final id?) {
+        await (_db.update(
+          _db.pantryItems,
+        )..where((p) => p.id.equals(id) & p.name.equals(old))).write(
+          PantryItemsCompanion(
+            name: Value(name),
+            itemKey: Value(key),
+            updatedAt: Value(now),
+          ),
+        );
+      }
+      await (_db.update(_db.receiptAliases)..where(
+            (a) =>
+                a.deletedAt.isNull() &
+                a.store.equals(store ?? '') &
+                a.printedKey.equals(receiptTextKey(line.printed)) &
+                a.name.equals(old),
+          ))
+          .write(
+            ReceiptAliasesCompanion(name: Value(name), updatedAt: Value(now)),
+          );
+      changed++;
+    }
+    await _db
+        .into(_db.appSettings)
+        .insertOnConflictUpdate(
+          AppSettingsCompanion.insert(
+            name: _readingVersion,
+            value: '$receiptReadingVersion',
+            updatedAt: Value(now),
+          ),
+        );
+    return changed;
+  });
+
+  /// The setting that says which rules last read the saved names.
+  static const _readingVersion = 'receipt_reading_version';
 
   /// Takes back what [save] did: the receipt, its lines, the pantry items
   /// it added and the answers it remembered.

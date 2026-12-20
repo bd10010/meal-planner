@@ -213,4 +213,53 @@ void main() {
     // Another store still finds it.
     expect((await receipts.answers('Aldi'))['mlk']!.name, 'milk');
   });
+
+  test('names read from earlier receipts are read again once, with the '
+      'better rules; a typed name is kept (D-088)', () async {
+    await receipts.save(
+      kroger([
+        // What the first rules made of these (session 31's build).
+        line('KROGER 2% RF MILK', 319, ReceiptKind.food, name: 'rf milk'),
+        line(
+          'SRGNTO MOZZ CHEESEPC',
+          333,
+          ReceiptKind.food,
+          name: 'srgnto mozzarella cheesepc',
+        ),
+        // The owner typed this one.
+        line('SMRTWY P0TATOES', 500, ReceiptKind.food, name: 'potatoes'),
+        // Read as food before, not by the new rules: kept.
+        line('PRSL CREAMY HORSER', 359, ReceiptKind.food, name: 'prsl horser'),
+      ]),
+    );
+
+    expect(await receipts.rereadNames(), 2);
+    expect(
+      {for (final i in await pantry.items()) i.name},
+      {'2% milk', 'mozzarella cheese', 'potatoes', 'prsl horser'},
+    );
+    final milk = (await pantry.items()).firstWhere((i) => i.name == '2% milk');
+    expect(milk.key, PantryRepository.keyOf('2% milk'));
+    final lines = await db.select(db.receiptLines).get();
+    expect(
+      lines.firstWhere((l) => l.printed == 'KROGER 2% RF MILK').name,
+      '2% milk',
+    );
+    // The next Kroger receipt remembers the new name.
+    final answers = await receipts.answers('Kroger');
+    expect(answers[receiptTextKey('KROGER 2% RF MILK')]?.name, '2% milk');
+    expect(answers[receiptTextKey('SMRTWY P0TATOES')]?.name, 'potatoes');
+
+    // Once per version of the rules.
+    await pantry.addItem('rf milk');
+    expect(await receipts.rereadNames(), 0);
+  });
+
+  test('shorthand is a word the rules do not know', () {
+    expect(hasReceiptShorthand('rf milk'), isTrue);
+    expect(hasReceiptShorthand('onion ylw colossal'), isTrue);
+    expect(hasReceiptShorthand('2% milk'), isFalse);
+    expect(hasReceiptShorthand('boneless skinless chicken breast'), isFalse);
+    expect(hasReceiptShorthand('80/20 beef patties'), isFalse);
+  });
 }

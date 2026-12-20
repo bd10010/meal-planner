@@ -15,8 +15,8 @@ import 'pantry_providers.dart';
 /// place. Swipe right when it's used up, left when it's thrown out; a tap
 /// opens its sheet. The "+" is `PantryFab`, in `HomeShell` (L-018).
 ///
-/// Chips at the top show only a place or a food group, and the search
-/// button finds by name (D-089). The same food bought twice is one row;
+/// At the top, as the Library: a search, and "Where ▾" and "Food group ▾"
+/// chips that each open a sheet (D-089). The same food bought twice is one row;
 /// a swipe takes the one to use first, a tap lists each.
 class PantryScreen extends ConsumerStatefulWidget {
   const PantryScreen({super.key});
@@ -35,8 +35,6 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
 
   var _filter = const PantryFilter();
 
-  /// The title bar is a search box.
-  var _searching = false;
   final _search = TextEditingController();
 
   @override
@@ -73,91 +71,72 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
         if (_filter.matches(i)) i,
     ];
 
-    return PopScope(
-      // Back first closes the search.
-      canPop: !_searching,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _stopSearching();
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          title: _searching
-              ? TextField(
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pantry')),
+      body: items == null
+          ? const SizedBox.shrink()
+          : all.isEmpty
+          ? const _Empty()
+          // As the Library (D-089): the search, one row of chips that
+          // open a sheet each, and a line with the count while filtering.
+          : Column(
+              children: [
+                _SearchField(
                   controller: _search,
-                  autofocus: true,
-                  textInputAction: TextInputAction.search,
-                  decoration: const InputDecoration(
-                    hintText: 'Find in the pantry',
-                    border: InputBorder.none,
-                  ),
                   onChanged: (t) =>
                       setState(() => _filter = _filter.copyWith(text: t)),
-                )
-              : const Text('Pantry'),
-          actions: [
-            if (_searching)
-              IconButton(
-                tooltip: 'Close search',
-                icon: const Icon(Icons.close),
-                onPressed: _stopSearching,
-              )
-            else if (all.isNotEmpty)
-              IconButton(
-                tooltip: 'Search',
-                icon: const Icon(Icons.search),
-                onPressed: () => setState(() => _searching = true),
-              ),
-          ],
-        ),
-        body: items == null
-            ? const SizedBox.shrink()
-            : all.isEmpty
-            ? const _Empty()
-            : ListView(
-                // Room at the bottom for the "+".
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                children: [
-                  _FilterChips(
-                    filter: _filter,
-                    groups: foodGroupsIn(all),
-                    onChanged: (f) => setState(() => _filter = f),
-                  ),
-                  if (shown.isEmpty)
-                    _NoMatch(
-                      onClear: () {
-                        _search.clear();
-                        setState(() => _filter = const PantryFilter());
-                      },
-                    ),
-                  for (final (title, list) in pantrySections(shown, today))
-                    _Section(
-                      key: ValueKey(title),
-                      title: title,
-                      children: [
-                        for (final same in sameFoodTogether(list))
-                          _ItemRow(
-                            key: ValueKey(same.first.id),
-                            items: same,
-                            today: today,
-                            onGone: (reason) => _gone(same.first, reason),
-                            onTap: () => same.length == 1
-                                ? _open(same.single, today)
-                                : _openSame(same, today),
-                          ),
-                      ],
-                    ),
-                ],
-              ),
-      ),
+                  onClear: () {
+                    _search.clear();
+                    setState(() => _filter = _filter.copyWith(text: ''));
+                  },
+                ),
+                _FilterChips(
+                  filter: _filter,
+                  groups: foodGroupsIn(all),
+                  current: () => _filter,
+                  onChanged: (f) => setState(() => _filter = f),
+                ),
+                if (!_filter.isEmpty)
+                  _ResultsLine(count: shown.length, onClear: _clearFilters),
+                Expanded(
+                  child: shown.isEmpty
+                      ? _NoMatch(onClear: _clearFilters)
+                      : ListView(
+                          // Room at the bottom for the "+".
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                          children: [
+                            for (final (title, list) in pantrySections(
+                              shown,
+                              today,
+                            ))
+                              _Section(
+                                key: ValueKey(title),
+                                title: title,
+                                children: [
+                                  for (final same in sameFoodTogether(list))
+                                    _ItemRow(
+                                      key: ValueKey(same.first.id),
+                                      items: same,
+                                      today: today,
+                                      onGone: (reason) =>
+                                          _gone(same.first, reason),
+                                      onTap: () => same.length == 1
+                                          ? _open(same.single, today)
+                                          : _openSame(same, today),
+                                    ),
+                                ],
+                              ),
+                          ],
+                        ),
+                ),
+              ],
+            ),
     );
   }
 
-  void _stopSearching() {
+  void _clearFilters() {
     _search.clear();
-    setState(() {
-      _searching = false;
-      _filter = _filter.copyWith(text: '');
-    });
+    setState(() => _filter = const PantryFilter());
   }
 
   /// The same food bought more than once: each one, to open its sheet.
@@ -635,64 +614,223 @@ class _ItemSheet extends StatelessWidget {
   }
 }
 
-/// Chips to show only some places or food groups (D-089). None picked:
-/// everything.
+/// The search box, as the Library's (D-089).
+class _SearchField extends StatelessWidget {
+  const _SearchField({
+    required this.controller,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: 'Search the pantry',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: controller.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear search',
+                  icon: const Icon(Icons.close),
+                  onPressed: onClear,
+                ),
+          filled: true,
+          isDense: true,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(28),
+            borderSide: BorderSide.none,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Where ▾" and "Food group ▾", each opening a sheet to pick from (D-089),
+/// as the Library's Cuisine and Method chips.
 class _FilterChips extends StatelessWidget {
   const _FilterChips({
     required this.filter,
     required this.groups,
+    required this.current,
     required this.onChanged,
   });
 
   final PantryFilter filter;
   final List<Aisle> groups;
+
+  /// The filter as it is now, read again after each tap in a sheet.
+  final PantryFilter Function() current;
   final ValueChanged<PantryFilter> onChanged;
+
+  /// "Where", "Fridge" (one picked), "Where · 2".
+  static String _label(String name, List<String> picked) =>
+      switch (picked.length) {
+        0 => name,
+        1 => picked.single,
+        final n => '$name · $n',
+      };
 
   @override
   Widget build(BuildContext context) {
-    Widget row(List<Widget> chips) => SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
+    final places = [
+      for (final p in PantryPlace.values)
+        if (filter.places.contains(p)) p.label,
+    ];
+    final picked = [
+      for (final g in Aisle.values)
+        if (filter.groups.contains(g)) foodGroupLabel(g),
+    ];
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         children: [
-          for (final c in chips)
-            Padding(padding: const EdgeInsets.only(right: 8), child: c),
+          _MenuChip(
+            label: _label('Where', places),
+            selected: places.isNotEmpty,
+            onTap: () => _pick<PantryPlace>(
+              context,
+              title: 'Where',
+              options: PantryPlace.values,
+              labelOf: (p) => p.label,
+              isPicked: (p) => current().places.contains(p),
+              toggle: (p) {
+                final now = {...current().places};
+                if (!now.remove(p)) now.add(p);
+                onChanged(current().copyWith(places: now));
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          _MenuChip(
+            label: _label('Food group', picked),
+            selected: picked.isNotEmpty,
+            onTap: () => _pick<Aisle>(
+              context,
+              title: 'Food group',
+              options: groups,
+              labelOf: foodGroupLabel,
+              isPicked: (g) => current().groups.contains(g),
+              toggle: (g) {
+                final now = {...current().groups};
+                if (!now.remove(g)) now.add(g);
+                onChanged(current().copyWith(groups: now));
+              },
+            ),
+          ),
         ],
       ),
     );
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          row([
-            for (final p in PantryPlace.values)
-              FilterChip(
-                label: Text(p.label),
-                selected: filter.places.contains(p),
-                onSelected: (on) => onChanged(
-                  filter.copyWith(
-                    places: on
-                        ? {...filter.places, p}
-                        : ({...filter.places}..remove(p)),
+  }
+
+  /// A sheet of chips; each tap shows or hides at once, behind the sheet.
+  static Future<void> _pick<T>(
+    BuildContext context, {
+    required String title,
+    required List<T> options,
+    required String Function(T) labelOf,
+    required bool Function(T) isPicked,
+    required void Function(T) toggle,
+  }) => showAppSheet<void>(
+    context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSheet) => SheetScaffold(
+        title: title,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final o in options)
+                  FilterChip(
+                    label: Text(labelOf(o)),
+                    selected: isPicked(o),
+                    onSelected: (_) {
+                      toggle(o);
+                      setSheet(() {});
+                    },
                   ),
-                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Done'),
               ),
-          ]),
-          if (groups.length > 1)
-            row([
-              for (final g in groups)
-                FilterChip(
-                  label: Text(foodGroupLabel(g)),
-                  selected: filter.groups.contains(g),
-                  onSelected: (on) => onChanged(
-                    filter.copyWith(
-                      groups: on
-                          ? {...filter.groups, g}
-                          : ({...filter.groups}..remove(g)),
-                    ),
-                  ),
-                ),
-            ]),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// A filter chip that opens a sheet ("Where ▾"), as the Library's.
+class _MenuChip extends StatelessWidget {
+  const _MenuChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilterChip(
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [Text(label), const Icon(Icons.arrow_drop_down, size: 18)],
+      ),
+      showCheckmark: false,
+      selected: selected,
+      onSelected: (_) => onTap(),
+    );
+  }
+}
+
+/// "3 items · Clear filters" while anything is filtered, under the chips
+/// so they never move under a finger (as the Library's).
+class _ResultsLine extends StatelessWidget {
+  const _ResultsLine({required this.count, required this.onClear});
+
+  final int count;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              count == 1 ? '1 item' : '$count items',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          TextButton(onPressed: onClear, child: const Text('Clear filters')),
         ],
       ),
     );
@@ -708,14 +846,29 @@ class _NoMatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 32),
-      child: Column(
-        children: [
-          Text('Nothing like that at home', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
-          TextButton(onPressed: onClear, child: const Text('Show everything')),
-        ],
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.search_off,
+              size: 48,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Nothing like that at home',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton(
+              onPressed: onClear,
+              child: const Text('Clear filters'),
+            ),
+          ],
+        ),
       ),
     );
   }

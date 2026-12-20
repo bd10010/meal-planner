@@ -70,6 +70,15 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
     }),
   );
 
+  /// Names saved from earlier receipts, read again once the rules read
+  /// them better (D-088): "rf milk" becomes "2% milk".
+  void _rereadReceiptNames() => unawaited(
+    ref.read(receiptRepositoryProvider).rereadNames().catchError((Object e) {
+      debugPrint('Read receipt names again: $e');
+      return 0;
+    }),
+  );
+
   /// A tap on a timer's notification (`main.dart`).
   void _openTimers() => openTimersOn(_router);
 
@@ -80,6 +89,7 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
     _life;
     _refreshTimers();
     _countPastMeals();
+    _rereadReceiptNames();
     // The app was started by a tap on a timer's notification.
     if (ref.read(openTimersRequestProvider) > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openTimers());
