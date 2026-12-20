@@ -63,6 +63,7 @@ Future<void> tapText(WidgetTester tester, String text) async {
 
 void main() {
   pantryTabTests();
+  pantryFindTests();
   countMadeTests();
 
   testWidgets('the shopping list: what the pantry has moves to You probably '
@@ -277,10 +278,12 @@ void pantryTabTests() {
       'Cupboard',
       'Rice',
     ];
+    // A place is a chip at the top too (D-089): the heading is the last.
+    Finder at(String t) => find.text(t).last;
     for (var i = 1; i < order.length; i++) {
       expect(
-        tester.getTopLeft(find.text(order[i])).dy,
-        greaterThan(tester.getTopLeft(find.text(order[i - 1])).dy),
+        tester.getTopLeft(at(order[i])).dy,
+        greaterThan(tester.getTopLeft(at(order[i - 1])).dy),
         reason: '${order[i]} below ${order[i - 1]}',
       );
     }
@@ -352,7 +355,14 @@ void pantryTabTests() {
     expect((await itemRow(db, milk)).shareLeft, 1);
 
     await openMilk();
-    await tapText(tester, 'Freezer');
+    // The sheet's Freezer, not the filter chip behind it (D-089).
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Freezer'),
+      ),
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Moved Milk to the freezer'), findsOneWidget);
     expect((await itemRow(db, milk)).expiresOn, isNull);
     expect(find.text('Frozen since today'), findsOneWidget);
@@ -384,11 +394,17 @@ void pantryTabTests() {
     await tester.tap(find.byTooltip('Add to the pantry'));
     await tester.pumpAndSettle();
     expect(find.text('Add to the pantry'), findsOneWidget);
-    // Nothing on the shopping list: straight to typing.
-    final field = find.byType(EditableText);
+    // Nothing on the shopping list: straight to typing. The sheet's box,
+    // not the Pantry's search behind it (D-089).
+    Finder inSheet(Finder f) =>
+        find.descendant(of: find.byType(BottomSheet), matching: f);
+    final field = inSheet(find.byType(EditableText));
     expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
 
-    await tester.enterText(find.byType(TextField), '2 lb chicken thighs');
+    await tester.enterText(
+      inSheet(find.byType(TextField)),
+      '2 lb chicken thighs',
+    );
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.text('Chicken thighs · 2 lb'), findsOneWidget);
@@ -396,7 +412,7 @@ void pantryTabTests() {
     expect(tester.widget<EditableText>(field).controller.text, isEmpty);
     expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
 
-    await tester.enterText(find.byType(TextField), 'a dozen eggs');
+    await tester.enterText(inSheet(find.byType(TextField)), 'a dozen eggs');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.text('Eggs · 12'), findsOneWidget);
@@ -538,5 +554,130 @@ void countMadeTests() {
     await tester.pumpAndSettle();
     expect(await status(tue), MealStatus.made);
     expect((await pantry.items()).single.quantityLeft, closeTo(1, 1e-9));
+  });
+}
+
+/// Finding things, and the same food bought twice (D-089).
+void pantryFindTests() {
+  testWidgets('as the Library: a search, then "Where" and "Food group" '
+      'chips that open a sheet; a count line; nothing found clears', (
+    tester,
+  ) async {
+    final (db, _) = await pumpPantry(tester);
+    final pantry = PantryRepository(db, now: now);
+    await pantry.add('1 gallon milk');
+    await pantry.add('8 oz cheddar cheese');
+    await pantry.add('2 lb frozen peas');
+    await pantry.add('ground cumin');
+    await pantry.add('rice');
+    await openPantry(tester);
+
+    /// Opens [menu]'s sheet, taps [picks] in it, then Done.
+    Future<void> pick(String menu, List<String> picks) async {
+      await tester.tap(find.widgetWithText(FilterChip, menu));
+      await tester.pumpAndSettle();
+      for (final p in picks) {
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.widgetWithText(FilterChip, p),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+    }
+
+    for (final n in [
+      'Milk',
+      'Cheddar cheese',
+      'Frozen peas',
+      'Ground cumin',
+      'Rice',
+    ]) {
+      expect(find.text(n), findsOneWidget, reason: n);
+    }
+    expect(find.text('Clear filters'), findsNothing);
+
+    await pick('Where', ['Fridge']);
+    expect(find.widgetWithText(FilterChip, 'Fridge'), findsOneWidget);
+    expect(find.text('2 items'), findsOneWidget);
+    expect(find.text('Milk'), findsOneWidget);
+    expect(find.text('Frozen peas'), findsNothing);
+    await pick('Fridge', ['Freezer']); // two places: either
+    expect(find.widgetWithText(FilterChip, 'Where · 2'), findsOneWidget);
+    expect(find.text('Frozen peas'), findsOneWidget);
+    expect(find.text('Rice'), findsNothing);
+    await tester.tap(find.text('Clear filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rice'), findsOneWidget);
+
+    // Only the groups at home are offered.
+    await tester.tap(find.widgetWithText(FilterChip, 'Food group'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilterChip, 'Produce'), findsNothing);
+    expect(find.widgetWithText(FilterChip, 'Dairy & eggs'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await pick('Food group', ['Spices & baking']);
+    expect(find.text('Ground cumin'), findsOneWidget);
+    expect(find.text('Milk'), findsNothing);
+    await pick('Spices & baking', ['Spices & baking', 'Dairy & eggs']);
+    await pick('Where', ['Cupboard']); // dairy in the cupboard: none
+    expect(find.text('Nothing like that at home'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Clear filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rice'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'chee');
+    await tester.pumpAndSettle();
+    expect(find.text('Cheddar cheese'), findsOneWidget);
+    expect(find.text('Milk'), findsNothing);
+    expect(find.text('1 item'), findsOneWidget);
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(find.text('Milk'), findsOneWidget);
+  });
+
+  testWidgets('the same food bought twice is one row; a swipe takes the one '
+      'to use first; a tap lists each', (tester) async {
+    final (db, _) = await pumpPantry(tester);
+    final pantry = PantryRepository(db, now: now);
+    final older = await pantry.addItem(
+      '2% milk',
+      quantity: 1,
+      unit: 'gallon',
+      addedOn: Day(2026, 12, 12),
+    );
+    final newer = await pantry.addItem(
+      '2% milk',
+      quantity: 1,
+      unit: 'gallon',
+      addedOn: Day(2026, 12, 15),
+    );
+    await openPantry(tester);
+
+    expect(find.text('2% milk'), findsOneWidget);
+    expect(find.text('2 gallons'), findsOneWidget);
+    expect(find.text('Keeps until about Sat 19 · first of 2'), findsOneWidget);
+
+    await tester.tap(find.text('2% milk'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 gallon · added Sat 12 Dec'), findsOneWidget);
+    expect(find.text('1 gallon · added Tue 15 Dec'), findsOneWidget);
+    await tester.tap(find.text('1 gallon · added Tue 15 Dec'));
+    await tester.pumpAndSettle();
+    expect(find.text('How much is left'), findsOneWidget);
+    await tapText(tester, '½');
+    expect((await itemRow(db, newer)).shareLeft, 0.5);
+    expect(find.text('1½ gallons'), findsOneWidget);
+
+    await tester.drag(find.text('2% milk'), const Offset(300, 0));
+    await tester.pumpAndSettle();
+    expect((await itemRow(db, older)).goneReason, PantryGone.used);
+    expect((await itemRow(db, newer)).goneAt, isNull);
+    expect(find.text('2% milk'), findsOneWidget);
+    expect(find.text('about ½ of 1 gallon'), findsOneWidget);
   });
 }

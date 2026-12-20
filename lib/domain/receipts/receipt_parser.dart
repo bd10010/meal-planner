@@ -150,17 +150,20 @@ class RuleReceiptParser implements ReceiptParser {
 // Rows, one at a time.
 
 /// A price at the end of a row: "3.49", "3.49 B", "$3.49", "1.00-", "-1.00",
-/// "3,49" (a misread point). Not "2.31 lb" (a weight).
+/// "3,49" (a misread point), "3.29 8" (the tax letter B read as 8, as on
+/// the owner's Kroger receipt). Not "2.31 lb" (a weight).
 final _priceAtEnd = RegExp(
   r'(?:^|\s)(-\s?)?\$?\s?(\d{1,4})\s?[.,]\s?(\d{2})\s?(-)?'
-  r'(?:\s?(?!(?:lb|lbs|kg|oz|ea|ct|pk|qt|gal)\b)[a-z*]{1,2})?\s*$',
+  r'(?:\s?(?!(?:lb|lbs|kg|oz|ea|ct|pk|qt|gal)\b)[a-z*]{1,2}|\s8)?\s*$',
   caseSensitive: false,
 );
 
-/// A weight row: "2.31 lb @ 0.59 /lb", "1.5 LB @ $3.99/LB", "0.84 kg @ 2.18/kg".
+/// A weight row: "2.31 lb @ 0.59 /lb", "1.5 LB @ $3.99/LB", "0.84 kg @ 2.18/kg",
+/// and Kroger's "0.56 (0.57) lb @ 0.99 /lb" (the weight, then the gross),
+/// whose last "lb" text recognition reads as "1b" or "Tb".
 final _weightRow = RegExp(
-  r'(\d+(?:[.,]\d+)?)\s?(lb|lbs|kg|oz)\.?\s*(?:@|at)\s*\$?\s?(\d*[.,]\d{2})'
-  r'\s*/\s*(lb|kg|oz)',
+  r'(\d+(?:[.,]\d+)?)\s?(?:\(\s?\d+(?:[.,]\d+)?\s?\)\s?)?(lb|lbs|kg|oz)\.?\s*'
+  r'(?:@|at)\s*\$?\s?(\d*[.,]\d{2})\s*/\s*(lb|kg|oz|1b|ib|tb)',
   caseSensitive: false,
 );
 
@@ -505,6 +508,9 @@ const receiptStores = <String, List<String>>{
   'Dollar General': ['dollar general'],
   'Dollar Tree': ['dollar tree'],
   'Family Dollar': ['family dollar'],
+  // Not food stores (D-088): their lines start as Not food.
+  "Lowe's": ['lowes', 'lowe s'],
+  'Home Depot': ['home depot'],
 };
 
 /// The first known store named in [rows] (not items: "TARGET" could be a

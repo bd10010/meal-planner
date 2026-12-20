@@ -74,6 +74,7 @@ final publixLike = [
 ];
 
 void main() {
+  calibrationTests();
   group('rows from text recognition (D-066)', () {
     OcrLine line(String t, double x, double y, {double w = 200}) =>
         OcrLine(t, left: x, top: y, right: x + w, bottom: y + 30);
@@ -320,7 +321,7 @@ void main() {
         ('shredded mozzarella cheese', 8, 'oz'),
       );
       final half = guess('PBX 2% MILK 1/2 GAL');
-      expect((half.name, half.quantity, half.unit), ('milk', 0.5, 'gallon'));
+      expect((half.name, half.quantity, half.unit), ('2% milk', 0.5, 'gallon'));
       final chicken = guess('PUBLIX CHKN BRST BNLS');
       expect(chicken.name, 'chicken breast boneless');
       expect(chicken.kind, ReceiptKind.food);
@@ -518,6 +519,142 @@ void main() {
     test('store brands of several words are dropped', () {
       expect(guess('GREAT VALUE WHOLE MILK GAL').name, 'whole milk');
       expect(guess('SIMPLE TRUTH ORGANIC LARGE EGGS').name, 'large eggs');
+    });
+  });
+}
+
+/// The owner's first real Kroger receipt (2026-12-18), as text recognition
+/// read it, rows as `rowsOfPages` made them (D-068, D-088). The address,
+/// phone, member and card numbers and the survey's ids are left out.
+final ownersKroger = [
+  row('KRO FRIES', '3.29 8'), // the tax letter B read as 8
+  row('KROGER PLUS CUSTOMER'),
+  row('KROGER FROZEN VEG PC', '1.50 B'),
+  row('SC KROGER SAVINGS', '0.09'),
+  row('KROGER FROZEN VEG PC', '1.50 8'),
+  row('SC KROGER SAVINGS', '0.09'),
+  row('1@ 2/7.00'),
+  row('SARGENTO0 0TB CHSE PC', '3.34 8'),
+  row('SC KROGER SAVINGS', '0.16'),
+  row('1@ 2/7.,00'),
+  row('SRGNTO MOZZ CHEESEPC', '3.33 B'),
+  row('SC KROGER SAVINGS', '0.17'),
+  row('KRO CREAM CHEESE', '1.79 B'),
+  row('KROGER SAVINGS', '0.20'),
+  row('PRSL CREAMY HORSER', '3.59 B'),
+  row('KRO SQZ HORSERAD IS', '2.69'),
+  row('KRO BUTTER', '3.29'),
+  row('KRO BF PTTY 80/20', '6.19'),
+  row('KROGER 2% RF MILK', '3. 19'),
+  row('KRO SPRDEL BTR', '3.99'),
+  row('0.56 (0.57) lb @ 0.99 /1b'),
+  row('ONION YLW COLOSSAL', '0.55 B'),
+  row('STO CHIVES', '1.00 B'),
+  row('0.97 (0.98) lb @ 4.99 /Tb'),
+  row('ASPARAĞUŠ', '4.84 B'),
+  row('KROGER EGGS PO', '1.50 B'),
+  row('SC KROGER SAVINGS', '0.49'),
+  row('SMRTWY P0TATOES', '5.00 B'),
+  row('KRO WHITE HAM BN 8', '1.99 B'),
+  row('TAX', '1.05'),
+  row('**** BALANCE', '53.62'),
+  row('VISA CRED!T Purchase'),
+  row('VISA', '53.62'),
+  row('CHANGE', '0.00'),
+  row('TOTAL NUMBER OF ITEMS SOLD =', '18'),
+  row('SIR CPN & KROGER SAVINGS', '1.20'),
+  row('TöTAL SAVINGS (2 pct.)', '1.20'),
+  row('12/18/26 11:55an'),
+];
+
+void calibrationTests() {
+  group("the owner's Kroger receipt (D-088)", () {
+    test('all 18 items, and they add up to the total before tax', () {
+      final d = const RuleReceiptParser().parse(
+        ownersKroger,
+        today: Day(2026, 12, 20),
+      );
+      expect(d.items, hasLength(18));
+      // The prices are after savings: 52.57 + 1.05 tax = 53.62.
+      expect(d.itemsCents + 105, 5362);
+      expect(d.totalCents, 5362);
+      expect(d.store, 'Kroger');
+      expect(d.date, Day(2026, 12, 18));
+      final weighed = {
+        for (final i in d.items)
+          if (i.weight != null) i.text: '${i.weight} ${i.weightUnit}',
+      };
+      expect(weighed, {
+        'ONION YLW COLOSSAL': '0.56 lb',
+        'ASPARAĞUŠ': '0.97 lb',
+      });
+    });
+
+    test('each line reads as what it is, with no brand or shorthand', () {
+      final d = const RuleReceiptParser().parse(
+        ownersKroger,
+        today: Day(2026, 12, 20),
+      );
+      expect(
+        [for (final i in d.items) guessItem(i, store: d.store).name],
+        [
+          'fries',
+          'frozen vegetables',
+          'frozen vegetables',
+          'shredded cheese',
+          'mozzarella cheese',
+          'cream cheese',
+          'creamy horseradish',
+          'squeeze horseradish',
+          'butter',
+          '80/20 beef patties',
+          '2% milk',
+          'spreadable butter',
+          'yellow onion',
+          'chives',
+          'asparagus',
+          'eggs',
+          'potatoes',
+          'white hamburger buns',
+        ],
+      );
+    });
+
+    test('a brand nobody listed goes, when the rest is a food', () {
+      ReceiptGuess guess(String text) => guessItem(ReceiptItem(text, 100));
+      expect(guess('FAIRLIFE 2% MILK').name, '2% milk');
+      expect(
+        guess('TYSON BNLS SKNLS CHKN BRST').name,
+        'boneless skinless chicken breast',
+      );
+      expect(guess('BARILLA SPAGHETTI 16 OZ').name, 'spaghetti');
+      expect(guess('MCCORMICK GRND CUMIN').name, 'ground cumin');
+      expect(guess('KRO 93% LEAN GRND BF').name, '93% lean ground beef');
+      // Not when what's left isn't a food the app knows.
+      expect(guess('HNY BNCH OTS').name, isNot(isEmpty));
+      expect(guess('ZORBLAX CRUNCH').name, 'zorblax crunch');
+      // A percentage says the fat; "reduced fat" or "low fat" go.
+      expect(guess('DEANS 1% LOWFAT MILK HG').name, '1% milk');
+      expect(guess('KRO FAT FREE MILK').name, 'fat free milk');
+      // "red" stays a colour.
+      expect(guess('RED PEPPER').name, 'red pepper');
+    });
+
+    test("a hardware store's lines are not food, unless answered", () {
+      final flashing = ReceiptItem('20IN X 10FT ROLL ALUM FLA', 1587);
+      expect(guessItem(flashing).kind, ReceiptKind.notFood); // aluminum
+      final paint = ReceiptItem('12-0Z KRYLON METALLIC SIL', 1068);
+      expect(guessItem(paint, store: "Lowe's").kind, ReceiptKind.notFood);
+      expect(guessItem(paint).kind, ReceiptKind.unknown);
+      expect(
+        guessItem(
+          ReceiptItem('SNICKERS', 150),
+          store: "Lowe's",
+          answer: const ReceiptAnswer('snickers'),
+        ).kind,
+        ReceiptKind.food,
+      );
+      expect(storeIn(["LoWE'S"]), "Lowe's");
     });
   });
 }

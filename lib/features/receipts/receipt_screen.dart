@@ -104,6 +104,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                 item,
                 answer: answers[receiptTextKey(item.text)],
                 wanted: wanted,
+                store: draft.store,
               ),
             ),
         ],

@@ -694,3 +694,7 @@ Entry format:
 - When code first cites a D- or L-number, write that entry (a few lines are enough) in the same step, and commit it with the code.
 - After each commit of a piece, add a line to PROGRESS's status ("part N committed as …; next: …"). Uncommitted work at a session's end should be rare, and when it happens the next session checks `git status` and the last transcript first.
 - To read a transcript: the newest `.jsonl` files in `C:\Users\bcdav\.claude\projects\b--Personal-Meal-Plan-Repo\`; the owner's messages are `"type": "user"` entries with text content; print with `PYTHONIOENCODING=utf-8` (L-071).
+
+## L-099 (2026-12-20) A real receipt lost 3 of 18 items: text recognition reads letters as look-alike digits
+**What happened:** the rules (D-066) were written and tested on receipts typed out by hand. The owner's first real Kroger receipt lost three items because the tax letter "B" came back as "8" ("3.29 8"), lost both weights because "/lb" came back as "/1b" and "/Tb", turned "P0TATOES" (a zero) into nothing, and "ASPARAĞUŠ" (accents on plain letters) into "aspara".
+**Rule:** a pattern that expects letters next to digits on scanned text must accept the look-alikes (B/8, O/0, l/1, lb/1b/Tb/ib, accents). Calibrate on real scans before trusting a rule (D-068 keeps them), and keep each real receipt as a test, with its personal lines removed.

@@ -11,13 +11,7 @@ import 'food_table.dart';
 /// character that isn't a letter or digit a space, each word made singular
 /// ("boneless, skinless chicken thighs" → boneless skinless chicken thigh).
 List<String> matchWords(String text) {
-  final folded = StringBuffer();
-  for (final rune in text.toLowerCase().runes) {
-    final c = String.fromCharCode(rune);
-    folded.write(_accents[c] ?? c);
-  }
-  return folded
-      .toString()
+  return foldAccents(text.toLowerCase())
       .replaceAll(RegExp(r"['’`]"), '')
       .replaceAll('&', ' and ')
       .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
@@ -25,6 +19,17 @@ List<String> matchWords(String text) {
       .where((w) => w.isNotEmpty)
       .map(singularWord)
       .toList();
+}
+
+/// [text] with accented letters as plain ones (jalapeño → jalapeno; a
+/// receipt's "ASPARAĞUŠ", as text recognition reads some, → asparagus).
+String foldAccents(String text) {
+  final folded = StringBuffer();
+  for (final rune in text.runes) {
+    final c = String.fromCharCode(rune);
+    folded.write(_accents[c] ?? _accents[c.toLowerCase()]?.toUpperCase() ?? c);
+  }
+  return folded.toString();
 }
 
 const _accents = {
@@ -55,6 +60,17 @@ const _accents = {
   'ü': 'u',
   'ý': 'y',
   'ÿ': 'y',
+  'ğ': 'g',
+  'š': 's',
+  'ž': 'z',
+  'č': 'c',
+  'ć': 'c',
+  'ł': 'l',
+  'ī': 'i',
+  'ā': 'a',
+  'ē': 'e',
+  'ō': 'o',
+  'ū': 'u',
 };
 
 /// Words in a name that say the food is already cooked: switch to the
@@ -90,6 +106,17 @@ final _longestPhrase = _phrases.keys.fold(
   0,
   (most, p) => p.split(' ').length > most ? p.split(' ').length : most,
 );
+
+/// Every word of the table's phrases (singular, as [matchWords] makes
+/// them).
+final _foodWords = {for (final p in _phrases.keys) ...p.split(' ')};
+
+/// Whether [word] is part of the name of some food in the table
+/// ("mozzarella", "breast", "milk"); not a brand ("tyson", "barilla").
+bool isFoodWord(String word) {
+  final w = matchWords(word);
+  return w.length == 1 && _foodWords.contains(w.single);
+}
 
 final _byId = {for (final f in foodTable) f.id: f};
 
