@@ -717,3 +717,10 @@ Entry format:
 **Rule:**
 - An alarm (a timer, a "start cooking" reminder in 1e) must not rely on a notification's own sound: play it from the app with `USAGE_ALARM` (as clock apps do), and check it with the ringer on **vibrate and silent**, not only normal.
 - Native code that Dart calls from a notification button, a background isolate or any engine other than the app's goes in a local plugin (`packages/<name>`, a path dependency with `flutter: plugin: platforms: android:`), not in MainActivity. Its `minSdkVersion` can't be above the app's (24): guard newer APIs instead.
+
+## L-111 (2026-12-20) A page moved into a tab gets the shell's floating button and snackbar positions
+**What happened:** moving the Calendar from a pushed page (More → Calendar) into the Plan tab (D-101) broke three widget tests. In a tab, the shell's own Scaffold (`home_shell.dart`) puts the tab's floating button ("Plan meals") and every snackbar just above the bottom bar, right over the calendar's lower "+" buttons and entries; on a pushed page neither was there. The bottom padding also changed: the bottom bar already covers the phone's navigation buttons, so the list's `MediaQuery` bottom inset is 0 in a tab (24 dp in all, not 72). Separately, `tester.tap(find.widgetWithText(SegmentedButton<…>, 'Month'))` tapped the middle of the whole switch, which happened to land on Month and missed Period.
+**Rule:**
+- When a page moves into a tab (or out of one), check what the shell floats over it: `floatingActionButton` in `home_shell.dart` (hide it for that view if it covers controls) and snackbars (tests pump 6 s past them, L-102). Assert the list ends above the `NavigationBar` rather than a fixed padding.
+- Tap a segment by its label: `find.descendant(of: find.byType(SegmentedButton<T>), matching: find.text(label))` (`openMonth` in `test/helpers.dart`).
+

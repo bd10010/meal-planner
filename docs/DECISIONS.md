@@ -1141,8 +1141,9 @@ Entry format:
 - **"+" on a meal:** the meal as chips (can change), a box "What did you eat?" ("1 apple · 2 eggs · 1 cup milk · Chipotle bowl"). Typed food is read like an ingredient line (`readTypedFood`: no amount means one; "an apple" through the pantry's `typedAmount`) and weighed with 1h's food table: "Add “1 apple”" with its estimate. Anything typed can be added "with your own numbers" (a label, a restaurant). Then recent foods (one per name, newest first) and the owner's recipes (1 serving). With nothing typed: "Same as yesterday's breakfast" (copies yesterday's eaten entries of that meal as food off the plan) and the recents. Adding closes the sheet: "Added 1 apple to today's snack", Undo.
 - **Not built (later, if wanted):** barcodes (Open Food Facts) and nutrition labels by OCR (D-063); targets on the calendar (1h part 2); weight, its reminder and graphs (3c, next); turning the log off (it's only on its own screen, so it's out of the way).
 **Why:** the owner's answers. Counting the plan as eaten means a day that went as planned takes no taps at all (CLAUDE.md: laziness must never get in the way); typed food with a food-table estimate is faster than any search.
-**Rejected:** a sixth bottom tab (the owner's choice); a switch on the Plan tab (the owner's choice); writing a row for every planned meal as soon as it's planned (planned meals would need two places kept in step; rows are only for what differs from the plan, and for the past).
+**Rejected:** a sixth bottom tab (the owner's choice); a switch on the Plan tab (the owner's choice; **superseded by D-101**: the owner asked for that switch the same day); writing a row for every planned meal as soon as it's planned (planned meals would need two places kept in step; rows are only for what differs from the plan, and for the past).
 **Revisit if:** the owner wants weight now, targets on the calendar, barcodes, or the side menu.
+**Placement superseded by D-101** (2026-12-20): the calendar is the Plan tab's Month view, not a page in More.
 
 ## D-091 (2026-12-20) Meal times and reminders: start cooking, prep ahead, thaw, preheat
 **The owner** (session 32, while 3b was being built): "can also calendar have functionaliy for like adding when i plan to eat a meal (lunch, dinner, etc.) or like when i plan to start cooking for a certain day, that way the app can send me a notification so i know when to start cooking/prepping/preheting/etc?" Their answers (AskUserQuestion, as scenes):
@@ -1178,3 +1179,16 @@ Entry format:
 **Rejected:** playing the sound from Dart (no sound with the app closed; D-070); a full-screen alarm activity (more native code, and the notification already has Stop and +1 min); keeping the notification's sound as well (in normal mode it would ring twice, out of step); code in MainActivity (the buttons' engine wouldn't have it).
 **Known gaps:** a timer already running when this build is installed has no ring set until its end moves (+1 min, pause and resume); not seen on the phone yet (the emulator is stock Android, where the old way also rang).
 **Revisit if:** it still only vibrates on the phone (then: is the service started? `adb logcat -s TimerRing`, `dumpsys activity services com.personal.meal_planner`); the owner wants another sound, a volume, or a full-screen alarm over the lock screen.
+
+## D-101 (2026-12-20) The month calendar is a view of the Plan tab: Period | Month
+**The owner** (session "Calendar view in plan", the evening 3b went on the phone): "add calendar as selectable view in plan". This reverses D-090's placement (a page from More, "a switch on the Plan tab" rejected); the owner asked for it, so no question was needed.
+**Decision** (built on `phase-3b-month-calendar`, in the worktree `B:\Personal\Meal-Plan_3b`):
+- The Plan tab's app bar reads **"Meal plan [Period | Month]"**: a `SegmentedButton<PlanView>` right after the title (`_PlanTitle`, `plan_screen.dart`), so it stays in the same place whatever sits on the right (⋮ in Period, "Today" in Month).
+- **Period** is the tab as before (the period bar, its days, the ⋮ menu). **Month** is D-090's calendar (`CalendarView`, `calendar_screen.dart`; `CalendarTodayButton` in the bar). Nothing of the calendar changed.
+- **The choice is kept while the app runs** (`planViewProvider`, not autoDispose): switching to Shopping and back stays on Month. The app starts on Period: planning is what the tab is for. Not saved across restarts (ask if the owner wants that).
+- **"Plan meals" is hidden in Month view:** the shell's floating button sat over the calendar's "+" buttons at the right edge. Planning stays in Period.
+- **More → Calendar is gone**, and so is its route (`/calendar`): one way in. More keeps Meal times.
+- Checked on the emulator at the phone's size, light and dark: the title, the switch and "Today" fit on one line with Roboto (widget tests can't judge this, L-025).
+**Why:** the owner's ask; one tap between "what's planned this period" and "what I ate this month".
+**Rejected:** a sixth tab and a page in More (D-090; the owner has now chosen the Plan tab); icons for the switch (words fit, and are clearer); keeping More's row too (two ways in to the same page).
+**Revisit if:** the owner wants Month to be where the app opens, the choice kept after a restart, "Plan meals" in Month, or the side menu with every tab (D-090).

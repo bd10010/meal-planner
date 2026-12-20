@@ -6,6 +6,14 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-20 (session "Calendar view in plan", D-101)
+
+**The calendar is now the Plan tab's Month view (D-101, L-111), `80989da` on `phase-3b-month-calendar`, 652 tests, analyze clean; checked on the emulator; not on the phone yet** (the phone has `341c51a`). The owner, from a session started in `b:\Personal\Meal-Plan_Repo`: "add calendar as selectable view in plan. also, have we done weight stuff or graph stuff yet?" (answered: no, that's 3c, next after 3b; D-063, D-090). The 3b session was told and kept off the worktree meanwhile.
+- **What changed:** Plan's app bar reads "Meal plan [Period | Month]" (`_PlanTitle`, a `SegmentedButton<PlanView>`; `planViewProvider` in `plan_providers.dart`, kept while the app runs, starts on Period). Month shows `CalendarView` (the old `CalendarScreen`'s body; `CalendarTodayButton` in the bar). "Plan meals" is hidden in Month (`home_shell.dart`, `planMonth`): it covered the "+" buttons. More → Calendar and the `/calendar` route are gone; More keeps Meal times.
+- **Tests:** the calendar and meal-times tests open it with `openMonth` (`test/helpers.dart`); a new test walks the switch (Period → Month → next month → Today → Shopping and back → More has no Calendar → Period); the padding test now checks the list ends above the `NavigationBar` (24 dp in a tab). Mutation: putting "Plan meals" back in Month fails the new test.
+- **Emulator** (2026-12-20 18:44, APK from `80989da`, SHA-1 `bd654231…3082`, signer `fc952658…77de`, `install -r` over `341c51a`, `firstInstallTime` 2026-12-14 22:45:42 kept): "Meal plan", the switch and ⋮ fit at 1080×2340 with room left; Month with "Today" in the bar too; Today brings back December; the last meal (Snack +) clears the tab bar; dark mode fine; back to light mode. The emulator was shut down afterwards.
+- **Next:** ask the owner before installing on the phone (same schema v8, so no new warning); tell them: Plan tab → "Month" at the top, "Period" to go back; Calendar left More. Then §0c steps 3 and 4 (the try list and merge message below are updated).
+
 ## Status as of 2026-12-20 (3b session 1, worktree `B:\Personal\Meal-Plan_3b`)
 
 **Phase 3b, the month calendar and food log (D-090), and meal times with reminders (D-091), are built on `phase-3b-month-calendar` (schema v8); checked on the emulator; `341c51a` (with the timer fix), 651 tests; on the phone since 2026-12-20 18:30:41.** Called "3b session 1" so its numbers don't clash with the receipts session's (session 32 ran at the same time in `b:\Personal\Meal-Plan_Repo`).
@@ -839,13 +847,14 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
 ### 0c. 3b, the month calendar and meal times, on `phase-3b-month-calendar` (D-090, D-091; worktree `B:\Personal\Meal-Plan_3b`)
 1. **Before installing on the phone:** merge any newer `phase-2b-receipts` commits, and the timer session's fix ("Timer vibrates no ring": a native ring service; it conflicts with this branch in `lib/services/local_timer_alerts.dart` and `lib/main.dart`: keep its ring service **and** this branch's `onOtherTap`/`openedFrom`). Run analyze and the tests, build, check the signer (`fc952658…77de`).
 2. **Ask the owner before installing:** this build moves the phone to schema v8, and an older build can't be installed over it afterwards (only builds with v8 or later). Then `install -r`, check `firstInstallTime` 2026-12-15 00:26:57 is kept.
-3. **Tell the owner what to try, as scenes:** More → Calendar: today's meals already counted, tap one for "½ serving" or "Skipped"; "+" on Snack, type "1 apple"; More → Meal times: change dinner to 7:00 pm; on the Calendar, tomorrow's dinner time → "Start cooking at"; the reminder 10 min before. Ask whether reminders came when expected.
+3. **Tell the owner what to try, as scenes:** Plan tab → "Month" at the top (D-101; "Period" goes back): today's meals already counted, tap one for "½ serving" or "Skipped"; "+" on Snack, type "1 apple"; More → Meal times: change dinner to 7:00 pm; on the Calendar, tomorrow's dinner time → "Start cooking at"; the reminder 10 min before. Ask whether reminders came when expected.
 4. **Then:** the owner's OK, and the merge (after `phase-2a-pantry` and `phase-2b-receipts` are merged, §0 and §0b). The merge message, for `scratch/merge_msg.txt`:
 
     Phase 3b: the month calendar and food log, meal times and reminders (D-090, D-091)
 
-    - More → Calendar: a month with each day's calories, the shopping
-      days, and per meal what was eaten. The plan counts as eaten;
+    - Plan tab → Month (Period | Month, D-101): a month with each
+      day's calories, the shopping days, and per meal what was
+      eaten. The plan counts as eaten;
       half a serving, Skipped, and food off the plan (typed with an
       estimate, own numbers, recipes, "same as yesterday").
     - More → Meal times: usual times; each cooked meal reminds 10 min
