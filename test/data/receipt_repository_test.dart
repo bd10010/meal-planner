@@ -228,15 +228,23 @@ void main() {
         ),
         // The owner typed this one.
         line('SMRTWY P0TATOES', 500, ReceiptKind.food, name: 'potatoes'),
-        // Read as food before, not by the new rules: kept.
+        // Said to be food by the owner, with the brand in it.
         line('PRSL CREAMY HORSER', 359, ReceiptKind.food, name: 'prsl horser'),
+        // Read no better by the new rules: kept.
+        line('ZORBLAX CRNCH', 299, ReceiptKind.food, name: 'zorblax crnch'),
       ]),
     );
 
-    expect(await receipts.rereadNames(), 2);
+    expect(await receipts.rereadNames(), 3);
     expect(
       {for (final i in await pantry.items()) i.name},
-      {'2% milk', 'mozzarella cheese', 'potatoes', 'prsl horser'},
+      {
+        '2% milk',
+        'mozzarella cheese',
+        'potatoes',
+        'creamy horseradish',
+        'zorblax crnch',
+      },
     );
     final milk = (await pantry.items()).firstWhere((i) => i.name == '2% milk');
     expect(milk.key, PantryRepository.keyOf('2% milk'));
