@@ -8,6 +8,7 @@ import '../domain/nutrition/estimate.dart';
 import 'db/database.dart';
 import 'import/recipe_importer.dart';
 import 'photos/photo_store.dart';
+import 'repositories/food_log_repository.dart';
 import 'repositories/period_repository.dart';
 import 'repositories/plan_repository.dart';
 import 'repositories/pantry_repository.dart';
@@ -18,6 +19,7 @@ import 'repositories/shopping_repository.dart';
 import 'repositories/tag_repository.dart';
 
 export 'db/database.dart';
+export 'repositories/food_log_repository.dart';
 export 'repositories/period_repository.dart';
 export 'repositories/plan_repository.dart';
 export 'repositories/pantry_repository.dart';
@@ -98,6 +100,14 @@ final receiptRepositoryProvider = Provider<ReceiptRepository>(
   (ref) => ReceiptRepository(
     ref.watch(databaseProvider),
     ref.watch(pantryRepositoryProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+/// The food log (3b, D-090).
+final foodLogRepositoryProvider = Provider<FoodLogRepository>(
+  (ref) => FoodLogRepository(
+    ref.watch(databaseProvider),
     now: ref.watch(clockProvider),
   ),
 );
