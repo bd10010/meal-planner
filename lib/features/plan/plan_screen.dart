@@ -16,6 +16,7 @@ import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/storage/shelf_life.dart';
+import '../calendar/calendar_screen.dart';
 import '../common/recipe_photo.dart';
 import '../common/snack.dart';
 import '../shopping/shopping_providers.dart';
@@ -27,7 +28,8 @@ import 'plan_providers.dart';
 
 /// The Plan tab: one shopping period at a time (D-040). A bar under the
 /// app bar switches periods; each day shows its dishes by meal, how many
-/// people it feeds, and the shopping day (the period's first).
+/// people it feeds, and the shopping day (the period's first). The app
+/// bar's Period | Month switch shows the month calendar instead (D-101).
 class PlanScreen extends ConsumerStatefulWidget {
   const PlanScreen({super.key});
 
@@ -254,6 +256,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(planViewProvider) == PlanView.month) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const _PlanTitle(),
+          actions: const [CalendarTodayButton(), SizedBox(width: 8)],
+        ),
+        body: const CalendarView(),
+      );
+    }
     final today = Day.of(ref.watch(clockProvider)());
     final periods = ref.watch(periodsProvider).value;
     final shown = ref.watch(shownPeriodProvider);
@@ -296,7 +307,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       appBar: selection.isNotEmpty && meals != null
           ? _selectionBar(picked, meals, periodBar)
           : AppBar(
-              title: const Text('Meal plan'),
+              title: const _PlanTitle(),
               actions: [
                 if (shown != null)
                   PopupMenuButton<void>(
@@ -554,6 +565,56 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
 
 /// ‹ "Sun 20 – Sat 26" ›: the arrows go to the period before or after;
 /// the dates list every period (and "New shopping period").
+/// "Meal plan" and the Period | Month switch next to it, so the switch
+/// stays put whatever the bar shows on its right (D-101).
+class _PlanTitle extends ConsumerWidget {
+  const _PlanTitle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final view = ref.watch(planViewProvider);
+    return Row(
+      children: [
+        const Flexible(
+          child: Text(
+            'Meal plan',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        const SizedBox(width: 12),
+        SegmentedButton<PlanView>(
+          segments: const [
+            ButtonSegment(
+              value: PlanView.period,
+              label: Text('Period'),
+              tooltip: 'One shopping period, day by day',
+            ),
+            ButtonSegment(
+              value: PlanView.month,
+              label: Text('Month'),
+              tooltip: 'The month: what you ate and will eat',
+            ),
+          ],
+          selected: {view},
+          showSelectedIcon: false,
+          style: const ButtonStyle(
+            visualDensity: VisualDensity.compact,
+            padding: WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 10),
+            ),
+          ),
+          onSelectionChanged: (picked) {
+            // Selected dishes are only on the period's days.
+            ref.read(planSelectionProvider.notifier).clear();
+            ref.read(planViewProvider.notifier).set(picked.single);
+          },
+        ),
+      ],
+    );
+  }
+}
+
 class _PeriodBar extends StatelessWidget {
   const _PeriodBar({
     required this.shown,

@@ -23,15 +23,7 @@ class MoreScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('More')),
       body: ListView(
         children: [
-          // Here for now; the owner may move every tab into a side menu
-          // later (D-090).
-          ListTile(
-            leading: const Icon(Icons.calendar_month_outlined),
-            title: const Text('Calendar'),
-            subtitle: const Text('What you ate each day, with calories'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push(Paths.calendar),
-          ),
+          // The month calendar moved to the Plan tab's Month view (D-101).
           ListTile(
             leading: const Icon(Icons.notifications_active_outlined),
             title: const Text('Meal times'),

@@ -7,6 +7,7 @@ import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/features/calendar/calendar_screen.dart';
 import 'package:meal_planner/features/calendar/log_sheets.dart';
+import 'package:meal_planner/features/plan/plan_providers.dart';
 
 import '../helpers.dart';
 
@@ -36,7 +37,7 @@ Future<String> meal(
 ).addMeal(day: day, slot: slot, recipeId: recipeId, servings: 2, people: 1);
 
 /// The app with the period and Chili in the library; [before] adds more
-/// before it starts. Opened on More → Calendar.
+/// before it starts. Opened on the Plan tab's Month view (D-101).
 Future<(AppDatabase, String)> pumpCalendar(
   WidgetTester tester, {
   Future<void> Function(AppDatabase db, String chili)? before,
@@ -54,10 +55,7 @@ Future<(AppDatabase, String)> pumpCalendar(
   );
   await before?.call(db, chili);
   await pumpApp(tester, db: db, overrides: [clock]);
-  await tester.tap(navTab('More'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Calendar'));
-  await tester.pumpAndSettle();
+  await openMonth(tester);
   return (db, chili);
 }
 
@@ -68,6 +66,10 @@ Future<void> pick(WidgetTester tester, Day d) async {
 
 /// Taps the day's entry (or a sheet's tile) titled [title].
 Future<void> tapTile(WidgetTester tester, String title) async {
+  // Let the last snack go: on the Plan tab it sits over the day's lower
+  // entries.
+  await tester.pump(const Duration(seconds: 6));
+  await tester.pumpAndSettle();
   final tile = find.widgetWithText(ListTile, title);
   await tester.ensureVisible(tile);
   await tester.pumpAndSettle();
@@ -327,20 +329,84 @@ void main() {
     expect(box('Cost'), '0.39');
   });
 
-  testWidgets("the page's end clears the phone's navigation buttons", (
-    tester,
-  ) async {
-    await pumpCalendar(tester);
-    final list = tester.widget<ListView>(
-      find
-          .descendant(
-            of: find.byType(CalendarScreen),
-            matching: find.byType(ListView),
-          )
-          .first,
+  testWidgets('the Plan tab switches between the period and the month '
+      '(D-101); the choice stays while moving between tabs', (tester) async {
+    final db = testDatabase();
+    await PeriodRepository(
+      db,
+      PlanRepository(db),
+    ).addPeriod(mon, Day(2026, 12, 27));
+    await pumpApp(tester, db: db, overrides: [clock]);
+    SegmentedButton<PlanView> viewSwitch() =>
+        tester.widget<SegmentedButton<PlanView>>(
+          find.byType(SegmentedButton<PlanView>),
+        );
+
+    // The app starts on the period: its bar, no month grid.
+    expect(viewSwitch().selected, {PlanView.period});
+    expect(find.byTooltip('Period options'), findsOneWidget);
+    expect(find.byType(DayCell), findsNothing);
+
+    await openMonth(tester);
+    expect(viewSwitch().selected, {PlanView.month});
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('Today · Tue 22 Dec'), findsOneWidget);
+    expect(find.byTooltip('Period options'), findsNothing);
+    expect(visibleTitle('Meal plan'), findsOneWidget);
+    // "Plan meals" would cover the "+" buttons at the right edge.
+    expect(find.text('Plan meals'), findsNothing);
+
+    // Another month: "Today" joins the bar and the title still fits.
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    expect(find.text('January 2027'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Today'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Today'));
+    await tester.pumpAndSettle();
+    expect(find.text('December 2026'), findsOneWidget);
+
+    // Away to Shopping and back: still the month.
+    await tester.tap(navTab('Shopping'));
+    await tester.pumpAndSettle();
+    await tester.tap(navTab('Plan'));
+    await tester.pumpAndSettle();
+    expect(viewSwitch().selected, {PlanView.month});
+    expect(find.text('December 2026'), findsOneWidget);
+
+    // More no longer has its own Calendar row.
+    await tester.tap(navTab('More'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'Calendar'), findsNothing);
+    await tester.tap(navTab('Plan'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SegmentedButton<PlanView>),
+        matching: find.text('Period'),
+      ),
     );
-    // pumpApp's 48 dp bottom inset, plus the list's own 24.
-    expect(list.padding!.resolve(TextDirection.ltr).bottom, 72);
+    await tester.pumpAndSettle();
+    expect(viewSwitch().selected, {PlanView.period});
+    expect(find.byTooltip('Period options'), findsOneWidget);
+    expect(find.byType(DayCell), findsNothing);
+    expect(find.text('Plan meals'), findsOneWidget);
+  });
+
+  testWidgets("the month's end stays above the tab bar", (tester) async {
+    // On the Plan tab the tab bar sits over the phone's navigation
+    // buttons, so the list needs only its own 24 dp (L-100 still holds:
+    // the view adds the bottom inset wherever it has one).
+    await pumpCalendar(tester);
+    final view = find.byType(CalendarView);
+    final list = tester.widget<ListView>(
+      find.descendant(of: view, matching: find.byType(ListView)).first,
+    );
+    expect(list.padding!.resolve(TextDirection.ltr).bottom, 24);
+    expect(
+      tester.getRect(view).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(NavigationBar)).top),
+    );
   });
 }
 

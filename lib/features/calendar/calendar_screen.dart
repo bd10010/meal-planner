@@ -17,9 +17,10 @@ import '../../data/providers.dart';
 import '../../domain/reminders/meal_reminders.dart';
 
 /// The month calendar and food log (3b, D-090): a month's grid, and the
-/// picked day's meals, eaten or planned, with their numbers.
-class CalendarScreen extends ConsumerWidget {
-  const CalendarScreen({super.key});
+/// picked day's meals, eaten or planned, with their numbers. The Plan tab's
+/// "Month" view (D-101).
+class CalendarView extends ConsumerWidget {
+  const CalendarView({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -27,7 +28,6 @@ class CalendarScreen extends ConsumerWidget {
     final picked = ref.watch(pickedDayProvider) ?? today;
     final month = ref.watch(shownMonthProvider) ?? Month.of(picked);
     final logs = ref.watch(monthLogProvider(month));
-    final onToday = picked == today && month == Month.of(today);
 
     void showMonth(Month m) {
       ref.read(shownMonthProvider.notifier).set(m);
@@ -37,60 +37,68 @@ class CalendarScreen extends ConsumerWidget {
           .set(m.contains(today) ? today : Day(m.year, m.month, 1));
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Calendar'),
-        actions: [
-          if (!onToday)
-            TextButton(
-              onPressed: () {
-                ref.read(pickedDayProvider.notifier).set(null);
-                ref.read(shownMonthProvider.notifier).set(null);
-              },
-              child: const Text('Today'),
-            ),
-        ],
+    return ListView(
+      padding: EdgeInsets.only(
+        // Clears the navigation buttons wherever it's shown (L-100).
+        bottom: 24 + MediaQuery.paddingOf(context).bottom,
       ),
-      body: ListView(
-        padding: EdgeInsets.only(
-          bottom: 24 + MediaQuery.paddingOf(context).bottom,
+      children: [
+        _MonthBar(
+          month: month,
+          onPrevious: () => showMonth(month.add(-1)),
+          onNext: () => showMonth(month.add(1)),
         ),
-        children: [
-          _MonthBar(
+        GestureDetector(
+          // A swipe across the grid changes the month.
+          onHorizontalDragEnd: (d) {
+            final v = d.primaryVelocity ?? 0;
+            if (v.abs() < 300) return;
+            showMonth(month.add(v < 0 ? 1 : -1));
+          },
+          child: _MonthGrid(
             month: month,
-            onPrevious: () => showMonth(month.add(-1)),
-            onNext: () => showMonth(month.add(1)),
-          ),
-          GestureDetector(
-            // A swipe across the grid changes the month.
-            onHorizontalDragEnd: (d) {
-              final v = d.primaryVelocity ?? 0;
-              if (v.abs() < 300) return;
-              showMonth(month.add(v < 0 ? 1 : -1));
+            today: today,
+            picked: picked,
+            logs: logs,
+            onPick: (d) {
+              ref.read(pickedDayProvider.notifier).set(d);
+              if (!month.contains(d)) {
+                ref.read(shownMonthProvider.notifier).set(Month.of(d));
+              }
             },
-            child: _MonthGrid(
-              month: month,
-              today: today,
-              picked: picked,
-              logs: logs,
-              onPick: (d) {
-                ref.read(pickedDayProvider.notifier).set(d);
-                if (!month.contains(d)) {
-                  ref.read(shownMonthProvider.notifier).set(Month.of(d));
-                }
-              },
-            ),
           ),
-          const Divider(height: 24),
-          if (logs?[picked] case final day?)
-            _DayPanel(log: day, today: today)
-          else
-            const Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-        ],
-      ),
+        ),
+        const Divider(height: 24),
+        if (logs?[picked] case final day?)
+          _DayPanel(log: day, today: today)
+        else
+          const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+      ],
+    );
+  }
+}
+
+/// "Today" in the app bar while the calendar shows another day or month.
+class CalendarTodayButton extends ConsumerWidget {
+  const CalendarTodayButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = ref.watch(logTodayProvider);
+    final picked = ref.watch(pickedDayProvider) ?? today;
+    final month = ref.watch(shownMonthProvider) ?? Month.of(picked);
+    if (picked == today && month == Month.of(today)) {
+      return const SizedBox.shrink();
+    }
+    return TextButton(
+      onPressed: () {
+        ref.read(pickedDayProvider.notifier).set(null);
+        ref.read(shownMonthProvider.notifier).set(null);
+      },
+      child: const Text('Today'),
     );
   }
 }

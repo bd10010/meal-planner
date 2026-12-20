@@ -93,7 +93,7 @@ void main() {
   testWidgets("a day's own time on the Calendar: start at, reminders off, "
       'back to the usual time', (tester) async {
     final (db, alerts) = await pumpWithChili(tester);
-    await openMore(tester, 'Calendar');
+    await openMonth(tester);
 
     final dinnerTime = find.text('6:30 pm');
     await scrollTo(tester, dinnerTime);
@@ -135,7 +135,7 @@ void main() {
       "recipe's time", (tester) async {
     // 6 pm: the reminder (5:35) has passed.
     await pumpWithChili(tester, clock: () => DateTime(2026, 12, 22, 18));
-    await openMore(tester, 'Calendar');
+    await openMonth(tester);
     final dinnerTime = find.text('6:30 pm');
     await scrollTo(tester, dinnerTime);
     await tester.tap(dinnerTime);

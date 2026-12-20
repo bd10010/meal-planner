@@ -11,6 +11,7 @@ import 'package:meal_planner/app/app.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+import 'package:meal_planner/features/plan/plan_providers.dart' show PlanView;
 
 /// An in-memory database. Its query streams close at once when nobody
 /// listens, instead of on a timer, so widget tests don't end with "A Timer
@@ -111,6 +112,17 @@ Finder richText(String text) => find.text(text, findRichText: true);
 
 Finder navTab(String label) =>
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+
+/// The Plan tab's Period | Month switch, on Month (D-101).
+Future<void> openMonth(WidgetTester tester) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(SegmentedButton<PlanView>),
+      matching: find.text('Month'),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
 
 /// The visible tab's app bar title. Tabs left in the background stay in the
 /// tree (IndexedStack) but aren't hit-testable.
