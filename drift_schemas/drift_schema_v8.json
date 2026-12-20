@@ -3282,6 +3282,129 @@
     },
     {
       "id": 24,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "meal_times",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": "newId",
+            "dsl_features": []
+          },
+          {
+            "name": "created_at",
+            "getter_name": "createdAt",
+            "moor_type": "dateTime",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": "DateTime.now",
+            "dsl_features": []
+          },
+          {
+            "name": "updated_at",
+            "getter_name": "updatedAt",
+            "moor_type": "dateTime",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": "DateTime.now",
+            "dsl_features": []
+          },
+          {
+            "name": "deleted_at",
+            "getter_name": "deletedAt",
+            "moor_type": "dateTime",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "day",
+            "getter_name": "day",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const DayConverter()",
+              "dart_type_name": "Day"
+            }
+          },
+          {
+            "name": "slot",
+            "getter_name": "slot",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const EnumNameConverter<MealSlot>(MealSlot.values)",
+              "dart_type_name": "MealSlot"
+            }
+          },
+          {
+            "name": "kind",
+            "getter_name": "kind",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const EnumNameConverter<MealTimeKind>(MealTimeKind.values)",
+              "dart_type_name": "MealTimeKind"
+            }
+          },
+          {
+            "name": "minutes",
+            "getter_name": "minutes",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "remind",
+            "getter_name": "remind",
+            "moor_type": "bool",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "CHECK (\"remind\" IN (0, 1))",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "CHECK (\"remind\" IN (0, 1))"
+            },
+            "default_dart": "const CustomExpression('1')",
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "explicit_pk": [
+          "id"
+        ]
+      }
+    },
+    {
+      "id": 25,
       "references": [
         13
       ],
@@ -3300,7 +3423,7 @@
       }
     },
     {
-      "id": 25,
+      "id": 26,
       "references": [
         14
       ],
@@ -3319,7 +3442,7 @@
       }
     },
     {
-      "id": 26,
+      "id": 27,
       "references": [
         18
       ],
@@ -3338,7 +3461,7 @@
       }
     },
     {
-      "id": 27,
+      "id": 28,
       "references": [
         21
       ],
@@ -3357,7 +3480,7 @@
       }
     },
     {
-      "id": 28,
+      "id": 29,
       "references": [
         22
       ],
@@ -3380,7 +3503,7 @@
       }
     },
     {
-      "id": 29,
+      "id": 30,
       "references": [
         23
       ],
@@ -3388,6 +3511,25 @@
       "data": {
         "on": 23,
         "name": "food_log_day",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "day",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 31,
+      "references": [
+        24
+      ],
+      "type": "index",
+      "data": {
+        "on": 24,
+        "name": "meal_times_day",
         "sql": null,
         "unique": false,
         "columns": [
@@ -3617,6 +3759,15 @@
       ]
     },
     {
+      "name": "meal_times",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"meal_times\" (\"id\" TEXT NOT NULL, \"created_at\" TEXT NOT NULL, \"updated_at\" TEXT NOT NULL, \"deleted_at\" TEXT NULL, \"day\" TEXT NOT NULL, \"slot\" TEXT NOT NULL, \"kind\" TEXT NOT NULL, \"minutes\" INTEGER NOT NULL, \"remind\" INTEGER NOT NULL DEFAULT 1 CHECK (\"remind\" IN (0, 1)), PRIMARY KEY (\"id\"));"
+        }
+      ]
+    },
+    {
       "name": "planned_meals_day",
       "sql": [
         {
@@ -3667,6 +3818,15 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE INDEX food_log_day ON food_log (day)"
+        }
+      ]
+    },
+    {
+      "name": "meal_times_day",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX meal_times_day ON meal_times (day)"
         }
       ]
     }

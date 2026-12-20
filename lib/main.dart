@@ -7,8 +7,12 @@ import 'package:path_provider/path_provider.dart';
 
 import 'app/app.dart';
 import 'data/providers.dart';
+import 'features/calendar/reminder_providers.dart';
 import 'features/timers/timer_providers.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
 import 'services/local_timer_alerts.dart';
+import 'services/meal_alerts.dart';
 import 'services/timer_alerts.dart';
 import 'services/timer_buttons.dart';
 
@@ -21,10 +25,15 @@ Future<void> main() async {
   TimerAlerts alerts = const NoTimerAlerts();
   LocalTimerAlerts? local;
   var openedFromTimer = false;
+  String? openedFrom;
+  // Meal reminders (D-091) share the plugin the timers start.
+  MealAlerts meals = const NoMealAlerts();
   try {
     final r = await LocalTimerAlerts.create(onButton: onTimerButton);
     alerts = local = r.alerts;
     openedFromTimer = r.openedFromTimer;
+    openedFrom = r.openedFrom;
+    meals = LocalMealAlerts(FlutterLocalNotificationsPlugin());
   } catch (e, st) {
     debugPrint('Timer notifications unavailable: $e\n$st');
   }
@@ -33,8 +42,19 @@ Future<void> main() async {
     overrides: [
       documentsDirProvider.overrideWithValue(docs),
       timerAlertsProvider.overrideWithValue(alerts),
+      mealAlertsProvider.overrideWithValue(meals),
     ],
   );
+
+  // A tap on a meal reminder opens its recipe.
+  void openRecipeOf(String? payload) {
+    if (recipeIdOfMealPayload(payload) case final id?) {
+      container.read(openRecipeRequestProvider.notifier).request(id);
+    }
+  }
+
+  local?.onOtherTap = openRecipeOf;
+  openRecipeOf(openedFrom);
 
   // A tap on a timer's notification opens the timers screen.
   void openTimers() =>

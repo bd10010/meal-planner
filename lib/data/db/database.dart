@@ -9,6 +9,7 @@ import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/plan_settings.dart';
 import '../../domain/receipts/receipt_match.dart';
+import '../../domain/reminders/meal_reminders.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/shopping/aisles.dart';
 import '../seed/tags.dart';
@@ -45,6 +46,7 @@ part 'database.g.dart';
     ReceiptLines,
     ReceiptAliases,
     FoodLog,
+    MealTimes,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -119,10 +121,12 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(receiptAliases);
         await m.createIndex(receiptAliasesText);
       }
-      // v8 (3b): the food log (D-090).
+      // v8 (3b): the food log (D-090) and meal times (D-091).
       if (step(8)) {
         await m.createTable(foodLog);
         await m.createIndex(foodLogDay);
+        await m.createTable(mealTimes);
+        await m.createIndex(mealTimesDay);
       }
     },
     beforeOpen: (details) async {

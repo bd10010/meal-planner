@@ -14316,6 +14316,568 @@ class FoodLogCompanion extends UpdateCompanion<FoodLogRow> {
   }
 }
 
+class $MealTimesTable extends MealTimes
+    with TableInfo<$MealTimesTable, MealTimeRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MealTimesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newId,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Day, String> day =
+      GeneratedColumn<String>(
+        'day',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Day>($MealTimesTable.$converterday);
+  @override
+  late final GeneratedColumnWithTypeConverter<MealSlot, String> slot =
+      GeneratedColumn<String>(
+        'slot',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<MealSlot>($MealTimesTable.$converterslot);
+  @override
+  late final GeneratedColumnWithTypeConverter<MealTimeKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<MealTimeKind>($MealTimesTable.$converterkind);
+  static const VerificationMeta _minutesMeta = const VerificationMeta(
+    'minutes',
+  );
+  @override
+  late final GeneratedColumn<int> minutes = GeneratedColumn<int>(
+    'minutes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _remindMeta = const VerificationMeta('remind');
+  @override
+  late final GeneratedColumn<bool> remind = GeneratedColumn<bool>(
+    'remind',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("remind" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    day,
+    slot,
+    kind,
+    minutes,
+    remind,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'meal_times';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MealTimeRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('minutes')) {
+      context.handle(
+        _minutesMeta,
+        minutes.isAcceptableOrUnknown(data['minutes']!, _minutesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_minutesMeta);
+    }
+    if (data.containsKey('remind')) {
+      context.handle(
+        _remindMeta,
+        remind.isAcceptableOrUnknown(data['remind']!, _remindMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MealTimeRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MealTimeRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      day: $MealTimesTable.$converterday.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}day'],
+        )!,
+      ),
+      slot: $MealTimesTable.$converterslot.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}slot'],
+        )!,
+      ),
+      kind: $MealTimesTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      minutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}minutes'],
+      )!,
+      remind: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}remind'],
+      )!,
+    );
+  }
+
+  @override
+  $MealTimesTable createAlias(String alias) {
+    return $MealTimesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Day, String> $converterday = const DayConverter();
+  static JsonTypeConverter2<MealSlot, String, String> $converterslot =
+      const EnumNameConverter<MealSlot>(MealSlot.values);
+  static JsonTypeConverter2<MealTimeKind, String, String> $converterkind =
+      const EnumNameConverter<MealTimeKind>(MealTimeKind.values);
+}
+
+class MealTimeRow extends DataClass implements Insertable<MealTimeRow> {
+  final String id;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final Day day;
+  final MealSlot slot;
+  final MealTimeKind kind;
+
+  /// From midnight.
+  final int minutes;
+  final bool remind;
+  const MealTimeRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.day,
+    required this.slot,
+    required this.kind,
+    required this.minutes,
+    required this.remind,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    {
+      map['day'] = Variable<String>($MealTimesTable.$converterday.toSql(day));
+    }
+    {
+      map['slot'] = Variable<String>(
+        $MealTimesTable.$converterslot.toSql(slot),
+      );
+    }
+    {
+      map['kind'] = Variable<String>(
+        $MealTimesTable.$converterkind.toSql(kind),
+      );
+    }
+    map['minutes'] = Variable<int>(minutes);
+    map['remind'] = Variable<bool>(remind);
+    return map;
+  }
+
+  MealTimesCompanion toCompanion(bool nullToAbsent) {
+    return MealTimesCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      day: Value(day),
+      slot: Value(slot),
+      kind: Value(kind),
+      minutes: Value(minutes),
+      remind: Value(remind),
+    );
+  }
+
+  factory MealTimeRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MealTimeRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      day: serializer.fromJson<Day>(json['day']),
+      slot: $MealTimesTable.$converterslot.fromJson(
+        serializer.fromJson<String>(json['slot']),
+      ),
+      kind: $MealTimesTable.$converterkind.fromJson(
+        serializer.fromJson<String>(json['kind']),
+      ),
+      minutes: serializer.fromJson<int>(json['minutes']),
+      remind: serializer.fromJson<bool>(json['remind']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'day': serializer.toJson<Day>(day),
+      'slot': serializer.toJson<String>(
+        $MealTimesTable.$converterslot.toJson(slot),
+      ),
+      'kind': serializer.toJson<String>(
+        $MealTimesTable.$converterkind.toJson(kind),
+      ),
+      'minutes': serializer.toJson<int>(minutes),
+      'remind': serializer.toJson<bool>(remind),
+    };
+  }
+
+  MealTimeRow copyWith({
+    String? id,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    Day? day,
+    MealSlot? slot,
+    MealTimeKind? kind,
+    int? minutes,
+    bool? remind,
+  }) => MealTimeRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    day: day ?? this.day,
+    slot: slot ?? this.slot,
+    kind: kind ?? this.kind,
+    minutes: minutes ?? this.minutes,
+    remind: remind ?? this.remind,
+  );
+  MealTimeRow copyWithCompanion(MealTimesCompanion data) {
+    return MealTimeRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      day: data.day.present ? data.day.value : this.day,
+      slot: data.slot.present ? data.slot.value : this.slot,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      minutes: data.minutes.present ? data.minutes.value : this.minutes,
+      remind: data.remind.present ? data.remind.value : this.remind,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MealTimeRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('day: $day, ')
+          ..write('slot: $slot, ')
+          ..write('kind: $kind, ')
+          ..write('minutes: $minutes, ')
+          ..write('remind: $remind')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    day,
+    slot,
+    kind,
+    minutes,
+    remind,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MealTimeRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.day == this.day &&
+          other.slot == this.slot &&
+          other.kind == this.kind &&
+          other.minutes == this.minutes &&
+          other.remind == this.remind);
+}
+
+class MealTimesCompanion extends UpdateCompanion<MealTimeRow> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<Day> day;
+  final Value<MealSlot> slot;
+  final Value<MealTimeKind> kind;
+  final Value<int> minutes;
+  final Value<bool> remind;
+  final Value<int> rowid;
+  const MealTimesCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.day = const Value.absent(),
+    this.slot = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.minutes = const Value.absent(),
+    this.remind = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MealTimesCompanion.insert({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    required Day day,
+    required MealSlot slot,
+    required MealTimeKind kind,
+    required int minutes,
+    this.remind = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : day = Value(day),
+       slot = Value(slot),
+       kind = Value(kind),
+       minutes = Value(minutes);
+  static Insertable<MealTimeRow> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? day,
+    Expression<String>? slot,
+    Expression<String>? kind,
+    Expression<int>? minutes,
+    Expression<bool>? remind,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (day != null) 'day': day,
+      if (slot != null) 'slot': slot,
+      if (kind != null) 'kind': kind,
+      if (minutes != null) 'minutes': minutes,
+      if (remind != null) 'remind': remind,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MealTimesCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<Day>? day,
+    Value<MealSlot>? slot,
+    Value<MealTimeKind>? kind,
+    Value<int>? minutes,
+    Value<bool>? remind,
+    Value<int>? rowid,
+  }) {
+    return MealTimesCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      day: day ?? this.day,
+      slot: slot ?? this.slot,
+      kind: kind ?? this.kind,
+      minutes: minutes ?? this.minutes,
+      remind: remind ?? this.remind,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<String>(
+        $MealTimesTable.$converterday.toSql(day.value),
+      );
+    }
+    if (slot.present) {
+      map['slot'] = Variable<String>(
+        $MealTimesTable.$converterslot.toSql(slot.value),
+      );
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $MealTimesTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (minutes.present) {
+      map['minutes'] = Variable<int>(minutes.value);
+    }
+    if (remind.present) {
+      map['remind'] = Variable<bool>(remind.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MealTimesCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('day: $day, ')
+          ..write('slot: $slot, ')
+          ..write('kind: $kind, ')
+          ..write('minutes: $minutes, ')
+          ..write('remind: $remind, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -14346,6 +14908,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ReceiptLinesTable receiptLines = $ReceiptLinesTable(this);
   late final $ReceiptAliasesTable receiptAliases = $ReceiptAliasesTable(this);
   late final $FoodLogTable foodLog = $FoodLogTable(this);
+  late final $MealTimesTable mealTimes = $MealTimesTable(this);
   late final Index plannedMealsDay = Index(
     'planned_meals_day',
     'CREATE INDEX planned_meals_day ON planned_meals (day)',
@@ -14369,6 +14932,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index foodLogDay = Index(
     'food_log_day',
     'CREATE INDEX food_log_day ON food_log (day)',
+  );
+  late final Index mealTimesDay = Index(
+    'meal_times_day',
+    'CREATE INDEX meal_times_day ON meal_times (day)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -14399,12 +14966,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     receiptLines,
     receiptAliases,
     foodLog,
+    mealTimes,
     plannedMealsDay,
     shoppingItemsTrip,
     pantryUsesMeal,
     receiptLinesKey,
     receiptAliasesText,
     foodLogDay,
+    mealTimesDay,
   ];
   @override
   DriftDatabaseOptions get options =>
@@ -26170,6 +26739,285 @@ typedef $$FoodLogTableProcessedTableManager =
       FoodLogRow,
       PrefetchHooks Function({bool mealId, bool recipeId})
     >;
+typedef $$MealTimesTableCreateCompanionBuilder =
+    MealTimesCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      required Day day,
+      required MealSlot slot,
+      required MealTimeKind kind,
+      required int minutes,
+      Value<bool> remind,
+      Value<int> rowid,
+    });
+typedef $$MealTimesTableUpdateCompanionBuilder =
+    MealTimesCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<Day> day,
+      Value<MealSlot> slot,
+      Value<MealTimeKind> kind,
+      Value<int> minutes,
+      Value<bool> remind,
+      Value<int> rowid,
+    });
+
+class $$MealTimesTableFilterComposer
+    extends Composer<_$AppDatabase, $MealTimesTable> {
+  $$MealTimesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Day, Day, String> get day =>
+      $composableBuilder(
+        column: $table.day,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<MealSlot, MealSlot, String> get slot =>
+      $composableBuilder(
+        column: $table.slot,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<MealTimeKind, MealTimeKind, String> get kind =>
+      $composableBuilder(
+        column: $table.kind,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get minutes => $composableBuilder(
+    column: $table.minutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get remind => $composableBuilder(
+    column: $table.remind,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MealTimesTableOrderingComposer
+    extends Composer<_$AppDatabase, $MealTimesTable> {
+  $$MealTimesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get slot => $composableBuilder(
+    column: $table.slot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get minutes => $composableBuilder(
+    column: $table.minutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get remind => $composableBuilder(
+    column: $table.remind,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MealTimesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MealTimesTable> {
+  $$MealTimesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Day, String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<MealSlot, String> get slot =>
+      $composableBuilder(column: $table.slot, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<MealTimeKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get minutes =>
+      $composableBuilder(column: $table.minutes, builder: (column) => column);
+
+  GeneratedColumn<bool> get remind =>
+      $composableBuilder(column: $table.remind, builder: (column) => column);
+}
+
+class $$MealTimesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MealTimesTable,
+          MealTimeRow,
+          $$MealTimesTableFilterComposer,
+          $$MealTimesTableOrderingComposer,
+          $$MealTimesTableAnnotationComposer,
+          $$MealTimesTableCreateCompanionBuilder,
+          $$MealTimesTableUpdateCompanionBuilder,
+          (
+            MealTimeRow,
+            BaseReferences<_$AppDatabase, $MealTimesTable, MealTimeRow>,
+          ),
+          MealTimeRow,
+          PrefetchHooks Function()
+        > {
+  $$MealTimesTableTableManager(_$AppDatabase db, $MealTimesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MealTimesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MealTimesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MealTimesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<Day> day = const Value.absent(),
+                Value<MealSlot> slot = const Value.absent(),
+                Value<MealTimeKind> kind = const Value.absent(),
+                Value<int> minutes = const Value.absent(),
+                Value<bool> remind = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MealTimesCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                day: day,
+                slot: slot,
+                kind: kind,
+                minutes: minutes,
+                remind: remind,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                required Day day,
+                required MealSlot slot,
+                required MealTimeKind kind,
+                required int minutes,
+                Value<bool> remind = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MealTimesCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                day: day,
+                slot: slot,
+                kind: kind,
+                minutes: minutes,
+                remind: remind,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MealTimesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MealTimesTable,
+      MealTimeRow,
+      $$MealTimesTableFilterComposer,
+      $$MealTimesTableOrderingComposer,
+      $$MealTimesTableAnnotationComposer,
+      $$MealTimesTableCreateCompanionBuilder,
+      $$MealTimesTableUpdateCompanionBuilder,
+      (
+        MealTimeRow,
+        BaseReferences<_$AppDatabase, $MealTimesTable, MealTimeRow>,
+      ),
+      MealTimeRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -26221,4 +27069,6 @@ class $AppDatabaseManager {
       $$ReceiptAliasesTableTableManager(_db, _db.receiptAliases);
   $$FoodLogTableTableManager get foodLog =>
       $$FoodLogTableTableManager(_db, _db.foodLog);
+  $$MealTimesTableTableManager get mealTimes =>
+      $$MealTimesTableTableManager(_db, _db.mealTimes);
 }

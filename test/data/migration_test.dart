@@ -6,6 +6,7 @@ import 'package:meal_planner/domain/pantry/pantry.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/receipts/receipt_match.dart';
+import 'package:meal_planner/domain/reminders/meal_reminders.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 
 import '../generated_migrations/schema.dart';
@@ -355,61 +356,79 @@ void main() {
     await db.close();
   });
 
-  test('v7 → v8 adds the food log, and keeps the meals and receipts', () async {
-    final schema = await verifier.schemaAt(7);
-    final old = v7.DatabaseAtV7(schema.newConnection());
-    const at = "'2026-12-20T12:00:00.000'";
-    Future<void> sql(String s) => old.customStatement(s);
-    await sql(
-      'INSERT INTO planned_meals (id, created_at, updated_at, day, slot, '
-      'mode, title, servings, people) '
-      "VALUES ('m1', $at, $at, '2026-12-19', 'dinner', 'eatOut', "
-      "'Pizza', 1, 1)",
-    );
-    await sql(
-      'INSERT INTO receipts (id, created_at, updated_at, store, shopped_on) '
-      "VALUES ('r1', $at, $at, 'Kroger', '2026-12-18')",
-    );
-    await old.close();
+  test(
+    'v7 → v8 adds the food log and meal times, and keeps the meals and receipts',
+    () async {
+      final schema = await verifier.schemaAt(7);
+      final old = v7.DatabaseAtV7(schema.newConnection());
+      const at = "'2026-12-20T12:00:00.000'";
+      Future<void> sql(String s) => old.customStatement(s);
+      await sql(
+        'INSERT INTO planned_meals (id, created_at, updated_at, day, slot, '
+        'mode, title, servings, people) '
+        "VALUES ('m1', $at, $at, '2026-12-19', 'dinner', 'eatOut', "
+        "'Pizza', 1, 1)",
+      );
+      await sql(
+        'INSERT INTO receipts (id, created_at, updated_at, store, shopped_on) '
+        "VALUES ('r1', $at, $at, 'Kroger', '2026-12-18')",
+      );
+      await old.close();
 
-    final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 8);
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, 8);
 
-    final meal = await db.select(db.plannedMeals).getSingle();
-    expect((meal.title, meal.day), ('Pizza', Day(2026, 12, 19)));
-    expect((await db.select(db.receipts).getSingle()).store, 'Kroger');
-    expect(await db.select(db.foodLog).get(), isEmpty);
+      final meal = await db.select(db.plannedMeals).getSingle();
+      expect((meal.title, meal.day), ('Pizza', Day(2026, 12, 19)));
+      expect((await db.select(db.receipts).getSingle()).store, 'Kroger');
+      expect(await db.select(db.foodLog).get(), isEmpty);
 
-    // The new table takes rows: what was eaten of the meal, and an apple.
-    await db
-        .into(db.foodLog)
-        .insert(
-          FoodLogCompanion.insert(
-            day: Day(2026, 12, 19),
-            slot: MealSlot.dinner,
-            mealId: const Value('m1'),
-            name: 'Pizza',
-            kcal: const Value(900),
-          ),
-        );
-    await db
-        .into(db.foodLog)
-        .insert(
-          FoodLogCompanion.insert(
-            day: Day(2026, 12, 19),
-            slot: MealSlot.snack,
-            name: '1 apple',
-            servings: const Value(2),
-            estimated: const Value(true),
-          ),
-        );
-    final rows = await (db.select(
-      db.foodLog,
-    )..orderBy([(r) => OrderingTerm.asc(r.name)])).get();
-    expect(
-      [for (final r in rows) (r.name, r.servings, r.kcal, r.estimated)],
-      [('1 apple', 2.0, null, true), ('Pizza', 1.0, 900.0, false)],
-    );
-    await db.close();
-  });
+      // The new table takes rows: what was eaten of the meal, and an apple.
+      await db
+          .into(db.foodLog)
+          .insert(
+            FoodLogCompanion.insert(
+              day: Day(2026, 12, 19),
+              slot: MealSlot.dinner,
+              mealId: const Value('m1'),
+              name: 'Pizza',
+              kcal: const Value(900),
+            ),
+          );
+      await db
+          .into(db.foodLog)
+          .insert(
+            FoodLogCompanion.insert(
+              day: Day(2026, 12, 19),
+              slot: MealSlot.snack,
+              name: '1 apple',
+              servings: const Value(2),
+              estimated: const Value(true),
+            ),
+          );
+      final rows = await (db.select(
+        db.foodLog,
+      )..orderBy([(r) => OrderingTerm.asc(r.name)])).get();
+      expect(
+        [for (final r in rows) (r.name, r.servings, r.kcal, r.estimated)],
+        [('1 apple', 2.0, null, true), ('Pizza', 1.0, 900.0, false)],
+      );
+      await db
+          .into(db.mealTimes)
+          .insert(
+            MealTimesCompanion.insert(
+              day: Day(2026, 12, 19),
+              slot: MealSlot.dinner,
+              kind: MealTimeKind.startAt,
+              minutes: 17 * 60,
+            ),
+          );
+      final time = await db.select(db.mealTimes).getSingle();
+      expect(
+        (time.kind, time.minutes, time.remind),
+        (MealTimeKind.startAt, 1020, true),
+      );
+      await db.close();
+    },
+  );
 }

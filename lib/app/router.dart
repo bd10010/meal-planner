@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/calendar/calendar_screen.dart';
+import '../features/calendar/meal_times_screen.dart';
 import '../features/import/import_screen.dart';
 import '../features/library/library_screen.dart';
 import '../features/more/more_screen.dart';
@@ -39,6 +40,9 @@ abstract final class Paths {
 
   /// The month calendar and food log (3b, D-090), from the More tab.
   static const calendar = '/calendar';
+
+  /// The usual meal times and the reminders coming up (D-091).
+  static const mealTimes = '/meal-times';
 
   /// A scanned receipt's review (2b); push with the photos taken (a
   /// `List<String>` of file paths) as `extra`.
@@ -97,6 +101,10 @@ GoRouter buildRouter() => GoRouter(
     GoRoute(
       path: Paths.calendar,
       builder: (context, state) => const CalendarScreen(),
+    ),
+    GoRoute(
+      path: Paths.mealTimes,
+      builder: (context, state) => const MealTimesScreen(),
     ),
     GoRoute(
       path: Paths.receipt,

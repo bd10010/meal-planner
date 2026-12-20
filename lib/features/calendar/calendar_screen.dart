@@ -11,6 +11,10 @@ import '../common/sheets.dart';
 import '../plan/plan_format.dart';
 import 'calendar_providers.dart';
 import 'log_sheets.dart';
+import 'meal_times_screen.dart';
+import 'reminder_providers.dart';
+import '../../data/providers.dart';
+import '../../domain/reminders/meal_reminders.dart';
 
 /// The month calendar and food log (3b, D-090): a month's grid, and the
 /// picked day's meals, eaten or planned, with their numbers.
@@ -418,7 +422,7 @@ class DayTotals extends StatelessWidget {
   }
 }
 
-class _MealSection extends StatelessWidget {
+class _MealSection extends ConsumerWidget {
   const _MealSection({
     required this.log,
     required this.slot,
@@ -430,10 +434,19 @@ class _MealSection extends StatelessWidget {
   final Day today;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final entries = log.inSlot(slot);
     final muted = theme.colorScheme.onSurfaceVariant;
+    // Today and the days to come: the meal's time (D-091).
+    final day = log.day;
+    final usual = ref.watch(usualMealTimesProvider).value;
+    final own = day.isBefore(today)
+        ? null
+        : ref.watch(mealTimesProvider((day, day))).value;
+    final time = usual == null || own == null
+        ? null
+        : mealTimeOf(usual, own, day, slot);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -447,6 +460,29 @@ class _MealSection extends StatelessWidget {
                 ),
               ),
             ),
+            if (time != null)
+              TextButton.icon(
+                icon: Icon(
+                  time.remind
+                      ? Icons.schedule
+                      : Icons.notifications_off_outlined,
+                  size: 18,
+                ),
+                label: Text(
+                  time.kind == MealTimeKind.startAt
+                      ? 'Start ${clockText(time.minutes)}'
+                      : clockText(time.minutes),
+                ),
+                onPressed: () => showAppSheet<void>(
+                  context,
+                  scrollControlled: true,
+                  builder: (_) => MealTimeSheet(
+                    day: day,
+                    slot: slot,
+                    mealIds: {for (final e in entries) ?e.mealId},
+                  ),
+                ),
+              ),
             IconButton(
               tooltip: 'Add to ${slot.label.toLowerCase()}',
               icon: const Icon(Icons.add),

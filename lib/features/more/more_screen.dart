@@ -33,6 +33,15 @@ class MoreScreen extends ConsumerWidget {
             onTap: () => context.push(Paths.calendar),
           ),
           ListTile(
+            leading: const Icon(Icons.notifications_active_outlined),
+            title: const Text('Meal times'),
+            subtitle: const Text(
+              'When you eat, and reminders to start cooking',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Paths.mealTimes),
+          ),
+          ListTile(
             leading: const Icon(Icons.timer_outlined),
             title: const Text('Timers'),
             subtitle: Text(

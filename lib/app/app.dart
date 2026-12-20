@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../data/providers.dart';
+import '../features/calendar/reminder_providers.dart';
 import '../features/common/snack.dart';
 import '../features/import/import_screen.dart';
 import '../features/timers/timer_providers.dart';
@@ -55,6 +56,7 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
     onResume: () {
       _refreshTimers();
       _countPastMeals();
+      ref.read(reminderTickProvider.notifier).bump();
     },
   );
 
@@ -82,6 +84,13 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
   /// A tap on a timer's notification (`main.dart`).
   void _openTimers() => openTimersOn(_router);
 
+  /// A tap on a meal reminder opens its recipe (D-091).
+  void _openRecipe() {
+    if (ref.read(openRecipeRequestProvider).$2 case final id?) {
+      _router.push(Paths.recipe(id));
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -92,6 +101,14 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
     // The app was started by a tap on a timer's notification.
     if (ref.read(openTimersRequestProvider) > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openTimers());
+    }
+    // Meal reminders follow the plan, the recipes and the meal times
+    // (D-091): the service schedules what's wanted, and only that.
+    ref.listenManual(mealRemindersProvider, (_, next) {
+      if (next != null) ref.read(mealAlertsProvider).sync(next);
+    }, fireImmediately: true);
+    if (ref.read(openRecipeRequestProvider).$1 > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openRecipe());
     }
   }
 
@@ -106,6 +123,8 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
   @override
   Widget build(BuildContext context) {
     ref.listen(openTimersRequestProvider, (_, _) => _openTimers());
+    ref.listen(openRecipeRequestProvider, (_, _) => _openRecipe());
+
     return widget.dynamicColor
         ? DynamicColorBuilder(builder: _app)
         : _app(null, null);

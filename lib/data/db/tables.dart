@@ -5,6 +5,7 @@ import '../../domain/pantry/pantry.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/receipts/receipt_match.dart';
+import '../../domain/reminders/meal_reminders.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/shopping/aisles.dart';
 
@@ -458,4 +459,21 @@ class FoodLog extends Table with SyncedRow {
 
   /// The food table's id for typed food ("apple"), if it matched one.
   TextColumn get foodId => text().nullable()();
+}
+
+/// A meal's own time on one day (D-091, schema v8): when it's eaten or
+/// when cooking starts, and whether it reminds. A meal with no row has the
+/// usual time (in `app_settings`) and reminds. One live row per day and
+/// meal (the repository keeps it so). Rows are `MealTimeRow`: the domain
+/// has `MealTime` (L-039).
+@DataClassName('MealTimeRow')
+@TableIndex(name: 'meal_times_day', columns: {#day})
+class MealTimes extends Table with SyncedRow {
+  TextColumn get day => text().map(const DayConverter())();
+  TextColumn get slot => textEnum<MealSlot>()();
+  TextColumn get kind => textEnum<MealTimeKind>()();
+
+  /// From midnight.
+  IntColumn get minutes => integer()();
+  BoolColumn get remind => boolean().withDefault(const Constant(true))();
 }

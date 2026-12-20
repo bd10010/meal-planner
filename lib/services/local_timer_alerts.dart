@@ -35,12 +35,20 @@ class LocalTimerAlerts implements TimerAlerts {
   /// app runs: the app opens the timers screen.
   VoidCallback? onOpen;
 
+  /// Called when another of the app's notifications (a meal reminder,
+  /// D-091) is tapped while the app runs, with its payload.
+  ValueChanged<String>? onOtherTap;
+
   /// Starts the plugin for the app. [onButton] runs when a notification's
   /// button is tapped, in a separate Flutter engine the plugin starts
   /// (`lib/services/timer_buttons.dart`); it must be a top-level function
   /// marked `@pragma('vm:entry-point')`. `openedFromTimer` is true when a
-  /// tap on a timer's notification started the app.
-  static Future<({LocalTimerAlerts alerts, bool openedFromTimer})> create({
+  /// tap on a timer's notification started the app; `openedFrom` is the
+  /// payload of any notification whose tap started it.
+  static Future<
+    ({LocalTimerAlerts alerts, bool openedFromTimer, String? openedFrom})
+  >
+  create({
     required DidReceiveBackgroundNotificationResponseCallback onButton,
   }) async {
     final a = _make();
@@ -49,10 +57,14 @@ class LocalTimerAlerts implements TimerAlerts {
         android: AndroidInitializationSettings(_icon),
       ),
       onDidReceiveNotificationResponse: (r) {
-        if (r.notificationResponseType ==
-                NotificationResponseType.selectedNotification &&
-            timerIdOfPayload(r.payload) != null) {
+        if (r.notificationResponseType !=
+            NotificationResponseType.selectedNotification) {
+          return;
+        }
+        if (timerIdOfPayload(r.payload) != null) {
           a.onOpen?.call();
+        } else if (r.payload case final p?) {
+          a.onOtherTap?.call(p);
         }
       },
       onDidReceiveBackgroundNotificationResponse: onButton,
@@ -62,7 +74,13 @@ class LocalTimerAlerts implements TimerAlerts {
     final opened =
         launch?.didNotificationLaunchApp == true &&
         timerIdOfPayload(launch?.notificationResponse?.payload) != null;
-    return (alerts: a, openedFromTimer: opened);
+    return (
+      alerts: a,
+      openedFromTimer: opened,
+      openedFrom: launch?.didNotificationLaunchApp == true
+          ? launch?.notificationResponse?.payload
+          : null,
+    );
   }
 
   /// For a notification's button, in the plugin's own engine. The app's

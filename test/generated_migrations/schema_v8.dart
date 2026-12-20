@@ -2837,6 +2837,119 @@ class FoodLog extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
+class MealTimes extends Table with TableInfo {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  MealTimes(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> updatedAt = GeneratedColumn<String>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> deletedAt = GeneratedColumn<String>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> slot = GeneratedColumn<String>(
+    'slot',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> minutes = GeneratedColumn<int>(
+    'minutes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> remind = GeneratedColumn<int>(
+    'remind',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 1 CHECK (remind IN (0, 1))',
+    defaultValue: const CustomExpression('1'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    day,
+    slot,
+    kind,
+    minutes,
+    remind,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'meal_times';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
+    throw UnsupportedError('TableInfo.map in schema verification code');
+  }
+
+  @override
+  MealTimes createAlias(String alias) {
+    return MealTimes(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const ['PRIMARY KEY(id)'];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
 class DatabaseAtV8 extends GeneratedDatabase {
   DatabaseAtV8(QueryExecutor e) : super(e);
   late final Profiles profiles = Profiles(this);
@@ -2863,6 +2976,7 @@ class DatabaseAtV8 extends GeneratedDatabase {
   late final ReceiptLines receiptLines = ReceiptLines(this);
   late final ReceiptAliases receiptAliases = ReceiptAliases(this);
   late final FoodLog foodLog = FoodLog(this);
+  late final MealTimes mealTimes = MealTimes(this);
   late final Index plannedMealsDay = Index(
     'planned_meals_day',
     'CREATE INDEX planned_meals_day ON planned_meals (day)',
@@ -2886,6 +3000,10 @@ class DatabaseAtV8 extends GeneratedDatabase {
   late final Index foodLogDay = Index(
     'food_log_day',
     'CREATE INDEX food_log_day ON food_log (day)',
+  );
+  late final Index mealTimesDay = Index(
+    'meal_times_day',
+    'CREATE INDEX meal_times_day ON meal_times (day)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -2916,12 +3034,14 @@ class DatabaseAtV8 extends GeneratedDatabase {
     receiptLines,
     receiptAliases,
     foodLog,
+    mealTimes,
     plannedMealsDay,
     shoppingItemsTrip,
     pantryUsesMeal,
     receiptLinesKey,
     receiptAliasesText,
     foodLogDay,
+    mealTimesDay,
   ];
   @override
   int get schemaVersion => 8;
