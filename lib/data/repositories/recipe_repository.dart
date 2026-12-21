@@ -30,7 +30,7 @@ class RecipeRepository {
   Stream<List<RecipeCard>> watchLibrary(LibraryFilter filter) {
     final r = _db.recipes;
     final q = _db.select(r)
-      ..where((r) => r.deletedAt.isNull() & r.kind.equalsValue(filter.kind))
+      ..where((r) => r.deletedAt.isNull())
       ..orderBy([
         (r) => OrderingTerm.desc(r.createdAt),
         (r) => OrderingTerm.desc(r.rowId),
@@ -119,7 +119,6 @@ class RecipeRepository {
         own?.toDouble() ?? (estimate.cents > 0 ? estimate.cents : null);
     return RecipeCard(
       id: r.id,
-      kind: r.kind,
       title: r.title,
       isFavorite: r.isFavorite,
       coverPhoto: r.coverPhoto,
@@ -139,14 +138,12 @@ class RecipeRepository {
     );
   }
 
-  /// How many recipes (or meal parts) exist, not deleted. Updates live.
-  Stream<int> watchCount([RecipeKind kind = RecipeKind.recipe]) {
+  /// How many recipes exist (not deleted). Updates live.
+  Stream<int> watchCount() {
     final count = _db.recipes.id.count();
     final q = _db.selectOnly(_db.recipes)
       ..addColumns([count])
-      ..where(
-        _db.recipes.deletedAt.isNull() & _db.recipes.kind.equalsValue(kind),
-      );
+      ..where(_db.recipes.deletedAt.isNull());
     return q.watchSingle().map((row) => row.read(count) ?? 0);
   }
 
@@ -283,7 +280,6 @@ class RecipeRepository {
             : d.nutritionSource ?? NutritionSource.manual,
       ),
       autoPlan: Value(d.autoPlan),
-      kind: Value(d.kind),
       sourceType: Value(d.sourceType),
       sourceUrl: Value(_blankToNull(d.sourceUrl)),
       notes: Value(_blankToNull(d.notes)),

@@ -9,6 +9,7 @@ import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/receipts/receipt_match.dart';
 import 'package:meal_planner/domain/reminders/meal_reminders.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
+import 'package:meal_planner/data/repositories/recipe_repository.dart';
 
 import '../generated_migrations/schema.dart';
 import '../generated_migrations/schema_v1.dart' as v1;
@@ -21,6 +22,7 @@ import '../generated_migrations/schema_v7.dart' as v7;
 import '../generated_migrations/schema_v8.dart' as v8;
 import '../generated_migrations/schema_v9.dart' as v9;
 import '../generated_migrations/schema_v10.dart' as v10;
+import '../generated_migrations/schema_v11.dart' as v11;
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
 /// After a schema change: bump `schemaVersion`, add the step, then
@@ -55,8 +57,8 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(db, 2);
 
-    // Plain SQL for recipes in tests that stop before v11: today's row
-    // class reads columns added later (`kind`, not null), L-116.
+    // Plain SQL for recipes in tests that stop at an old version: today's
+    // row class may read columns added later, L-116.
     final recipe = await db
         .customSelect('SELECT title, servings FROM recipes')
         .getSingle();
@@ -511,47 +513,91 @@ void main() {
     );
     await db.close();
   });
-  test(
-    'v10 → v11 makes every recipe a recipe, and meal parts can be saved',
-    () async {
-      final schema = await verifier.schemaAt(10);
-      final old = v10.DatabaseAtV10(schema.newConnection());
-      const at = "'2026-12-21T12:00:00.000'";
-      Future<void> sql(String s) => old.customStatement(s);
-      await sql(
-        'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
-        "VALUES ('me', $at, $at, 'Me', 1)",
-      );
-      await sql(
-        'INSERT INTO recipes (id, created_at, updated_at, owner_id, title, '
-        "servings) VALUES ('r1', $at, $at, 'me', 'Chili', 6)",
-      );
-      await sql(
-        'INSERT INTO own_foods (id, created_at, updated_at, name, amount, kcal) '
-        "VALUES ('o1', $at, $at, 'protein bar', '1 bar', 190)",
-      );
-      await old.close();
+  test('v10 → v11 adds recipes.kind, every recipe a recipe', () async {
+    final schema = await verifier.schemaAt(10);
+    final old = v10.DatabaseAtV10(schema.newConnection());
+    const at = "'2026-12-21T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
+      "VALUES ('me', $at, $at, 'Me', 1)",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, owner_id, title, '
+      "servings) VALUES ('r1', $at, $at, 'me', 'Chili', 6)",
+    );
+    await sql(
+      'INSERT INTO own_foods (id, created_at, updated_at, name, amount, kcal) '
+      "VALUES ('o1', $at, $at, 'protein bar', '1 bar', 190)",
+    );
+    await old.close();
 
-      final db = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 11);
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 11);
 
-      final r = await db.select(db.recipes).getSingle();
-      expect((r.title, r.servings, r.kind), ('Chili', 6, RecipeKind.recipe));
-      expect((await db.select(db.ownFoods).getSingle()).kcal, 190);
-      await db
-          .into(db.recipes)
-          .insert(
-            RecipesCompanion.insert(
-              ownerId: 'me',
-              title: 'PB&J sandwich',
-              kind: const Value(RecipeKind.part),
-            ),
-          );
-      final part = await (db.select(
-        db.recipes,
-      )..where((r) => r.title.equals('PB&J sandwich'))).getSingle();
-      expect(part.kind, RecipeKind.part);
-      await db.close();
-    },
-  );
+    // Plain SQL: the column is gone from today's row class (v12, D-107).
+    final r = await db
+        .customSelect('SELECT title, servings, kind FROM recipes')
+        .getSingle();
+    expect(
+      (
+        r.read<String>('title'),
+        r.read<int>('servings'),
+        r.read<String>('kind'),
+      ),
+      ('Chili', 6, 'recipe'),
+    );
+    expect((await db.select(db.ownFoods).getSingle()).kcal, 190);
+    await db.close();
+  });
+
+  test('v11 → v12 drops recipes.kind: meal parts become recipes', () async {
+    final schema = await verifier.schemaAt(11);
+    final old = v11.DatabaseAtV11(schema.newConnection());
+    const at = "'2026-12-21T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
+      "VALUES ('me', $at, $at, 'Me', 1)",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, owner_id, title, '
+      "servings, kind) VALUES ('r1', $at, $at, 'me', 'Chili', 6, 'recipe')",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, owner_id, title, '
+      "servings, kind) VALUES ('p1', $at, $at, 'me', 'PB&J sandwich', 1, "
+      "'part')",
+    );
+    await sql(
+      'INSERT INTO ingredients (id, created_at, updated_at, name) '
+      "VALUES ('i1', $at, $at, 'peanut butter')",
+    );
+    await sql(
+      'INSERT INTO recipe_ingredients (id, recipe_id, position, ingredient_id, '
+      "name, raw_text) VALUES ('ri1', 'p1', 0, 'i1', 'peanut butter', "
+      "'2 tbsp peanut butter')",
+    );
+    await sql(
+      'INSERT INTO food_log (id, created_at, updated_at, day, slot, '
+      "recipe_id, servings, name) VALUES ('f1', $at, $at, '2026-12-21', "
+      "'lunch', 'p1', 1, 'PB&J sandwich')",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 12);
+
+    final recipes = RecipeRepository(db);
+    final library = await recipes.watchLibrary(const LibraryFilter()).first;
+    expect({for (final c in library) c.title}, {'Chili', 'PB&J sandwich'});
+    expect(await recipes.watchCount().first, 2);
+    final pbj = (await recipes.loadRecipe('p1'))!;
+    expect(
+      [for (final i in pbj.ingredients) i.rawText],
+      ['2 tbsp peanut butter'],
+    );
+    expect((await db.select(db.foodLog).getSingle()).recipeId, 'p1');
+    await db.close();
+  });
 }

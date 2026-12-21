@@ -27,19 +27,9 @@ import 'editor_parts.dart';
 /// `RecipeRepository.saveRecipe`, which replaces all the recipe's parts
 /// (D-018). Back with unsaved changes asks first.
 class RecipeEditorScreen extends ConsumerStatefulWidget {
-  const RecipeEditorScreen({
-    super.key,
-    this.recipeId,
-    this.draft,
-    this.notice,
-    this.kind = RecipeKind.recipe,
-  });
+  const RecipeEditorScreen({super.key, this.recipeId, this.draft, this.notice});
 
   final String? recipeId;
-
-  /// What a new one is: a recipe, or a meal part (D-106), which has no
-  /// steps, times or cooking methods. An edit keeps the kind it has.
-  final RecipeKind kind;
 
   /// A new recipe that comes filled in (imported from a link, 1b). It
   /// counts as unsaved: back asks before dropping it, and dropping it
@@ -146,15 +136,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     final id = widget.recipeId;
     if (id == null) {
       final draft = widget.draft;
-      _fill(
-        draft ??
-            RecipeDraft(
-              title: '',
-              kind: widget.kind,
-              // A sandwich is one serving; a pot of chili makes four.
-              servings: widget.kind == RecipeKind.part ? 1 : 4,
-            ),
-      );
+      _fill(draft ?? const RecipeDraft(title: ''));
       if (_prefilled) {
         _savedSnapshot = '';
         if (draft!.coverPhoto case final photo?) _newPhotos.add(photo);
@@ -185,11 +167,6 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
             d.coverPhoto != null ||
             (d.notes?.isNotEmpty ?? false));
   }
-
-  /// A meal part (D-106): the editor leaves out steps, times, effort,
-  /// cooking methods, advance prep, storage and tools.
-  bool get _isPart =>
-      (_original?.kind ?? widget.draft?.kind ?? widget.kind) == RecipeKind.part;
 
   @override
   void dispose() {
@@ -347,7 +324,6 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     final (nutrition, nutritionSource) = _nutrition();
     return RecipeDraft(
       id: o.id,
-      kind: o.kind,
       title: _title.text.trim(),
       description: _description.text,
       coverPhoto: _cover,
@@ -418,10 +394,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     if (taken != null && mounted) setState(() => _titleError = _nameTaken);
   }
 
-  /// Recipes and meal parts share one set of names (D-106).
-  String get _nameTaken => _isPart
-      ? 'You already have a recipe or meal part with this name'
-      : 'You already have a recipe with this name';
+  static const _nameTaken = 'You already have a recipe with this name';
 
   /// Shows [message] under the name, scrolled into view: Save is often
   /// tapped far down the page. The name is at the top.
@@ -439,9 +412,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
   Future<void> _save() async {
     if (_saving || _original == null) return;
     if (_title.text.trim().isEmpty) {
-      _showTitleError(
-        _isPart ? 'Give the meal part a name' : 'Give the recipe a name',
-      );
+      _showTitleError('Give the recipe a name');
       return;
     }
     unfocus();
@@ -776,10 +747,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
       child: Scaffold(
         appBar: AppBar(
           leading: const CloseButton(),
-          title: Text(
-            '${widget.recipeId == null ? 'New' : 'Edit'} '
-            '${_isPart ? 'meal part' : 'recipe'}',
-          ),
+          title: Text(widget.recipeId == null ? 'New recipe' : 'Edit recipe'),
           actions: [
             Padding(
               padding: const EdgeInsets.only(right: 8),
@@ -807,53 +775,52 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
                           controller: _ingredients,
                           typed: IngredientsField(controller: _ingredients),
                         ),
-                        if (!_isPart) const SectionHeader('Steps'),
+                        const SectionHeader('Steps'),
                       ],
                     ),
                   ),
-                  if (!_isPart)
-                    SliverPadding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      sliver: SliverReorderableList(
-                        itemCount: _steps.length,
-                        onReorder: (from, to) => setState(() {
-                          final s = _steps.removeAt(from);
-                          _steps.insert(to > from ? to - 1 : to, s);
-                        }),
-                        proxyDecorator: (child, _, _) => Material(
-                          elevation: 6,
-                          borderRadius: BorderRadius.circular(12),
-                          child: child,
-                        ),
-                        itemBuilder: (context, i) {
-                          final s = _steps[i];
-                          final focus = s.id == _focusStepId;
-                          if (focus) {
-                            // Once only: not again when the tile is rebuilt
-                            // after scrolling away and back.
-                            WidgetsBinding.instance.addPostFrameCallback(
-                              (_) => _focusStepId = null,
-                            );
-                          }
-                          return StepTile(
-                            key: ValueKey(s.id),
-                            index: i,
-                            step: s,
-                            variantName: _variantName(s.variantId),
-                            focusRequest: focus ? _focusRequest : null,
-                            onDone: () => _stepDone(i),
-                            onMenu: () => _stepMenu(s),
-                            onEditTimer: () => _editTimer(s),
-                            onRemoveTimer: () =>
-                                setState(() => s.timerSeconds = null),
-                            onEditPhoto: () => _stepMenu(s),
-                            onPickVariant: () => _pickStepVariant(s),
-                            onClearVariant: () =>
-                                setState(() => s.variantId = null),
-                          );
-                        },
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    sliver: SliverReorderableList(
+                      itemCount: _steps.length,
+                      onReorder: (from, to) => setState(() {
+                        final s = _steps.removeAt(from);
+                        _steps.insert(to > from ? to - 1 : to, s);
+                      }),
+                      proxyDecorator: (child, _, _) => Material(
+                        elevation: 6,
+                        borderRadius: BorderRadius.circular(12),
+                        child: child,
                       ),
+                      itemBuilder: (context, i) {
+                        final s = _steps[i];
+                        final focus = s.id == _focusStepId;
+                        if (focus) {
+                          // Once only: not again when the tile is rebuilt
+                          // after scrolling away and back.
+                          WidgetsBinding.instance.addPostFrameCallback(
+                            (_) => _focusStepId = null,
+                          );
+                        }
+                        return StepTile(
+                          key: ValueKey(s.id),
+                          index: i,
+                          step: s,
+                          variantName: _variantName(s.variantId),
+                          focusRequest: focus ? _focusRequest : null,
+                          onDone: () => _stepDone(i),
+                          onMenu: () => _stepMenu(s),
+                          onEditTimer: () => _editTimer(s),
+                          onRemoveTimer: () =>
+                              setState(() => s.timerSeconds = null),
+                          onEditPhoto: () => _stepMenu(s),
+                          onPickVariant: () => _pickStepVariant(s),
+                          onClearVariant: () =>
+                              setState(() => s.variantId = null),
+                        );
+                      },
                     ),
+                  ),
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(
                       16,
@@ -863,22 +830,21 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
                     ),
                     sliver: SliverList.list(
                       children: [
-                        if (!_isPart)
-                          Wrap(
-                            spacing: 8,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: _addStep,
-                                icon: const Icon(Icons.add),
-                                label: const Text('Add step'),
-                              ),
-                              TextButton.icon(
-                                onPressed: _pasteSteps,
-                                icon: const Icon(Icons.content_paste),
-                                label: const Text('Paste steps'),
-                              ),
-                            ],
-                          ),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: _addStep,
+                              icon: const Icon(Icons.add),
+                              label: const Text('Add step'),
+                            ),
+                            TextButton.icon(
+                              onPressed: _pasteSteps,
+                              icon: const Icon(Icons.content_paste),
+                              label: const Text('Paste steps'),
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: 16),
                         ..._moreSections(original),
                       ],
@@ -937,7 +903,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
                 if (_titleError != null) setState(() => _titleError = null);
               },
               decoration: InputDecoration(
-                labelText: _isPart ? 'Meal part name' : 'Recipe name',
+                labelText: 'Recipe name',
                 errorText: _titleError,
               ),
             ),
@@ -954,54 +920,48 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
           ),
         ],
       ),
-      if (!_isPart) ...[
-        Row(
-          children: [
-            Expanded(child: Text('Effort', style: theme.textTheme.titleSmall)),
-            for (final e in Effort.values) ...[
-              const SizedBox(width: 6),
-              ChoiceChip(
-                label: Text(e.label),
-                selected: _effort == e,
-                onSelected: (on) => setState(() => _effort = on ? e : null),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: NumberField(controller: _prep, label: 'Prep'),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: NumberField(controller: _cook, label: 'Cook'),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: NumberField(
-                controller: _total,
-                label: 'Total',
-                hint: 'auto',
-              ),
+      Row(
+        children: [
+          Expanded(child: Text('Effort', style: theme.textTheme.titleSmall)),
+          for (final e in Effort.values) ...[
+            const SizedBox(width: 6),
+            ChoiceChip(
+              label: Text(e.label),
+              selected: _effort == e,
+              onSelected: (on) => setState(() => _effort = on ? e : null),
             ),
           ],
-        ),
-      ],
+        ],
+      ),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(
+            child: NumberField(controller: _prep, label: 'Prep'),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: NumberField(controller: _cook, label: 'Cook'),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: NumberField(
+              controller: _total,
+              label: 'Total',
+              hint: 'auto',
+            ),
+          ),
+        ],
+      ),
       const SizedBox(height: 8),
-      // A meal part is tagged by meal (Breakfast) and its own tags only.
-      for (final kind
-          in _isPart
-              ? const [TagKind.mealType, TagKind.custom]
-              : const [
-                  TagKind.mealType,
-                  TagKind.cuisine,
-                  TagKind.method,
-                  TagKind.course,
-                  TagKind.diet,
-                  TagKind.custom,
-                ])
+      for (final kind in const [
+        TagKind.mealType,
+        TagKind.cuisine,
+        TagKind.method,
+        TagKind.course,
+        TagKind.diet,
+        TagKind.custom,
+      ])
         _tagSection(kind, tags),
       const Padding(padding: EdgeInsets.only(top: 8), child: TagHint()),
     ];
@@ -1082,9 +1042,6 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
   /// The less-used parts, folded away (open when they have something).
   List<Widget> _moreSections(RecipeDraft o) {
     final theme = Theme.of(context);
-    if (_isPart) {
-      return [_notesSection(o), _nutritionSection(o)];
-    }
     return [
       FoldSection(
         icon: Icons.alt_route,
@@ -1205,8 +1162,41 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
           ),
         ],
       ),
-      _notesSection(o),
-      _nutritionSection(o),
+      FoldSection(
+        icon: Icons.notes,
+        title: 'Description and notes',
+        initiallyExpanded:
+            o.description != null || o.notes != null || o.sourceUrl != null,
+        children: [
+          TextField(
+            controller: _description,
+            maxLines: null,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Description',
+              hintText: 'Shown under the name',
+            ),
+          ),
+          TextField(
+            controller: _notes,
+            maxLines: null,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(labelText: 'Notes'),
+          ),
+          TextField(
+            controller: _sourceUrl,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(labelText: 'Source link'),
+          ),
+        ],
+      ),
+      FoldSection(
+        icon: Icons.pie_chart_outline,
+        title: 'Nutrition and cost',
+        initiallyExpanded:
+            !o.nutrition.isEmpty || o.costPerServingCents != null,
+        children: [_nutritionFields(o)],
+      ),
       FoldSection(
         icon: Icons.tune,
         title: 'Tools and planning',
@@ -1234,42 +1224,6 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
       ),
     ];
   }
-
-  Widget _notesSection(RecipeDraft o) => FoldSection(
-    icon: Icons.notes,
-    title: 'Description and notes',
-    initiallyExpanded:
-        o.description != null || o.notes != null || o.sourceUrl != null,
-    children: [
-      TextField(
-        controller: _description,
-        maxLines: null,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(
-          labelText: 'Description',
-          hintText: 'Shown under the name',
-        ),
-      ),
-      TextField(
-        controller: _notes,
-        maxLines: null,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(labelText: 'Notes'),
-      ),
-      TextField(
-        controller: _sourceUrl,
-        keyboardType: TextInputType.url,
-        decoration: const InputDecoration(labelText: 'Source link'),
-      ),
-    ],
-  );
-
-  Widget _nutritionSection(RecipeDraft o) => FoldSection(
-    icon: Icons.pie_chart_outline,
-    title: 'Nutrition and cost',
-    initiallyExpanded: !o.nutrition.isEmpty || o.costPerServingCents != null,
-    children: [_nutritionFields(o)],
-  );
 
   /// Calories, protein, fat, carbs and cost per serving. An empty box shows
   /// the app's estimate in grey, worked out from the ingredients as they're

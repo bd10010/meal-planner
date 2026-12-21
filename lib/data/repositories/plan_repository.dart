@@ -71,15 +71,11 @@ class PlanRepository {
   // What the planner needs.
 
   /// The library as the planner sees it: recipes that aren't deleted,
-  /// with their tags, ingredient names and ways to cook. Meal parts aren't
-  /// meals: never planned on their own (D-106).
+  /// with their tags, ingredient names and ways to cook.
   Future<List<PlannerRecipe>> plannerRecipes() async {
-    final recipes =
-        await (_db.select(_db.recipes)..where(
-              (r) =>
-                  r.deletedAt.isNull() & r.kind.equalsValue(RecipeKind.recipe),
-            ))
-            .get();
+    final recipes = await (_db.select(
+      _db.recipes,
+    )..where((r) => r.deletedAt.isNull())).get();
 
     final tagRows = await (_db.select(_db.recipeTags).join([
       innerJoin(_db.tags, _db.tags.id.equalsExp(_db.recipeTags.tagId)),

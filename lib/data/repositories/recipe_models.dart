@@ -10,14 +10,9 @@ class LibraryFilter {
     this.tags = const {},
     this.maxMinutes,
     this.favoritesOnly = false,
-    this.kind = RecipeKind.recipe,
   });
 
   final String search;
-
-  /// Recipes or meal parts: the Library's two views (D-106). Pickers that
-  /// plan meals keep the default.
-  final RecipeKind kind;
 
   /// Selected tags by kind. A recipe matches if it has at least one of the
   /// selected tags of every kind (OR within a kind, AND across kinds).
@@ -43,7 +38,6 @@ class LibraryFilter {
     tags: tags ?? this.tags,
     maxMinutes: maxMinutes == null ? this.maxMinutes : maxMinutes(),
     favoritesOnly: favoritesOnly ?? this.favoritesOnly,
-    kind: kind,
   );
 
   /// Turns one tag on or off.
@@ -69,7 +63,6 @@ class RecipeCard {
     this.totalMinutes,
     this.cuisine,
     this.rating,
-    this.kind = RecipeKind.recipe,
     this.kcal,
     this.protein,
     this.cents,
@@ -86,11 +79,8 @@ class RecipeCard {
   final String? cuisine;
   final int? rating;
 
-  /// Calories per serving, as [protein] (shown on meal parts' tiles).
+  /// Calories per serving, as [protein] (shown on the calendar's "+").
   final double? kcal;
-
-  /// A recipe or a meal part (D-106).
-  final RecipeKind kind;
 
   /// Grams of protein per serving: the recipe's own number, else the
   /// estimate's (D-085, D-086); null when neither is known.
@@ -178,7 +168,6 @@ class RecipeDetail {
     nutrition: ownNutrition,
     nutritionSource: recipe.nutritionSource,
     autoPlan: recipe.autoPlan,
-    kind: recipe.kind,
     sourceType: recipe.sourceType,
     sourceUrl: recipe.sourceUrl,
     notes: recipe.notes,

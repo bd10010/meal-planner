@@ -20,12 +20,6 @@ enum Effort {
 /// which can be removed all at once (D-021).
 enum RecipeSource { manual, url, photo, sample }
 
-/// What a row of `recipes` is (D-106, schema v11): a recipe, or a meal
-/// part, a small food put together without steps (a PB&J sandwich, cereal
-/// and milk). Meal parts have their own view in the Library and aren't
-/// planned on their own; meal formulas (D-105) will build meals from them.
-enum RecipeKind { recipe, part }
-
 /// Where a recipe's own nutrition numbers came from (D-083, D-085):
 /// `site`, the imported page's JSON-LD; `manual`, typed in the editor. No
 /// numbers of its own (null) = the app's estimate.

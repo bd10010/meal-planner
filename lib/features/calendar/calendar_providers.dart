@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../../domain/log/day_log.dart';
 import '../../domain/planner/day.dart';
-import '../../domain/recipes/recipe_enums.dart';
 import '../plan/plan_providers.dart';
 
 /// A month of the calendar.
@@ -107,15 +106,6 @@ final shoppingDaysProvider = Provider.autoDispose<Set<Day>>(
     for (final p in ref.watch(periodsProvider).value ?? const []) p.start,
   },
 );
-
-/// Meal parts whose name or ingredients match a search; all with nothing
-/// typed (the calendar's "+", D-106).
-final partSearchProvider = StreamProvider.autoDispose
-    .family<List<RecipeCard>, String>(
-      (ref, query) => ref
-          .watch(recipeRepositoryProvider)
-          .watchLibrary(LibraryFilter(search: query, kind: RecipeKind.part)),
-    );
 
 /// Food off the plan added before, newest first (for "+ Add food").
 final recentFoodsProvider = FutureProvider.autoDispose<List<LoggedFood>>(

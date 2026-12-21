@@ -5,7 +5,6 @@ import 'package:meal_planner/domain/log/day_log.dart';
 import 'package:meal_planner/domain/nutrition/display.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
-import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 import 'package:meal_planner/features/calendar/calendar_screen.dart';
 import 'package:meal_planner/features/calendar/log_sheets.dart';
 import 'package:meal_planner/features/plan/plan_providers.dart';
@@ -277,14 +276,14 @@ void main() {
   });
 
   testWidgets(
-    'add food: two typed with Add another, saved as a meal part (D-106)',
+    'add food: two typed with Add another, saved as a recipe (D-107)',
     (tester) async {
       final (db, _) = await pumpCalendar(tester);
       await tapAdd(tester, MealSlot.lunch);
       final name = find.byKey(const Key('log-name'));
       final node = tester.widget<TextField>(name).focusNode!;
       bool typing() => node.hasFocus;
-      // No keyboard at first: it would hide the meal parts.
+      // No keyboard at first: it would hide the one-tap choices.
       expect(typing(), isFalse);
       await tester.enterText(name, '2 slices bread');
       await tester.pumpAndSettle();
@@ -317,7 +316,7 @@ void main() {
       );
       expect((await db.select(db.foodLog).get()).length, 2);
 
-      await tester.tap(find.text('Save as a meal part'));
+      await tester.tap(find.text('Save as a recipe'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.descendant(
@@ -328,15 +327,14 @@ void main() {
       );
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect(find.text('Saved “PB toast” as a meal part:'), findsOneWidget);
+      expect(find.text('Saved “PB toast” as a recipe:'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Done'));
       await tester.pumpAndSettle();
       expect(find.text("Added PB toast to today's lunch"), findsOneWidget);
 
       final part = (await (db.select(
         db.recipes,
-      )..where((r) => r.kind.equalsValue(RecipeKind.part))).get()).single;
-      expect(part.kind, RecipeKind.part);
+      )..where((r) => r.title.equals('PB toast'))).get()).single;
       expect(part.servings, 1);
       final lines = await (db.select(
         db.recipeIngredients,
@@ -347,9 +345,10 @@ void main() {
       )..where((r) => r.deletedAt.isNull())).get();
       expect(rows.single.recipeId, part.id);
 
-      // Next time it's one tap, among the meal parts.
+      // Next time it's one tap, among what was added before.
       await tapAdd(tester, MealSlot.dinner);
-      expect(find.text('Your meal parts'), findsOneWidget);
+      expect(find.text('Your meal parts'), findsNothing);
+      expect(find.text('Recent'), findsOneWidget);
       final tile = find.descendant(
         of: find.byType(BottomSheet),
         matching: find.widgetWithText(ListTile, 'PB toast'),
@@ -358,7 +357,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text("Added PB toast to today's dinner"), findsOneWidget);
 
-      // Its entry opens it as a meal part, not "recipe".
+      // It's a recipe like any other: its entry says so.
       await tester.pump(const Duration(seconds: 6)); // the snack goes
       await tester.pumpAndSettle();
       final entry = find.widgetWithText(ListTile, 'PB toast').first;
@@ -366,8 +365,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(entry);
       await tester.pumpAndSettle();
-      expect(find.text('Open meal part'), findsOneWidget);
-      expect(find.text('Open recipe'), findsNothing);
+      expect(find.text('Open recipe'), findsOneWidget);
+      expect(find.text('Open meal part'), findsNothing);
     },
   );
 

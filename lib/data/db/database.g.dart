@@ -792,16 +792,6 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
     requiredDuringInsert: false,
   ).withConverter<NutritionSource?>($RecipesTable.$converternutritionSourcen);
   @override
-  late final GeneratedColumnWithTypeConverter<RecipeKind, String> kind =
-      GeneratedColumn<String>(
-        'kind',
-        aliasedName,
-        false,
-        type: DriftSqlType.string,
-        requiredDuringInsert: false,
-        defaultValue: Constant(RecipeKind.recipe.name),
-      ).withConverter<RecipeKind>($RecipesTable.$converterkind);
-  @override
   List<GeneratedColumn> get $columns => [
     id,
     createdAt,
@@ -837,7 +827,6 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
     fatGramsPerServing,
     carbsGramsPerServing,
     nutritionSource,
-    kind,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1233,12 +1222,6 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
           data['${effectivePrefix}nutrition_source'],
         ),
       ),
-      kind: $RecipesTable.$converterkind.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}kind'],
-        )!,
-      ),
     );
   }
 
@@ -1265,8 +1248,6 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
   $converternutritionSourcen = JsonTypeConverter2.asNullable(
     $converternutritionSource,
   );
-  static JsonTypeConverter2<RecipeKind, String, String> $converterkind =
-      const EnumNameConverter<RecipeKind>(RecipeKind.values);
 }
 
 class Recipe extends DataClass implements Insertable<Recipe> {
@@ -1311,9 +1292,6 @@ class Recipe extends DataClass implements Insertable<Recipe> {
 
   /// Null when there are no numbers of its own.
   final NutritionSource? nutritionSource;
-
-  /// A recipe or a meal part (schema v11, D-106).
-  final RecipeKind kind;
   const Recipe({
     required this.id,
     required this.createdAt,
@@ -1349,7 +1327,6 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     this.fatGramsPerServing,
     this.carbsGramsPerServing,
     this.nutritionSource,
-    required this.kind,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1448,9 +1425,6 @@ class Recipe extends DataClass implements Insertable<Recipe> {
         $RecipesTable.$converternutritionSourcen.toSql(nutritionSource),
       );
     }
-    {
-      map['kind'] = Variable<String>($RecipesTable.$converterkind.toSql(kind));
-    }
     return map;
   }
 
@@ -1536,7 +1510,6 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       nutritionSource: nutritionSource == null && nullToAbsent
           ? const Value.absent()
           : Value(nutritionSource),
-      kind: Value(kind),
     );
   }
 
@@ -1602,9 +1575,6 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       nutritionSource: $RecipesTable.$converternutritionSourcen.fromJson(
         serializer.fromJson<String?>(json['nutritionSource']),
       ),
-      kind: $RecipesTable.$converterkind.fromJson(
-        serializer.fromJson<String>(json['kind']),
-      ),
     );
   }
   @override
@@ -1655,9 +1625,6 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       'nutritionSource': serializer.toJson<String?>(
         $RecipesTable.$converternutritionSourcen.toJson(nutritionSource),
       ),
-      'kind': serializer.toJson<String>(
-        $RecipesTable.$converterkind.toJson(kind),
-      ),
     };
   }
 
@@ -1696,7 +1663,6 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     Value<double?> fatGramsPerServing = const Value.absent(),
     Value<double?> carbsGramsPerServing = const Value.absent(),
     Value<NutritionSource?> nutritionSource = const Value.absent(),
-    RecipeKind? kind,
   }) => Recipe(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -1752,7 +1718,6 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     nutritionSource: nutritionSource.present
         ? nutritionSource.value
         : this.nutritionSource,
-    kind: kind ?? this.kind,
   );
   Recipe copyWithCompanion(RecipesCompanion data) {
     return Recipe(
@@ -1834,7 +1799,6 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       nutritionSource: data.nutritionSource.present
           ? data.nutritionSource.value
           : this.nutritionSource,
-      kind: data.kind.present ? data.kind.value : this.kind,
     );
   }
 
@@ -1874,8 +1838,7 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           ..write('proteinGramsPerServing: $proteinGramsPerServing, ')
           ..write('fatGramsPerServing: $fatGramsPerServing, ')
           ..write('carbsGramsPerServing: $carbsGramsPerServing, ')
-          ..write('nutritionSource: $nutritionSource, ')
-          ..write('kind: $kind')
+          ..write('nutritionSource: $nutritionSource')
           ..write(')'))
         .toString();
   }
@@ -1916,7 +1879,6 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     fatGramsPerServing,
     carbsGramsPerServing,
     nutritionSource,
-    kind,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1955,8 +1917,7 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           other.proteinGramsPerServing == this.proteinGramsPerServing &&
           other.fatGramsPerServing == this.fatGramsPerServing &&
           other.carbsGramsPerServing == this.carbsGramsPerServing &&
-          other.nutritionSource == this.nutritionSource &&
-          other.kind == this.kind);
+          other.nutritionSource == this.nutritionSource);
 }
 
 class RecipesCompanion extends UpdateCompanion<Recipe> {
@@ -1994,7 +1955,6 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
   final Value<double?> fatGramsPerServing;
   final Value<double?> carbsGramsPerServing;
   final Value<NutritionSource?> nutritionSource;
-  final Value<RecipeKind> kind;
   final Value<int> rowid;
   const RecipesCompanion({
     this.id = const Value.absent(),
@@ -2031,7 +1991,6 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     this.fatGramsPerServing = const Value.absent(),
     this.carbsGramsPerServing = const Value.absent(),
     this.nutritionSource = const Value.absent(),
-    this.kind = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RecipesCompanion.insert({
@@ -2069,7 +2028,6 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     this.fatGramsPerServing = const Value.absent(),
     this.carbsGramsPerServing = const Value.absent(),
     this.nutritionSource = const Value.absent(),
-    this.kind = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : ownerId = Value(ownerId),
        title = Value(title);
@@ -2108,7 +2066,6 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     Expression<double>? fatGramsPerServing,
     Expression<double>? carbsGramsPerServing,
     Expression<String>? nutritionSource,
-    Expression<String>? kind,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2151,7 +2108,6 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
       if (carbsGramsPerServing != null)
         'carbs_grams_per_serving': carbsGramsPerServing,
       if (nutritionSource != null) 'nutrition_source': nutritionSource,
-      if (kind != null) 'kind': kind,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2191,7 +2147,6 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     Value<double?>? fatGramsPerServing,
     Value<double?>? carbsGramsPerServing,
     Value<NutritionSource?>? nutritionSource,
-    Value<RecipeKind>? kind,
     Value<int>? rowid,
   }) {
     return RecipesCompanion(
@@ -2230,7 +2185,6 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
       fatGramsPerServing: fatGramsPerServing ?? this.fatGramsPerServing,
       carbsGramsPerServing: carbsGramsPerServing ?? this.carbsGramsPerServing,
       nutritionSource: nutritionSource ?? this.nutritionSource,
-      kind: kind ?? this.kind,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2352,11 +2306,6 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
         $RecipesTable.$converternutritionSourcen.toSql(nutritionSource.value),
       );
     }
-    if (kind.present) {
-      map['kind'] = Variable<String>(
-        $RecipesTable.$converterkind.toSql(kind.value),
-      );
-    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2400,7 +2349,6 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
           ..write('fatGramsPerServing: $fatGramsPerServing, ')
           ..write('carbsGramsPerServing: $carbsGramsPerServing, ')
           ..write('nutritionSource: $nutritionSource, ')
-          ..write('kind: $kind, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -16741,7 +16689,6 @@ typedef $$RecipesTableCreateCompanionBuilder =
       Value<double?> fatGramsPerServing,
       Value<double?> carbsGramsPerServing,
       Value<NutritionSource?> nutritionSource,
-      Value<RecipeKind> kind,
       Value<int> rowid,
     });
 typedef $$RecipesTableUpdateCompanionBuilder =
@@ -16780,7 +16727,6 @@ typedef $$RecipesTableUpdateCompanionBuilder =
       Value<double?> fatGramsPerServing,
       Value<double?> carbsGramsPerServing,
       Value<NutritionSource?> nutritionSource,
-      Value<RecipeKind> kind,
       Value<int> rowid,
     });
 
@@ -17154,12 +17100,6 @@ class $$RecipesTableFilterComposer
     column: $table.nutritionSource,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
-
-  ColumnWithTypeConverterFilters<RecipeKind, RecipeKind, String> get kind =>
-      $composableBuilder(
-        column: $table.kind,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
 
   $$ProfilesTableFilterComposer get ownerId {
     final $$ProfilesTableFilterComposer composer = $composerBuilder(
@@ -17584,11 +17524,6 @@ class $$RecipesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get kind => $composableBuilder(
-    column: $table.kind,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   $$ProfilesTableOrderingComposer get ownerId {
     final $$ProfilesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -17767,9 +17702,6 @@ class $$RecipesTableAnnotationComposer
     column: $table.nutritionSource,
     builder: (column) => column,
   );
-
-  GeneratedColumnWithTypeConverter<RecipeKind, String> get kind =>
-      $composableBuilder(column: $table.kind, builder: (column) => column);
 
   $$ProfilesTableAnnotationComposer get ownerId {
     final $$ProfilesTableAnnotationComposer composer = $composerBuilder(
@@ -18094,7 +18026,6 @@ class $$RecipesTableTableManager
                 Value<double?> fatGramsPerServing = const Value.absent(),
                 Value<double?> carbsGramsPerServing = const Value.absent(),
                 Value<NutritionSource?> nutritionSource = const Value.absent(),
-                Value<RecipeKind> kind = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecipesCompanion(
                 id: id,
@@ -18131,7 +18062,6 @@ class $$RecipesTableTableManager
                 fatGramsPerServing: fatGramsPerServing,
                 carbsGramsPerServing: carbsGramsPerServing,
                 nutritionSource: nutritionSource,
-                kind: kind,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -18170,7 +18100,6 @@ class $$RecipesTableTableManager
                 Value<double?> fatGramsPerServing = const Value.absent(),
                 Value<double?> carbsGramsPerServing = const Value.absent(),
                 Value<NutritionSource?> nutritionSource = const Value.absent(),
-                Value<RecipeKind> kind = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecipesCompanion.insert(
                 id: id,
@@ -18207,7 +18136,6 @@ class $$RecipesTableTableManager
                 fatGramsPerServing: fatGramsPerServing,
                 carbsGramsPerServing: carbsGramsPerServing,
                 nutritionSource: nutritionSource,
-                kind: kind,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

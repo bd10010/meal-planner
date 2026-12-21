@@ -27,7 +27,6 @@ class RecipeDraft {
     this.nutrition = const ServingNutrition(),
     this.nutritionSource,
     this.autoPlan = true,
-    this.kind = RecipeKind.recipe,
     this.sourceType = RecipeSource.manual,
     this.sourceUrl,
     this.notes,
@@ -73,9 +72,6 @@ class RecipeDraft {
   /// False = "don't auto-plan": kept in the library, never picked by the
   /// planner (D-009).
   final bool autoPlan;
-
-  /// A recipe or a meal part (D-106).
-  final RecipeKind kind;
   final RecipeSource sourceType;
   final String? sourceUrl;
   final String? notes;
@@ -108,7 +104,6 @@ class RecipeDraft {
         nutrition: nutrition,
         nutritionSource: nutritionSource,
         autoPlan: autoPlan,
-        kind: kind,
         sourceType: sourceType,
         sourceUrl: sourceUrl,
         notes: notes,

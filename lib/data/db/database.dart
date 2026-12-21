@@ -60,7 +60,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -146,6 +146,12 @@ class AppDatabase extends _$AppDatabase {
         await customStatement(
           "ALTER TABLE recipes ADD COLUMN kind TEXT NOT NULL DEFAULT 'recipe'",
         );
+      }
+      // v12: no more meal parts (D-107): every row of `recipes` is a
+      // recipe again, so the column goes (SQLite 3.35+, bundled by
+      // sqlite3_flutter_libs). What was a meal part shows as a recipe.
+      if (step(12)) {
+        await customStatement('ALTER TABLE recipes DROP COLUMN kind');
       }
     },
     beforeOpen: (details) async {

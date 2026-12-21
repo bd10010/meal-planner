@@ -14,7 +14,6 @@ import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/recipes/ingredient_text.dart';
 import '../../domain/recipes/recipe_draft.dart';
-import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/recipes/recipe_names.dart';
 import '../common/money.dart';
 import '../common/sheets.dart';
@@ -128,12 +127,7 @@ class EntrySheet extends ConsumerWidget {
               if (recipeId != null)
                 OutlinedButton.icon(
                   icon: const Icon(Icons.menu_book_outlined),
-                  label: Text(
-                    ref.watch(recipeProvider(recipeId)).value?.recipe.kind ==
-                            RecipeKind.part
-                        ? 'Open meal part'
-                        : 'Open recipe',
-                  ),
+                  label: const Text('Open recipe'),
                   onPressed: () {
                     Navigator.pop(context);
                     context.push(Paths.recipe(recipeId));
@@ -346,7 +340,7 @@ class AddedFoods {
 }
 
 /// One thing added in the sheet: its rows of the log, and for typed food
-/// ("2 eggs") its line, so it can become a meal part's ingredient.
+/// ("2 eggs") its line, so it can become a recipe's ingredient.
 class AddedFood {
   const AddedFood(this.ids, this.label, {this.line});
   final List<String> ids;
@@ -383,14 +377,14 @@ double? servingsOf(String amount) {
 }
 
 /// "+" on a meal of the calendar's day, laid out like the recipe editor's
-/// "+ Add ingredient" (D-104, D-106): an amount and what was eaten, with
-/// suggestions and what it comes to. A meal part, a recipe or something
-/// added before goes in with one tap (the amount is its servings); typed
-/// food ("2 eggs", weighed with the food table) with Add. "Add another"
-/// keeps the sheet open, and typed foods added together can be saved as a
-/// meal part. With nothing typed: yesterday's meal, the meal parts and
-/// what was added before. A name with its own numbers (a restaurant, a
-/// label) still works ("Type its numbers").
+/// "+ Add ingredient" (D-104, D-106, D-107): an amount and what was eaten,
+/// with suggestions and what it comes to. A recipe or something added
+/// before goes in with one tap (the amount is its servings); typed food
+/// ("2 eggs", weighed with the food table) with Add. "Add another" keeps
+/// the sheet open, and typed foods added together can be saved as a recipe
+/// (a PB&J sandwich). With nothing typed: yesterday's meal and what was
+/// added before. A name with its own numbers (a restaurant, a label) still
+/// works ("Type its numbers").
 class AddFoodSheet extends ConsumerStatefulWidget {
   const AddFoodSheet({
     super.key,
@@ -416,11 +410,11 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
   /// Showing the boxes for the typed name's own numbers.
   bool _own = false;
 
-  /// The meal parts and recipes on screen, for an exact name typed in.
+  /// The recipes on screen, for an exact name typed in.
   List<RecipeCard> _shown = const [];
 
-  /// Saved as a meal part in this sheet, to say so.
-  String? _savedPart;
+  /// Saved as a recipe in this sheet, to say so.
+  String? _saved;
 
   @override
   void initState() {
@@ -468,7 +462,7 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
         _amount.clear();
         _name.clear();
         _own = false;
-        _savedPart = null;
+        _saved = null;
       });
       _nameFocus.requestFocus();
     }
@@ -508,7 +502,7 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
     );
   }
 
-  /// What's typed: a meal part or recipe of that exact name, else food
+  /// What's typed: a recipe of that exact name, else food
   /// weighed with the food table (no numbers when it can't be).
   Future<void> _addTyped({required bool close}) async {
     if (_query.isEmpty) {
@@ -548,13 +542,13 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
     setState(() => _added.items.remove(item));
   }
 
-  /// The typed foods added here, as one meal part (D-106): it's made with
-  /// them as its ingredients (one serving), and the log has the meal part
-  /// in their place.
-  Future<void> _saveAsPart() async {
+  /// The typed foods added here, as one recipe (D-106, D-107): it's made
+  /// with them as its ingredients (one serving, no steps), and the log has
+  /// the recipe in their place.
+  Future<void> _saveAsRecipe() async {
     final name = await askText(
       context,
-      title: 'Save as a meal part',
+      title: 'Save as a recipe',
       hint: 'A name, like “PB&J sandwich”',
       action: 'Save',
     );
@@ -562,12 +556,11 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
     final recipes = ref.read(recipeRepositoryProvider);
     final log = ref.read(foodLogRepositoryProvider);
     final items = [..._added.items];
-    final String partId;
+    final String recipeId;
     try {
-      partId = await recipes.saveRecipe(
+      recipeId = await recipes.saveRecipe(
         RecipeDraft(
           title: name,
-          kind: RecipeKind.part,
           servings: 1,
           ingredients: ingredientDraftsFromText(
             [for (final i in items) i.line!].join('\n'),
@@ -579,8 +572,7 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
       if (mounted) {
         showSnack(
           context,
-          'You already have a recipe or meal part called '
-          '“${e.existingTitle}”',
+          'You already have a recipe called “${e.existingTitle}”',
         );
       }
       return;
@@ -589,14 +581,14 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
     final id = await log.addRecipe(
       day: widget.day,
       slot: _slot,
-      recipeId: partId,
+      recipeId: recipeId,
     );
     if (!mounted) return;
     setState(() {
       _added.items
         ..removeWhere(items.contains)
         ..add(AddedFood([id], name));
-      _savedPart = name;
+      _saved = name;
     });
   }
 
@@ -623,14 +615,11 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
     final lower = q.toLowerCase();
     final servings = _servings;
     final typed = q.isEmpty ? null : FoodLogRepository.readTyped(_line);
-    final parts = (ref.watch(partSearchProvider(q)).value ?? const [])
-        .take(8)
-        .toList();
     final recipes = [
       if (q.isNotEmpty)
         ...(ref.watch(recipeSearchProvider(q)).value ?? const []).take(8),
     ];
-    _shown = [...parts, ...recipes];
+    _shown = recipes;
     final shownIds = {for (final r in _shown) r.id};
     final recents = [
       for (final r in ref.watch(recentFoodsProvider).value ?? <LoggedFood>[])
@@ -642,7 +631,7 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
     final foods = q.isEmpty || !_nameFocus.hasFocus
         ? const <IngredientSuggestion>[]
         : suggestIngredients(q, used: used, limit: 4)
-              // Not what's typed, nor a meal part or recipe shown below.
+              // Not what's typed, nor a recipe shown below.
               .where(
                 (s) =>
                     s.name.toLowerCase() != lower &&
@@ -709,9 +698,9 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      _savedPart == null
+                      _saved == null
                           ? 'Added:'
-                          : 'Saved “$_savedPart” as a meal part:',
+                          : 'Saved “$_saved” as a recipe:',
                       style: muted,
                     ),
                     for (final i in _added.items)
@@ -755,13 +744,13 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                       key: const Key('log-name'),
                       controller: _name,
                       focusNode: _nameFocus,
-                      // No keyboard at first: it would hide the meal parts
-                      // and recents, which are one tap each.
+                      // No keyboard at first: it would hide yesterday's
+                      // meal and the recents, which are one tap each.
                       textCapitalization: TextCapitalization.sentences,
                       textInputAction: TextInputAction.done,
                       onChanged: (_) => setState(() {
                         _own = false;
-                        _savedPart = null;
+                        _saved = null;
                       }),
                       // Enter adds and keeps the keyboard for the next one;
                       // with nothing typed it just closes the keyboard.
@@ -857,15 +846,6 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                           "yesterday's ${_slot.label.toLowerCase()}",
                         ),
                       ),
-                    if (parts.isNotEmpty) const _Heading('Your meal parts'),
-                    for (final r in parts)
-                      ListTile(
-                        leading: const Icon(Icons.lunch_dining_outlined),
-                        title: Text(r.title),
-                        subtitle: Text(amountText(servings ?? 1, r.kcal)),
-                        trailing: more(() => _addRecipe(r, close: false)),
-                        onTap: () => _addRecipe(r),
-                      ),
                     if (recents.isNotEmpty)
                       _Heading(q.isEmpty ? 'Recent' : 'Added before'),
                     for (final r in recents)
@@ -906,8 +886,8 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                     icon: const Icon(Icons.bookmark_add_outlined),
-                    onPressed: _saveAsPart,
-                    label: const Text('Save as a meal part'),
+                    onPressed: _saveAsRecipe,
+                    label: const Text('Save as a recipe'),
                   ),
                 ),
               ),
@@ -953,7 +933,7 @@ class _TypedCard extends StatelessWidget {
   final String line;
   final TypedFood? typed;
 
-  /// The name is a meal part's or recipe's: Add adds that.
+  /// The name is a recipe's: Add adds that.
   final bool named;
   final VoidCallback onOwnNumbers;
   final VoidCallback onAddNutrition;
