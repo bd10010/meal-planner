@@ -142,7 +142,7 @@ const starterItems = <StarterItem>[
     fat: 0.5,
     carbs: 11.7,
     cents: 377,
-    priceFor: '1 box (16 oz)',
+    priceFor: '1 box (454 g)',
     meals: _bl,
   ),
   StarterItem(
@@ -153,7 +153,7 @@ const starterItems = <StarterItem>[
     fat: 0.5,
     carbs: 21.4,
     cents: 371,
-    priceFor: '1 container (11 oz)',
+    priceFor: '1 container (312 g)',
     meals: _bl,
   ),
   StarterItem(
@@ -188,7 +188,7 @@ const starterItems = <StarterItem>[
     fat: 0.1,
     carbs: 28.6,
     cents: 341,
-    priceFor: '1 container (12 oz)',
+    priceFor: '1 container (340 g)',
     meals: _bl,
   ),
   StarterItem(
@@ -199,7 +199,7 @@ const starterItems = <StarterItem>[
     fat: 0.4,
     carbs: 33.1,
     cents: 207,
-    priceFor: '1 bag (6 oz)',
+    priceFor: '1 bag (170 g)',
     meals: _bl,
   ),
 
@@ -212,7 +212,7 @@ const starterItems = <StarterItem>[
     fat: 18,
     carbs: 7.8,
     cents: 612,
-    priceFor: '1 bag (16 oz)',
+    priceFor: '1 bag (454 g)',
     meals: _l,
   ),
   StarterItem(
@@ -223,7 +223,7 @@ const starterItems = <StarterItem>[
     fat: 14.9,
     carbs: 10.3,
     cents: 714,
-    priceFor: '1 bag (16 oz)',
+    priceFor: '1 bag (454 g)',
     meals: _l,
   ),
   StarterItem(
@@ -234,7 +234,7 @@ const starterItems = <StarterItem>[
     fat: 18.4,
     carbs: 7.9,
     cents: 356,
-    priceFor: '1 jar (16 oz)',
+    priceFor: '1 jar (454 g)',
     meals: _l,
   ),
   StarterItem(
@@ -245,7 +245,7 @@ const starterItems = <StarterItem>[
     fat: 18.9,
     carbs: 4,
     cents: 612,
-    priceFor: '1 bag (16 oz)',
+    priceFor: '1 bag (454 g)',
     meals: _l,
   ),
   StarterItem(
@@ -256,7 +256,7 @@ const starterItems = <StarterItem>[
     fat: 17.5,
     carbs: 8.6,
     cents: 748,
-    priceFor: '1 can (15 oz)',
+    priceFor: '1 can (425 g)',
     meals: _l,
   ),
   StarterItem(
@@ -267,7 +267,7 @@ const starterItems = <StarterItem>[
     fat: 11.2,
     carbs: 17.1,
     cents: 898,
-    priceFor: '1 bag (26 oz)',
+    priceFor: '1 bag (737 g)',
     meals: _l,
   ),
 
@@ -291,7 +291,7 @@ const starterItems = <StarterItem>[
     fat: 0.3,
     carbs: 12.3,
     cents: 119,
-    priceFor: '1 bag (16 oz)',
+    priceFor: '1 bag (454 g)',
     meals: _ld,
   ),
   StarterItem(
@@ -302,7 +302,7 @@ const starterItems = <StarterItem>[
     fat: 2.6,
     carbs: 22.2,
     cents: 254,
-    priceFor: '1 box (16 oz)',
+    priceFor: '1 box (454 g)',
     meals: _l,
   ),
 
@@ -393,7 +393,7 @@ const starterItems = <StarterItem>[
     fat: 1.5,
     carbs: 18,
     cents: 128,
-    priceFor: '1 can (16 oz)',
+    priceFor: '1 can (454 g)',
     meals: _d,
   ),
   StarterItem(
@@ -404,7 +404,7 @@ const starterItems = <StarterItem>[
     fat: 0.5,
     carbs: 29,
     cents: 168,
-    priceFor: '1 can (16 oz)',
+    priceFor: '1 can (454 g)',
     meals: _d,
   ),
   StarterItem(
@@ -470,7 +470,7 @@ const starterItems = <StarterItem>[
     fat: 10,
     carbs: 15,
     cents: 348,
-    priceFor: '1 bag (8 oz)',
+    priceFor: '1 bag (227 g)',
     meals: _d,
   ),
   StarterItem(
@@ -481,7 +481,7 @@ const starterItems = <StarterItem>[
     fat: 7,
     carbs: 18,
     cents: 328,
-    priceFor: '1 bag (13 oz)',
+    priceFor: '1 bag (369 g)',
     meals: _d,
   ),
   StarterItem(
@@ -492,7 +492,7 @@ const starterItems = <StarterItem>[
     fat: 1,
     carbs: 23,
     cents: 298,
-    priceFor: '1 bag (16 oz)',
+    priceFor: '1 bag (454 g)',
     meals: _d,
   ),
 
@@ -516,7 +516,7 @@ const starterItems = <StarterItem>[
     fat: 1.5,
     carbs: 31.1,
     cents: 254,
-    priceFor: '1 loaf (16 oz)',
+    priceFor: '1 loaf (454 g)',
     meals: _d,
   ),
   StarterItem(

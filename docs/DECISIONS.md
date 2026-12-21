@@ -1360,3 +1360,4 @@ Entry format:
 **Why:** the owner's words; a list in code is one place to fix a number; once-only keeps "deleting is easy" true (CLAUDE.md); the menu is the way back.
 **Rejected:** a schema step that inserts them (no schema change is needed, and a migration that writes data is harder to undo); adding them on every start (a deleted one would come back); prices left empty (the plan's cost would ignore them).
 **Revisit if:** the owner wants other items or meals, Snack ticked, or their own prices (receipts could set them later).
+**After the emulator check (same session):** package weights are written in whole grams ("1 bag (454 g)", not "(16 oz)", which read back as "(453.6 g)").

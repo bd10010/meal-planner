@@ -22,6 +22,9 @@ void main() {
         // Written as it reads back, so the sheet shows what's here.
         expect(f.per.text, s.amount, reason: s.name);
         expect(f.priceProblem, isNull, reason: s.name);
+        if (s.priceFor case final p?) {
+          expect(f.priceFor!.text, p, reason: s.name);
+        }
         expect(f.priceGrams, greaterThan(0), reason: s.name);
         expect(s.meals, isNotEmpty, reason: s.name);
         expect(s.meals, isNot(contains(MealSlot.snack)), reason: s.name);
@@ -65,6 +68,7 @@ void main() {
           .firstWhere((s) => s.name == 'Grapes')
           .toOwnFood();
       expect(grapes.priceGrams, closeTo(907.2, 0.1));
+      expect(grapes.priceFor!.text, '2 lb');
       final beans = starterItems
           .firstWhere((s) => s.name == 'Black beans')
           .toOwnFood()
