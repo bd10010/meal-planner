@@ -24,6 +24,7 @@ class Food {
     this.packageGrams,
     this.cooked,
     this.canned,
+    this.priced = true,
   });
 
   /// A short name, unique in the table ("chicken thigh").
@@ -64,6 +65,12 @@ class Food {
   /// cooked ("leftover rice") or it comes in a can.
   final String? cooked, canned;
 
+  /// False for one of the owner's own foods with no price typed in (D-104):
+  /// it costs nothing in a recipe's estimate and isn't priced on the
+  /// shopping list.
+  final bool priced;
+
   /// Cents for [grams] eaten.
-  double centsFor(double grams) => grams / trim * centsPerKg / 1000;
+  double centsFor(double grams) =>
+      priced ? grams / trim * centsPerKg / 1000 : 0;
 }

@@ -306,12 +306,7 @@ void main() {
     );
 
     const more = '2 lb chicken breast\n1 cup rice';
-    final ingredients = fieldWithHint('One per line');
-    await tester.scrollUntilVisible(
-      ingredients,
-      -200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    final ingredients = await ingredientBox(tester, delta: -200);
     await tester.enterText(ingredients, more);
     await tester.pumpAndSettle();
     await scrollTo(tester, fieldLabelled('Carbs'));

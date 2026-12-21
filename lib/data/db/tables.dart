@@ -490,3 +490,22 @@ class WeightLog extends Table with SyncedRow {
   TextColumn get source =>
       textEnum<WeightSource>().withDefault(const Constant('app'))();
 }
+
+/// The owner's own ingredients (schema v10, D-104): a name, the nutrition
+/// on its label for an amount, and maybe a price. Rows are `OwnFoodRow`:
+/// the domain has `OwnFood` (L-039).
+@DataClassName('OwnFoodRow')
+class OwnFoods extends Table with SyncedRow {
+  TextColumn get name => text()();
+
+  /// The amount the numbers are for, as typed ("1 bar", "2 tbsp (32 g)").
+  TextColumn get amount => text()();
+  RealColumn get kcal => real().withDefault(const Constant(0.0))();
+  RealColumn get protein => real().withDefault(const Constant(0.0))();
+  RealColumn get fat => real().withDefault(const Constant(0.0))();
+  RealColumn get carbs => real().withDefault(const Constant(0.0))();
+
+  /// The price in cents, for [priceAmount] (as typed; null: for [amount]).
+  IntColumn get priceCents => integer().nullable()();
+  TextColumn get priceAmount => text().nullable()();
+}

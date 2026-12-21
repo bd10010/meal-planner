@@ -414,6 +414,22 @@ class RecipeRepository {
   // ---------------------------------------------------------------------------
   // Quick actions
 
+  /// The ingredient names used in the owner's recipes, the most used first
+  /// (one per name, any case): the "+ Add ingredient" pop-up's suggestions
+  /// (D-104).
+  Future<List<String>> ingredientNames() async {
+    final rows = await _db
+        .customSelect(
+          'SELECT MIN(ri.name) AS name, COUNT(*) AS n '
+          'FROM recipe_ingredients ri JOIN recipes r ON r.id = ri.recipe_id '
+          'WHERE r.deleted_at IS NULL AND TRIM(ri.name) <> \'\' '
+          'GROUP BY LOWER(TRIM(ri.name)) ORDER BY n DESC, name LIMIT 500',
+          readsFrom: {_db.recipeIngredients, _db.recipes},
+        )
+        .get();
+    return [for (final r in rows) r.read<String>('name').trim()];
+  }
+
   Future<void> setFavorite(String id, bool favorite) =>
       _update(id, RecipesCompanion(isFavorite: Value(favorite)));
 

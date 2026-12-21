@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../domain/nutrition/estimate.dart';
+import '../domain/nutrition/own_food.dart';
 
 import 'db/database.dart';
 import 'import/recipe_importer.dart';
 import 'photos/photo_store.dart';
 import 'repositories/food_log_repository.dart';
 import 'repositories/meal_time_repository.dart';
+import 'repositories/own_food_repository.dart';
 import 'repositories/period_repository.dart';
 import 'repositories/plan_repository.dart';
 import 'repositories/pantry_repository.dart';
@@ -122,6 +124,21 @@ final foodLogRepositoryProvider = Provider<FoodLogRepository>(
     ref.watch(databaseProvider),
     now: ref.watch(clockProvider),
   ),
+);
+
+/// The owner's own ingredients (D-104).
+final ownFoodRepositoryProvider = Provider<OwnFoodRepository>(
+  (ref) => OwnFoodRepository(ref.watch(databaseProvider)),
+);
+
+final ownFoodsProvider = StreamProvider<List<OwnFood>>(
+  (ref) => ref.watch(ownFoodRepositoryProvider).watchAll(),
+);
+
+/// The ingredient names in the owner's recipes, most used first: the
+/// "+ Add ingredient" pop-up's suggestions (D-104).
+final ingredientNamesProvider = FutureProvider.autoDispose<List<String>>(
+  (ref) => ref.watch(recipeRepositoryProvider).ingredientNames(),
 );
 
 final settingsRepositoryProvider = Provider<SettingsRepository>(

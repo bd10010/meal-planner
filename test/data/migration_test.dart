@@ -19,6 +19,7 @@ import '../generated_migrations/schema_v5.dart' as v5;
 import '../generated_migrations/schema_v6.dart' as v6;
 import '../generated_migrations/schema_v7.dart' as v7;
 import '../generated_migrations/schema_v8.dart' as v8;
+import '../generated_migrations/schema_v9.dart' as v9;
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
 /// After a schema change: bump `schemaVersion`, add the step, then
@@ -466,6 +467,32 @@ void main() {
     expect(
       (w.day, w.grams, w.source, w.deletedAt),
       (Day(2026, 12, 20), 78200, WeightSource.app, null),
+    );
+    await db.close();
+  });
+
+  test('v9 → v10 adds own ingredients, and keeps weight and recipes', () async {
+    final schema = await verifier.schemaAt(9);
+    final old = v9.DatabaseAtV9(schema.newConnection());
+    const at = "'2026-12-21T12:00:00.000'";
+    await old.customStatement(
+      'INSERT INTO weight_log (id, created_at, updated_at, day, grams, '
+      "source) VALUES ('w1', $at, $at, '2026-12-20', 78200, 'app')",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 10);
+
+    expect((await db.select(db.weightLog).getSingle()).grams, 78200);
+    expect(await db.select(db.ownFoods).get(), isEmpty);
+    await db
+        .into(db.ownFoods)
+        .insert(OwnFoodsCompanion.insert(name: 'protein bar', amount: '1 bar'));
+    final f = await db.select(db.ownFoods).getSingle();
+    expect(
+      (f.name, f.amount, f.kcal, f.priceCents, f.deletedAt),
+      ('protein bar', '1 bar', 0.0, null, null),
     );
     await db.close();
   });

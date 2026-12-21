@@ -140,9 +140,8 @@ void main() {
     );
     expect(fieldText(tester, fieldLabelled('Recipe name')), 'Weeknight Chili');
     expect(photoFiles(tester), hasLength(1));
-    await scrollTo(tester, fieldWithHint('One per line'));
     expect(
-      fieldText(tester, fieldWithHint('One per line')),
+      fieldText(tester, await ingredientBox(tester)),
       contains('1 lb ground beef'),
     );
 
@@ -251,9 +250,8 @@ void main() {
       findsOneWidget,
     );
     expect(fieldText(tester, fieldLabelled('Recipe name')), 'Weeknight Tacos');
-    await scrollTo(tester, fieldWithHint('One per line'));
     expect(
-      fieldText(tester, fieldWithHint('One per line')),
+      fieldText(tester, await ingredientBox(tester)),
       '1 lb ground beef\n8 taco shells',
     );
 

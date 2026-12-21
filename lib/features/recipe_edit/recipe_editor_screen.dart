@@ -19,6 +19,7 @@ import '../../domain/recipes/recipe_names.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../common/tag_picker.dart';
+import '../ingredients/ingredient_list.dart';
 import '../recipe/recipe_parts.dart';
 import 'editor_parts.dart';
 
@@ -770,7 +771,10 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
                       children: [
                         ..._basics(theme),
                         const SectionHeader('Ingredients'),
-                        IngredientsField(controller: _ingredients),
+                        IngredientRows(
+                          controller: _ingredients,
+                          typed: IngredientsField(controller: _ingredients),
+                        ),
                         const SectionHeader('Steps'),
                       ],
                     ),

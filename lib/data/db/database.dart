@@ -49,6 +49,7 @@ part 'database.g.dart';
     FoodLog,
     MealTimes,
     WeightLog,
+    OwnFoods,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -59,7 +60,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -134,6 +135,10 @@ class AppDatabase extends _$AppDatabase {
       if (step(9)) {
         await m.createTable(weightLog);
         await m.createIndex(weightLogDay);
+      }
+      // v10 (1i): the owner's own ingredients (D-104).
+      if (step(10)) {
+        await m.createTable(ownFoods);
       }
     },
     beforeOpen: (details) async {

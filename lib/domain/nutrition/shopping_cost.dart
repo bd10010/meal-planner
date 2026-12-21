@@ -117,8 +117,9 @@ ShoppingCost shoppingCost(
 /// food bought one by one (3 onions for 2.4), whole packages for food
 /// bought in them (the whole jar), else the weight. At least one item or
 /// package when the recipe gives no amount. Null for food sold by weight
-/// with no amount.
+/// with no amount, and for the owner's own food with no price (D-104).
 double? buyingCents(Food food, double gramsEaten) {
+  if (!food.priced) return null;
   final bought = gramsEaten / food.trim;
   final each = food.gramsEach;
   final perKg = food.centsPerKg;

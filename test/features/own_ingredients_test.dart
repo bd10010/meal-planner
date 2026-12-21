@@ -1,0 +1,174 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:meal_planner/data/repositories/own_food_repository.dart';
+import 'package:meal_planner/data/repositories/recipe_repository.dart';
+import 'package:meal_planner/domain/nutrition/own_food.dart';
+
+import 'package:meal_planner/features/ingredients/own_food_sheet.dart';
+
+import '../helpers.dart';
+import 'editor_test.dart' show nameField, openNewRecipe, save;
+import 'import_test.dart' show fieldText;
+
+/// The "+ Add ingredient" pop-up's boxes.
+final amountBox = find.byKey(const Key('ingredient-amount'));
+final nameBox = find.byKey(const Key('ingredient-name'));
+
+Future<void> openAdd(WidgetTester tester) async {
+  await scrollTo(tester, find.text('Add ingredient'));
+  await tester.tap(find.text('Add ingredient'));
+  await tester.pumpAndSettle();
+  expect(amountBox, findsOneWidget);
+}
+
+/// A box of the "Add its nutrition" form.
+Finder ownField(String label) => find.descendant(
+  of: find.byType(OwnFoodSheet),
+  matching: fieldLabelled(label),
+);
+
+/// A row of the editor's ingredient list.
+Finder row(String text) => find.byWidgetPredicate(
+  (w) => w is RichText && w.text.toPlainText().startsWith(text),
+);
+
+void main() {
+  testWidgets(
+    'the + pop-up: a suggestion, its nutrition, a new ingredient with its '
+    'label, then rows to change and swipe away (D-104)',
+    (tester) async {
+      final db = await pumpApp(tester);
+      await addRecipe(db, 'Bread', ingredients: '3 cups flour\n1 tsp salt');
+      await openNewRecipe(tester);
+      await tester.enterText(nameField, 'Snack plate');
+
+      await openAdd(tester);
+      await tester.enterText(amountBox, '2 cups');
+      await tester.enterText(nameBox, 'flo');
+      await tester.pumpAndSettle();
+      // From the Bread recipe, and counted as the table's flour.
+      final flour = find.widgetWithText(ListTile, 'flour');
+      expect(flour, findsWidgets);
+      await tester.tap(flour.first);
+      await tester.pumpAndSettle();
+      expect(find.text('Counted as flour'), findsOneWidget);
+      expect(find.textContaining('kcal'), findsWidgets);
+
+      // "Add another" keeps the pop-up open for the next one.
+      await tester.tap(find.text('Add another'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 added'), findsOneWidget);
+      expect(amountBox, findsOneWidget);
+
+      await tester.enterText(amountBox, '1');
+      await tester.enterText(nameBox, 'kroger protein bar');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('No nutrition for “kroger protein bar” yet.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Add its nutrition'));
+      await tester.pumpAndSettle();
+      expect(fieldText(tester, ownField('Name')), 'kroger protein bar');
+      await tester.enterText(ownField('Numbers are for'), '1 bar (60 g)');
+      await tester.enterText(ownField('Calories'), '190');
+      await tester.enterText(ownField('Protein'), '20');
+      await tester.enterText(ownField('Fat'), '7');
+      await tester.enterText(ownField('Carbs'), '22');
+      await tester.enterText(find.byKey(const Key('own-price')), '5.99');
+      await tester.enterText(find.byKey(const Key('own-price-for')), '6 bars');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+      await tester.pumpAndSettle();
+      // Back in the pop-up: the new numbers, and its share of the box.
+      expect(
+        find.text(
+          '≈ 190\u00a0kcal · 20\u00a0g protein · 7\u00a0g fat · '
+          '22\u00a0g carbs · ≈ \$1.00',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await tester.pumpAndSettle();
+      expect(amountBox, findsNothing);
+
+      // The list: each row with its calories.
+      expect(row('2 cups  flour'), findsOneWidget);
+      expect(row('1  kroger protein bar'), findsOneWidget);
+      expect(find.text('190 kcal'), findsOneWidget);
+
+      // A tap changes the row.
+      await tester.tap(row('1  kroger protein bar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Change ingredient'), findsOneWidget);
+      expect(fieldText(tester, amountBox), '1');
+      await tester.enterText(amountBox, '2');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+      await tester.pumpAndSettle();
+      expect(row('2  kroger protein bar'), findsOneWidget);
+      expect(find.text('380 kcal'), findsOneWidget);
+
+      // A swipe removes it, Undo brings it back.
+      await tester.drag(row('2 cups  flour'), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+      expect(row('2 cups  flour'), findsNothing);
+      expect(find.text('Removed flour'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(row('2 cups  flour'), findsOneWidget);
+
+      await save(tester);
+      final plate = await (db.select(
+        db.recipes,
+      )..where((r) => r.title.equals('Snack plate'))).getSingle();
+      final detail = await RecipeRepository(db).loadRecipe(plate.id);
+      expect(detail!.ingredientDrafts.map((i) => i.rawText), [
+        '2 cups flour',
+        '2 kroger protein bar',
+      ]);
+    },
+  );
+
+  testWidgets('More → My ingredients: change one, delete with Undo', (
+    tester,
+  ) async {
+    final db = await pumpApp(tester);
+    await OwnFoodRepository(db).save(
+      OwnFood(
+        id: '',
+        name: 'Oat milk',
+        per: parseFoodAmount('1 cup')!,
+        kcal: 120,
+        protein: 3,
+      ),
+    );
+    await tester.tap(navTab('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My ingredients'));
+    await tester.pumpAndSettle();
+    expect(find.text('Oat milk'), findsOneWidget);
+    expect(
+      find.text(
+        '120\u00a0kcal · 3\u00a0g protein · 0\u00a0g fat · 0\u00a0g carbs '
+        'per 1 cup',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Oat milk'));
+    await tester.pumpAndSettle();
+    await tester.enterText(ownField('Calories'), '90');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('90\u00a0kcal'), findsOneWidget);
+
+    await tester.drag(find.text('Oat milk'), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Oat milk'), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Oat milk'), findsOneWidget);
+    expect(await OwnFoodRepository(db).all(), hasLength(1));
+  });
+}

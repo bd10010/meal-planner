@@ -120,8 +120,41 @@ bool isFoodWord(String word) {
 
 final _byId = {for (final f in foodTable) f.id: f};
 
-/// The food with this id, or null.
-Food? foodById(String id) => _byId[id];
+/// The owner's own foods (D-104), as [useOwnFoods] last set them, with
+/// their phrase index (each one's name) and ids.
+var _own = const <Food>[];
+var _ownPhrases = const <String, int>{};
+var _ownLongest = 0;
+var _ownById = const <String, Food>{};
+
+/// The owner's own foods, as [useOwnFoods] last set them.
+List<Food> get ownFoods => _own;
+
+/// Makes [foods] (the owner's own, D-104) count everywhere a name is
+/// matched: a phrase of theirs beats one of the table's of the same length
+/// ("kroger tortilla" over "tortilla" for "2 kroger tortillas"), and the
+/// longer phrase still wins ("flour tortilla" over their "tortilla").
+/// Called by the repository whenever they change; tests reset it with an
+/// empty list.
+void useOwnFoods(List<Food> foods) {
+  _own = List.unmodifiable(foods);
+  final phrases = <String, int>{};
+  var longest = 0;
+  for (final (i, food) in foods.indexed) {
+    for (final phrase in food.match) {
+      final words = matchWords(phrase);
+      if (words.isEmpty) continue;
+      phrases.putIfAbsent(words.join(' '), () => i);
+      if (words.length > longest) longest = words.length;
+    }
+  }
+  _ownPhrases = phrases;
+  _ownLongest = longest;
+  _ownById = {for (final f in foods) f.id: f};
+}
+
+/// The food with this id (the owner's own or the table's), or null.
+Food? foodById(String id) => _ownById[id] ?? _byId[id];
 
 /// The food an ingredient [name] means, or null when none of the table's
 /// phrases is in it. [unitKey] "can" switches to the food's canned form.
@@ -131,26 +164,31 @@ Food? matchFood(String name, {String? unitKey}) {
   final food = _longest(words);
   if (food == null) return null;
   if (food.cooked != null && words.any(_cookedWords.contains)) {
-    return _byId[food.cooked] ?? food;
+    return foodById(food.cooked!) ?? food;
   }
   if (food.canned != null &&
       (unitKey == 'can' || words.any(_cannedWords.contains))) {
-    return _byId[food.canned] ?? food;
+    return foodById(food.canned!) ?? food;
   }
   return food;
 }
 
 /// The food of the longest phrase found as a run of whole [words]; of
-/// those as long, the one listed first in the table.
+/// those as long, the owner's own first, then the one listed first.
 Food? _longest(List<String> words) {
-  final most = words.length < _longestPhrase ? words.length : _longestPhrase;
+  final longest = _ownLongest > _longestPhrase ? _ownLongest : _longestPhrase;
+  final most = words.length < longest ? words.length : longest;
   for (var length = most; length >= 1; length--) {
+    int? own;
     int? best;
     for (var start = 0; start + length <= words.length; start++) {
       final phrase = words.sublist(start, start + length).join(' ');
+      final o = _ownPhrases[phrase];
+      if (o != null && (own == null || o < own)) own = o;
       final i = _phrases[phrase];
       if (i != null && (best == null || i < best)) best = i;
     }
+    if (own != null) return _own[own];
     if (best != null) return foodTable[best];
   }
   return null;

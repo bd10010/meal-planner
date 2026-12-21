@@ -17,6 +17,7 @@ import '../features/recipe_edit/recipe_editor_screen.dart';
 import '../features/shopping/shopping_screen.dart';
 import '../features/timers/timers_screen.dart';
 import '../features/weight/weight_screen.dart';
+import '../features/ingredients/own_foods_screen.dart';
 import '../importers/recipe_parser.dart';
 import 'home_shell.dart';
 
@@ -43,6 +44,9 @@ abstract final class Paths {
 
   /// Weight and graphs (3c, D-102), from More and a weigh-in reminder.
   static const weight = '/weight';
+
+  /// More → My ingredients (D-104).
+  static const ownFoods = '/my-ingredients';
 
   /// A scanned receipt's review (2b); push with the photos taken (a
   /// `List<String>` of file paths) as `extra`.
@@ -105,6 +109,10 @@ GoRouter buildRouter() => GoRouter(
     GoRoute(
       path: Paths.weight,
       builder: (context, state) => const WeightScreen(),
+    ),
+    GoRoute(
+      path: Paths.ownFoods,
+      builder: (context, state) => const OwnFoodsScreen(),
     ),
     GoRoute(
       path: Paths.receipt,

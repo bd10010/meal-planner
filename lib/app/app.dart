@@ -109,6 +109,8 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
     _refreshTimers();
     _countPastMeals();
     _rereadReceiptNames();
+    // The owner's own ingredients count in every estimate (D-104).
+    unawaited(ref.read(ownFoodRepositoryProvider).publish());
     // The app was started by a tap on a timer's notification.
     if (ref.read(openTimersRequestProvider) > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openTimers());

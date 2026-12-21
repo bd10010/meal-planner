@@ -1,0 +1,263 @@
+/// The owner's own ingredients (D-104): a name, the nutrition on its label
+/// for an amount ("1 bar", "2 tbsp (32 g)", "100 g"), and maybe a price.
+/// They become a [Food] the estimator counts like the table's.
+library;
+
+import '../ingredients/scaler.dart';
+import '../ingredients/units.dart';
+import 'food.dart';
+
+/// An amount as the owner typed it for their own ingredient: "1 bar",
+/// "2 tbsp (32 g)", "100 g", "½ cup".
+class FoodAmount {
+  const FoodAmount(this.quantity, {this.unit, this.word, this.grams});
+
+  final double quantity;
+
+  /// A units.dart key ("tbsp", "g", "slice"), or null for a plain count.
+  final String? unit;
+
+  /// What's counted when there's no unit ("bar", "cookies"), as typed.
+  final String? word;
+
+  /// A weight written beside it ("(32 g)"), in grams.
+  final double? grams;
+
+  Dimension? get dimension => unitByKey(unit)?.dimension;
+
+  /// "2 tbsp (32 g)", "1 bar", "100 g".
+  String get text {
+    final amount = formatAmount(quantity: quantity, unitKey: unit);
+    final w = grams;
+    return [amount, ?word, if (w != null) '(${_trim(w)} g)'].join(' ');
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is FoodAmount &&
+      other.quantity == quantity &&
+      other.unit == unit &&
+      other.word == word &&
+      other.grams == grams;
+
+  @override
+  int get hashCode => Object.hash(quantity, unit, word, grams);
+
+  @override
+  String toString() => 'FoodAmount($text)';
+}
+
+String _trim(double v) =>
+    v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
+
+const _fractions = {
+  '½': 0.5,
+  '⅓': 1 / 3,
+  '⅔': 2 / 3,
+  '¼': 0.25,
+  '¾': 0.75,
+  '⅛': 0.125,
+};
+
+/// A weight beside the amount: "(32 g)", "/ 32g", ", 1.1 oz".
+final _weight = RegExp(
+  r'[(/,]?\s*(\d+(?:[.,]\d+)?)\s*(g|grams?|kg|oz|ounces?|lbs?|pounds?)\b\.?\s*\)?\s*$',
+  caseSensitive: false,
+);
+
+final _number = RegExp(
+  r'^(\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?)?\s*([½⅓⅔¼¾⅛])?',
+);
+
+/// Reads an amount the owner typed for their own ingredient, or null when
+/// there's none ("", "0 g").
+FoodAmount? parseFoodAmount(String text) {
+  var rest = text.trim();
+  if (rest.isEmpty) return null;
+  double? quantity;
+  final n = _number.firstMatch(rest)!;
+  if (n[1] != null || n[2] != null) {
+    quantity =
+        (n[1] == null ? 0 : _parseNumber(n[1]!)) + (_fractions[n[2]] ?? 0);
+    rest = rest.substring(n.end).trim();
+  }
+  double? grams;
+  // The weight beside it: only when something else is the amount ("2 tbsp
+  // (32 g)"), not when it is the amount ("100 g").
+  final w = _weight.firstMatch(rest);
+  if (w != null && w.start > 0) {
+    final unit = unitFromWord(w[2]!);
+    grams = _parseNumber(w[1]!) * (unit?.toBase ?? 1);
+    rest = rest.substring(0, w.start).trim();
+  }
+  String? unitKey;
+  String? word;
+  if (rest.isNotEmpty) {
+    final words = rest.split(RegExp(r'\s+'));
+    final two = words.length >= 2
+        ? unitFromWord('${words[0]} ${words[1]}')
+        : null;
+    final one = unitFromWord(words[0].replaceAll(RegExp(r'[.,]$'), ''));
+    if (two != null) {
+      unitKey = two.key;
+    } else if (one != null) {
+      unitKey = one.key;
+    } else {
+      word = rest;
+    }
+  }
+  quantity ??= 1;
+  if (quantity <= 0) return null;
+  return FoodAmount(quantity, unit: unitKey, word: word, grams: grams);
+}
+
+double _parseNumber(String text) {
+  final t = text.trim().replaceAll(',', '.');
+  final mixed = RegExp(r'^(\d+)\s+(\d+)/(\d+)$').firstMatch(t);
+  if (mixed != null) {
+    final den = int.parse(mixed[3]!);
+    return int.parse(mixed[1]!) + (den == 0 ? 0 : int.parse(mixed[2]!) / den);
+  }
+  final frac = RegExp(r'^(\d+)/(\d+)$').firstMatch(t);
+  if (frac != null) {
+    final den = int.parse(frac[2]!);
+    return den == 0 ? 0 : int.parse(frac[1]!) / den;
+  }
+  return double.parse(t);
+}
+
+const _cupMl = 236.588;
+
+/// Grams taken for one of something counted with no weight given ("1
+/// bar"): only counts of it come out right (D-104).
+const ownCountGrams = 100.0;
+
+/// One of the owner's own ingredients, as saved.
+class OwnFood {
+  const OwnFood({
+    required this.id,
+    required this.name,
+    required this.per,
+    this.kcal = 0,
+    this.protein = 0,
+    this.fat = 0,
+    this.carbs = 0,
+    this.priceCents,
+    this.priceFor,
+  });
+
+  final String id;
+  final String name;
+
+  /// The amount the numbers are for.
+  final FoodAmount per;
+  final double kcal, protein, fat, carbs;
+
+  /// The price, for [priceFor] (or [per] when that's null).
+  final int? priceCents;
+  final FoodAmount? priceFor;
+
+  /// Its id among foods: apart from the table's.
+  String get foodId => 'own:$id';
+
+  /// The grams [per] is taken as.
+  double get perGrams => _gramsOf(per);
+
+  static double _gramsOf(FoodAmount a) {
+    if (a.grams case final g? when g > 0) return g;
+    final u = unitByKey(a.unit);
+    return switch (u?.dimension) {
+      Dimension.mass || Dimension.volume => a.quantity * u!.toBase!,
+      _ => a.quantity * ownCountGrams,
+    };
+  }
+
+  /// As a [Food] for the estimator.
+  Food toFood() {
+    final g = perGrams;
+    final per100 = 100 / g;
+    final u = unitByKey(per.unit);
+    final dim = u?.dimension;
+    final gramsPerCup = dim == Dimension.volume
+        ? g / (per.quantity * u!.toBase! / _cupMl)
+        : null;
+    final counted = dim == null || dim == Dimension.count;
+    final each = counted ? g / per.quantity : null;
+    Food food({
+      double centsPerKg = 0,
+      bool priced = false,
+      bool buyEach = false,
+      double? packageGrams,
+    }) => Food(
+      foodId,
+      match: [name],
+      kcal: kcal * per100,
+      protein: protein * per100,
+      fat: fat * per100,
+      carbs: carbs * per100,
+      gramsPerCup: gramsPerCup,
+      gramsEach: each,
+      units: {if (dim == Dimension.count) u!.key: each!},
+      centsPerKg: centsPerKg,
+      priced: priced,
+      buyEach: buyEach,
+      packageGrams: packageGrams,
+    );
+    final cents = priceCents;
+    final pg = priceGrams;
+    if (cents == null || pg == null || pg <= 0) return food();
+    final p = priceFor ?? per;
+    final one = p.unit == null && p.quantity == 1 && each != null;
+    return food(
+      centsPerKg: cents / pg * 1000,
+      priced: true,
+      buyEach: one,
+      packageGrams: one ? null : pg,
+    );
+  }
+
+  /// The grams the price is for, or null when it can't be told ("$5.99
+  /// for 1 box" of something whose numbers are per 100 g): the price isn't
+  /// used then ([priceProblem]).
+  double? get priceGrams {
+    if (priceCents == null) return null;
+    final p = priceFor ?? per;
+    if (p.grams case final g? when g > 0) return g;
+    final u = unitByKey(p.unit);
+    final pu = unitByKey(per.unit);
+    // Whether [perGrams] is a weight (or a volume's ml), not the guess for
+    // a count.
+    final weighed =
+        per.grams != null ||
+        pu?.dimension == Dimension.mass ||
+        pu?.dimension == Dimension.volume;
+    switch (u?.dimension) {
+      case Dimension.mass:
+        return weighed ? p.quantity * u!.toBase! : null;
+      case Dimension.volume:
+        if (pu?.dimension == Dimension.volume) {
+          return p.quantity *
+              u!.toBase! /
+              (per.quantity * pu!.toBase!) *
+              perGrams;
+        }
+        return weighed ? p.quantity * u!.toBase! : null;
+      case Dimension.count:
+        // The same unit as the numbers' ("2 slices" of "1 slice").
+        if (p.unit == per.unit) return p.quantity / per.quantity * perGrams;
+        return null;
+      case null:
+        // A plain count of the same thing ("6 bars" of "1 bar").
+        if (pu == null) return p.quantity / per.quantity * perGrams;
+        return null;
+    }
+  }
+
+  /// Why the price can't be used, or null.
+  String? get priceProblem {
+    if (priceCents == null || priceGrams != null) return null;
+    final p = priceFor ?? per;
+    return "Can't tell how much ${p.text} is next to ${per.text}: "
+        'add its weight, like "${p.text} (200 g)".';
+  }
+}

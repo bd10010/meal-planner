@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/app/app.dart';
 import 'package:meal_planner/data/providers.dart';
+import 'package:meal_planner/domain/nutrition/food_match.dart' show useOwnFoods;
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
 import 'package:meal_planner/features/plan/plan_providers.dart' show PlanView;
@@ -40,6 +41,8 @@ Future<AppDatabase> pumpApp(
   addTearDown(tester.view.reset);
 
   final database = db ?? testDatabase();
+  // The matcher keeps the owner's own foods globally (D-104).
+  addTearDown(() => useOwnFoods(const []));
   addTearDown(() async {
     // When a test fails, flutter_test leaves the app mounted, still reading
     // the database. Closing it under the app then stalled `flutter test` for
@@ -105,6 +108,22 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
     scrollable: find.byType(Scrollable).first,
   );
   await tester.pumpAndSettle();
+}
+
+/// The editor's ingredient box (D-104): the list's "Type or paste
+/// several" opens it. Scrolls by [delta] to find the button (negative:
+/// up).
+Future<Finder> ingredientBox(WidgetTester tester, {double delta = 200}) async {
+  final open = find.text('Type or paste several');
+  await tester.scrollUntilVisible(
+    open,
+    delta,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(open);
+  await tester.pumpAndSettle();
+  return fieldWithHint('One per line');
 }
 
 /// Text anywhere, including inside a `Text.rich` ("2 cups flour").
