@@ -1234,6 +1234,11 @@ class _MealGroup extends StatelessWidget {
                         height: 28,
                       ),
                       iconSize: 20,
+                      // Not padded out to 48 dp: that would add 20 dp to
+                      // every meal's label line.
+                      style: const ButtonStyle(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
                       color: theme.colorScheme.onSurfaceVariant,
                       icon: const Icon(Icons.add),
                       onPressed: actions.selecting ? null : onAdd,

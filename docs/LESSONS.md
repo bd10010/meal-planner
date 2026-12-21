@@ -804,3 +804,9 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Fix:** the v10 step runs the plain `CREATE TABLE "own_foods" (…)` as it was at v10 (copied from `drift_schemas/drift_schema_v10.json`); the v9 → v10 and v10 → v11 checks read with `customSelect`.
 **Rule:** when a schema version adds a column to a table that an earlier step created with `m.createTable`, change that earlier step to the plain `CREATE TABLE` of its own version first (the old `drift_schema_vN.json` has it), and run the whole `migration_test.dart`. Same for `m.addColumn`/`createIndex` that point at today's classes.
 
+
+## L-131 (2026-12-21) A small `IconButton` is still 48 dp tall; and a widget test's drag broke because a target moved into the list's auto-scroll strip
+**Symptom:** (1) the meal label's new "+" (`constraints: 44×28`) made every meal's label line about 28 dp taller on the emulator, though the widget tests passed; (2) the drag test "onto a meal card: it joins that meal" stopped lighting up Oats' card: the finger was over today's dinner the whole time.
+**Root cause:** (1) Material 3's `IconButton` pads its tap target to 48×48 (`MaterialTapTargetSize.padded`) whatever its `constraints`; (2) the taller labels moved Oats down to y = 719 of 832, inside the 48 dp strip at the list's bottom edge where a drag scrolls the list (D-044's auto-scroll), so the list moved under the finger.
+**Fix:** `style: ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap)` on the slim button; the test drags the list up 120 dp before that drag.
+**Rule:** a compact `IconButton` in a dense row needs `tapTargetSize: shrinkWrap` as well as `constraints`; look at it on the emulator, since tests don't show row heights. When a Plan-tab drag test stops finding its target after a layout change, print `tester.getCenter` of the dish and the target first: a target within 48 dp of the list's top or bottom edge makes the list scroll during the drag.
