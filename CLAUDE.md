@@ -49,7 +49,7 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 
 ## Hazards: never do these
 - Never change `applicationId` (`com.personal.meal_planner`) or the signing key. Either one makes Android treat it as a different app, and the owner's data is lost (D-003).
-- Never commit `android/key.properties`, `*.jks` or `*.keystore`. The key lives in `B:/Personal/MealPlanner_Keys/`.
+- Never commit `android/key.properties`, `*.jks` or `*.keystore`. The key lives in `B:/Personal/MealPlanner_Keys/`. Builds read its `key.properties` from there (D-131), so worktrees need no copy; no key file stops the build.
 - Never change the database schema without bumping the schema version, writing a migration and testing it.
 - Don't run `flutter upgrade`: the Reminders project shares this Flutter SDK and has pinned packages.
 

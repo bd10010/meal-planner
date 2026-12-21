@@ -1361,3 +1361,11 @@ Entry format:
 **Rejected:** a schema step that inserts them (no schema change is needed, and a migration that writes data is harder to undo); adding them on every start (a deleted one would come back); prices left empty (the plan's cost would ignore them).
 **Revisit if:** the owner wants other items or meals, Snack ticked, or their own prices (receipts could set them later).
 **After the emulator check (same session):** package weights are written in whole grams ("1 bag (454 g)", not "(16 oz)", which read back as "(453.6 g)").
+
+## D-131 (2026-12-21) Builds read the signing passwords from the keys folder; no key stops the build
+**The owner** (session "Single food items by meal", after being asked to copy `android/key.properties` into a new worktree for the second time, L-120): "why do i have to copy? i feel like i didnt have to do this before..."; offered this change, "sure, builds read key file from that location".
+**Decision:** `android/app/build.gradle.kts` reads `B:/Personal/MealPlanner_Keys/key.properties` (the backup kept next to the key, D-003's README), and `android/key.properties` only when that's missing. **No key file at all stops every build** with "No signing key: …" instead of signing with the debug key as before: an APK with another key can't go over the phone's app, and `flutter run` or a person may then uninstall it, which wipes the data. The build prints "Meal Planner signing: <file>" (seen with `flutter build apk -v`).
+**Checked:** the release APK from this worktree read the keys folder, its signer is `fc952658…77de`, and it is byte-for-byte the APK built with the copied file before (SHA-1 `40ab8b2a…a596`); with both paths pointed at missing files, `gradlew help` failed with the message.
+**Not changed:** the key, its alias, its passwords, `applicationId` (D-003). New worktrees no longer need the copy once their branch has this commit (`phase-1o-starter-items` until merged; other branches can cherry-pick it).
+**Why:** one place for the passwords; worktrees are routine now (several sessions at once), and the copy is blocked for Claude (L-120).
+**Revisit if:** the keys folder moves (change the path here) or the app is built on another computer.
