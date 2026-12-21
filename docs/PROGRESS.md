@@ -6,6 +6,16 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-21 (session "Line graphs for macros, calories, weight", 3c)
+
+**D-103, L-114 on `phase-3c-weight-graphs`: line graphs for weight, calories, protein, fat and carbs under one Week | Month | 3 mo | Year switch; fat and carb targets.** The owner: "i want the graphs to be line graphs, not bar graphs, and there needs to be some for all macros … so i guess that means setting targets for these as well"; asked, they chose one switch for all charts.
+- **Code:** `lib/domain/body/series.dart` (new: `GraphRange`, `weekStart` (moved from the screen), `SeriesPoint`, `seriesPoints`, `averageOver`); `targets.dart` (`Targets.fat`/`carbs`, `BodyProfile.ownFat`/`ownCarbs`/`withoutOwn`, `fatShare`); `charts.dart` (`DayBarChart` → `DayLineChart`, shared axis helpers); `weight_screen.dart` (the switch at the top, `_FoodLineCard` ×4, `_picked` shared by the food charts; `_WeekBar` and `WeightRange` gone); `targets_sheet.dart` (Fat and Carbs boxes, no-break spaces in `targetsText`, L-114). No schema change (still v9; the profile JSON just gains two optional keys).
+- **Commits:** `e7e6cac` (the change, 683 tests), then the emulator fixes and these docs.
+- **Tests: 683** (678 + 4 domain + 1 widget), analyze and format clean. **Mutation-checked:** 17 mutations (series gaps, weekly middle and average, range edges, the carbs floor, the fat share, the JSON, `hasOwn`, the sheet's fat box, `targetsText`, the shared pick, the switch resetting it, weekly on/off, the fat chart's value, the weight chart's range), all caught; `lib/` copied first and compared afterwards (L-058).
+- **Emulator** (2026-12-21 12:30 to 12:38, over `1bea827`, `firstInstallTime` 2026-12-14 22:45:42 kept): the switch at 384 dp; Month: the weight chart, the four lines with their targets (2,450 kcal · 95 g · 80 g fat · 340 g carbs, worked out from the emulator's profile); a tap on fat's peak picked Sun 20 Dec on all four; Week; 3 mo (weekly points, "13–19 Dec · ≈ 750 kcal a day"); the targets sheet with own numbers on (four boxes fit; closed without saving); dark mode. **Fixed from it:** the picked day's line crossed the "Target" label (now painted last); the 3-month line with 2 weekly points was a stub with no dots (dots now while ≤ 31 points); "340 / g carbs" wrapped (L-114). All three seen again on the final build (SHA-1 `b4e5f952…`, signer `fc952658…77de`). Emulator shut down, light mode.
+- **Not on the phone yet** (it has `1bea827`, v9; this build is v9 too, so it installs over it). Ask the owner first.
+- **Next:** the owner's OK to install, then §0d step 3 (the try list below is updated), then the merge.
+
 ## Status as of 2026-12-20 (session "Graphs and weights", 3c)
 
 **Phase 3c, weight, its daily reminder and graphs (D-102, L-112), built on `phase-3c-weight-graphs` (from `phase-3b-month-calendar` at `3734945`, plus a docs-only merge of `phase-2b-receipts`), in `b:\Personal\Meal-Plan_Repo`; schema v9.** The owner: "do graphs and weight now". Their answers (D-102): the unit is theirs to pick (lb or kg, default lb), the reminder at 7:30 am, the graphs on a page in More, targets worked out by the app. The two calendar sessions were told by message: this branch takes **schema v9** (1d2 moves to v10), **D-102 on** and **L-112 on**.
@@ -871,21 +881,25 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
 ### 0d. 3c, weight and graphs, on `phase-3c-weight-graphs` (D-102)
 1. ✅ (2026-12-21, see the 3c status above; five fixes, L-113) **The emulator:** More → Weight and graphs at 384 dp, light and dark (the charts, the range switch, the week bar, the settings rows); the weight sheet with the keyboard up; the targets sheet (does it scroll, do the height boxes fit); Plan → Month's weight row and target line. **The reminder for real:** set its time a minute ahead, let it ring, type a weight in the notification (with the app open, and with it swiped from Recents): "Saved: …" shows, the app's page updates, and a typo gets the reminder back with "Couldn't read". The waiting notifications should be the next 14 days, none for a day already weighed.
 2. ✅ (2026-12-21 00:10:44, `1bea827`) **Ask the owner before installing:** schema **v9**: afterwards only builds with v9 or later install over it (the calendar sessions' v8 builds can't). Then `install -r`, check `firstInstallTime` 2026-12-15 00:26:57 and the installed `base.apk`'s SHA-1.
-3. **Tell the owner what to try, as scenes:** tomorrow at 7:30 am the "Weigh-in" notification: pull it down, "Enter weight", type 172.4, send; More → Weight and graphs: the trend and, after a week, the change a week; Targets: goal, sex, year born, height, how active → "≈ 2,150 kcal · 95 g protein a day"; Plan → Month: the day's weight and "Target …" under the day's calories; lb or kg in the weight sheet or the page's settings; turning the reminder off or moving it.
+3. **Tell the owner what to try, as scenes:** tomorrow at 7:30 am the "Weigh-in" notification: pull it down, "Enter weight", type 172.4, send; More → Weight and graphs: Week | Month | 3 mo | Year at the top changes every chart; the trend and, after a week, the change a week; tap a point on the fat line and see the same day on calories, protein and carbs (D-103); Targets: goal, sex, year born, height, how active → "≈ 2,150 kcal · 95 g protein · 70 g fat · 285 g carbs"; Plan → Month: the day's weight and "Target …" under the day's calories; lb or kg in the weight sheet or the page's settings; turning the reminder off or moving it.
 4. **Merge** after their OK, in order after `phase-3b-month-calendar` (which waits for 2a and 2b, §0, §0b, §0c). The merge message, for `scratch/merge_msg.txt`:
 
-    Phase 3c: weight, a daily weigh-in reminder, and graphs (D-102)
+    Phase 3c: weight, a daily weigh-in reminder, and graphs (D-102, D-103)
 
-    - More → Weight and graphs: the weight's trend (a smoothed
-      average, with the change a week over the last 4 weeks), a chart
-      of each weigh-in and the trend (month, 3 months, year, all), a
-      week of calories and protein against the targets, the
-      weigh-ins (tap to change, swipe to delete with Undo).
+    - More → Weight and graphs: one Week | Month | 3 months | Year
+      switch for every chart; the weight's trend (a smoothed average,
+      with the change a week over the last 4 weeks) and a chart of
+      each weigh-in and the trend; line charts of calories, protein,
+      fat and carbs against their targets (a point a day, or a week's
+      average for 3 months and a year; a tap picks the same day on
+      every chart); the weigh-ins (tap to change, swipe to delete
+      with Undo).
     - A daily weigh-in reminder (7:30 am, changeable or off) that
       takes the weight inside the notification; none on a day
       already weighed.
     - Targets worked out from height, age, sex, activity and goal
-      (Mifflin–St Jeor), or typed in. lb or kg.
+      (Mifflin–St Jeor; fat 30% of the calories, carbs the rest), or
+      typed in. lb or kg.
     - Plan → Month: the day's weight and its target.
     - Schema v9: weight_log.
 

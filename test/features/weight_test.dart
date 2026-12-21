@@ -58,6 +58,9 @@ Future<FakeWeighInAlerts> pumpWeight(
   return alerts;
 }
 
+/// [targetsText]'s words: no-break spaces hold each number to its unit.
+String nb(String s) => s.replaceAll(RegExp(r'(?<! ·) (?!·)'), '\u00a0');
+
 /// Food eaten on [day], off the plan.
 Future<void> eat(
   AppDatabase db,
@@ -332,7 +335,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         inSheet(
-          find.text('≈ 2,150 kcal · 95 g protein · 70 g fat · 285 g carbs'),
+          find.text(nb('≈ 2,150 kcal · 95 g protein · 70 g fat · 285 g carbs')),
         ),
         findsOneWidget,
       );
@@ -341,8 +344,8 @@ void main() {
       expect(find.text('Targets saved'), findsOneWidget);
       expect(
         find.text(
-          '≈ 2,150 kcal · 95 g protein · 70 g fat · 285 g carbs a day, an '
-          'estimate',
+          '${nb('≈ 2,150 kcal · 95 g protein · 70 g fat · 285 g carbs')} a day, '
+          'an estimate',
         ),
         findsOneWidget,
       );
@@ -388,7 +391,7 @@ void main() {
       await tester.tap(inSheet(find.text('Save')));
       await tester.pumpAndSettle();
       expect(
-        find.text('≈ 2,000 kcal · 60 g fat a day, your own'),
+        find.text('${nb('≈ 2,000 kcal · 60 g fat')} a day, your own'),
         findsOneWidget,
       );
 
@@ -401,7 +404,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(DayTotals),
-          matching: find.text('Target ≈ 2,000 kcal · 60 g fat'),
+          matching: find.text('Target ${nb('≈ 2,000 kcal · 60 g fat')}'),
         ),
         findsOneWidget,
       );

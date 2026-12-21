@@ -359,28 +359,22 @@ class _LinePainter extends CustomPainter {
     }
     _dayEnds(canvas, size, from, to, label);
 
-    // The target: a dashed line in the axis colour, named at its right end.
-    if (target case final t? when t > 0) {
+    // The target: a dashed line in the axis colour, under the data.
+    final targetY = switch (target) {
+      final t? when t > 0 => y(t),
+      _ => null,
+    };
+    if (targetY != null) {
       final line = Paint()
         ..color = colors.onSurfaceVariant
         ..strokeWidth = 1.5;
       for (var dx = _left; dx < size.width - _right; dx += 8) {
         canvas.drawLine(
-          Offset(dx, y(t)),
-          Offset(min(dx + 4, size.width - _right), y(t)),
+          Offset(dx, targetY),
+          Offset(min(dx + 4, size.width - _right), targetY),
           line,
         );
       }
-      final name = _text('Target', label);
-      final at = Offset(
-        size.width - _right - name.width,
-        y(t) - name.height - 1,
-      );
-      canvas.drawRect(
-        (at & Size(name.width, name.height)).inflate(2),
-        Paint()..color = colors.surfaceContainerHigh,
-      );
-      name.paint(canvas, at);
     }
 
     // The line, broken at each gap.
@@ -392,10 +386,11 @@ class _LinePainter extends CustomPainter {
           : path.lineTo(o.dx, o.dy);
     }
     canvas.drawPath(path, _linePaint(colors));
-    // A dot on each point while there's room (a month at most), and always
-    // on one with no neighbour, which has no line to show it.
+    // A dot on each point while there's room (31 points at most: a month
+    // of days, 3 months of weeks), and always on one with no neighbour,
+    // which has no line to show it.
     final dot = Paint()..color = colors.primary;
-    final few = to.difference(from) <= 31;
+    final few = points.length <= 31;
     for (final (i, p) in points.indexed) {
       final alone =
           (i == 0 || p.gapBefore) &&
@@ -414,6 +409,19 @@ class _LinePainter extends CustomPainter {
           colors,
         );
       }
+    }
+    // The target's name at its right end, last, so nothing crosses it.
+    if (targetY != null) {
+      final name = _text('Target', label);
+      final at = Offset(
+        size.width - _right - name.width,
+        targetY - name.height - 1,
+      );
+      canvas.drawRect(
+        (at & Size(name.width, name.height)).inflate(2),
+        Paint()..color = colors.surfaceContainerHigh,
+      );
+      name.paint(canvas, at);
     }
   }
 

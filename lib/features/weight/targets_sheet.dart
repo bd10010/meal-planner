@@ -10,13 +10,18 @@ import '../common/sheets.dart';
 import '../common/snack.dart';
 import 'weight_providers.dart';
 
-/// "≈ 2,100 kcal · 130 g protein · 70 g fat · 230 g carbs".
+/// "≈ 2,100 kcal · 130 g protein · 70 g fat · 230 g carbs". Each number
+/// is held to its unit and word by no-break spaces, so a line wraps only
+/// between them, never as "340 / g carbs".
 String targetsText(Targets t) => [
-  if (t.kcal case final k?) '≈ ${NumberFormat.decimalPattern().format(k)} kcal',
-  if (t.protein case final p?) '$p g protein',
-  if (t.fat case final f?) '$f g fat',
-  if (t.carbs case final c?) '$c g carbs',
+  if (t.kcal case final k?)
+    '≈$_nb${NumberFormat.decimalPattern().format(k)}${_nb}kcal',
+  if (t.protein case final p?) '$p${_nb}g${_nb}protein',
+  if (t.fat case final f?) '$f${_nb}g${_nb}fat',
+  if (t.carbs case final c?) '$c${_nb}g${_nb}carbs',
 ].join(' · ');
+
+const _nb = '\u00a0';
 
 /// Opens the targets sheet; says so when they're saved.
 Future<void> editTargets(BuildContext context, WidgetRef ref) async {
