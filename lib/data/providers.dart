@@ -131,6 +131,11 @@ final ownFoodRepositoryProvider = Provider<OwnFoodRepository>(
   (ref) => OwnFoodRepository(ref.watch(databaseProvider)),
 );
 
+/// Whether the app's first start adds the common single items to My
+/// ingredients (D-130). Widget tests turn it off (`pumpApp`), so each one
+/// starts with only what it saves.
+final starterItemsAtStartProvider = Provider<bool>((ref) => true);
+
 final ownFoodsProvider = StreamProvider<List<OwnFood>>(
   (ref) => ref.watch(ownFoodRepositoryProvider).watchAll(),
 );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/repositories/own_food_repository.dart';
 import 'package:meal_planner/data/repositories/recipe_repository.dart';
+import 'package:meal_planner/data/seed/starter_items.dart';
 import 'package:meal_planner/domain/nutrition/own_food.dart';
 
 import 'package:meal_planner/features/ingredients/own_food_sheet.dart';
@@ -179,5 +180,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Oat milk'), findsOneWidget);
     expect(await OwnFoodRepository(db).all(), hasLength(1));
+  });
+
+  testWidgets('the first start adds the common single items; ⋮ removes '
+      'and adds them (D-130)', (tester) async {
+    final db = await pumpApp(tester, starterItems: true);
+    final repo = OwnFoodRepository(db);
+    expect(await repo.all(), hasLength(starterItems.length));
+    await tester.tap(navTab('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My ingredients'));
+    await tester.pumpAndSettle();
+    expect(find.text('Almonds'), findsOneWidget);
+    expect(find.textContaining('Planned for lunch'), findsWidgets);
+
+    await tester.tap(find.byTooltip('Show menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove common single items'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Removed ${starterItems.length} common single items'),
+      findsOneWidget,
+    );
+    expect(find.text('Almonds'), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Almonds'), findsOneWidget);
+
+    await tester.drag(find.text('Almonds'), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Almonds'), findsNothing);
+    await tester.tap(find.byTooltip('Show menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add common single items'));
+    await tester.pumpAndSettle();
+    expect(find.text('Added 1 common single item'), findsOneWidget);
+    expect(find.text('Almonds'), findsOneWidget);
   });
 }

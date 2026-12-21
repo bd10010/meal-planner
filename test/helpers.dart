@@ -26,11 +26,14 @@ AppDatabase testDatabase() => AppDatabase(
 /// 3-button navigation bar (L-012). Wallpaper colors off (L-006).
 ///
 /// [overrides] replace more providers, e.g. `httpClientProvider` with a
-/// `MockClient` for link imports.
+/// `MockClient` for link imports. [starterItems]: the first start adds
+/// the common single items, as on the phone (D-130); off, so each test
+/// starts with only what it saves.
 Future<AppDatabase> pumpApp(
   WidgetTester tester, {
   AppDatabase? db,
   List<Override> overrides = const [],
+  bool starterItems = false,
 }) async {
   const dpr = 2.8125;
   tester.view.physicalSize = const Size(1080, 2340);
@@ -58,6 +61,7 @@ Future<AppDatabase> pumpApp(
       overrides: [
         databaseProvider.overrideWithValue(database),
         documentsDirProvider.overrideWithValue(docs),
+        starterItemsAtStartProvider.overrideWithValue(starterItems),
         ...overrides,
       ],
       child: const MealPlannerApp(dynamicColor: false),

@@ -136,7 +136,18 @@ List<Food> get ownFoods => _own;
 /// longer phrase still wins ("flour tortilla" over their "tortilla").
 /// Called by the repository whenever they change; tests reset it with an
 /// empty list.
+///
+/// One whose name is exactly a phrase of the table's borrows that food's
+/// measures it lacks (D-130): their "Banana" saved as "1 medium (118 g)"
+/// still knows a recipe's "1 cup mashed banana".
 void useOwnFoods(List<Food> foods) {
+  foods = [
+    for (final f in foods)
+      switch (_phrases[matchWords(f.match.firstOrNull ?? '').join(' ')]) {
+        final i? => f.withMeasuresFrom(foodTable[i]),
+        null => f,
+      },
+  ];
   _own = List.unmodifiable(foods);
   final phrases = <String, int>{};
   var longest = 0;

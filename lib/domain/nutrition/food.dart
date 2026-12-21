@@ -73,4 +73,28 @@ class Food {
   /// Cents for [grams] eaten.
   double centsFor(double grams) =>
       priced ? grams / trim * centsPerKg / 1000 : 0;
+
+  /// This food with the measures it lacks (a cup, one of it, sizes, count
+  /// units) taken from [other]; where both have one, its own wins. The
+  /// numbers, price and links stay its own (D-130).
+  Food withMeasuresFrom(Food other) => Food(
+    id,
+    match: match,
+    kcal: kcal,
+    protein: protein,
+    fat: fat,
+    carbs: carbs,
+    gramsPerCup: gramsPerCup ?? other.gramsPerCup,
+    gramsEach: gramsEach ?? other.gramsEach,
+    sizes: {...other.sizes, ...sizes},
+    units: {...other.units, ...units},
+    trim: trim,
+    centsPerKg: centsPerKg,
+    priceIsEstimate: priceIsEstimate,
+    buyEach: buyEach,
+    packageGrams: packageGrams,
+    cooked: cooked,
+    canned: canned,
+    priced: priced,
+  );
 }
