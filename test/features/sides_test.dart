@@ -189,4 +189,38 @@ void main() {
       ['Garlic bread', 'Tomato soup'],
     );
   });
+
+  // Found on the emulator: the box lost focus as soon as the keyboard came
+  // up, so nothing could be typed (L-127).
+  testWidgets('the search box keeps the keyboard, above it', (tester) async {
+    final db = await pumpApp(tester);
+    await setUpLibrary(db);
+    await openRecipe(tester, 'Chicken Parmesan');
+    await scrollTo(tester, find.text('Pick sides'));
+    await tester.tap(find.text('Pick sides'));
+    await tester.pumpAndSettle();
+
+    final box = fieldLabelled('Another recipe');
+    await tester.tap(box);
+    await tester.pump();
+    // The keyboard: 300 dp from the bottom.
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 300 * tester.view.devicePixelRatio,
+    );
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    final editable = find.descendant(
+      of: box,
+      matching: find.byType(EditableText),
+    );
+    expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
+    // Above the keyboard.
+    expect(tester.getBottomLeft(box).dy, lessThan(832 - 300));
+
+    await tester.enterText(box, 'soup');
+    await tester.pumpAndSettle();
+    final result = find.widgetWithText(ListTile, 'Tomato soup');
+    expect(result, findsOneWidget);
+    expect(tester.getBottomLeft(result).dy, lessThanOrEqualTo(832 - 300));
+  });
 }

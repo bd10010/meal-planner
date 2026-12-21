@@ -179,6 +179,25 @@ class _SidesSheet extends ConsumerStatefulWidget {
 class _SidesSheetState extends ConsumerState<_SidesSheet> {
   final _search = TextEditingController();
 
+  /// The search results, to scroll them above the keyboard once they
+  /// come (they arrive after the typing, from the database).
+  final _results = GlobalKey();
+  String? _scrolledFor;
+
+  void _showResults(String query) {
+    if (query == _scrolledFor) return;
+    _scrolledFor = query;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final results = _results.currentContext;
+      if (results == null || !results.mounted) return;
+      Scrollable.ensureVisible(
+        results,
+        duration: const Duration(milliseconds: 150),
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
+
   @override
   void dispose() {
     _search.dispose();
@@ -217,9 +236,11 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
                     const <RecipeCard>[])
               if (c.id != selfId && !shown.contains(c.id)) c,
           ].take(5).toList();
+    if (found.isNotEmpty) _showResults(query);
 
     return SheetScaffold(
       title: 'Goes with',
+      avoidKeyboard: true,
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
@@ -287,8 +308,8 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
           const SizedBox(height: 8),
           if (tags.isEmpty)
             const MutedText(
-              "The tags your sides have show here (like Veggie), to pick "
-              'every side with one.',
+              'Tag your sides (like Veggie or Salad) to pick a whole kind '
+              'here.',
             )
           else
             Wrap(
@@ -315,17 +336,23 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
             ),
             onChanged: (_) => setState(() {}),
           ),
-          for (final c in found)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(c.title),
-              trailing: const Icon(Icons.add),
-              onTap: () => setState(() {
-                edit.names[c.id] = c.title;
-                edit.toggle(SideDraft.recipe(c.id));
-                _search.clear();
-                unfocus();
-              }),
+          if (found.isNotEmpty)
+            Column(
+              key: _results,
+              children: [
+                for (final c in found)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(c.title),
+                    trailing: const Icon(Icons.add),
+                    onTap: () => setState(() {
+                      edit.names[c.id] = c.title;
+                      edit.toggle(SideDraft.recipe(c.id));
+                      _search.clear();
+                      unfocus();
+                    }),
+                  ),
+              ],
             ),
           const SizedBox(height: 8),
           CheckboxListTile(

@@ -548,19 +548,23 @@ void main() {
       await repo.saveRecipe(
         draft('Roasted broccoli', tagIds: {side.id, veggie.id, dinner.id}),
       );
+      final salad = await tag('Salad');
+      final oven = await tag('Oven');
       await repo.saveRecipe(
-        draft('Garlic bread', tagIds: {side.id, italian.id}),
+        draft('Garlic bread', tagIds: {side.id, italian.id, oven.id}),
       );
+      await repo.saveRecipe(draft('Caesar salad', tagIds: {side.id, salad.id}));
       await repo.saveRecipe(draft('Lasagna', tagIds: {italian.id, dinner.id}));
       final gone = await repo.saveRecipe(draft('Old side', tagIds: {side.id}));
       await repo.delete(gone);
       final choices = await repo.watchSideChoices().first;
       expect(
         [for (final r in choices.recipes) r.title],
-        ['Garlic bread', 'Roasted broccoli'],
+        ['Caesar salad', 'Garlic bread', 'Roasted broccoli'],
       );
-      // No meal tags, not Side itself; cuisines before Other.
-      expect([for (final t in choices.tags) t.name], ['Italian', 'Veggie']);
+      // Courses (not Side itself) and own tags; no cuisines, methods or
+      // meals.
+      expect([for (final t in choices.tags) t.name], ['Salad', 'Veggie']);
     });
   });
 }

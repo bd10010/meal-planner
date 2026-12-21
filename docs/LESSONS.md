@@ -769,3 +769,22 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Context:** D-107 removed `recipes.kind` (v12). Drift offers `alterTable(TableMigration(...))`, which re-creates the table (create, copy, drop, rename). `recipes` is referenced by every recipe part, the plan, the food log and more, and `PRAGMA foreign_keys = ON` is set in `beforeOpen`, so dropping and re-creating it is the risky path.
 **What works:** `customStatement('ALTER TABLE recipes DROP COLUMN kind')` (drift's `Migrator.dropColumn` writes the same). It needs SQLite 3.35+: `sqlite3_flutter_libs` bundles a newer one on Android (checked on the emulator: v11 → v12 with a real meal part, which then showed as a recipe), and the tests' Windows `winsqlite3.dll` has it too (the v11 → v12 migration test passes). It fails if the column is in an index, a constraint, a view or a trigger; `kind` was in none.
 **Rule:** to remove a column, use plain `DROP COLUMN` in its `step(N)`, after checking the column isn't in an index or constraint (`drift_schemas/` shows them). Never rebuild a table other tables reference. Check the step on the emulator over a phone-like build before installing on the phone.
+
+## L-125 (2026-12-21) A migration test that reads with today's repository breaks when a later version adds columns
+**Symptom:** after v13 added `recipes.side_count`, the v11 → v12 migration test failed with "Null check operator used on a null value" in `$RecipesTable.map`.
+**Root cause:** that test checked the v12 database through `RecipeRepository` (today's code). Today's row class expects v13's columns, which a database stopped at v12 doesn't have. L-087 already says to read with plain SQL in tests that stop at an old version; this one was written while v12 was the latest, so it passed then.
+**Fix:** its checks read with `customSelect` (titles, ingredient lines, the food log's recipe).
+**Rule:** in `migration_test.dart`, only the newest version's test may use repositories or row classes; every other test reads with plain SQL. When adding a schema version, run the whole migration file, and rewrite the previous newest test's checks in SQL if it used the repository.
+
+## L-126 (2026-12-21) `TextButton.icon` isn't found by `find.widgetWithText(TextButton, …)`, and a second "Edit" breaks every `find.text('Edit')`
+**Symptom:** the new sides tests couldn't find the "Edit" button (`TextButton.icon`); after that, four older tests (editor, nutrition, tags) failed: "Found 2 widgets with text "Edit"".
+**Root cause:** `TextButton.icon(...)` builds a private subclass, and `find.byType`/`widgetWithText` match the exact type. The older tests open the ⋮ menu and tap `find.text('Edit')`, which also matched the page's new button.
+**Fix:** the button reads **"Pick sides"** (two "Edit"s on one page were also unclear to the owner: which one edits the recipe?), and the tests tap its text.
+**Rule:** find `.icon` buttons by their text or tooltip, not by `TextButton`/`FilledButton` type. Before adding a label to a screen, `grep -rn "find.text('<label>')" test` for tests that expect it once on that screen.
+
+## L-127 (2026-12-21) A sheet that wraps itself in `Padding` only while the keyboard is up loses its text box's focus
+**Symptom:** on the emulator, tapping "Another recipe" in the "Goes with" sheet did nothing: no keyboard, nothing typed. The widget test passed, since tests have no keyboard.
+**Root cause:** the first version of `SheetScaffold(avoidKeyboard:)` returned the sheet alone without a keyboard and `Padding(child: sheet)` with one. When the keyboard rose, the different parent type made Flutter rebuild the sheet's whole subtree; the new `TextField` had no focus, so the keyboard closed, and the inset went back to 0.
+**Fix:** always return `Padding(padding: EdgeInsets.only(bottom: keyboard), …)`, 0 without a keyboard (the other keyboard-aware sheets already do). A widget test raises a fake keyboard (`tester.view.viewInsets`) after the tap and checks the box still has focus and sits above it.
+**Rule:** never change a widget's parent type depending on the keyboard (or any inset); change the value (padding 0 or more). Test a sheet with a text box under a fake keyboard (`tester.view.viewInsets`, then `resetViewInsets`).
+
