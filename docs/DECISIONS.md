@@ -1284,7 +1284,17 @@ Entry format:
 - A planned single item goes onto the shopping list by its amount ("1 bag chips"), counts in the day's nutrition and in the pantry like any ingredient line.
 - **How it's stored is Claude's choice when built.** Candidates: a `meals` column on `own_foods` with the planner's dish able to name an own food; or a hidden one-line recipe made for each plannable item (fewer changes to the planner, shopping list and calendar, but a second place for one thing). Pick whichever keeps the planned-meal model of "Per-meal planning options" simplest once it exists.
 **How many items in a meal of single items** (the owner, same session: "plan adds items until target hit. can set number, which overrieds the target thing"): **by default the plan adds items until the meal reaches about its share of the day's calorie target** (D-102's worked-out target; the meal's share is Claude's detail when built), **and a number of items can be set, which overrides the target.** (Asked with Wed 23 Dec, breakfast ≈ 500 kcal: Banana 105 + Yogurt 150 + Granola bar 190.)
-**Open (ask when built, as a scene):** the owner's "the most important thing is whether nutrition targets are hit" may also be a wish for the planner as a whole to aim at the targets; ask before treating it as one.
+**The planner as a whole aims at the targets:** asked, the owner said yes, for every meal: see **D-109**.
 **Order:** after 1c3 part 1 (`phase-1l-sides`) and "Per-meal planning options" (`phase-1k-meal-settings`) are merged, since it builds on both.
 **Why:** the owner's answers; own ingredients already carry exactly what a single item needs (an amount and its nutrition), so nothing new has to be typed or learned.
 **Rejected:** a Library view for single items (the owner chose My ingredients; D-107 dropped a similar view as redundant); making the owner write a one-step recipe for chips.
+
+## D-109 (2026-12-21) When targets are set, the planner aims to get close to them, for every meal (the plan, not built yet)
+**The owner** (session "Single items as sides", asked after D-108 whether the planner should aim at the targets only for meals of single items or for every meal, with the scene "Wed 23 Dec: it wouldn't pick a heavy pasta dinner if lunch was already big"): "if targets are set, it should always aim to get close (not excat -- that would be hard)".
+**Decision so far:**
+- **When the owner has targets** (D-102: worked out from their body profile, or their own numbers; D-103 adds fat and carbs), **"Plan meals" prefers choices that bring each day close to them**, for recipes as well as single items (D-108). **Close, not exact**: variety, the meal tags, leave-outs, time, effort and the owner's other rules still come first; the targets steer among what's allowed. No targets set: the planner works as now.
+- A meal of single items fills to its share of the day's calories unless a number of items is set (D-108).
+- This is D-102's "Revisit if … the planner aiming at the targets (1h part 2)".
+**Claude's details when built:** what "close" means (e.g. within about 10% of calories, protein at least near its target), which targets count and how much (calories and protein first), how servings and the number of people come in (the targets are for the owner, one person), how the existing logged food of a day counts, and what the plan shows (e.g. "≈ 2,050 of 2,100 kcal" on a day). Recipes without nutrition: counted as unknown, never as zero. Ask the owner as a scene if any of these turns into a product choice.
+**Order:** with or after D-108, on top of "Per-meal planning options" (D-110–D-114), which reworks the planned meal.
+**Why:** the owner's words.
