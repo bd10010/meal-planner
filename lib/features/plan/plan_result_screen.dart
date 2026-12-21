@@ -285,8 +285,17 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
-                  for (final slot in MealSlot.values)
-                    ..._rows(day, slot, slots, today),
+                  // A thin line between one meal and the next.
+                  for (final (i, rows) in [
+                    for (final slot in MealSlot.values)
+                      if (_rows(day, slot, slots, today) case final r
+                          when r.isNotEmpty)
+                        r,
+                  ].indexed) ...[
+                    if (i > 0)
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                    ...rows,
+                  ],
                 ],
               ),
             ),

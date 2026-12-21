@@ -675,7 +675,11 @@ class _MealRow extends StatelessWidget {
       ),
       title: Text(slot.label),
       subtitle: planned
-          ? (summary.isEmpty ? null : Text(summary))
+          ? Text(
+              summary.isEmpty
+                  ? 'Planned'
+                  : summary[0].toUpperCase() + summary.substring(1),
+            )
           : Text('Not planned', style: TextStyle(color: muted)),
       trailing: const Icon(Icons.chevron_right),
       onTap: onTap,

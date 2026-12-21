@@ -5,6 +5,7 @@ import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/planner/planner.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
+import 'package:meal_planner/domain/storage/shelf_life.dart';
 
 /// Settings for each meal (D-110): what each meal asks for, its dishes, its
 /// leftovers, Brunch.
@@ -544,6 +545,72 @@ void main() {
       // The dessert doesn't keep: cooked for dinner only.
       expect([for (final d in cooked) d.servings], [2, 2, 1]);
     });
+
+    test('"Cook extra for" a meal that isn\'t ticked plans it, from the '
+        'leftovers only', () {
+      final s = const PlanSettings(meals: {MealSlot.dinner}).withMealRule(
+        MealSlot.dinner,
+        const MealRule(leftovers: MealLeftovers.cookExtra(MealSlot.lunch)),
+      );
+      final r = plan(plain(20), s, period: PlanPeriod(mon, wed));
+      // No lunch on Monday: nothing was cooked for it. Wednesday's dinner
+      // would feed Thursday, after the plan: cooked for one.
+      expect(at(r, mon, MealSlot.lunch), isEmpty);
+      for (final (day, before) in [(tue, mon), (wed, tue)]) {
+        final lunch = at(r, day, MealSlot.lunch).single;
+        expect(lunch.mode, MealMode.leftovers);
+        expect(lunch.leftoverOf, (before, MealSlot.dinner));
+      }
+      expect(
+        [
+          for (final d in [mon, tue, wed])
+            at(r, d, MealSlot.dinner).single.servings,
+        ],
+        [2, 2, 1],
+      );
+      // On the result screen too.
+      final e = PlanEditor(
+        settings: s,
+        period: PlanPeriod(mon, wed),
+        recipes: plain(20),
+        seed: 1,
+      );
+      expect(e.slots, [
+        (mon, MealSlot.dinner),
+        (tue, MealSlot.lunch),
+        (tue, MealSlot.dinner),
+        (wed, MealSlot.lunch),
+        (wed, MealSlot.dinner),
+      ]);
+      // Nothing to cook: no lunches either.
+      expect(plan(const [], s, period: PlanPeriod(mon, wed)).meals, isEmpty);
+    });
+  });
+
+  test('a dessert that spoils is warned about as a dessert, not the meal', () {
+    const bread = PlannerRecipe(
+      id: 'bread',
+      title: 'Banana bread',
+      courses: {'dessert'},
+      sideOnly: true,
+      perishables: [Perishable('bananas', ShelfLife(3))],
+    );
+    // Shopped on Monday; bananas keep about 3 days, until Thursday.
+    final r = generatePlan(
+      settings: const PlanSettings(leftovers: LeftoverRule.off).withMealRule(
+        MealSlot.dinner,
+        const MealRule(dishes: Dishes(desserts: 1)),
+      ),
+      period: PlanPeriod(wed.add(2), wed.add(2)),
+      recipes: [...plain(3), bread],
+      shoppingDay: mon,
+      seed: 1,
+    );
+    expect(at(r, wed.add(2), MealSlot.dinner).last.recipeId, 'bread');
+    expect(r.warnings, [
+      'No dessert that keeps fits dinner on Fri 25 Dec. Banana bread\'s '
+          'bananas may not keep until then: about 3 days from the shop.',
+    ]);
   });
 
   group('Must include by meal', () {

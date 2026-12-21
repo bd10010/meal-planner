@@ -774,6 +774,12 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **What happened:** session "Per-meal planning options" made `B:\Personal\Meal-Plan_meals` with `git worktree add`, built the release APK there, and `adb install -r` on the emulator failed with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (signatures differ): the worktree had no `android/key.properties`, so the build used another key. Copying the file in was then refused by the owner's permission rules (reading `android/key.properties` is denied, and so is `cp` of it).
 **Rule:** Right after `git worktree add`, before any build, ask the owner to copy `android/key.properties` and `android/local.properties` from `b:\Personal\Meal-Plan_Repo\android\` into the new worktree (Claude can't: the copy is blocked). Never fix a signature mismatch by uninstalling (that wipes the app's data); never install an APK whose signer isn't `fc952658…77de` (`apksigner verify --print-certs`, L-015). See L-070.
 
+## L-121 (2026-12-21) A setting that names another meal was only tested with that meal ticked
+**Symptom:** on the emulator, Dinner set to "Cook extra for the next day's lunch" with Lunch not ticked planned no lunches; the extra servings and the sheet's promise ("the next day's lunch is its leftovers") went nowhere. Every unit test of "Cook extra" had lunch and dinner both ticked (`twoMeals`).
+**Root cause:** `generatePlan` only paired a source with a target among the ticked meals (`isOpen(target)`), and `PlanEditor.slots` listed only ticked meals.
+**Fix:** an unticked target is added as a leftovers-only meal (`onlyLeftovers`), skipped when nothing was cooked for it; `slots` also lists any meal that has a dish.
+**Rule:** when a setting points at another meal or day ("for lunch", "2 days later"), test it with that meal unticked and with the day outside the plan, not only in the friendly case.
+
 ## L-125 (2026-12-21) A migration test that reads with today's repository breaks when a later version adds columns
 **Symptom:** after v13 added `recipes.side_count`, the v11 → v12 migration test failed with "Null check operator used on a null value" in `$RecipesTable.map`.
 **Root cause:** that test checked the v12 database through `RecipeRepository` (today's code). Today's row class expects v13's columns, which a database stopped at v12 doesn't have. L-087 already says to read with plain SQL in tests that stop at an old version; this one was written while v12 was the latest, so it passed then.

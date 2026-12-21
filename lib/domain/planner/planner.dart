@@ -382,8 +382,27 @@ PlanResult generatePlan({
       if (!ask.dishes.isNone) asks[(day, slot)] = ask;
     }
   }
-  final slots = [...asks.keys];
   final keptAt = {for (final k in kept) (k.day, k.slot)};
+
+  // "Cook extra for" a meal that isn't ticked (lunch, say) plans that meal
+  // anyway, eaten from the leftovers; it stays empty if nothing was cooked.
+  final onlyLeftovers = <MealKey>{};
+  for (final key in [...asks.keys]) {
+    final l = asks[key]!.leftovers;
+    if (l == null || l.choice != LeftoverChoice.cookExtra) continue;
+    final target = (key.$1.add(l.days), l.slot!);
+    if (asks.containsKey(target) || keptAt.contains(target)) continue;
+    if (!period.days.contains(target.$1)) continue;
+    final ask = settings.askAt(target.$1, target.$2);
+    if (ask.dishes.isNone) continue;
+    asks[target] = ask;
+    onlyLeftovers.add(target);
+  }
+  final slots = [...asks.keys]
+    ..sort((a, b) {
+      final byDay = a.$1.difference(b.$1);
+      return byDay != 0 ? byDay : a.$2.index - b.$2.index;
+    });
   bool isOpen(MealKey k) => asks.containsKey(k) && !keptAt.contains(k);
   LeftoverChoice? choiceAt(MealKey k) => asks[k]?.leftovers?.choice;
 
@@ -760,7 +779,12 @@ PlanResult generatePlan({
     return picked;
   }
 
-  void warnStorage(MealKey key, _Choice choice, {required bool mustInclude}) {
+  void warnStorage(
+    MealKey key,
+    _Choice choice, {
+    required bool mustInclude,
+    DishCourse course = DishCourse.main,
+  }) {
     if (!choice.storageRelaxed) return;
     final recipe = choice.recipe;
     final spoils = storageFor(recipe.perishables, afterShop(key.$1)).spoils;
@@ -774,8 +798,11 @@ PlanResult generatePlan({
       mustInclude
           ? '${recipe.title} is on the earliest meal it fits, '
                 '${_mealOn(key)}, but its $keeps'
-          : 'Nothing fits ${_mealOn(key)} with food that keeps. '
-                "${recipe.title}'s $keeps",
+          : course == DishCourse.main
+          ? 'Nothing fits ${_mealOn(key)} with food that keeps. '
+                "${recipe.title}'s $keeps"
+          : 'No ${course.label.toLowerCase()} that keeps fits '
+                "${_mealOn(key)}. ${recipe.title}'s $keeps",
     );
   }
 
@@ -809,6 +836,7 @@ PlanResult generatePlan({
       }
       continue;
     }
+    if (onlyLeftovers.contains(key)) continue;
 
     final dishes = ask.dishes;
     final chosen = <(_Choice, DishCourse)>[];
@@ -865,7 +893,7 @@ PlanResult generatePlan({
         inMeal: inMeal,
       );
       for (final c in sides) {
-        warnStorage(key, c, mustInclude: false);
+        warnStorage(key, c, mustInclude: false, course: DishCourse.side);
         add(c, DishCourse.side);
         sidesPlanned.add(c.recipe.id);
       }
@@ -880,7 +908,7 @@ PlanResult generatePlan({
       if (count == 0) continue;
       final extras = pickExtras(key, course, count, inMeal);
       for (final c in extras) {
-        warnStorage(key, c, mustInclude: false);
+        warnStorage(key, c, mustInclude: false, course: course);
         add(c, course);
       }
       if (extras.length < count) {

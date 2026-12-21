@@ -85,12 +85,14 @@ class PlanEditor {
   Set<MealKey> get locked => Set.unmodifiable(_locked);
 
   /// Every meal the settings plan, in order, except the kept ones: each
-  /// has a draft, or is empty (removed, or nothing fitted).
+  /// has a draft, or is empty (removed, or nothing fitted). Also a meal
+  /// that isn't ticked but eats another's leftovers ("Cook extra for").
   List<MealKey> get slots => [
     for (final day in period.days)
       for (final slot in MealSlot.values)
-        if (settings.mealsOn(day).contains(slot) &&
-            !settings.askAt(day, slot).dishes.isNone &&
+        if (((settings.mealsOn(day).contains(slot) &&
+                    !settings.askAt(day, slot).dishes.isNone) ||
+                _meals.any((m) => m.key == (day, slot))) &&
             !_keptAt.contains((day, slot)))
           (day, slot),
   ];
