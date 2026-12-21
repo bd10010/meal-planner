@@ -16,18 +16,23 @@ class FakeWeighInAlerts implements WeighInAlerts {
   final synced = <(List<DateTime>, WeightUnit)>[];
   final asked = <String>[];
   final saved = <(String, String?)>[];
+  final replaced = <int?>[];
 
   @override
   Future<void> sync(List<DateTime> times, WeightUnit unit) async =>
       synced.add((times, unit));
 
   @override
-  Future<void> askAgain(String typed, WeightUnit unit) async =>
-      asked.add(typed);
+  Future<void> askAgain(String typed, WeightUnit unit, {int? id}) async {
+    asked.add(typed);
+    replaced.add(id);
+  }
 
   @override
-  Future<void> showSaved(String weight, String? change) async =>
-      saved.add((weight, change));
+  Future<void> showSaved(String weight, String? change, {int? id}) async {
+    saved.add((weight, change));
+    replaced.add(id);
+  }
 }
 
 void main() {
@@ -102,6 +107,7 @@ void main() {
       }
       await saveTypedWeight(
         typed: '79.9 kg',
+        answered: 7,
         now: now,
         settings: SettingsRepository(db),
         weights: repo,
@@ -119,6 +125,8 @@ void main() {
       expect(unit, WeightUnit.lb);
       expect(times.first, DateTime(2026, 12, 21, 7, 30));
       expect(alerts.asked, isEmpty);
+      // "Saved" takes the answered notification's place.
+      expect(alerts.replaced, [7]);
     });
 
     test("answered before today's reminder time: today's is dropped", () async {
@@ -140,12 +148,14 @@ void main() {
       final alerts = FakeWeighInAlerts();
       await saveTypedWeight(
         typed: 'oops',
+        answered: 9,
         now: DateTime(2026, 12, 20, 7, 31),
         settings: SettingsRepository(db),
         weights: repo,
         alerts: alerts,
       );
       expect(alerts.asked, ['oops']);
+      expect(alerts.replaced, [9]);
       expect(await repo.all(), isEmpty);
       expect(alerts.synced, isEmpty);
       expect(alerts.saved, isEmpty);

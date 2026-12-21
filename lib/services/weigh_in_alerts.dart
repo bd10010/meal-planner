@@ -16,11 +16,13 @@ abstract interface class WeighInAlerts {
   /// for the weight in [unit].
   Future<void> sync(List<DateTime> times, WeightUnit unit);
 
-  /// The reminder again, now, after [typed] couldn't be read.
-  Future<void> askAgain(String typed, WeightUnit unit);
+  /// The reminder again, now, after [typed] couldn't be read. It takes
+  /// the place of the answered one, notification [id] (today's if null).
+  Future<void> askAgain(String typed, WeightUnit unit, {int? id});
 
-  /// "Saved: 172.4 lb" for a moment, with the change a week, if known.
-  Future<void> showSaved(String weight, String? change);
+  /// "Saved: 172.4 lb" for a moment, with the change a week, if known, in
+  /// place of the answered notification [id] (today's if null).
+  Future<void> showSaved(String weight, String? change, {int? id});
 }
 
 class NoWeighInAlerts implements WeighInAlerts {
@@ -30,10 +32,10 @@ class NoWeighInAlerts implements WeighInAlerts {
   Future<void> sync(List<DateTime> times, WeightUnit unit) async {}
 
   @override
-  Future<void> askAgain(String typed, WeightUnit unit) async {}
+  Future<void> askAgain(String typed, WeightUnit unit, {int? id}) async {}
 
   @override
-  Future<void> showSaved(String weight, String? change) async {}
+  Future<void> showSaved(String weight, String? change, {int? id}) async {}
 }
 
 /// Whether [payload] is a weigh-in reminder's.
@@ -60,9 +62,6 @@ class LocalWeighInAlerts implements WeighInAlerts {
 
   /// The button that takes the weight.
   static const actionId = 'weigh_in';
-
-  /// "Saved: 172.4 lb", shown for a moment after an answer.
-  static const savedId = weighInIdBase - 1;
 
   static const _channel = AndroidNotificationChannel(
     'weigh_in',
@@ -107,6 +106,8 @@ class LocalWeighInAlerts implements WeighInAlerts {
     importance: Importance.defaultImportance,
     priority: Priority.defaultPriority,
     category: AndroidNotificationCategory.reminder,
+    // Asked again after a typo: no second sound.
+    onlyAlertOnce: true,
     styleInformation: BigTextStyleInformation(body),
     actions: [
       AndroidNotificationAction(
@@ -160,14 +161,14 @@ class LocalWeighInAlerts implements WeighInAlerts {
   }
 
   @override
-  Future<void> askAgain(String typed, WeightUnit unit) async {
+  Future<void> askAgain(String typed, WeightUnit unit, {int? id}) async {
     await _setUp();
     final now = DateTime.now();
     final body =
         'Couldn\'t read “${typed.trim()}”. Type a number, like '
         '${unit == WeightUnit.lb ? '172.4' : '78.2'}.';
     await _plugin.show(
-      id: weighInNotificationId(Day.of(now)),
+      id: id ?? weighInNotificationId(Day.of(now)),
       title: 'Weigh-in',
       body: body,
       notificationDetails: NotificationDetails(
@@ -177,12 +178,14 @@ class LocalWeighInAlerts implements WeighInAlerts {
     );
   }
 
-  /// Gone after a few seconds.
+  /// Gone after a few seconds. It replaces the answered notification, as
+  /// Android asks of a reply typed into one; the plugin's own clean-up
+  /// can't remove it, as it leaves out the tag (L-113).
   @override
-  Future<void> showSaved(String weight, String? change) async {
+  Future<void> showSaved(String weight, String? change, {int? id}) async {
     await _setUp();
     await _plugin.show(
-      id: savedId,
+      id: id ?? weighInNotificationId(Day.of(DateTime.now())),
       title: 'Saved: $weight',
       body: change,
       notificationDetails: NotificationDetails(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -107,6 +108,11 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
   }) => TextField(
     controller: c,
     keyboardType: TextInputType.number,
+    // Whole numbers, four digits at most (a year, the calories).
+    inputFormatters: [
+      FilteringTextInputFormatter.digitsOnly,
+      LengthLimitingTextInputFormatter(4),
+    ],
     decoration: InputDecoration(
       labelText: label,
       suffixText: suffix,
@@ -213,7 +219,9 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
                   Expanded(
                     child: _number(
                       _feet,
-                      'Height',
+                      // Too narrow for "Height, ft": the row reads
+                      // Year born · Feet · Inches.
+                      'Feet',
                       suffix: 'ft',
                       onChanged: (_) => _height(unit),
                     ),
@@ -222,7 +230,7 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
                   Expanded(
                     child: _number(
                       _inches,
-                      '',
+                      'Inches',
                       suffix: 'in',
                       onChanged: (_) => _height(unit),
                     ),

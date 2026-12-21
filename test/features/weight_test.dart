@@ -196,6 +196,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(inSheet(find.text('Weight · Yesterday')), findsOneWidget);
       expect(inSheet(find.text('Delete')), findsOneWidget);
+      // The number there is selected: typing replaces it.
+      final value = tester
+          .widget<TextField>(inSheet(find.byType(TextField)))
+          .controller!
+          .value;
+      expect(value.text, '176.6');
+      expect(
+        value.selection,
+        const TextSelection(baseOffset: 0, extentOffset: 5),
+      );
       await typeWeight(tester, '176');
       expect(find.text('Saved 176.0 lb for yesterday'), findsOneWidget);
       await tester.pump(const Duration(seconds: 6));

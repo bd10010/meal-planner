@@ -90,9 +90,18 @@ class WeightSheet extends ConsumerStatefulWidget {
 
 class _WeightSheetState extends ConsumerState<WeightSheet> {
   // The sheet's own (L-023).
-  late final _text = TextEditingController(
-    text: widget.grams == null ? '' : weightNumber(widget.grams!, widget.unit),
-  );
+  // The number already there is selected, so typing replaces it.
+  late final _text = () {
+    final text = widget.grams == null
+        ? ''
+        : weightNumber(widget.grams!, widget.unit);
+    return TextEditingController.fromValue(
+      TextEditingValue(
+        text: text,
+        selection: TextSelection(baseOffset: 0, extentOffset: text.length),
+      ),
+    );
+  }();
   late WeightUnit _unit = widget.unit;
   bool _unreadable = false;
 

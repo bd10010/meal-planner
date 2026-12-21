@@ -52,3 +52,7 @@ key.properties
 
 # Scratch files (emulator screenshots and the like)
 /scratch/
+
+# The local plugins' own Android build output (packages/timer_ring, D-100).
+packages/*/android/.gradle/
+packages/*/android/build/

@@ -24,7 +24,7 @@ import 'weight_sheet.dart';
 /// How far back the weight chart looks.
 enum WeightRange {
   month('Month', 30),
-  threeMonths('3 months', 91),
+  threeMonths('3 mo', 91),
   year('Year', 365),
   all('All', null);
 

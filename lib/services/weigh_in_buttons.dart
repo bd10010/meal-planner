@@ -40,6 +40,7 @@ Future<void> onWeighInButton(NotificationResponse r) async {
   try {
     await saveTypedWeight(
       typed: r.input ?? '',
+      answered: r.id,
       now: DateTime.now(),
       settings: SettingsRepository(db),
       weights: WeightRepository(db),
@@ -54,10 +55,12 @@ Future<void> onWeighInButton(NotificationResponse r) async {
 }
 
 /// Saves [typed] as today's weight and says so, or asks again when it
-/// isn't a weight; then schedules the next days' reminders.
+/// isn't a weight, in place of the [answered] notification; then schedules
+/// the next days' reminders.
 @visibleForTesting
 Future<void> saveTypedWeight({
   required String typed,
+  int? answered,
   required DateTime now,
   required SettingsRepository settings,
   required WeightRepository weights,
@@ -66,7 +69,7 @@ Future<void> saveTypedWeight({
   final unit = await settings.unit();
   final grams = parseWeight(typed, unit);
   if (grams == null) {
-    await alerts.askAgain(typed, unit);
+    await alerts.askAgain(typed, unit, id: answered);
     return;
   }
   final today = Day.of(now);
@@ -75,6 +78,7 @@ Future<void> saveTypedWeight({
   await alerts.showSaved(
     weightText(grams, unit),
     change == null ? null : weeklyChangeText(change, unit),
+    id: answered,
   );
   final minutes = await settings.weighInMinutes();
   await alerts.sync(
