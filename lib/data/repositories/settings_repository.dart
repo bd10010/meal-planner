@@ -1,4 +1,9 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
+
+import '../../domain/body/targets.dart';
+import '../../domain/body/weight.dart';
 
 import '../../domain/planner/day.dart';
 import '../db/database.dart';
@@ -43,4 +48,70 @@ class SettingsRepository {
           ),
         );
   }
+
+  // Weight (3c, D-102).
+
+  /// lb or kg; absent: lb.
+  static const weightUnit = 'weight_unit';
+
+  /// The weigh-in reminder's time, minutes from midnight, or `off`;
+  /// absent: 7:30 am.
+  static const weighInAt = 'weigh_in_at';
+
+  /// The owner's height, birth year, sex, activity and goal, as JSON.
+  static const bodyProfile = 'body_profile';
+
+  Stream<String?> _watch(String name) =>
+      (_db.select(_db.appSettings)..where((s) => s.name.equals(name)))
+          .watchSingleOrNull()
+          .map((r) => r?.value);
+
+  Future<String?> _get(String name) async => (await (_db.select(
+    _db.appSettings,
+  )..where((s) => s.name.equals(name))).getSingleOrNull())?.value;
+
+  Future<void> _set(String name, String value) => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(
+          name: name,
+          value: value,
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  Stream<WeightUnit> watchWeightUnit() =>
+      _watch(weightUnit).map(WeightUnit.byName);
+
+  Future<WeightUnit> unit() async => WeightUnit.byName(await _get(weightUnit));
+
+  Future<void> setWeightUnit(WeightUnit unit) => _set(weightUnit, unit.name);
+
+  static int? _minutes(String? v) =>
+      v == null ? defaultWeighInMinutes : int.tryParse(v);
+
+  /// The weigh-in reminder's time; null while it's off.
+  Stream<int?> watchWeighInMinutes() => _watch(weighInAt).map(_minutes);
+
+  Future<int?> weighInMinutes() async => _minutes(await _get(weighInAt));
+
+  /// Sets the reminder's time, or turns it off (null).
+  Future<void> setWeighInMinutes(int? minutes) =>
+      _set(weighInAt, minutes?.toString() ?? 'off');
+
+  static BodyProfile? _profile(String? v) {
+    if (v == null) return null;
+    try {
+      return BodyProfile.fromJson(jsonDecode(v) as Map<String, Object?>);
+    } on Object {
+      return null;
+    }
+  }
+
+  Stream<BodyProfile?> watchBodyProfile() => _watch(bodyProfile).map(_profile);
+
+  Future<BodyProfile?> profile() async => _profile(await _get(bodyProfile));
+
+  Future<void> setBodyProfile(BodyProfile p) =>
+      _set(bodyProfile, jsonEncode(p.toJson()));
 }

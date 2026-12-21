@@ -14878,6 +14878,458 @@ class MealTimesCompanion extends UpdateCompanion<MealTimeRow> {
   }
 }
 
+class $WeightLogTable extends WeightLog
+    with TableInfo<$WeightLogTable, WeightRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WeightLogTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newId,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Day, String> day =
+      GeneratedColumn<String>(
+        'day',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Day>($WeightLogTable.$converterday);
+  static const VerificationMeta _gramsMeta = const VerificationMeta('grams');
+  @override
+  late final GeneratedColumn<int> grams = GeneratedColumn<int>(
+    'grams',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<WeightSource, String> source =
+      GeneratedColumn<String>(
+        'source',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('app'),
+      ).withConverter<WeightSource>($WeightLogTable.$convertersource);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    day,
+    grams,
+    source,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'weight_log';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WeightRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('grams')) {
+      context.handle(
+        _gramsMeta,
+        grams.isAcceptableOrUnknown(data['grams']!, _gramsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_gramsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  WeightRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WeightRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      day: $WeightLogTable.$converterday.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}day'],
+        )!,
+      ),
+      grams: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}grams'],
+      )!,
+      source: $WeightLogTable.$convertersource.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}source'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $WeightLogTable createAlias(String alias) {
+    return $WeightLogTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Day, String> $converterday = const DayConverter();
+  static JsonTypeConverter2<WeightSource, String, String> $convertersource =
+      const EnumNameConverter<WeightSource>(WeightSource.values);
+}
+
+class WeightRow extends DataClass implements Insertable<WeightRow> {
+  final String id;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final Day day;
+  final int grams;
+  final WeightSource source;
+  const WeightRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.day,
+    required this.grams,
+    required this.source,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    {
+      map['day'] = Variable<String>($WeightLogTable.$converterday.toSql(day));
+    }
+    map['grams'] = Variable<int>(grams);
+    {
+      map['source'] = Variable<String>(
+        $WeightLogTable.$convertersource.toSql(source),
+      );
+    }
+    return map;
+  }
+
+  WeightLogCompanion toCompanion(bool nullToAbsent) {
+    return WeightLogCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      day: Value(day),
+      grams: Value(grams),
+      source: Value(source),
+    );
+  }
+
+  factory WeightRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WeightRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      day: serializer.fromJson<Day>(json['day']),
+      grams: serializer.fromJson<int>(json['grams']),
+      source: $WeightLogTable.$convertersource.fromJson(
+        serializer.fromJson<String>(json['source']),
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'day': serializer.toJson<Day>(day),
+      'grams': serializer.toJson<int>(grams),
+      'source': serializer.toJson<String>(
+        $WeightLogTable.$convertersource.toJson(source),
+      ),
+    };
+  }
+
+  WeightRow copyWith({
+    String? id,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    Day? day,
+    int? grams,
+    WeightSource? source,
+  }) => WeightRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    day: day ?? this.day,
+    grams: grams ?? this.grams,
+    source: source ?? this.source,
+  );
+  WeightRow copyWithCompanion(WeightLogCompanion data) {
+    return WeightRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      day: data.day.present ? data.day.value : this.day,
+      grams: data.grams.present ? data.grams.value : this.grams,
+      source: data.source.present ? data.source.value : this.source,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WeightRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('day: $day, ')
+          ..write('grams: $grams, ')
+          ..write('source: $source')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, createdAt, updatedAt, deletedAt, day, grams, source);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WeightRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.day == this.day &&
+          other.grams == this.grams &&
+          other.source == this.source);
+}
+
+class WeightLogCompanion extends UpdateCompanion<WeightRow> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<Day> day;
+  final Value<int> grams;
+  final Value<WeightSource> source;
+  final Value<int> rowid;
+  const WeightLogCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.day = const Value.absent(),
+    this.grams = const Value.absent(),
+    this.source = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WeightLogCompanion.insert({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    required Day day,
+    required int grams,
+    this.source = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : day = Value(day),
+       grams = Value(grams);
+  static Insertable<WeightRow> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? day,
+    Expression<int>? grams,
+    Expression<String>? source,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (day != null) 'day': day,
+      if (grams != null) 'grams': grams,
+      if (source != null) 'source': source,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WeightLogCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<Day>? day,
+    Value<int>? grams,
+    Value<WeightSource>? source,
+    Value<int>? rowid,
+  }) {
+    return WeightLogCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      day: day ?? this.day,
+      grams: grams ?? this.grams,
+      source: source ?? this.source,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<String>(
+        $WeightLogTable.$converterday.toSql(day.value),
+      );
+    }
+    if (grams.present) {
+      map['grams'] = Variable<int>(grams.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(
+        $WeightLogTable.$convertersource.toSql(source.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WeightLogCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('day: $day, ')
+          ..write('grams: $grams, ')
+          ..write('source: $source, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -14909,6 +15361,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ReceiptAliasesTable receiptAliases = $ReceiptAliasesTable(this);
   late final $FoodLogTable foodLog = $FoodLogTable(this);
   late final $MealTimesTable mealTimes = $MealTimesTable(this);
+  late final $WeightLogTable weightLog = $WeightLogTable(this);
   late final Index plannedMealsDay = Index(
     'planned_meals_day',
     'CREATE INDEX planned_meals_day ON planned_meals (day)',
@@ -14936,6 +15389,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index mealTimesDay = Index(
     'meal_times_day',
     'CREATE INDEX meal_times_day ON meal_times (day)',
+  );
+  late final Index weightLogDay = Index(
+    'weight_log_day',
+    'CREATE INDEX weight_log_day ON weight_log (day)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -14967,6 +15424,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     receiptAliases,
     foodLog,
     mealTimes,
+    weightLog,
     plannedMealsDay,
     shoppingItemsTrip,
     pantryUsesMeal,
@@ -14974,6 +15432,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     receiptAliasesText,
     foodLogDay,
     mealTimesDay,
+    weightLogDay,
   ];
   @override
   DriftDatabaseOptions get options =>
@@ -27018,6 +27477,243 @@ typedef $$MealTimesTableProcessedTableManager =
       MealTimeRow,
       PrefetchHooks Function()
     >;
+typedef $$WeightLogTableCreateCompanionBuilder =
+    WeightLogCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      required Day day,
+      required int grams,
+      Value<WeightSource> source,
+      Value<int> rowid,
+    });
+typedef $$WeightLogTableUpdateCompanionBuilder =
+    WeightLogCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<Day> day,
+      Value<int> grams,
+      Value<WeightSource> source,
+      Value<int> rowid,
+    });
+
+class $$WeightLogTableFilterComposer
+    extends Composer<_$AppDatabase, $WeightLogTable> {
+  $$WeightLogTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Day, Day, String> get day =>
+      $composableBuilder(
+        column: $table.day,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get grams => $composableBuilder(
+    column: $table.grams,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<WeightSource, WeightSource, String>
+  get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+}
+
+class $$WeightLogTableOrderingComposer
+    extends Composer<_$AppDatabase, $WeightLogTable> {
+  $$WeightLogTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get grams => $composableBuilder(
+    column: $table.grams,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$WeightLogTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WeightLogTable> {
+  $$WeightLogTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Day, String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<int> get grams =>
+      $composableBuilder(column: $table.grams, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<WeightSource, String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+}
+
+class $$WeightLogTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WeightLogTable,
+          WeightRow,
+          $$WeightLogTableFilterComposer,
+          $$WeightLogTableOrderingComposer,
+          $$WeightLogTableAnnotationComposer,
+          $$WeightLogTableCreateCompanionBuilder,
+          $$WeightLogTableUpdateCompanionBuilder,
+          (
+            WeightRow,
+            BaseReferences<_$AppDatabase, $WeightLogTable, WeightRow>,
+          ),
+          WeightRow,
+          PrefetchHooks Function()
+        > {
+  $$WeightLogTableTableManager(_$AppDatabase db, $WeightLogTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WeightLogTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WeightLogTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WeightLogTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<Day> day = const Value.absent(),
+                Value<int> grams = const Value.absent(),
+                Value<WeightSource> source = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WeightLogCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                day: day,
+                grams: grams,
+                source: source,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                required Day day,
+                required int grams,
+                Value<WeightSource> source = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WeightLogCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                day: day,
+                grams: grams,
+                source: source,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$WeightLogTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WeightLogTable,
+      WeightRow,
+      $$WeightLogTableFilterComposer,
+      $$WeightLogTableOrderingComposer,
+      $$WeightLogTableAnnotationComposer,
+      $$WeightLogTableCreateCompanionBuilder,
+      $$WeightLogTableUpdateCompanionBuilder,
+      (WeightRow, BaseReferences<_$AppDatabase, $WeightLogTable, WeightRow>),
+      WeightRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -27071,4 +27767,6 @@ class $AppDatabaseManager {
       $$FoodLogTableTableManager(_db, _db.foodLog);
   $$MealTimesTableTableManager get mealTimes =>
       $$MealTimesTableTableManager(_db, _db.mealTimes);
+  $$WeightLogTableTableManager get weightLog =>
+      $$WeightLogTableTableManager(_db, _db.weightLog);
 }

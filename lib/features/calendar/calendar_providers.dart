@@ -76,22 +76,28 @@ final _loggedProvider = StreamProvider.autoDispose
           ref.watch(foodLogRepositoryProvider).watchLogged(range.$1, range.$2),
     );
 
+/// The log of every day from the first day to the last; null while it
+/// loads.
+final rangeLogProvider = Provider.autoDispose
+    .family<Map<Day, DayLog>?, (Day, Day)>((ref, range) {
+      final meals = ref.watch(_planFoodsProvider(range)).value;
+      final logged = ref.watch(_loggedProvider(range)).value;
+      if (meals == null || logged == null) return null;
+      return buildDayLogs(
+        days: [for (var d = range.$1; !d.isAfter(range.$2); d = d.add(1)) d],
+        today: ref.watch(logTodayProvider),
+        meals: meals,
+        logged: logged,
+      );
+    });
+
 /// The log of every day on [month]'s grid; null while it loads.
 final monthLogProvider = Provider.autoDispose.family<Map<Day, DayLog>?, Month>((
   ref,
   month,
 ) {
   final grid = month.grid;
-  final range = (grid.first, grid.last);
-  final meals = ref.watch(_planFoodsProvider(range)).value;
-  final logged = ref.watch(_loggedProvider(range)).value;
-  if (meals == null || logged == null) return null;
-  return buildDayLogs(
-    days: grid,
-    today: ref.watch(logTodayProvider),
-    meals: meals,
-    logged: logged,
-  );
+  return ref.watch(rangeLogProvider((grid.first, grid.last)));
 });
 
 /// The first days of the shopping periods (D-040): 🛒 on the calendar.

@@ -9,12 +9,16 @@ import 'app/app.dart';
 import 'data/providers.dart';
 import 'features/calendar/reminder_providers.dart';
 import 'features/timers/timer_providers.dart';
+import 'features/weight/weight_providers.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'services/local_timer_alerts.dart';
 import 'services/meal_alerts.dart';
 import 'services/timer_alerts.dart';
+import 'services/notification_buttons.dart';
 import 'services/timer_buttons.dart';
+import 'services/weigh_in_alerts.dart';
+import 'services/weigh_in_buttons.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,12 +32,15 @@ Future<void> main() async {
   String? openedFrom;
   // Meal reminders (D-091) share the plugin the timers start.
   MealAlerts meals = const NoMealAlerts();
+  // And the weigh-in reminder (D-102).
+  WeighInAlerts weighIns = const NoWeighInAlerts();
   try {
-    final r = await LocalTimerAlerts.create(onButton: onTimerButton);
+    final r = await LocalTimerAlerts.create(onButton: onNotificationButton);
     alerts = local = r.alerts;
     openedFromTimer = r.openedFromTimer;
     openedFrom = r.openedFrom;
     meals = LocalMealAlerts(FlutterLocalNotificationsPlugin());
+    weighIns = LocalWeighInAlerts(FlutterLocalNotificationsPlugin());
   } catch (e, st) {
     debugPrint('Timer notifications unavailable: $e\n$st');
   }
@@ -43,12 +50,16 @@ Future<void> main() async {
       documentsDirProvider.overrideWithValue(docs),
       timerAlertsProvider.overrideWithValue(alerts),
       mealAlertsProvider.overrideWithValue(meals),
+      weighInAlertsProvider.overrideWithValue(weighIns),
     ],
   );
 
-  // A tap on a meal reminder opens its recipe.
+  // A tap on a meal reminder opens its recipe; on the weigh-in reminder,
+  // the Weight page.
   void openRecipeOf(String? payload) {
-    if (recipeIdOfMealPayload(payload) case final id?) {
+    if (isWeighInPayload(payload)) {
+      container.read(openWeightRequestProvider.notifier).request();
+    } else if (recipeIdOfMealPayload(payload) case final id?) {
       container.read(openRecipeRequestProvider.notifier).request(id);
     }
   }
@@ -62,13 +73,18 @@ Future<void> main() async {
   local?.onOpen = openTimers;
   if (openedFromTimer) openTimers();
 
-  // A notification's button changed the timers file (timer_buttons.dart).
+  // A notification's button changed the timers file (timer_buttons.dart),
+  // or saved a weight in the database through its own connection
+  // (weigh_in_buttons.dart): read them again.
   final port = ReceivePort();
   IsolateNameServer.removePortNameMapping(timersPortName);
   IsolateNameServer.registerPortWithName(port.sendPort, timersPortName);
   port.listen((message) {
     if (message == timersReload) {
       container.read(timersProvider.notifier).reload();
+    } else if (message == weightsChanged) {
+      final db = container.read(databaseProvider);
+      db.markTablesUpdated([db.weightLog]);
     }
   });
 

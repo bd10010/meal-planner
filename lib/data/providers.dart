@@ -18,6 +18,7 @@ import 'repositories/recipe_repository.dart';
 import 'repositories/settings_repository.dart';
 import 'repositories/shopping_repository.dart';
 import 'repositories/tag_repository.dart';
+import 'repositories/weight_repository.dart';
 
 export 'db/database.dart';
 export 'repositories/food_log_repository.dart';
@@ -29,6 +30,7 @@ export 'repositories/receipt_repository.dart';
 export 'repositories/recipe_repository.dart';
 export 'repositories/settings_repository.dart';
 export 'repositories/shopping_repository.dart';
+export 'repositories/weight_repository.dart';
 export 'repositories/tag_repository.dart';
 
 /// The app's database. Tests override this with an in-memory one.
@@ -124,6 +126,13 @@ final foodLogRepositoryProvider = Provider<FoodLogRepository>(
 
 final settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => SettingsRepository(ref.watch(databaseProvider)),
+);
+
+final weightRepositoryProvider = Provider<WeightRepository>(
+  (ref) => WeightRepository(
+    ref.watch(databaseProvider),
+    now: ref.watch(clockProvider),
+  ),
 );
 
 final tagsProvider = StreamProvider<List<Tag>>(

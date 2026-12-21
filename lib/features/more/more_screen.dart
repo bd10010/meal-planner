@@ -10,6 +10,8 @@ import '../pantry/pantry_providers.dart';
 import '../plan/plan_format.dart';
 import '../timers/timer_providers.dart';
 import '../timers/timer_widgets.dart';
+import '../../domain/body/weight.dart';
+import '../weight/weight_providers.dart';
 
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
@@ -19,6 +21,8 @@ class MoreScreen extends ConsumerWidget {
     final timers = ref.watch(timersProvider);
     final countMade = ref.watch(autoMadeSinceProvider);
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final weighIns = ref.watch(weighInsProvider).value;
+    final unit = ref.watch(weightUnitProvider).value ?? WeightUnit.lb;
     return Scaffold(
       appBar: AppBar(title: const Text('More')),
       body: ListView(
@@ -32,6 +36,19 @@ class MoreScreen extends ConsumerWidget {
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push(Paths.mealTimes),
+          ),
+          // Weight and graphs (3c, D-102): a page here, the owner's choice.
+          ListTile(
+            leading: const Icon(Icons.monitor_weight_outlined),
+            title: const Text('Weight and graphs'),
+            subtitle: Text(
+              weighIns == null || weighIns.isEmpty
+                  ? 'Your weight, calories and protein over time'
+                  : 'Last: ${weightText(weighIns.last.grams, unit)}, '
+                        '${shortDay(weighIns.last.day)}',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Paths.weight),
           ),
           ListTile(
             leading: const Icon(Icons.timer_outlined),

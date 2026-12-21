@@ -16,6 +16,7 @@ import '../features/recipe/recipe_screen.dart';
 import '../features/recipe_edit/recipe_editor_screen.dart';
 import '../features/shopping/shopping_screen.dart';
 import '../features/timers/timers_screen.dart';
+import '../features/weight/weight_screen.dart';
 import '../importers/recipe_parser.dart';
 import 'home_shell.dart';
 
@@ -39,6 +40,9 @@ abstract final class Paths {
 
   /// The usual meal times and the reminders coming up (D-091).
   static const mealTimes = '/meal-times';
+
+  /// Weight and graphs (3c, D-102), from More and a weigh-in reminder.
+  static const weight = '/weight';
 
   /// A scanned receipt's review (2b); push with the photos taken (a
   /// `List<String>` of file paths) as `extra`.
@@ -97,6 +101,10 @@ GoRouter buildRouter() => GoRouter(
     GoRoute(
       path: Paths.mealTimes,
       builder: (context, state) => const MealTimesScreen(),
+    ),
+    GoRoute(
+      path: Paths.weight,
+      builder: (context, state) => const WeightScreen(),
     ),
     GoRoute(
       path: Paths.receipt,

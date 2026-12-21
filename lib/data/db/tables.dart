@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../domain/body/weight.dart';
 import '../../domain/pantry/pantry.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
@@ -476,4 +477,16 @@ class MealTimes extends Table with SyncedRow {
   /// From midnight.
   IntColumn get minutes => integer()();
   BoolColumn get remind => boolean().withDefault(const Constant(true))();
+}
+
+/// A day's weight (3c, schema v9, D-102), in whole grams. One live row a
+/// day: the repository soft-deletes the old one when another is typed.
+/// Rows are `WeightRow`: the domain has `WeighIn` (L-039).
+@DataClassName('WeightRow')
+@TableIndex(name: 'weight_log_day', columns: {#day})
+class WeightLog extends Table with SyncedRow {
+  TextColumn get day => text().map(const DayConverter())();
+  IntColumn get grams => integer()();
+  TextColumn get source =>
+      textEnum<WeightSource>().withDefault(const Constant('app'))();
 }

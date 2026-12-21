@@ -11,6 +11,7 @@ import '../features/common/snack.dart';
 import '../features/import/import_screen.dart';
 import '../features/timers/timer_providers.dart';
 import '../features/timers/timer_widgets.dart';
+import '../features/weight/weight_providers.dart';
 import 'keyboard_focus_guard.dart';
 import 'router.dart';
 import 'share_receiver.dart';
@@ -120,7 +121,20 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
     if (ref.read(openRecipeRequestProvider).$1 > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openRecipe());
     }
+    // The weigh-in reminder (D-102): the next days', none on a day that
+    // has a weight.
+    ref.listenManual(weighInTimesProvider, (_, next) {
+      if (next != null) {
+        ref.read(weighInAlertsProvider).sync(next.times, next.unit);
+      }
+    }, fireImmediately: true);
+    if (ref.read(openWeightRequestProvider) > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openWeight());
+    }
   }
+
+  /// A tap on the weigh-in reminder opens the Weight page.
+  void _openWeight() => _router.push(Paths.weight);
 
   @override
   void dispose() {
@@ -134,6 +148,7 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
   Widget build(BuildContext context) {
     ref.listen(openTimersRequestProvider, (_, _) => _openTimers());
     ref.listen(openRecipeRequestProvider, (_, _) => _openRecipe());
+    ref.listen(openWeightRequestProvider, (_, _) => _openWeight());
 
     return widget.dynamicColor
         ? DynamicColorBuilder(builder: _app)

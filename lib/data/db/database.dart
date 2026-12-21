@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../../domain/body/weight.dart';
 import '../../domain/pantry/pantry.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
@@ -47,6 +48,7 @@ part 'database.g.dart';
     ReceiptAliases,
     FoodLog,
     MealTimes,
+    WeightLog,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -57,7 +59,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -127,6 +129,11 @@ class AppDatabase extends _$AppDatabase {
         await m.createIndex(foodLogDay);
         await m.createTable(mealTimes);
         await m.createIndex(mealTimesDay);
+      }
+      // v9 (3c): weight (D-102).
+      if (step(9)) {
+        await m.createTable(weightLog);
+        await m.createIndex(weightLogDay);
       }
     },
     beforeOpen: (details) async {

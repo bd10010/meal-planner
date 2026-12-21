@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/db/database.dart';
+import 'package:meal_planner/domain/body/weight.dart';
 import 'package:meal_planner/domain/pantry/pantry.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
@@ -17,6 +18,7 @@ import '../generated_migrations/schema_v4.dart' as v4;
 import '../generated_migrations/schema_v5.dart' as v5;
 import '../generated_migrations/schema_v6.dart' as v6;
 import '../generated_migrations/schema_v7.dart' as v7;
+import '../generated_migrations/schema_v8.dart' as v8;
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
 /// After a schema change: bump `schemaVersion`, add the step, then
@@ -431,4 +433,40 @@ void main() {
       await db.close();
     },
   );
+
+  test('v8 → v9 adds weight, and keeps the food log and settings', () async {
+    final schema = await verifier.schemaAt(8);
+    final old = v8.DatabaseAtV8(schema.newConnection());
+    const at = "'2026-12-20T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO food_log (id, created_at, updated_at, day, slot, name, '
+      "servings, estimated) VALUES ('f1', $at, $at, '2026-12-19', 'snack', "
+      "'1 apple', 1, 1)",
+    );
+    await sql(
+      'INSERT INTO app_settings (name, value, updated_at) '
+      "VALUES ('meal_time_dinner', '1110', $at)",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 9);
+
+    expect((await db.select(db.foodLog).getSingle()).name, '1 apple');
+    expect((await db.select(db.appSettings).getSingle()).value, '1110');
+    expect(await db.select(db.weightLog).get(), isEmpty);
+
+    await db
+        .into(db.weightLog)
+        .insert(
+          WeightLogCompanion.insert(day: Day(2026, 12, 20), grams: 78200),
+        );
+    final w = await db.select(db.weightLog).getSingle();
+    expect(
+      (w.day, w.grams, w.source, w.deletedAt),
+      (Day(2026, 12, 20), 78200, WeightSource.app, null),
+    );
+    await db.close();
+  });
 }

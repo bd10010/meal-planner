@@ -724,3 +724,9 @@ Entry format:
 - When a page moves into a tab (or out of one), check what the shell floats over it: `floatingActionButton` in `home_shell.dart` (hide it for that view if it covers controls) and snackbars (tests pump 6 s past them, L-102). Assert the list ends above the `NavigationBar` rather than a fixed padding.
 - Tap a segment by its label: `find.descendant(of: find.byType(SegmentedButton<T>), matching: find.text(label))` (`openMonth` in `test/helpers.dart`).
 
+
+## L-112 (2026-12-20) A widget-test tap missed a row that `scrollUntilVisible` had just found
+**What happened:** in `weight_test.dart`, `scrollUntilVisible(row, -200)` (scrolling up) stopped as soon as the row was built, which left it at the very edge of the list, partly under the app bar. `tester.tap(row)` then hit nothing (only flutter_test's "derived an Offset … would not hit test" warning, no failure), so the next line found no sheet. A second miss in the same file: the Calories card's "target ≈ 2150 kcal" never matched "≈ 2,150": the app's `kcalText` (D-082) has no thousands comma, while the new targets text did.
+**Rule:**
+- After `scrollUntilVisible`, centre the target before tapping it: `Scrollable.ensureVisible(tester.element(f), alignment: 0.5)` (`centre` in `test/features/weight_test.dart`). Read flutter_test's hit-test warnings in a failing test's output: they mean the tap went nowhere.
+- Numbers shown side by side are formatted by one function. `kcalText` writes "2150 kcal"; the weight page and targets use `NumberFormat.decimalPattern()` ("2,150"). If the owner notices the difference elsewhere, change `kcalNumber` in one place.

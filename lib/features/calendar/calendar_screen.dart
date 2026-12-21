@@ -15,6 +15,11 @@ import 'meal_times_screen.dart';
 import 'reminder_providers.dart';
 import '../../data/providers.dart';
 import '../../domain/reminders/meal_reminders.dart';
+import '../../domain/body/targets.dart';
+import '../../domain/body/weight.dart';
+import '../weight/targets_sheet.dart' show targetsText;
+import '../weight/weight_providers.dart';
+import '../weight/weight_sheet.dart';
 
 /// The month calendar and food log (3b, D-090): a month's grid, and the
 /// picked day's meals, eaten or planned, with their numbers. The Plan tab's
@@ -328,14 +333,14 @@ class DayCell extends StatelessWidget {
 }
 
 /// The picked day: its totals, then each meal's entries with "+".
-class _DayPanel extends StatelessWidget {
+class _DayPanel extends ConsumerWidget {
   const _DayPanel({required this.log, required this.today});
 
   final DayLog log;
   final Day today;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -349,7 +354,8 @@ class _DayPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          DayTotals(log: log),
+          DayTotals(log: log, targets: ref.watch(targetsProvider)),
+          if (!log.day.isAfter(today)) DayWeight(day: log.day),
           const SizedBox(height: 8),
           for (final slot in MealSlot.values)
             _MealSection(log: log, slot: slot, today: today),
@@ -362,9 +368,12 @@ class _DayPanel extends StatelessWidget {
 /// A day's totals: calories, then protein, fat and carbs, and cost.
 @visibleForTesting
 class DayTotals extends StatelessWidget {
-  const DayTotals({super.key, required this.log});
+  const DayTotals({super.key, required this.log, this.targets});
 
   final DayLog log;
+
+  /// The day's targets (D-102), shown as a quiet line; never a warning.
+  final Targets? targets;
 
   @override
   Widget build(BuildContext context) {
@@ -414,6 +423,16 @@ class DayTotals extends StatelessWidget {
                     Text(
                       '${approxMoney(cents)} of food',
                       style: theme.textTheme.bodyMedium,
+                    ),
+                  if (targets case final t?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        'Target ${targetsText(t)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: c.onSurfaceVariant,
+                        ),
+                      ),
                     ),
                   if (missing > 0)
                     Padding(
@@ -566,4 +585,28 @@ String entryLine(LogEntry e) {
     if (t.kcal != null) kcalText(t.kcal!) else 'Tap to add calories',
     if (t.protein != null) '${gramsText(t.protein!)} protein',
   ].join(' · ');
+}
+
+/// The day's weight on the Month view (D-102): tap to type or change it.
+@visibleForTesting
+class DayWeight extends ConsumerWidget {
+  const DayWeight({super.key, required this.day});
+
+  final Day day;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final w = ref.watch(weighInOnProvider(day));
+    final unit = ref.watch(weightUnitProvider).value ?? WeightUnit.lb;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      leading: const Icon(Icons.monitor_weight_outlined),
+      title: Text(w == null ? 'Weight' : 'Weight ${weightText(w.grams, unit)}'),
+      trailing: w == null
+          ? const Icon(Icons.add)
+          : const Icon(Icons.edit_outlined),
+      onTap: () => editWeight(context, ref, day),
+    );
+  }
 }

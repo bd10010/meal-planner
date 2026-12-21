@@ -6,6 +6,13 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-20 (session "Graphs and weights", 3c)
+
+**Phase 3c, weight, its daily reminder and graphs (D-102, L-112), built on `phase-3c-weight-graphs` (from `phase-3b-month-calendar` at `3734945`, plus a docs-only merge of `phase-2b-receipts`), in `b:\Personal\Meal-Plan_Repo`; schema v9.** The owner: "do graphs and weight now". Their answers (D-102): the unit is theirs to pick (lb or kg, default lb), the reminder at 7:30 am, the graphs on a page in More, targets worked out by the app. The two calendar sessions were told by message: this branch takes **schema v9** (1d2 moves to v10), **D-102 on** and **L-112 on**.
+- **Where things are:** `lib/domain/body/` (`weight.dart`: units, `parseWeight`, `weighInTimes`, ids; `trend.dart`: `weightTrend`, `weeklyChange`; `targets.dart`: `BodyProfile`, `targetsFor`), `lib/data/repositories/weight_repository.dart` (one live row a day, `WeightChange` for Undo) and `settings_repository.dart` (`weight_unit`, `weigh_in_at`, `body_profile`), `lib/services/weigh_in_alerts.dart` (the only scheduler of weigh-in notifications), `weigh_in_buttons.dart` (the answer typed in the notification, in the plugin's engine) and `notification_buttons.dart` (every button's entry point now: weigh-in or timer), `lib/features/weight/` (`weight_screen.dart`, `weight_sheet.dart`, `targets_sheet.dart`, `charts.dart`, `weight_providers.dart`). The Month view's day: `DayWeight` and `DayTotals(targets:)` in `calendar_screen.dart`; `rangeLogProvider` (any days) in `calendar_providers.dart`, which `monthLogProvider` now uses.
+- **Tests: 678** (652 + the v8 → v9 migration, 12 domain, 7 repository and typed-answer, 5 widget), analyze and format clean. **Mutation-checked:** 26 mutations over the domain, the repository, the typed answer, the providers, the page, the sheet, the Month view and `app.dart`; 24 caught at first, the 2 others (an answer before today's reminder time; the sheet's lb/kg switch saving the setting) got tests and were caught on the rerun. `lib/` was copied first and compared afterwards (L-058).
+- **Next:** "Next steps" §0d.
+
 ## Status as of 2026-12-20 (session "Calendar view in plan", D-101)
 
 **The calendar is now the Plan tab's Month view (D-101, L-111), `80989da` on `phase-3b-month-calendar`, 652 tests, analyze clean; checked on the emulator; on the phone since 2026-12-20 19:03:59** (the owner: "install"; `install -r`, the installed `base.apk` SHA-1 `bd654231…3082` matches, `firstInstallTime` 2026-12-15 00:26:57 kept; schema v8 as before). The owner, from a session started in `b:\Personal\Meal-Plan_Repo`: "add calendar as selectable view in plan. also, have we done weight stuff or graph stuff yet?" (answered: no, that's 3c, next after 3b; D-063, D-090). The 3b session was told and kept off the worktree meanwhile.
@@ -83,7 +90,8 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | 1h. Nutrition and cost estimates | **Part 1 merged into `combined-1c4-1f-1h` as `b1fe738`** (D-080 to D-086; branch `phase-1h-nutrition-cost`, worktree `B:\Personal\Meal-Plan_1h`): the estimator and food table, the recipe page, a recipe's own numbers (**schema v5**), protein and cost on Library tiles, the shopping list's total. Step 5's tests were written in session 23 (`b56db4a`, 421 tests on its own). First seen on a device in session 23 (emulator): all fine. On the phone since 2026-12-17: the owner finds produce costs too low (D-060, later). **Part 2** (the Plan tab's day totals, targets in the settings, the planner aiming for them) comes after the fast-forward, on its own branch ("Phase 1h" below, item 6). |
 | 2a. Pantry | **Built and checked on the emulator, on `phase-2a-pantry`** (D-064, D-065; sessions 27 and 28). Schema v6 (`51ebdcf`), the shopping list's "You probably have" (`9bfd953`), the Pantry tab, its "+" and the More tab's switch (`cc8dacc`), real-data and mutation checks (`8554634`), the emulator's fixes (`750227a`, `d70b7ce`, `1dcc907`). 537 tests. **On the phone since 2026-12-17 23:40:53** (schema v6). Next: the owner's try, then the merge (§0 step 10). |
 | 2b. Receipt scanning | **Built on `phase-2b-receipts`, not yet on a device** (D-066 to D-068; sessions 29 and 30). Part 1 `95ecd5e` (ML Kit, rows, rules), part 2 `63df36d` (schema v7, the review, saving, the text log). 582 tests. Next: the emulator, the phone, then calibration on the owner's receipts (§0b). |
-| 1d2. Shop for recipes | Planned, next after 1h part 2 or before it (ask the owner): a recipe's own shopping list, "Shop for these" from the Library's selection, the Shopping tab showing a period's list or everything (D-052 item 2, D-053 item 1). **Schema v8** (v5 is 1h's, v6 the pantry's, v7 the receipts'), with the `step(N)` pattern (L-087). |
+| 3c. Weight and graphs | **Built on `phase-3c-weight-graphs`** (D-102; from `phase-3b-month-calendar`): schema v9 (`weight_log`), More → Weight and graphs, the 7:30 am reminder answered in the notification, targets, the Month view's weight. 678 tests. Next: §0d. |
+| 1d2. Shop for recipes | Planned, next after 1h part 2 or before it (ask the owner): a recipe's own shopping list, "Shop for these" from the Library's selection, the Shopping tab showing a period's list or everything (D-052 item 2, D-053 item 1). **Schema v10** (v5 is 1h's, v6 the pantry's, v7 the receipts', v8 the calendar's, v9 weight's), with the `step(N)` pattern (L-087). |
 | 1c3 | Planned (D-039, D-052): sides/desserts/drinks. |
 | 1e, 1g, 2c–5 | Not started. Proposed order (D-053, to confirm with the owner): 1d2 → 1c3 → 1e → 1g → Phase 2 → Phase 3 (with a month calendar and history, D-053) → … → Phase 5 (sharing). |
 
@@ -856,6 +864,29 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
    - mark tonight's dinner Made (⋮ on the dish): its food comes off the pantry;
    - More → "Count meals as made", if they'd rather not mark meals by hand.
 10. **Merge** after their OK, and after `main` has fast-forwarded to `combined-1c4-1f-1h` (§1): `git merge --no-ff phase-2a-pantry -F scratch/merge_msg.txt` (L-003).
+
+### 0d. 3c, weight and graphs, on `phase-3c-weight-graphs` (D-102)
+1. **The emulator:** More → Weight and graphs at 384 dp, light and dark (the charts, the range switch, the week bar, the settings rows); the weight sheet with the keyboard up; the targets sheet (does it scroll, do the height boxes fit); Plan → Month's weight row and target line. **The reminder for real:** set its time a minute ahead, let it ring, type a weight in the notification (with the app open, and with it swiped from Recents): "Saved: …" shows, the app's page updates, and a typo gets the reminder back with "Couldn't read". The waiting notifications should be the next 14 days, none for a day already weighed.
+2. **Ask the owner before installing:** schema **v9**: afterwards only builds with v9 or later install over it (the calendar sessions' v8 builds can't). Then `install -r`, check `firstInstallTime` 2026-12-15 00:26:57 and the installed `base.apk`'s SHA-1.
+3. **Tell the owner what to try, as scenes:** tomorrow at 7:30 am the "Weigh-in" notification: pull it down, "Enter weight", type 172.4, send; More → Weight and graphs: the trend and, after a week, the change a week; Targets: goal, sex, year born, height, how active → "≈ 2,150 kcal · 95 g protein a day"; Plan → Month: the day's weight and "Target …" under the day's calories; lb or kg in the weight sheet or the page's settings; turning the reminder off or moving it.
+4. **Merge** after their OK, in order after `phase-3b-month-calendar` (which waits for 2a and 2b, §0, §0b, §0c). The merge message, for `scratch/merge_msg.txt`:
+
+    Phase 3c: weight, a daily weigh-in reminder, and graphs (D-102)
+
+    - More → Weight and graphs: the weight's trend (a smoothed
+      average, with the change a week over the last 4 weeks), a chart
+      of each weigh-in and the trend (month, 3 months, year, all), a
+      week of calories and protein against the targets, the
+      weigh-ins (tap to change, swipe to delete with Undo).
+    - A daily weigh-in reminder (7:30 am, changeable or off) that
+      takes the weight inside the notification; none on a day
+      already weighed.
+    - Targets worked out from height, age, sex, activity and goal
+      (Mifflin–St Jeor), or typed in. lb or kg.
+    - Plan → Month: the day's weight and its target.
+    - Schema v9: weight_log.
+
+5. **Later (ask the owner):** Health Connect (a smart scale or watch), other measures (waist, steps), the planner aiming at the targets (1h part 2, which can now read `targetsProvider`).
 
 ### 0c. 3b, the month calendar and meal times, on `phase-3b-month-calendar` (D-090, D-091; worktree `B:\Personal\Meal-Plan_3b`)
 1. **Before installing on the phone:** merge any newer `phase-2b-receipts` commits, and the timer session's fix ("Timer vibrates no ring": a native ring service; it conflicts with this branch in `lib/services/local_timer_alerts.dart` and `lib/main.dart`: keep its ring service **and** this branch's `onOtherTap`/`openedFrom`). Run analyze and the tests, build, check the signer (`fc952658…77de`).
