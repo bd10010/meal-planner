@@ -6,6 +6,10 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-21 (session "Single items as sides": D-108, D-109, docs only)
+- **No code.** The owner asked for single items (chips, a banana, yogurt) as sides and as meals. Recorded as plans, **not built**: **D-108** (they live in More → My ingredients, each with the meals it goes with; planned as sides and in "Pick sides"; Adjust per meal: the main dish from recipes only, or single items too; a meal of single items fills to its share of the day's calorie target unless a number of items is set) and **D-109** (when targets are set, "Plan meals" aims to get close to them for every meal, not exactly).
+- **Order:** both build on 1c3 part 1 (`phase-1l-sides`, worktree `B:\Personal\Meal-Plan_sides`) and "Per-meal planning options" (`phase-1k-meal-settings`, worktree `B:\Personal\Meal-Plan_meals`); start them once those are merged. This branch's numbers D-104–D-109 are now all used; the next free ones after the other sessions' ranges are D-120 and L-130 (check `grep "^## D-1" docs/DECISIONS.md` on every branch first).
+
 ## Status as of 2026-12-21 (session "Mealparts tab removal": D-107, schema v12)
 - **The owner changed their mind about meal parts** ("making a recipe for a sandwich is no different than any other recipe. have mealparts tab is redundant"). **D-107:** schema **v12 drops `recipes.kind`** (L-119); the Library, editor, recipe page, router, providers and planner are back to their pre-1j files (`git checkout de119c0 -- …`), plus `RecipeCard.kcal` kept; the calendar's "+" keeps D-106's layout, without the meal-parts list, and **"Save as a recipe"** in place of "Save as a meal part". D-106 and D-105 are marked as changed by D-107.
 - **708 tests** (the v10 → v11 test reads `kind` with plain SQL now; a new v11 → v12 test: a meal part with an ingredient and a log entry becomes a recipe in the Library and `watchCount`; the calendar test saves "as a recipe", finds it under Recent, and its entry says "Open recipe"). Analyze and format clean.
