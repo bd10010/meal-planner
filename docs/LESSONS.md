@@ -773,3 +773,22 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 ## L-120 (2026-12-21) A new worktree's first build was signed with another key: L-070's copy was skipped, and copying is now blocked
 **What happened:** session "Per-meal planning options" made `B:\Personal\Meal-Plan_meals` with `git worktree add`, built the release APK there, and `adb install -r` on the emulator failed with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (signatures differ): the worktree had no `android/key.properties`, so the build used another key. Copying the file in was then refused by the owner's permission rules (reading `android/key.properties` is denied, and so is `cp` of it).
 **Rule:** Right after `git worktree add`, before any build, ask the owner to copy `android/key.properties` and `android/local.properties` from `b:\Personal\Meal-Plan_Repo\android\` into the new worktree (Claude can't: the copy is blocked). Never fix a signature mismatch by uninstalling (that wipes the app's data); never install an APK whose signer isn't `fc952658…77de` (`apksigner verify --print-certs`, L-015). See L-070.
+
+## L-125 (2026-12-21) A migration test that reads with today's repository breaks when a later version adds columns
+**Symptom:** after v13 added `recipes.side_count`, the v11 → v12 migration test failed with "Null check operator used on a null value" in `$RecipesTable.map`.
+**Root cause:** that test checked the v12 database through `RecipeRepository` (today's code). Today's row class expects v13's columns, which a database stopped at v12 doesn't have. L-087 already says to read with plain SQL in tests that stop at an old version; this one was written while v12 was the latest, so it passed then.
+**Fix:** its checks read with `customSelect` (titles, ingredient lines, the food log's recipe).
+**Rule:** in `migration_test.dart`, only the newest version's test may use repositories or row classes; every other test reads with plain SQL. When adding a schema version, run the whole migration file, and rewrite the previous newest test's checks in SQL if it used the repository.
+
+## L-126 (2026-12-21) `TextButton.icon` isn't found by `find.widgetWithText(TextButton, …)`, and a second "Edit" breaks every `find.text('Edit')`
+**Symptom:** the new sides tests couldn't find the "Edit" button (`TextButton.icon`); after that, four older tests (editor, nutrition, tags) failed: "Found 2 widgets with text "Edit"".
+**Root cause:** `TextButton.icon(...)` builds a private subclass, and `find.byType`/`widgetWithText` match the exact type. The older tests open the ⋮ menu and tap `find.text('Edit')`, which also matched the page's new button.
+**Fix:** the button reads **"Pick sides"** (two "Edit"s on one page were also unclear to the owner: which one edits the recipe?), and the tests tap its text.
+**Rule:** find `.icon` buttons by their text or tooltip, not by `TextButton`/`FilledButton` type. Before adding a label to a screen, `grep -rn "find.text('<label>')" test` for tests that expect it once on that screen.
+
+## L-127 (2026-12-21) A sheet that wraps itself in `Padding` only while the keyboard is up loses its text box's focus
+**Symptom:** on the emulator, tapping "Another recipe" in the "Goes with" sheet did nothing: no keyboard, nothing typed. The widget test passed, since tests have no keyboard.
+**Root cause:** the first version of `SheetScaffold(avoidKeyboard:)` returned the sheet alone without a keyboard and `Padding(child: sheet)` with one. When the keyboard rose, the different parent type made Flutter rebuild the sheet's whole subtree; the new `TextField` had no focus, so the keyboard closed, and the inset went back to 0.
+**Fix:** always return `Padding(padding: EdgeInsets.only(bottom: keyboard), …)`, 0 without a keyboard (the other keyboard-aware sheets already do). A widget test raises a fake keyboard (`tester.view.viewInsets`) after the tap and checks the box still has focus and sits above it.
+**Rule:** never change a widget's parent type depending on the keyboard (or any inset); change the value (padding 0 or more). Test a sheet with a text box under a fake keyboard (`tester.view.viewInsets`, then `resetViewInsets`).
+

@@ -259,9 +259,14 @@ class RecipeRepository {
     ];
   }
 
+  /// Tags that make a kind of side ("Salad", "Veggie"): courses and the
+  /// owner's own. Cuisines, methods, diets and meals don't ("Any Oven" was
+  /// on the emulator, D-115).
+  static const _sideKinds = {TagKind.course, TagKind.custom};
+
   /// What the "Goes with" sheet offers (D-115): the recipes with the
-  /// course tag Side, by name, and the other tags those have (no meal
-  /// tags, not Side itself), by kind and name. Updates live.
+  /// course tag Side, by name, and the course and own tags those have
+  /// (not Side itself), by kind and name. Updates live.
   Stream<SideChoices> watchSideChoices() => _db
       .customSelect(
         'SELECT 1',
@@ -302,7 +307,7 @@ class RecipeRepository {
         final tags = <String, Tag>{
           for (final r in sides)
             for (final t in tagsOf[r.id]!)
-              if (t.kind != TagKind.mealType && !isSideTag(t)) t.id: t,
+              if (_sideKinds.contains(t.kind) && !isSideTag(t)) t.id: t,
         };
         return SideChoices(
           recipes: [for (final r in sides) (id: r.id, title: r.title)],
