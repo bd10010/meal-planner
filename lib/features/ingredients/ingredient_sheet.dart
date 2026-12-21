@@ -54,18 +54,15 @@ LineNutrition lineNutrition(IngredientLine line) {
 }
 
 /// "280 kcal · 24 g protein · 18 g fat · 2 g carbs · ≈ $1.10".
-String measuredText(Measured m) =>
-    [
-          kcalText(m.kcal),
-          '${gramsText(m.protein)} protein',
-          '${gramsText(m.fat)} fat',
-          '${gramsText(m.carbs)} carbs',
-          if (m.food.priced && m.cents > 0) approxMoney(m.cents),
-        ]
-        .join(' · ')
-        .replaceAll(' kcal', '\u00a0kcal')
-        .replaceAll(' g ', '\u00a0g ')
-        .replaceAll('≈ ', '≈\u00a0');
+String measuredText(Measured m) => holdUnits(
+  [
+    kcalText(m.kcal),
+    '${gramsText(m.protein)} protein',
+    '${gramsText(m.fat)} fat',
+    '${gramsText(m.carbs)} carbs',
+    if (m.food.priced && m.cents > 0) approxMoney(m.cents),
+  ].join(' · '),
+);
 
 /// "Your ingredient" (their own, by this name), "Counted as chicken thigh".
 String _countedAs(Food food, String name) {

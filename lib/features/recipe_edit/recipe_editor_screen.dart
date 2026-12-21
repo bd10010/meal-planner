@@ -938,7 +938,6 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
               },
               decoration: InputDecoration(
                 labelText: _isPart ? 'Meal part name' : 'Recipe name',
-                hintText: _isPart ? 'PB&J sandwich' : null,
                 errorText: _titleError,
               ),
             ),

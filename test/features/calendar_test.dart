@@ -192,6 +192,16 @@ void main() {
     await tapAdd(tester, MealSlot.snack);
     await tester.enterText(find.byKey(const Key('log-name')), '1 apple');
     await tester.pumpAndSettle();
+    // What it comes to wraps only between items (L-114).
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.textContaining(
+          RegExp('^≈\u00a0[0-9]+\u00a0kcal · <?[0-9]+\u00a0g protein'),
+        ),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pumpAndSettle();
     expect(find.text("Added 1 apple to today's snack"), findsOneWidget);
@@ -272,18 +282,42 @@ void main() {
       final (db, _) = await pumpCalendar(tester);
       await tapAdd(tester, MealSlot.lunch);
       final name = find.byKey(const Key('log-name'));
+      final node = tester.widget<TextField>(name).focusNode!;
+      bool typing() => node.hasFocus;
+      // No keyboard at first: it would hide the meal parts.
+      expect(typing(), isFalse);
       await tester.enterText(name, '2 slices bread');
       await tester.pumpAndSettle();
+      // Focus must never drop on the way, not only come back: on the phone
+      // the keyboard closing for a moment ends it (KeyboardFocusGuard), and
+      // tests have no keyboard (L-118).
+      var dropped = 0;
+      node.addListener(() => node.hasFocus ? null : dropped++);
+      final editable = find.descendant(
+        of: name,
+        matching: find.byType(EditableText),
+      );
+      final box = tester.state(editable);
       await tester.tap(find.widgetWithText(OutlinedButton, 'Add another'));
       await tester.pumpAndSettle();
+      // The "Added:" row showed up above the boxes; the same box stays.
+      expect(tester.state(editable), same(box));
+      expect(typing(), isTrue);
       await tester.enterText(name, '2 tbsp peanut butter');
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Add another'));
+      // The keyboard's Enter adds it too, and keeps the keyboard.
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
+      expect(typing(), isTrue);
+      expect(dropped, 0);
       expect(find.widgetWithText(InputChip, '2 slices bread'), findsOneWidget);
+      expect(
+        find.widgetWithText(InputChip, '2 tbsp peanut butter'),
+        findsOneWidget,
+      );
       expect((await db.select(db.foodLog).get()).length, 2);
 
-      await tester.tap(find.widgetWithText(TextButton, 'Save as a meal part'));
+      await tester.tap(find.text('Save as a meal part'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.descendant(
@@ -323,6 +357,17 @@ void main() {
       await tester.tap(tile.first);
       await tester.pumpAndSettle();
       expect(find.text("Added PB toast to today's dinner"), findsOneWidget);
+
+      // Its entry opens it as a meal part, not "recipe".
+      await tester.pump(const Duration(seconds: 6)); // the snack goes
+      await tester.pumpAndSettle();
+      final entry = find.widgetWithText(ListTile, 'PB toast').first;
+      await tester.ensureVisible(entry);
+      await tester.pumpAndSettle();
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(find.text('Open meal part'), findsOneWidget);
+      expect(find.text('Open recipe'), findsNothing);
     },
   );
 

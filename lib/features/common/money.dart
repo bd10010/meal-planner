@@ -14,6 +14,14 @@ String approxMoney(double cents) {
   return '≈ ${formatCents(c)}';
 }
 
+/// A line of "number unit" items ("150 kcal · 8 g protein · ≈ \$0.30") with
+/// each number held to its unit and "≈" to its amount by no-break spaces, so
+/// it wraps only between items (L-114).
+String holdUnits(String line) => line
+    .replaceAll(' kcal', '\u00a0kcal')
+    .replaceAll(' g ', '\u00a0g ')
+    .replaceAll('≈ ', '≈\u00a0');
+
 /// An estimated total (the shopping list's, D-086): whole dollars from
 /// \$10 ("≈ \$34"), to 10¢ below that ("≈ \$4.30").
 String approxTotal(double cents) {

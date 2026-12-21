@@ -128,7 +128,12 @@ class EntrySheet extends ConsumerWidget {
               if (recipeId != null)
                 OutlinedButton.icon(
                   icon: const Icon(Icons.menu_book_outlined),
-                  label: const Text('Open recipe'),
+                  label: Text(
+                    ref.watch(recipeProvider(recipeId)).value?.recipe.kind ==
+                            RecipeKind.part
+                        ? 'Open meal part'
+                        : 'Open recipe',
+                  ),
                   onPressed: () {
                     Navigator.pop(context);
                     context.push(Paths.recipe(recipeId));
@@ -550,7 +555,7 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
     final name = await askText(
       context,
       title: 'Save as a meal part',
-      hint: 'PB&J sandwich',
+      hint: 'A name, like “PB&J sandwich”',
       action: 'Save',
     );
     if (name == null || !mounted) return;
@@ -720,12 +725,16 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                 ),
               ),
             Padding(
+              // Keyed so the "Added:" row showing up above doesn't take this
+              // place in the column: the boxes would be built anew and the
+              // name box would lose the keyboard (D-106's emulator check).
+              key: const ValueKey('log-boxes'),
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(
-                    width: 84,
+                    width: 112,
                     child: TextField(
                       key: const Key('log-amount'),
                       controller: _amount,
@@ -746,17 +755,23 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                       key: const Key('log-name'),
                       controller: _name,
                       focusNode: _nameFocus,
-                      autofocus: true,
+                      // No keyboard at first: it would hide the meal parts
+                      // and recents, which are one tap each.
                       textCapitalization: TextCapitalization.sentences,
                       textInputAction: TextInputAction.done,
                       onChanged: (_) => setState(() {
                         _own = false;
                         _savedPart = null;
                       }),
+                      // Enter adds and keeps the keyboard for the next one;
+                      // with nothing typed it just closes the keyboard.
+                      onEditingComplete: () {
+                        if (_query.isEmpty) _nameFocus.unfocus();
+                      },
                       onSubmitted: (_) => _addTyped(close: false),
                       decoration: const InputDecoration(
                         labelText: 'What did you eat?',
-                        helperText: '2 eggs · 1 cup milk · PB&J sandwich',
+                        helperText: '2 eggs · 1 cup milk · 1 apple',
                         border: OutlineInputBorder(),
                         isDense: true,
                       ),
@@ -884,18 +899,23 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                 ],
               ),
             ),
+            if (!_own && canSave)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.bookmark_add_outlined),
+                    onPressed: _saveAsPart,
+                    label: const Text('Save as a meal part'),
+                  ),
+                ),
+              ),
             if (!_own)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Row(
                   children: [
-                    if (canSave)
-                      Flexible(
-                        child: TextButton(
-                          onPressed: _saveAsPart,
-                          child: const Text('Save as a meal part'),
-                        ),
-                      ),
                     const Spacer(),
                     OutlinedButton(
                       onPressed: q.isEmpty
@@ -950,7 +970,9 @@ class _TypedCard extends StatelessWidget {
         Text('Add adds the one of this name below.', style: muted)
       else if (t != null) ...[
         Text(
-          '≈\u00a0${[numbersLine(t.numbers), if ((t.numbers.cents ?? 0) > 0) approxMoney(t.numbers.cents!)].join(' · ')}',
+          holdUnits(
+            '≈ ${[numbersLine(t.numbers), if ((t.numbers.cents ?? 0) > 0) approxMoney(t.numbers.cents!)].join(' · ')}',
+          ),
           style: theme.textTheme.bodyMedium,
         ),
         Text('“$line”, estimated', style: muted),
