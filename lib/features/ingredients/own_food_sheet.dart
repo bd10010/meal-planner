@@ -221,7 +221,7 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
               Row(
                 children: [
                   SizedBox(
-                    width: 110,
+                    width: 120,
                     child: TextField(
                       key: const Key('own-price'),
                       controller: _price,
@@ -234,24 +234,24 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
                       ],
                       onChanged: (_) => setState(() {}),
                       decoration: const InputDecoration(
+                        labelText: 'Price',
                         prefixText: r'$',
-                        hintText: '5.99',
                         border: OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
                   ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8),
-                    child: Text('for'),
-                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: TextField(
                       key: const Key('own-price-for'),
                       controller: _priceFor,
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
-                        hintText: per == null ? '6 bars' : per.text,
+                        labelText: 'For how much',
+                        hintText: per == null
+                            ? 'e.g. 6 bars'
+                            : 'blank: ${per.text}',
                         border: const OutlineInputBorder(),
                         isDense: true,
                       ),

@@ -6,6 +6,15 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-21 (session "Recipe ingredient entry with nutrition autofill", 1i)
+
+**D-104, D-105, L-115 on `phase-1i-ingredient-picker` (from `phase-3c-weight-graphs` at `06ebf7f`, in `b:\Personal\Meal-Plan_Repo`): the editor's "+ Add ingredient" pop-up, and the owner's own ingredients (schema v10).** The owner: "when adding ingredients to recipe by hand, i want to hit plus button to add ingredient ... can select ingredient from list of previous ingredients and will autofill nutrition ... or if your ingredient is not in that list, you can add it, along with nutrition informtion at a given amount". Asked (scenes): a list with "+" (the old box behind "Type or paste several"), and an optional price. Mid-build they asked for the calendar's "+" to work the same way, for "combinations" (milk and cereal, PB&J) and for meals built from random parts ("a sandwich + 3 different lunch sides"): **D-105** records their answers (Meal parts, a Library view of their own; choices from Library tags; "Meal formula"; the planner mixes formulas in) and the order; **not built yet**. The two other sessions ("Line graphs …", "Sharing meal plans with groups") were told this branch takes **schema v10 (1d2 moves to v11), D-104–D-109, L-115–L-119**; both are idle and committed nothing.
+- **Code:** `lib/domain/nutrition/own_food.dart` (`FoodAmount`, `parseFoodAmount`, `OwnFood.toFood`, `priceGrams`, `priceProblem`), `ingredient_suggestions.dart` (`suggestIngredients`, `ingredientLineText`), `food_match.dart` (`useOwnFoods`, `ownFoods`; `_longest` checks own phrases first at each length; `foodById` sees them), `food.dart` (`priced`), `shopping_cost.dart` (`buyingCents` null when not priced); `lib/data/db/tables.dart` (`OwnFoods`, rows `OwnFoodRow`), `database.dart` (v10 step), `own_food_repository.dart` (`publish()` hands them to the matcher and marks the recipe, food-log and shopping tables changed; called at start in `app.dart` and after each change), `recipe_repository.dart` (`ingredientNames()`), `providers.dart` (`ownFoodRepositoryProvider`, `ownFoodsProvider`, `ingredientNamesProvider`); `lib/features/ingredients/` (`ingredient_list.dart`: `IngredientRows`, the editor's list; `ingredient_sheet.dart`: the pop-up, `lineNutrition`, `measuredText`; `own_food_sheet.dart`: "Add its nutrition" and More's form; `own_foods_screen.dart`: More → My ingredients, route `/my-ingredients`). `recipe_editor_screen.dart` only swaps `IngredientsField` for `IngredientRows` (the box stays as its `typed` child).
+- **Tests: 705** (683 + the v9 → v10 migration, 16 domain, 3 repository, 2 widget), analyze and format clean. Old editor tests open the box first with `ingredientBox()` (`test/helpers.dart`); `pumpApp` resets the matcher's own foods on tear-down. **Mutation-checked:** 18 mutations; one equivalent (an unpriced food's price per kg is 0 anyway), one missed and fixed ("Add another" clearing the boxes, now asserted); `lib/` copied first and compared afterwards (L-058).
+- **Emulator** (2026-12-21 10:35 to 10:45; APK from `fae9e88` over the phone-like build `ed30710`, so **v9 → v10 ran on real data**, `firstInstallTime` 2026-12-14 22:45:42 kept): Perfect Roast Chicken's editor shows the list with each row's kcal; the pop-up's suggestions for "chick" (recipe names first, "Counted as chicken breast"); chickpeas, 1 cup → "≈ 210 kcal · 11 g protein · 4 g fat · 34 g carbs · ≈ $0.60"; "1" chickpea → "can't be weighed"; "kroger protein bar" → "No nutrition … yet" → Add its nutrition (1 bar, 190/20/7/22, $5.99 for 6 bars) → back in the pop-up with its numbers and ≈ $1.00; Add → the row with 190 kcal; swipe → "Removed kroger protein bar" with Undo; closing the editor left the recipe as it was; More → My ingredients in dark mode. **Fixed from it** (D-104's "After the emulator check"): price boxes that looked filled in, "≈" wrapping away from "$0.60", "Your ingredient", the nutrition line's background, More's icon; seen again on the rebuilt APK (SHA-1 `fd1525de…8804`): the form's labels. The test ingredient was deleted; light mode; the emulator is shut down.
+- **Not on the phone yet.** It needs the owner's OK: **schema v10**, so afterwards only builds with v10 or later install over it (this branch has all of 3c, so nothing is lost).
+- **Next:** "Next steps" §0e.
+
 ## Status as of 2026-12-21 (session "Line graphs for macros, calories, weight", 3c)
 
 **D-103, L-114 on `phase-3c-weight-graphs`: line graphs for weight, calories, protein, fat and carbs under one Week | Month | 3 mo | Year switch; fat and carb targets.** The owner: "i want the graphs to be line graphs, not bar graphs, and there needs to be some for all macros … so i guess that means setting targets for these as well"; asked, they chose one switch for all charts.
@@ -877,6 +886,25 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
    - mark tonight's dinner Made (⋮ on the dish): its food comes off the pantry;
    - More → "Count meals as made", if they'd rather not mark meals by hand.
 10. **Merge** after their OK, and after `main` has fast-forwarded to `combined-1c4-1f-1h` (§1): `git merge --no-ff phase-2a-pantry -F scratch/merge_msg.txt` (L-003).
+
+### 0e. 1i, adding ingredients by hand and own ingredients, on `phase-1i-ingredient-picker` (D-104, D-105)
+1. ✅ (2026-12-21) The pop-up, own ingredients, More → My ingredients; emulator; 705 tests.
+2. **Ask the owner before installing on the phone:** schema **v10** (only v10+ builds can go on afterwards). Then `install -r`, check `firstInstallTime` 2026-12-15 00:26:57 and the installed `base.apk`'s SHA-1.
+3. **Tell the owner what to try, as scenes:** Library → a recipe → ⋮ → Edit → Ingredients: each row has its calories; "+ Add ingredient": "1 cup" + "chick…" → pick chickpeas → its numbers → Add; "Add another" for the next; tap a row to change it, swipe it away (Undo); a protein bar from the cupboard: type its name → "Add its nutrition" → the label's numbers for "1 bar", the price for "6 bars"; More → My ingredients to fix one. "Type or paste several" is the old box.
+4. **Next, D-105 step 2:** the calendar's "+" (Plan → Month, a meal with nothing planned) uses the pop-up; "Save as a meal part" (a name; the Library gets a view of its own for meal parts, the owner's name "Meal part" for now). Ask the owner, as scenes, before building: what the Library's switch looks like (Recipes | Meal parts), and whether a meal part has servings. Then **step 3:** meal formulas ("Sandwich lunch" = 1 Sandwich + 3 Lunch side, no repeats; "Chicken dinner" = chicken + 1 Seasoning + 1 Grain + 1 Canned) and the planner mixing them in. Both may need schema v11 (then 1d2 moves to v12): tell the other sessions.
+5. **Merge** after the owner's OK, after `phase-3c-weight-graphs` (it's this branch's base). Merge message for `scratch/merge_msg.txt`:
+
+    1i: add ingredients one by one, with their nutrition; your own ingredients (D-104)
+
+    - The recipe editor's ingredients are a list: "+ Add ingredient"
+      asks the amount and the name, suggests names (yours, ones from
+      your recipes, the app's foods) and shows what that amount comes
+      to; a tap changes a row, a swipe removes it (Undo); "Type or
+      paste several" keeps the old box.
+    - Your own ingredients, with the label's numbers for an amount and
+      an optional price: counted in recipes, the shopping total and
+      the food log. More → My ingredients to change or delete them.
+    - Schema v10: own_foods.
 
 ### 0d. 3c, weight and graphs, on `phase-3c-weight-graphs` (D-102)
 1. ✅ (2026-12-21, see the 3c status above; five fixes, L-113) **The emulator:** More → Weight and graphs at 384 dp, light and dark (the charts, the range switch, the week bar, the settings rows); the weight sheet with the keyboard up; the targets sheet (does it scroll, do the height boxes fit); Plan → Month's weight row and target line. **The reminder for real:** set its time a minute ahead, let it ring, type a weight in the notification (with the app open, and with it swiped from Recents): "Saved: …" shows, the app's page updates, and a typo gets the reminder back with "Couldn't read". The waiting notifications should be the next 14 days, none for a day already weighed.

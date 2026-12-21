@@ -58,7 +58,8 @@ void main() {
       await tester.tap(find.text('Add another'));
       await tester.pumpAndSettle();
       expect(find.text('1 added'), findsOneWidget);
-      expect(amountBox, findsOneWidget);
+      expect(fieldText(tester, amountBox), '');
+      expect(fieldText(tester, nameBox), '');
 
       await tester.enterText(amountBox, '1');
       await tester.enterText(nameBox, 'kroger protein bar');
@@ -83,11 +84,12 @@ void main() {
       // Back in the pop-up: the new numbers, and its share of the box.
       expect(
         find.text(
-          '≈ 190\u00a0kcal · 20\u00a0g protein · 7\u00a0g fat · '
-          '22\u00a0g carbs · ≈ \$1.00',
+          '≈\u00a0190\u00a0kcal · 20\u00a0g protein · 7\u00a0g fat · '
+          '22\u00a0g carbs · ≈\u00a0\$1.00',
         ),
         findsOneWidget,
       );
+      expect(find.text('Your ingredient'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Add'));
       await tester.pumpAndSettle();
       expect(amountBox, findsNothing);

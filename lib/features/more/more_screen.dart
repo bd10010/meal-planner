@@ -52,7 +52,7 @@ class MoreScreen extends ConsumerWidget {
           ),
           // The owner's own ingredients and their labels' numbers (D-104).
           ListTile(
-            leading: const Icon(Icons.egg_alt_outlined),
+            leading: const Icon(Icons.egg_outlined),
             title: const Text('My ingredients'),
             subtitle: const Text('Your own foods, with their nutrition'),
             trailing: const Icon(Icons.chevron_right),

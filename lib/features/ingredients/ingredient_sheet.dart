@@ -54,13 +54,28 @@ LineNutrition lineNutrition(IngredientLine line) {
 }
 
 /// "280 kcal · 24 g protein · 18 g fat · 2 g carbs · ≈ $1.10".
-String measuredText(Measured m) => [
-  kcalText(m.kcal),
-  '${gramsText(m.protein)} protein',
-  '${gramsText(m.fat)} fat',
-  '${gramsText(m.carbs)} carbs',
-  if (m.food.priced && m.cents > 0) approxMoney(m.cents),
-].join(' · ').replaceAll(' kcal', '\u00a0kcal').replaceAll(' g ', '\u00a0g ');
+String measuredText(Measured m) =>
+    [
+          kcalText(m.kcal),
+          '${gramsText(m.protein)} protein',
+          '${gramsText(m.fat)} fat',
+          '${gramsText(m.carbs)} carbs',
+          if (m.food.priced && m.cents > 0) approxMoney(m.cents),
+        ]
+        .join(' · ')
+        .replaceAll(' kcal', '\u00a0kcal')
+        .replaceAll(' g ', '\u00a0g ')
+        .replaceAll('≈ ', '≈\u00a0');
+
+/// "Your ingredient" (their own, by this name), "Counted as chicken thigh".
+String _countedAs(Food food, String name) {
+  final own = food.id.startsWith('own:');
+  final shown = foodName(food);
+  if (own && shown.trim().toLowerCase() == name.trim().toLowerCase()) {
+    return 'Your ingredient';
+  }
+  return own ? 'Counted as $shown (yours)' : 'Counted as $shown';
+}
 
 /// The food's name as the owner sees it: their own one's, or the table's.
 String foodName(Food f) =>
@@ -373,16 +388,16 @@ class _NutritionCard extends StatelessWidget {
       ]);
     } else if (m != null) {
       children.addAll([
-        Text('≈ ${measuredText(m)}', style: theme.textTheme.bodyMedium),
-        Text('Counted as ${foodName(food)}', style: muted),
+        Text('≈\u00a0${measuredText(m)}', style: theme.textTheme.bodyMedium),
+        Text(_countedAs(food, line.name), style: muted),
       ]);
     } else {
       children.add(
         Text(
           hasAmount
-              ? 'Counted as ${foodName(food)}, but that amount can’t be '
+              ? '${_countedAs(food, line.name)}, but that amount can’t be '
                     'weighed: try grams or a count.'
-              : 'Counted as ${foodName(food)}. Give an amount to see its '
+              : '${_countedAs(food, line.name)}. Give an amount to see its '
                     'nutrition.',
           style: muted,
         ),
@@ -391,7 +406,7 @@ class _NutritionCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
+        color: theme.colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
