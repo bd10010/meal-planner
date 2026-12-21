@@ -798,3 +798,9 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Fix:** always return `Padding(padding: EdgeInsets.only(bottom: keyboard), …)`, 0 without a keyboard (the other keyboard-aware sheets already do). A widget test raises a fake keyboard (`tester.view.viewInsets`) after the tap and checks the box still has focus and sits above it.
 **Rule:** never change a widget's parent type depending on the keyboard (or any inset); change the value (padding 0 or more). Test a sheet with a text box under a fake keyboard (`tester.view.viewInsets`, then `resetViewInsets`).
 
+## L-130 (2026-12-21) `m.createTable(x)` in an old upgrade step makes today's table, so a later column shows up too early
+**Symptom:** after v14 added `own_foods.meals`, the generated migration tests from v9 failed with "Schema does not match … unexpected entries: meals" at v10 and v11; then the v9 → v10 and v10 → v11 tests failed with a null check in `$OwnFoodsTable.map`.
+**Root cause:** the v10 step ran `m.createTable(ownFoods)`, which writes the table as `tables.dart` has it **today**, with v14's `meals`; a database stopped at v10 then has a column v10 never had, and the v14 `ADD COLUMN` would fail on a real upgrade from v9 (duplicate column). Second, those tests read with today's row class (L-125's trap, on another table).
+**Fix:** the v10 step runs the plain `CREATE TABLE "own_foods" (…)` as it was at v10 (copied from `drift_schemas/drift_schema_v10.json`); the v9 → v10 and v10 → v11 checks read with `customSelect`.
+**Rule:** when a schema version adds a column to a table that an earlier step created with `m.createTable`, change that earlier step to the plain `CREATE TABLE` of its own version first (the old `drift_schema_vN.json` has it), and run the whole `migration_test.dart`. Same for `m.addColumn`/`createIndex` that point at today's classes.
+
