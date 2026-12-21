@@ -5,6 +5,7 @@ import '../storage/shelf_life.dart';
 import 'day.dart';
 import 'plan_enums.dart';
 import 'plan_settings.dart';
+import 'sides.dart';
 
 /// A recipe as the planner sees it. The data layer fills it in from the
 /// library; [ingredientNames] are lower-case.
@@ -701,6 +702,64 @@ PlanResult generatePlan({
     return picked;
   }
 
+  // Sides planned so far: [pickSides] takes others first, so a week's
+  // sides vary.
+  final sidesPlanned = <String>{};
+
+  /// Up to [count] sides for [main] at the meal at [key], none in
+  /// [inMeal] ([pickSides], D-115): among what keeps as long as the meal's
+  /// leftovers and keeps from the shop first, then giving in on those.
+  List<_Choice> pickSidesFor(
+    MealKey key,
+    PlannerRecipe main,
+    int count, {
+    required bool fromList,
+    required Set<String> inMeal,
+  }) {
+    final day = key.$1;
+    final asked = feeds[key];
+    final keepFor = asked?.$1.difference(day);
+    final picked = <_Choice>[];
+    final taken = {...inMeal, main.id};
+    for (final storage in const [true, false]) {
+      for (final keep in [?keepFor, null]) {
+        if (picked.length >= count) return picked;
+        final options = {
+          for (final (r, variantId) in candidates(
+            [
+              for (final r in others)
+                if (!taken.contains(r.id)) r,
+            ],
+            key,
+            course: DishCourse.side,
+            repeatsOk: true,
+            keepFor: keep,
+            eatenOn: keep == null ? null : asked,
+            daysAfterShop: storage ? afterShop(day) : null,
+          ))
+            r.id: (r, variantId),
+        };
+        final sides = pickSides(
+          main: main,
+          count: count - picked.length,
+          fromList: fromList,
+          candidates: [for (final (r, _) in options.values) r],
+          rng: random,
+          alreadyUsed: sidesPlanned,
+        );
+        for (final side in sides) {
+          picked.add((
+            recipe: side,
+            variantId: options[side.id]!.$2,
+            storageRelaxed: !storage,
+          ));
+          taken.add(side.id);
+        }
+      }
+    }
+    return picked;
+  }
+
   void warnStorage(MealKey key, _Choice choice, {required bool mustInclude}) {
     if (!choice.storageRelaxed) return;
     final recipe = choice.recipe;
@@ -785,13 +844,36 @@ PlanResult generatePlan({
     }
     final mains = chosen.length;
 
-    // Sides: each main's own number unless the meal sets one (the sides
-    // session's rules, D-115 on); a meal without a main can still have the
-    // number it sets.
-    final sideCount = dishes.sides ?? 0;
-    final sidesWanted = mains == 0 ? sideCount : sideCount * mains;
+    // Sides (D-115): for each main, the meal's number, else the main's
+    // own, from its "Goes with" list or at random ([pickSides]). A meal
+    // without a main can still have the number it sets, at random.
+    final mainChoices = [
+      for (final (c, course) in chosen)
+        if (course == DishCourse.main) c.recipe,
+    ];
+    for (final main in [
+      ...mainChoices,
+      if (dishes.mains == 0) const PlannerRecipe(id: '', title: ''),
+    ]) {
+      final count = dishes.sides ?? main.sideCount;
+      if (count == 0) continue;
+      final sides = pickSidesFor(
+        key,
+        main,
+        count,
+        fromList: dishes.sidesFromList,
+        inMeal: inMeal,
+      );
+      for (final c in sides) {
+        warnStorage(key, c, mustInclude: false);
+        add(c, DishCourse.side);
+        sidesPlanned.add(c.recipe.id);
+      }
+      if (sides.length < count) {
+        warnings.add(fewer(sides.length, count, DishCourse.side, key));
+      }
+    }
     for (final (course, count) in [
-      (DishCourse.side, dishes.mains == 0 || mains > 0 ? sidesWanted : 0),
       (DishCourse.dessert, dishes.desserts),
       (DishCourse.drink, dishes.drinks),
     ]) {
@@ -913,8 +995,8 @@ bool fitsMeal(PlannerRecipe r, MealSlot slot) {
 /// The recipes that may be a [course] dish of this meal, each with the way
 /// to cook it (null: its own) that fits the meal's time limits, leaving
 /// out what the meal leaves out ([leaveOut]). A main must fit the meal by
-/// its tags ([fitsMeal]); a side, dessert or drink by its course tag
-/// ([PlannerRecipe.canBe]). [keepFor]: the dish must keep that many days as
+/// its tags ([fitsMeal]); a dessert or drink by its course tag
+/// ([PlannerRecipe.canBe]); a side is any recipe ([pickSides] chooses). [keepFor]: the dish must keep that many days as
 /// leftovers. [daysAfterShop]: its fresh ingredients must keep that long
 /// after the shop (null: no check). [prepMinutes]: the time left until the
 /// meal, for recipes that need prep ahead (D-051; null: no check).
@@ -951,7 +1033,13 @@ List<(PlannerRecipe, String?)> _candidates(
         r.cuisineIds.every((c) => (settings.cuisineWeights[c] ?? 1) <= 0)) {
       continue;
     }
-    if (course == DishCourse.main ? !fitsMeal(r, slot) : !r.canBe(course)) {
+    // Any recipe may be a side on a main's "Goes with" list; [pickSides]
+    // takes only recipes tagged Side for the rest.
+    if (switch (course) {
+      DishCourse.main => !fitsMeal(r, slot),
+      DishCourse.side => false,
+      _ => !r.canBe(course),
+    }) {
       continue;
     }
     final lead = r.leadTimeMinutes ?? 0;

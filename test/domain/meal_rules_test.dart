@@ -30,6 +30,7 @@ List<PlannerRecipe> course(String course, int n, {int? fridgeDays}) => [
       title: '$course $i',
       courses: {course},
       sideOnly: true,
+      isSide: course == 'side',
       fridgeDays: fridgeDays,
     ),
 ];
@@ -598,6 +599,99 @@ void main() {
           "effort limit, or what's left out).",
         ),
       );
+    });
+  });
+
+  group('sides with their main (D-115)', () {
+    const chili = PlannerRecipe(
+      id: 'chili',
+      title: 'Chili',
+      sideCount: 1,
+      goesWithRecipeIds: {'side0'},
+      onlyListedSides: true,
+    );
+
+    test("each main's own number of sides, from its list; the meal's number "
+        'wins', () {
+      final recipes = [chili, ...course('side', 4)];
+      const s = PlanSettings(leftovers: LeftoverRule.off);
+      final own = plan(recipes, s, period: PlanPeriod(mon, mon));
+      expect([for (final m in own.meals) m.recipeId], ['chili', 'side0']);
+      // Two asked for, one on its list, and the tick wins: one, with a
+      // warning.
+      final two = plan(
+        recipes,
+        s.withMealRule(
+          MealSlot.dinner,
+          const MealRule(dishes: Dishes(sides: 2, sidesFromList: false)),
+        ),
+        period: PlanPeriod(mon, mon),
+      );
+      expect([for (final m in two.meals) m.recipeId], ['chili', 'side0']);
+      expect(two.warnings, ['Only 1 of 2 sides fit dinner on Mon 21 Dec.']);
+      // None asked for: none.
+      final none = plan(
+        recipes,
+        s.withMealRule(
+          MealSlot.dinner,
+          const MealRule(dishes: Dishes(sides: 0)),
+        ),
+        period: PlanPeriod(mon, mon),
+      );
+      expect([for (final m in none.meals) m.recipeId], ['chili']);
+    });
+
+    test('a side on the list needs no Side tag; one that is left out is not '
+        'planned', () {
+      // Tagged Lunch: never the dinner's main itself.
+      const rice = PlannerRecipe(
+        id: 'rice',
+        title: 'Rice',
+        tagIds: {'grain'},
+        mealSlots: {MealSlot.lunch},
+      );
+      const main = PlannerRecipe(
+        id: 'curry',
+        title: 'Curry',
+        sideCount: 1,
+        goesWithRecipeIds: {'rice'},
+        onlyListedSides: true,
+        mealSlots: {MealSlot.dinner},
+      );
+      final s = const PlanSettings(
+        leftovers: LeftoverRule.off,
+      ).withMealRule(MealSlot.dinner, const MealRule());
+      final r = plan([main, rice], s, period: PlanPeriod(mon, mon));
+      expect([for (final m in r.meals) m.recipeId], ['curry', 'rice']);
+      final noRice = plan(
+        [main, rice],
+        s.copyWith(excludedTagIds: {'grain'}),
+        period: PlanPeriod(mon, mon),
+      );
+      expect([for (final m in noRice.meals) m.recipeId], ['curry']);
+    });
+
+    test('"Another side" keeps to the main\'s list when it is ticked', () {
+      const tacos = PlannerRecipe(
+        id: 'tacos',
+        title: 'Tacos',
+        sideCount: 1,
+        goesWithRecipeIds: {'side0', 'side1'},
+        onlyListedSides: true,
+      );
+      final e = PlanEditor(
+        settings: const PlanSettings(leftovers: LeftoverRule.off),
+        period: PlanPeriod(mon, mon),
+        recipes: [tacos, ...course('side', 5)],
+        seed: 1,
+      );
+      final side = (mon, MealSlot.dinner, 1);
+      final first = e.dishAt(side)!.recipeId;
+      expect(first, anyOf('side0', 'side1'));
+      expect(e.suggestAnother(side, 1), isTrue);
+      expect(e.dishAt(side)!.recipeId, anyOf('side0', 'side1'));
+      expect(e.dishAt(side)!.recipeId, isNot(first));
+      expect(e.dishAt((mon, MealSlot.dinner, 0))!.recipeId, 'tacos');
     });
   });
 

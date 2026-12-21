@@ -191,11 +191,22 @@ class PlanEditor {
         if (m.position != position) ?m.recipeId,
     };
 
+    // A side goes with the meal's main (its "Goes with" list, D-115): the
+    // main is planned again, as the meal's Must include, with one side.
+    final main = course == DishCourse.side
+        ? dishesAt(key)
+              .where(
+                (m) => m.course == DishCourse.main && m.mode == MealMode.cook,
+              )
+              .firstOrNull
+              ?.recipeId
+        : null;
+
     // That one dish, cooked, with the meal's limits and what it leaves
     // out: a rule for that day's meal, which applies only with day rules
     // on (whatever the owner's choice). The recipes offered already and
-    // the meal's other dishes are left out. No Must include: it would come
-    // straight back.
+    // the meal's other dishes are left out. No Must include but a side's
+    // main: anything else would come straight back.
     PlannedMealDraft? attempt() {
       final ask = settings.askAt(day, slot);
       final rule = settings
@@ -212,9 +223,11 @@ class PlanEditor {
               leaveOut: ask.leaveOut.copyWith(
                 recipeIds: {...ask.leaveOut.recipeIds, ...offered, ...others},
               ),
+              includedRecipeIds: {?main},
               dishes: Dishes(
-                mains: course == DishCourse.main ? 1 : 0,
+                mains: course == DishCourse.main || main != null ? 1 : 0,
                 sides: course == DishCourse.side ? 1 : 0,
+                sidesFromList: ask.dishes.sidesFromList,
                 desserts: course == DishCourse.dessert ? 1 : 0,
                 drinks: course == DishCourse.drink ? 1 : 0,
               ),
@@ -242,7 +255,7 @@ class PlanEditor {
         shoppingDay: _shop,
         now: _now?.call(),
         seed: seed,
-      ).meals.firstOrNull;
+      ).meals.where((m) => m.course == course).firstOrNull;
     }
 
     var pick = attempt();
