@@ -10,6 +10,7 @@ import 'package:meal_planner/domain/receipts/receipt_match.dart';
 import 'package:meal_planner/domain/reminders/meal_reminders.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 import 'package:meal_planner/data/repositories/recipe_repository.dart';
+import 'package:meal_planner/domain/recipes/recipe_draft.dart';
 
 import '../generated_migrations/schema.dart';
 import '../generated_migrations/schema_v1.dart' as v1;
@@ -23,6 +24,7 @@ import '../generated_migrations/schema_v8.dart' as v8;
 import '../generated_migrations/schema_v9.dart' as v9;
 import '../generated_migrations/schema_v10.dart' as v10;
 import '../generated_migrations/schema_v11.dart' as v11;
+import '../generated_migrations/schema_v12.dart' as v12;
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
 /// After a schema change: bump `schemaVersion`, add the step, then
@@ -588,16 +590,64 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(db, 12);
 
-    final recipes = RecipeRepository(db);
-    final library = await recipes.watchLibrary(const LibraryFilter()).first;
-    expect({for (final c in library) c.title}, {'Chili', 'PB&J sandwich'});
-    expect(await recipes.watchCount().first, 2);
-    final pbj = (await recipes.loadRecipe('p1'))!;
+    // Plain SQL: today's row class has v13's columns (L-087).
+    Future<List<String>> strings(String q) async => [
+      for (final r in await db.customSelect(q).get())
+        r.data.values.first as String,
+    ];
     expect(
-      [for (final i in pbj.ingredients) i.rawText],
+      (await strings(
+        'SELECT title FROM recipes WHERE deleted_at IS NULL',
+      )).toSet(),
+      {'Chili', 'PB&J sandwich'},
+    );
+    expect(
+      await strings(
+        "SELECT raw_text FROM recipe_ingredients WHERE recipe_id = 'p1'",
+      ),
       ['2 tbsp peanut butter'],
     );
-    expect((await db.select(db.foodLog).getSingle()).recipeId, 'p1');
+    expect(await strings('SELECT recipe_id FROM food_log'), ['p1']);
+    await db.close();
+  });
+
+  test('v12 → v13 adds sides: none, and an empty "Goes with"', () async {
+    final schema = await verifier.schemaAt(12);
+    final old = v12.DatabaseAtV12(schema.newConnection());
+    const at = "'2026-12-21T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
+      "VALUES ('me', $at, $at, 'Me', 1)",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, owner_id, title) '
+      "VALUES ('r1', $at, $at, 'me', 'Chicken Parmesan')",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, owner_id, title) '
+      "VALUES ('r2', $at, $at, 'me', 'Garlic bread')",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 13);
+
+    final recipes = RecipeRepository(db);
+    final parm = (await recipes.loadRecipe('r1'))!;
+    expect(parm.recipe.sideCount, 0);
+    expect(parm.recipe.onlyListedSides, isFalse);
+    expect(parm.goesWith, isEmpty);
+    await recipes.setSides(
+      'r1',
+      sideCount: 1,
+      onlyListedSides: true,
+      goesWith: const [SideDraft.recipe('r2')],
+    );
+    expect(
+      [for (final s in (await recipes.loadRecipe('r1'))!.goesWith) s.name],
+      ['Garlic bread'],
+    );
     await db.close();
   });
 }
