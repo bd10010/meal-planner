@@ -56,3 +56,6 @@ key.properties
 # The local plugins' own Android build output (packages/timer_ring, D-100).
 packages/*/android/.gradle/
 packages/*/android/build/
+
+# Claude Code personal permissions
+.claude/settings.local.json

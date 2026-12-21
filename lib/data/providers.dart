@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../domain/nutrition/estimate.dart';
 import '../domain/nutrition/own_food.dart';
+import '../domain/recipes/recipe_enums.dart';
 
 import 'db/database.dart';
 import 'import/recipe_importer.dart';
@@ -167,7 +168,13 @@ class LibraryFilterNotifier extends Notifier<LibraryFilter> {
   LibraryFilter build() => const LibraryFilter();
 
   void set(LibraryFilter filter) => state = filter;
-  void clear() => state = const LibraryFilter();
+  /// Clears the search and filters, keeping the view (recipes or parts).
+  void clear() => state = LibraryFilter(kind: state.kind);
+
+  /// Recipes or meal parts (D-106), with a clean search and filters.
+  void view(RecipeKind kind) {
+    if (state.kind != kind) state = LibraryFilter(kind: kind);
+  }
 }
 
 final libraryProvider = StreamProvider<List<RecipeCard>>(
@@ -176,8 +183,11 @@ final libraryProvider = StreamProvider<List<RecipeCard>>(
       .watchLibrary(ref.watch(libraryFilterProvider)),
 );
 
+/// How many recipes or meal parts there are, as the Library's view shows.
 final recipeCountProvider = StreamProvider<int>(
-  (ref) => ref.watch(recipeRepositoryProvider).watchCount(),
+  (ref) => ref
+      .watch(recipeRepositoryProvider)
+      .watchCount(ref.watch(libraryFilterProvider.select((f) => f.kind))),
 );
 
 final recipeProvider = StreamProvider.autoDispose.family<RecipeDetail?, String>(
