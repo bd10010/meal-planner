@@ -420,6 +420,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         day: day,
         slot: slot,
         askWhen: false,
+        // A meal with a dish already: its sides come first (D-121).
+        sidesFirst: (byDay[day] ?? const []).any((m) => m.meal.slot == slot),
       ),
       actions: actions,
     );
@@ -989,8 +991,10 @@ class _DaySection extends StatelessWidget {
                     _MealGroup(
                       day: day,
                       slot: slot,
+                      label: mealName(day, slot, today),
                       dishes: dishes,
                       actions: actions,
+                      onAdd: () => onAddTo(slot),
                     )
                   else
                     _EmptyMeals(
@@ -1165,20 +1169,26 @@ class _EmptyMeal extends StatelessWidget {
   }
 }
 
-/// One meal of a day: its label ("Dinner") and its dishes. A dish dropped
-/// on it joins them.
+/// One meal of a day: its label ("Dinner") with a "+" for another dish
+/// (D-121), and its dishes. A dish dropped on it joins them.
 class _MealGroup extends StatelessWidget {
   const _MealGroup({
     required this.day,
     required this.slot,
+    required this.label,
     required this.dishes,
     required this.actions,
+    required this.onAdd,
   });
 
   final Day day;
   final MealSlot slot;
+
+  /// "today's lunch", "Thursday's dinner": for the "+"'s tooltip.
+  final String label;
   final List<MealView> dishes;
   final _DishActions actions;
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -1201,14 +1211,34 @@ class _MealGroup extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: 4),
-                child: Text(
-                  slot.label,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: hovered
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurfaceVariant,
-                  ),
+                padding: const EdgeInsets.only(left: 4, bottom: 2),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        slot.label,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: hovered
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    // Another dish: a side, a single item (D-121). Slim, so
+                    // the label's line grows only a little.
+                    IconButton(
+                      tooltip: 'Add to $label',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 44,
+                        height: 28,
+                      ),
+                      iconSize: 20,
+                      color: theme.colorScheme.onSurfaceVariant,
+                      icon: const Icon(Icons.add),
+                      onPressed: actions.selecting ? null : onAdd,
+                    ),
+                  ],
                 ),
               ),
               Card.filled(

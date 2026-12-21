@@ -1,0 +1,285 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/providers.dart';
+import '../../domain/format/durations.dart';
+import '../../domain/planner/day.dart';
+import '../../domain/planner/plan_enums.dart';
+import '../common/recipe_photo.dart';
+import '../common/sheets.dart';
+import 'plan_providers.dart';
+
+/// A dish the picker put in a meal: the planned meal's id and its name.
+typedef AddedDish = ({String mealId, String recipeId, String title});
+
+/// Adds dishes to [day]'s [slot] (D-121): recipes and single items, as
+/// many as wanted. Each tap adds one at once (a second tap takes it out
+/// again), so closing the sheet any way keeps them. With [sidesFirst]
+/// (the meal has a dish already) the Library's sides come first. Returns
+/// what was added, in order.
+Future<List<AddedDish>> pickDishes(
+  BuildContext context, {
+  required PlanRepository repo,
+  required Day day,
+  required MealSlot slot,
+  required String title,
+  bool sidesFirst = false,
+}) async {
+  final added = <AddedDish>[];
+  await showAppSheet<void>(
+    context,
+    scrollControlled: true,
+    builder: (ctx) => _DishPickerSheet(
+      repo: repo,
+      day: day,
+      slot: slot,
+      title: title,
+      sidesFirst: sidesFirst,
+      added: added,
+    ),
+  );
+  return added;
+}
+
+class _DishPickerSheet extends ConsumerStatefulWidget {
+  const _DishPickerSheet({
+    required this.repo,
+    required this.day,
+    required this.slot,
+    required this.title,
+    required this.sidesFirst,
+    required this.added,
+  });
+
+  final PlanRepository repo;
+  final Day day;
+  final MealSlot slot;
+  final String title;
+  final bool sidesFirst;
+
+  /// Filled in as dishes are added and taken out; read after the sheet
+  /// closes.
+  final List<AddedDish> added;
+
+  @override
+  ConsumerState<_DishPickerSheet> createState() => _DishPickerSheetState();
+}
+
+class _DishPickerSheetState extends ConsumerState<_DishPickerSheet> {
+  final _search = TextEditingController();
+
+  /// Recipes being added or taken out: a second tap waits for the first.
+  final _busy = <String>{};
+  late final Future<int> _people = widget.repo.startingSettings().then(
+    (s) => s.people,
+  );
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  AddedDish? _addedOf(String recipeId) {
+    for (final a in widget.added) {
+      if (a.recipeId == recipeId) return a;
+    }
+    return null;
+  }
+
+  Future<void> _toggle(String recipeId, String title) async {
+    if (!_busy.add(recipeId)) return;
+    try {
+      final had = _addedOf(recipeId);
+      if (had != null) {
+        await widget.repo.deleteMeal(had.mealId);
+        widget.added.remove(had);
+      } else {
+        final people = await _people;
+        final mealId = await widget.repo.addMeal(
+          day: widget.day,
+          slot: widget.slot,
+          recipeId: recipeId,
+          servings: people,
+          people: people,
+        );
+        widget.added.add((mealId: mealId, recipeId: recipeId, title: title));
+      }
+    } finally {
+      _busy.remove(recipeId);
+      if (mounted) setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final query = _search.text.trim();
+    final cards = ref.watch(recipeSearchProvider(query)).value;
+    final choices = ref.watch(sideChoicesProvider).value;
+    final lower = query.toLowerCase();
+    final items = [
+      for (final i in choices?.items ?? const <({String id, String title})>[])
+        if (i.title.toLowerCase().contains(lower)) i,
+    ];
+    final sideIds = {for (final s in choices?.recipes ?? const []) s.id};
+    final showSides = widget.sidesFirst && query.isEmpty;
+    final sides = [
+      if (showSides)
+        for (final c in cards ?? const <RecipeCard>[])
+          if (sideIds.contains(c.id)) c,
+    ];
+    final media = MediaQuery.of(context);
+
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
+      child: Text(
+        text,
+        style: theme.textTheme.titleSmall?.copyWith(color: muted),
+      ),
+    );
+
+    Widget mark(String id) {
+      final on = _addedOf(id) != null;
+      return Icon(
+        on ? Icons.check_circle : Icons.add_circle_outline,
+        color: on ? theme.colorScheme.primary : muted,
+      );
+    }
+
+    Widget recipeRow(RecipeCard c) => ListTile(
+      key: ValueKey('dish-${c.id}'),
+      leading: SizedBox.square(
+        dimension: 40,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: RecipePhoto(
+            path: c.coverPhoto,
+            title: c.title,
+            colorKey: c.cuisine,
+          ),
+        ),
+      ),
+      title: Text(c.title),
+      subtitle: c.totalMinutes == null
+          ? null
+          : Text(formatMinutes(c.totalMinutes!)),
+      trailing: mark(c.id),
+      selected: _addedOf(c.id) != null,
+      onTap: () => _toggle(c.id, c.title),
+    );
+
+    Widget itemRow(({String id, String title}) i) => ListTile(
+      key: ValueKey('dish-${i.id}'),
+      leading: const SizedBox.square(
+        dimension: 40,
+        child: Icon(Icons.person_outline),
+      ),
+      title: Text(i.title),
+      subtitle: const Text('Single item'),
+      trailing: mark(i.id),
+      selected: _addedOf(i.id) != null,
+      onTap: () => _toggle(i.id, i.title),
+    );
+
+    final rows = <Widget>[
+      if (sides.isNotEmpty) ...[
+        heading('Sides'),
+        for (final c in sides) recipeRow(c),
+      ],
+      if (items.isNotEmpty) ...[
+        heading('Single items'),
+        for (final i in items) itemRow(i),
+      ],
+      if (cards != null && cards.isNotEmpty) ...[
+        heading(sides.isEmpty ? 'Recipes' : 'All recipes'),
+        for (final c in cards) recipeRow(c),
+      ],
+    ];
+
+    return Padding(
+      // Above the keyboard while searching.
+      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      child: SizedBox(
+        height: media.size.height * 0.75 - media.viewInsets.bottom,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Done'),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(
+                'Tap everything this meal has: a main, sides, single items.',
+                style: theme.textTheme.bodySmall?.copyWith(color: muted),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Search recipes, ingredients or items',
+                  prefixIcon: const Icon(Icons.search),
+                  filled: true,
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(28),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: cards == null
+                  ? const SizedBox.shrink()
+                  : rows.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          query.isEmpty
+                              ? 'No recipes yet. Add some in the Library '
+                                    'first.'
+                              : 'Nothing matches',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: muted,
+                          ),
+                        ),
+                      ),
+                    )
+                  : ListView(children: rows),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Added Granola bar to today's breakfast", "… Granola bar and Yogurt
+/// …", "Added 3 dishes to …".
+String addedText(List<AddedDish> added, String meal) => switch (added) {
+  [final a] => 'Added ${a.title} to $meal',
+  [final a, final b] => 'Added ${a.title} and ${b.title} to $meal',
+  _ => 'Added ${added.length} dishes to $meal',
+};
