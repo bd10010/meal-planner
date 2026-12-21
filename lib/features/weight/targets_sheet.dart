@@ -10,10 +10,12 @@ import '../common/sheets.dart';
 import '../common/snack.dart';
 import 'weight_providers.dart';
 
-/// "≈ 2,100 kcal · 130 g protein a day".
+/// "≈ 2,100 kcal · 130 g protein · 70 g fat · 230 g carbs".
 String targetsText(Targets t) => [
   if (t.kcal case final k?) '≈ ${NumberFormat.decimalPattern().format(k)} kcal',
   if (t.protein case final p?) '$p g protein',
+  if (t.fat case final f?) '$f g fat',
+  if (t.carbs case final c?) '$c g carbs',
 ].join(' · ');
 
 /// Opens the targets sheet; says so when they're saved.
@@ -63,6 +65,12 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
   late final _protein = TextEditingController(
     text: widget.profile.ownProtein?.toString() ?? '',
   );
+  late final _fat = TextEditingController(
+    text: widget.profile.ownFat?.toString() ?? '',
+  );
+  late final _carbs = TextEditingController(
+    text: widget.profile.ownCarbs?.toString() ?? '',
+  );
 
   @override
   void initState() {
@@ -76,7 +84,16 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
 
   @override
   void dispose() {
-    for (final c in [_year, _cm, _feet, _inches, _kcal, _protein]) {
+    for (final c in [
+      _year,
+      _cm,
+      _feet,
+      _inches,
+      _kcal,
+      _protein,
+      _fat,
+      _carbs,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -97,8 +114,10 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
       ? _p.copyWith(
           ownKcal: () => int.tryParse(_kcal.text.trim()),
           ownProtein: () => int.tryParse(_protein.text.trim()),
+          ownFat: () => int.tryParse(_fat.text.trim()),
+          ownCarbs: () => int.tryParse(_carbs.text.trim()),
         )
-      : _p.copyWith(ownKcal: () => null, ownProtein: () => null);
+      : _p.withoutOwn;
 
   Widget _number(
     TextEditingController c,
@@ -132,11 +151,7 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
     final trend = ref.watch(weightTrendProvider);
     final kg = trend == null || trend.isEmpty ? null : trend.last.trend / 1000;
     final year = ref.watch(clockProvider)().year;
-    final worked = targetsFor(
-      _p.copyWith(ownKcal: () => null, ownProtein: () => null),
-      kg: kg,
-      year: year,
-    );
+    final worked = targetsFor(_p.withoutOwn, kg: kg, year: year);
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -152,9 +167,10 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Calories and protein a day, worked out from you with the '
-              'usual formula (Mifflin–St Jeor). An estimate: change it any '
-              'time.',
+              'Calories, protein, fat and carbs a day. Calories are worked '
+              'out from you with the usual formula (Mifflin–St Jeor); '
+              'protein from your weight; fat is 30% of the calories, carbs '
+              'the rest. An estimate: change it any time.',
               style: muted,
             ),
             const SizedBox(height: 16),
@@ -290,7 +306,7 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
               value: _own,
               onChanged: (on) => setState(() => _own = on),
             ),
-            if (_own)
+            if (_own) ...[
               Row(
                 children: [
                   Expanded(child: _number(_kcal, 'Calories', suffix: 'kcal')),
@@ -298,6 +314,17 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
                   Expanded(child: _number(_protein, 'Protein', suffix: 'g')),
                 ],
               ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: _number(_fat, 'Fat', suffix: 'g')),
+                  const SizedBox(width: 12),
+                  Expanded(child: _number(_carbs, 'Carbs', suffix: 'g')),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text('Leave one blank for no target there.', style: muted),
+            ],
           ],
         ),
       ),

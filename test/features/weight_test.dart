@@ -58,6 +58,28 @@ Future<FakeWeighInAlerts> pumpWeight(
   return alerts;
 }
 
+/// Food eaten on [day], off the plan.
+Future<void> eat(
+  AppDatabase db,
+  Day day, {
+  required double kcal,
+  required double protein,
+  double? fat,
+  double? carbs,
+}) => db
+    .into(db.foodLog)
+    .insert(
+      FoodLogCompanion.insert(
+        day: day,
+        slot: MealSlot.snack,
+        name: 'Snack',
+        kcal: Value(kcal),
+        protein: Value(protein),
+        fat: Value(fat),
+        carbs: Value(carbs),
+      ),
+    );
+
 /// Types [text] into the weight sheet and saves.
 Future<void> typeWeight(WidgetTester tester, String text) async {
   await tester.enterText(inSheet(find.byType(TextField)), text);
@@ -176,7 +198,7 @@ void main() {
       await tester.tap(find.byType(WeightChart));
       await tester.pumpAndSettle();
       expect(find.textContaining('· trend '), findsOneWidget);
-      await tester.tap(find.text('All'));
+      await tester.tap(find.text('Year'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Tap a dot'), findsOneWidget);
 
@@ -270,26 +292,19 @@ void main() {
       final db = testDatabase();
       await SettingsRepository(db).setWeightUnit(WeightUnit.kg);
       await WeightRepository(db).set(tue, 80000);
-      // 500 kcal and 20 g protein eaten today, off the plan.
-      await db
-          .into(db.foodLog)
-          .insert(
-            FoodLogCompanion.insert(
-              day: tue,
-              slot: MealSlot.snack,
-              name: 'Bagel',
-              kcal: const Value(500),
-              protein: const Value(20),
-            ),
-          );
+      // A bagel eaten today, off the plan.
+      await eat(db, tue, kcal: 500, protein: 20, fat: 4, carbs: 95);
       await pumpWeight(tester, db: db);
       expect(find.text('Average ≈ 500 kcal a day'), findsOneWidget);
-      // Today's bar only: days before have nothing, days after are to come.
-      await showOnPage(tester, find.byType(DayBarChart).first);
-      final bars = tester.widget<DayBarChart>(find.byType(DayBarChart).first);
-      expect(bars.values, [null, null, 500, null, null, null, null]);
-      expect(bars.target, isNull);
+      // Today's point only: the days before have nothing.
+      final kcalChart = find.byType(DayLineChart).first;
+      await showOnPage(tester, kcalChart);
+      final chart = tester.widget<DayLineChart>(kcalChart);
+      expect([for (final p in chart.points) (p.day, p.value)], [(tue, 500.0)]);
+      expect(chart.target, isNull);
       await showOnPage(tester, find.text('Average 20 g protein a day'));
+      await showOnPage(tester, find.text('Average 4 g fat a day'));
+      await showOnPage(tester, find.text('Average 95 g carbs a day'));
 
       await showOnPage(tester, find.text('Targets'));
       expect(
@@ -315,23 +330,44 @@ void main() {
       await tester.ensureVisible(sitting);
       await tester.tap(sitting);
       await tester.pumpAndSettle();
-      expect(inSheet(find.text('≈ 2,150 kcal · 95 g protein')), findsOneWidget);
+      expect(
+        inSheet(
+          find.text('≈ 2,150 kcal · 95 g protein · 70 g fat · 285 g carbs'),
+        ),
+        findsOneWidget,
+      );
       await tester.tap(inSheet(find.text('Save')));
       await tester.pumpAndSettle();
       expect(find.text('Targets saved'), findsOneWidget);
       expect(
-        find.text('≈ 2,150 kcal · 95 g protein a day, an estimate'),
+        find.text(
+          '≈ 2,150 kcal · 95 g protein · 70 g fat · 285 g carbs a day, an '
+          'estimate',
+        ),
         findsOneWidget,
       );
 
-      await tester.scrollUntilVisible(
-        find.text('Average ≈ 500 kcal a day · target ≈ 2,150 kcal'),
-        -200,
-        scrollable: pageList,
-      );
+      // Each chart's target: the card's words and the dashed line.
+      for (final words in [
+        'Average 95 g carbs a day · target 285 g carbs',
+        'Average 4 g fat a day · target 70 g fat',
+        'Average 20 g protein a day · target 95 g protein',
+        'Average ≈ 500 kcal a day · target ≈ 2,150 kcal',
+      ]) {
+        await tester.scrollUntilVisible(
+          find.text(words),
+          -200,
+          scrollable: pageList,
+        );
+      }
       expect(
-        find.text('Average 20 g protein a day · target 95 g protein'),
-        findsOneWidget,
+        [
+          for (final c in tester.widgetList<DayLineChart>(
+            find.byType(DayLineChart, skipOffstage: false),
+          ))
+            c.target,
+        ],
+        [2150, 95, 70, 285],
       );
 
       // The owner's own numbers win.
@@ -345,9 +381,16 @@ void main() {
       final kcal = inSheet(find.widgetWithText(TextField, 'Calories'));
       await tester.ensureVisible(kcal);
       await tester.enterText(kcal, '2000');
+      // Fat typed too; protein and carbs left blank: no target there.
+      final fat = inSheet(find.widgetWithText(TextField, 'Fat'));
+      await tester.ensureVisible(fat);
+      await tester.enterText(fat, '60');
       await tester.tap(inSheet(find.text('Save')));
       await tester.pumpAndSettle();
-      expect(find.text('≈ 2,000 kcal a day, your own'), findsOneWidget);
+      expect(
+        find.text('≈ 2,000 kcal · 60 g fat a day, your own'),
+        findsOneWidget,
+      );
 
       // The Month view: the day's target and weight.
       await tester.pageBack();
@@ -358,11 +401,91 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(DayTotals),
-          matching: find.text('Target ≈ 2,000 kcal'),
+          matching: find.text('Target ≈ 2,000 kcal · 60 g fat'),
         ),
         findsOneWidget,
       );
       expect(find.text('Weight 80.0 kg'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'the charts: one switch for all; a day picked on every food chart; a '
+    'point a week for 3 months',
+    (tester) async {
+      final db = testDatabase();
+      final weights = WeightRepository(db);
+      await weights.set(tue.add(-2), 80000);
+      await weights.set(tue.add(-10), 80500);
+      await eat(db, tue, kcal: 500, protein: 20);
+      await eat(db, tue.add(-1), kcal: 2000, protein: 100);
+      await eat(db, tue.add(-3), kcal: 1500, protein: 80);
+      await eat(db, Day(2026, 11, 12), kcal: 1800, protein: 90);
+      await pumpWeight(tester, db: db);
+
+      // Month: the weight chart from 23 Nov; a point a day, broken where a
+      // day has nothing (the 20th).
+      final weight = tester.widget<WeightChart>(find.byType(WeightChart));
+      expect((weight.from, weight.to), (Day(2026, 11, 23), tue));
+      expect(weight.points, hasLength(2));
+      final kcal = find.byType(DayLineChart).first;
+      await showOnPage(tester, kcal);
+      expect(
+        [
+          for (final p in tester.widget<DayLineChart>(kcal).points)
+            (p.day.day, p.value, p.gapBefore),
+        ],
+        [(19, 1500.0, false), (21, 2000.0, true), (22, 500.0, false)],
+      );
+      expect(find.text('Average ≈ 1,330 kcal a day'), findsOneWidget);
+
+      // A tap at the right end picks today, on every food chart.
+      await tester.tapAt(tester.getRect(kcal).centerRight - const Offset(9, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Tue 22 Dec · ≈ 500 kcal'), findsOneWidget);
+      expect(find.text('Tue 22 Dec · 20 g protein'), findsOneWidget);
+
+      // Week: the weight chart's 7 days hold one weigh-in.
+      await tester.scrollUntilVisible(
+        find.text('Week'),
+        -200,
+        scrollable: pageList,
+      );
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<WeightChart>(find.byType(WeightChart)).points,
+        hasLength(1),
+      );
+      expect(find.text('Tue 22 Dec · ≈ 500 kcal'), findsNothing);
+
+      // 3 months: a point a week, at the middle of its days; 12 Nov counts.
+      await tester.tap(find.text('3 mo'));
+      await tester.pumpAndSettle();
+      await showOnPage(tester, kcal);
+      expect(
+        [
+          for (final p in tester.widget<DayLineChart>(kcal).points)
+            (p.first.day, p.last.day, p.value, p.gapBefore),
+        ],
+        [
+          (8, 14, 1800.0, false),
+          (13, 19, 1500.0, true),
+          (20, 22, 1250.0, false),
+        ],
+      );
+      expect(find.text('Average ≈ 1,450 kcal a day'), findsOneWidget);
+      expect(find.text('Tap the line for a week.'), findsNWidgets(2));
+      await tester.tapAt(tester.getRect(kcal).centerRight - const Offset(9, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('20–22 Dec · ≈ 1,250 kcal a day'), findsOneWidget);
+
+      // Nothing for fat: a line of nothing, and words that say so.
+      await showOnPage(tester, find.text('Fat'));
+      expect(
+        find.text('Nothing logged in the last 3 months'),
+        findsNWidgets(2),
+      );
     },
   );
 

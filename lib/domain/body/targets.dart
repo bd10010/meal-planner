@@ -1,6 +1,6 @@
-/// Daily calorie and protein targets (3c, D-102): worked out from the
-/// owner's height, age, sex, activity and goal with the Mifflin–St Jeor
-/// formula, or typed in. Always estimates.
+/// Daily calorie, protein, fat and carb targets (3c, D-102, D-103): worked
+/// out from the owner's height, age, sex, activity and goal with the
+/// Mifflin–St Jeor formula, or typed in. Always estimates.
 library;
 
 import 'dart:math';
@@ -51,6 +51,8 @@ class BodyProfile {
     this.goal = Goal.keep,
     this.ownKcal,
     this.ownProtein,
+    this.ownFat,
+    this.ownCarbs,
   });
 
   final double? heightCm;
@@ -62,8 +64,14 @@ class BodyProfile {
   /// Typed in: these win over the worked-out ones.
   final int? ownKcal;
   final int? ownProtein;
+  final int? ownFat;
+  final int? ownCarbs;
 
-  bool get hasOwn => ownKcal != null || ownProtein != null;
+  bool get hasOwn =>
+      ownKcal != null ||
+      ownProtein != null ||
+      ownFat != null ||
+      ownCarbs != null;
 
   BodyProfile copyWith({
     double? Function()? heightCm,
@@ -73,6 +81,8 @@ class BodyProfile {
     Goal? goal,
     int? Function()? ownKcal,
     int? Function()? ownProtein,
+    int? Function()? ownFat,
+    int? Function()? ownCarbs,
   }) => BodyProfile(
     heightCm: heightCm == null ? this.heightCm : heightCm(),
     birthYear: birthYear == null ? this.birthYear : birthYear(),
@@ -81,6 +91,16 @@ class BodyProfile {
     goal: goal ?? this.goal,
     ownKcal: ownKcal == null ? this.ownKcal : ownKcal(),
     ownProtein: ownProtein == null ? this.ownProtein : ownProtein(),
+    ownFat: ownFat == null ? this.ownFat : ownFat(),
+    ownCarbs: ownCarbs == null ? this.ownCarbs : ownCarbs(),
+  );
+
+  /// The same, with none of the owner's own numbers.
+  BodyProfile get withoutOwn => copyWith(
+    ownKcal: () => null,
+    ownProtein: () => null,
+    ownFat: () => null,
+    ownCarbs: () => null,
   );
 
   Map<String, Object?> toJson() => {
@@ -91,6 +111,8 @@ class BodyProfile {
     'goal': goal.name,
     'ownKcal': ?ownKcal,
     'ownProtein': ?ownProtein,
+    'ownFat': ?ownFat,
+    'ownCarbs': ?ownCarbs,
   };
 
   factory BodyProfile.fromJson(Map<String, Object?> json) => BodyProfile(
@@ -103,6 +125,8 @@ class BodyProfile {
     goal: _byName(Goal.values, json['goal'], Goal.keep),
     ownKcal: (json['ownKcal'] as num?)?.toInt(),
     ownProtein: (json['ownProtein'] as num?)?.toInt(),
+    ownFat: (json['ownFat'] as num?)?.toInt(),
+    ownCarbs: (json['ownCarbs'] as num?)?.toInt(),
   );
 
   @override
@@ -114,7 +138,9 @@ class BodyProfile {
       other.activity == activity &&
       other.goal == goal &&
       other.ownKcal == ownKcal &&
-      other.ownProtein == ownProtein;
+      other.ownProtein == ownProtein &&
+      other.ownFat == ownFat &&
+      other.ownCarbs == ownCarbs;
 
   @override
   int get hashCode => Object.hash(
@@ -125,15 +151,26 @@ class BodyProfile {
     goal,
     ownKcal,
     ownProtein,
+    ownFat,
+    ownCarbs,
   );
 }
 
 /// A day's targets. [worked]: from the formula, not typed.
 class Targets {
-  const Targets({this.kcal, this.protein, required this.worked});
+  const Targets({
+    this.kcal,
+    this.protein,
+    this.fat,
+    this.carbs,
+    required this.worked,
+  });
 
+  /// Calories, and protein, fat and carbs in grams.
   final int? kcal;
   final int? protein;
+  final int? fat;
+  final int? carbs;
   final bool worked;
 
   @override
@@ -141,13 +178,17 @@ class Targets {
       other is Targets &&
       other.kcal == kcal &&
       other.protein == protein &&
+      other.fat == fat &&
+      other.carbs == carbs &&
       other.worked == worked;
 
   @override
-  int get hashCode => Object.hash(kcal, protein, worked);
+  int get hashCode => Object.hash(kcal, protein, fat, carbs, worked);
 
   @override
-  String toString() => 'Targets($kcal kcal, $protein g, worked: $worked)';
+  String toString() =>
+      'Targets($kcal kcal, $protein g protein, $fat g fat, $carbs g carbs, '
+      'worked: $worked)';
 }
 
 /// Resting calories a day (Mifflin–St Jeor).
@@ -161,13 +202,28 @@ double restingKcal({
 /// The fewest calories a day the app suggests.
 int floorKcal(Sex sex) => sex == Sex.male ? 1500 : 1200;
 
+/// The share of the calories the worked-out fat target gives fat (D-103).
+const fatShare = 0.30;
+
+int _to5(double g) => (g / 5).round() * 5;
+
 /// The targets from [p], at [kg] (the trend) in [year]. The owner's own
-/// numbers win. Null when there's nothing to go on: no numbers of their
-/// own, and the profile or the weight missing.
+/// numbers win (only those typed: a blank one has no target). Null when
+/// there's nothing to go on: no numbers of their own, and the profile or
+/// the weight missing.
+///
+/// Worked out: protein by weight; fat [fatShare] of the calories (9 kcal a
+/// gram); carbs what's left (4 kcal a gram, as protein).
 Targets? targetsFor(BodyProfile? p, {double? kg, required int year}) {
   if (p == null) return null;
   if (p.hasOwn) {
-    return Targets(kcal: p.ownKcal, protein: p.ownProtein, worked: false);
+    return Targets(
+      kcal: p.ownKcal,
+      protein: p.ownProtein,
+      fat: p.ownFat,
+      carbs: p.ownCarbs,
+      worked: false,
+    );
   }
   final (cm, born, sex) = (p.heightCm, p.birthYear, p.sex);
   if (kg == null || cm == null || born == null || sex == null) return null;
@@ -176,9 +232,14 @@ Targets? targetsFor(BodyProfile? p, {double? kg, required int year}) {
       p.activity.factor;
   final kcal = max(floorKcal(sex).toDouble(), keep + p.goal.kcal);
   final perKg = p.goal == Goal.keep ? 1.2 : 1.6;
+  final total = (kcal / 50).round() * 50;
+  final protein = _to5(kg * perKg);
+  final fat = _to5(total * fatShare / 9);
   return Targets(
-    kcal: (kcal / 50).round() * 50,
-    protein: (kg * perKg / 5).round() * 5,
+    kcal: total,
+    protein: protein,
+    fat: fat,
+    carbs: max(0, _to5((total - 4 * protein - 9 * fat) / 4)),
     worked: true,
   );
 }

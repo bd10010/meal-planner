@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/providers.dart';
+import '../../domain/body/series.dart';
 import '../../domain/body/targets.dart';
 import '../../domain/body/trend.dart';
 import '../../domain/body/weight.dart';
@@ -21,25 +22,26 @@ import 'targets_sheet.dart';
 import 'weight_providers.dart';
 import 'weight_sheet.dart';
 
-/// How far back the weight chart looks.
-enum WeightRange {
-  month('Month', 30),
-  threeMonths('3 mo', 91),
-  year('Year', 365),
-  all('All', null);
+/// "the last 30 days", "the last year".
+String rangePhrase(GraphRange r) => switch (r) {
+  GraphRange.threeMonths => 'the last 3 months',
+  GraphRange.year => 'the last year',
+  _ => 'the last ${r.days} days',
+};
 
-  const WeightRange(this.label, this.days);
-  final String label;
-  final int? days;
+/// "13–19 Dec", "29 Nov – 5 Dec": the days a week's point stands for.
+String daySpan(Day first, Day last) {
+  if (first == last) return shortDay(first);
+  final end = DateFormat('d MMM').format(last.localMidnight);
+  return first.month == last.month
+      ? '${first.day}–$end'
+      : '${DateFormat('d MMM').format(first.localMidnight)} – $end';
 }
 
-/// The Sunday on or before [d]: weeks run Sunday to Saturday, as the
-/// calendar's (D-090).
-Day weekStart(Day d) => d.add(-(d.weekday % 7));
-
-/// More → Weight and graphs (3c, D-102): the weight and its trend, a week
-/// of calories and protein against the targets, the weigh-ins, and the
-/// settings.
+/// More → Weight and graphs (3c, D-102, D-103): one switch for how far
+/// back every chart looks; line charts of the weight and its trend, and of
+/// calories, protein, fat and carbs against the targets; the weigh-ins;
+/// and the settings.
 class WeightScreen extends ConsumerStatefulWidget {
   const WeightScreen({super.key});
 
@@ -48,13 +50,11 @@ class WeightScreen extends ConsumerStatefulWidget {
 }
 
 class _WeightScreenState extends ConsumerState<WeightScreen> {
-  WeightRange _range = WeightRange.month;
+  GraphRange _range = GraphRange.month;
   int? _dot;
 
-  /// Weeks back from this one.
-  int _weeksBack = 0;
-  int? _kcalBar;
-  int? _proteinBar;
+  /// The point picked on the food charts: the same day on each.
+  Day? _picked;
   bool _allWeighIns = false;
 
   @override
@@ -64,9 +64,29 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
     final unit = ref.watch(weightUnitProvider).value ?? WeightUnit.lb;
     final trend = ref.watch(weightTrendProvider);
     final targets = ref.watch(targetsProvider);
-    final week = weekStart(today).add(-7 * _weeksBack);
-    final weekDays = [for (var i = 0; i < 7; i++) week.add(i)];
-    final logs = ref.watch(rangeLogProvider((week, week.add(6))));
+    final from = _range.from(today);
+    final logs = ref.watch(rangeLogProvider((from, today)));
+
+    Widget food(
+      String title,
+      double? Function(FoodNumbers) valueOf,
+      String Function(double) text,
+      int? target,
+    ) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: _FoodLineCard(
+        title: title,
+        range: _range,
+        from: from,
+        to: today,
+        logs: logs,
+        valueOf: valueOf,
+        text: text,
+        target: target?.toDouble(),
+        selected: _picked,
+        onSelect: (d) => setState(() => _picked = d),
+      ),
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Weight and graphs')),
@@ -78,43 +98,43 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
           24 + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          _weightCard(theme, today, unit, trend),
-          const SizedBox(height: 16),
-          _WeekBar(
-            week: week,
-            canGoOn: _weeksBack > 0,
-            onPrevious: () => setState(() {
-              _weeksBack++;
-              _kcalBar = _proteinBar = null;
-            }),
-            onNext: () => setState(() {
-              _weeksBack--;
-              _kcalBar = _proteinBar = null;
-            }),
-          ),
-          _DayBarsCard(
-            title: 'Calories',
-            days: weekDays,
-            today: today,
-            logs: logs,
-            valueOf: (t) => t.kcal,
-            text: (v) =>
-                '≈ ${NumberFormat.decimalPattern().format(roundKcal(v))} kcal',
-            target: targets?.kcal?.toDouble(),
-            selected: _kcalBar,
-            onSelect: (i) => setState(() => _kcalBar = i),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<GraphRange>(
+              segments: [
+                for (final r in GraphRange.values)
+                  ButtonSegment(value: r, label: Text(r.label)),
+              ],
+              selected: {_range},
+              showSelectedIcon: false,
+              onSelectionChanged: (s) => setState(() {
+                _range = s.single;
+                _dot = null;
+                _picked = null;
+              }),
+            ),
           ),
           const SizedBox(height: 12),
-          _DayBarsCard(
-            title: 'Protein',
-            days: weekDays,
-            today: today,
-            logs: logs,
-            valueOf: (t) => t.protein,
-            text: (v) => '${gramsText(v)} protein',
-            target: targets?.protein?.toDouble(),
-            selected: _proteinBar,
-            onSelect: (i) => setState(() => _proteinBar = i),
+          _weightCard(theme, today, unit, trend),
+          food(
+            'Calories',
+            (t) => t.kcal,
+            (v) =>
+                '≈ ${NumberFormat.decimalPattern().format(roundKcal(v))} kcal',
+            targets?.kcal,
+          ),
+          food(
+            'Protein',
+            (t) => t.protein,
+            (v) => '${gramsText(v)} protein',
+            targets?.protein,
+          ),
+          food('Fat', (t) => t.fat, (v) => '${gramsText(v)} fat', targets?.fat),
+          food(
+            'Carbs',
+            (t) => t.carbs,
+            (v) => '${gramsText(v)} carbs',
+            targets?.carbs,
           ),
           const SizedBox(height: 16),
           ..._weighIns(theme, today, unit, trend),
@@ -149,9 +169,7 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
       );
     } else {
       final last = trend.last;
-      final from = _range.days == null
-          ? trend.first.day
-          : today.add(-(_range.days! - 1));
+      final from = _range.from(today);
       final shown = [
         for (final p in trend)
           if (!p.day.isBefore(from)) p,
@@ -179,22 +197,6 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
                 : weeklyChangeText(change, unit),
             style: theme.textTheme.bodyMedium,
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<WeightRange>(
-              segments: [
-                for (final r in WeightRange.values)
-                  ButtonSegment(value: r, label: Text(r.label)),
-              ],
-              selected: {_range},
-              showSelectedIcon: false,
-              onSelectionChanged: (s) => setState(() {
-                _range = s.single;
-                _dot = null;
-              }),
-            ),
-          ),
           const SizedBox(height: 8),
           Text(
             dot == null
@@ -208,7 +210,7 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
           const SizedBox(height: 4),
           WeightChart(
             points: shown,
-            from: from.isBefore(today) ? from : today.add(-1),
+            from: from,
             to: today,
             unit: unit,
             selected: _dot,
@@ -390,57 +392,15 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
   }
 }
 
-/// "‹ Sun 13 – Sat 19 Dec ›" above the calories and protein.
-class _WeekBar extends StatelessWidget {
-  const _WeekBar({
-    required this.week,
-    required this.canGoOn,
-    required this.onPrevious,
-    required this.onNext,
-  });
-
-  final Day week;
-  final bool canGoOn;
-  final VoidCallback onPrevious;
-  final VoidCallback onNext;
-
-  @override
-  Widget build(BuildContext context) {
-    final end = week.add(6);
-    final first = DateFormat(
-      end.month == week.month ? 'EEE d' : 'EEE d MMM',
-    ).format(week.localMidnight);
-    return Row(
-      children: [
-        IconButton(
-          tooltip: 'Week before',
-          icon: const Icon(Icons.chevron_left),
-          onPressed: onPrevious,
-        ),
-        Expanded(
-          child: Text(
-            '$first – ${shortDay(end)}',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-        ),
-        IconButton(
-          tooltip: 'Week after',
-          icon: const Icon(Icons.chevron_right),
-          onPressed: canGoOn ? onNext : null,
-        ),
-      ],
-    );
-  }
-}
-
-/// A week of one number a day (calories or protein), eaten, against the
-/// target. Days still to come and days with nothing eaten have no bar.
-class _DayBarsCard extends StatelessWidget {
-  const _DayBarsCard({
+/// One number a day (calories, protein, fat or carbs), eaten, over the
+/// chosen days as a line, against the target. Days with nothing eaten
+/// break the line and don't count in the average.
+class _FoodLineCard extends StatelessWidget {
+  const _FoodLineCard({
     required this.title,
-    required this.days,
-    required this.today,
+    required this.range,
+    required this.from,
+    required this.to,
     required this.logs,
     required this.valueOf,
     required this.text,
@@ -450,14 +410,15 @@ class _DayBarsCard extends StatelessWidget {
   });
 
   final String title;
-  final List<Day> days;
-  final Day today;
+  final GraphRange range;
+  final Day from;
+  final Day to;
   final Map<Day, DayLog>? logs;
   final double? Function(FoodNumbers) valueOf;
   final String Function(double) text;
   final double? target;
-  final int? selected;
-  final ValueChanged<int> onSelect;
+  final Day? selected;
+  final ValueChanged<Day> onSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -465,20 +426,19 @@ class _DayBarsCard extends StatelessWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final values = [
-      for (final d in days)
-        switch (logs?[d]) {
-          final log? when !log.future && log.counted > 0 => valueOf(log.total),
-          _ => null,
-        },
-    ];
-    final known = values.whereType<double>().toList();
-    final average = known.isEmpty
-        ? null
-        : known.reduce((a, b) => a + b) / known.length;
-    final pick = selected != null && values[selected!] != null
-        ? selected
-        : null;
+    final values = <Day, double>{
+      for (final MapEntry(key: d, value: log) in (logs ?? const {}).entries)
+        if (!log.future && log.counted > 0) d: ?valueOf(log.total),
+    };
+    final points = seriesPoints(
+      values,
+      from: from,
+      to: to,
+      weekly: range.weekly,
+    );
+    final average = averageOver(values, from: from, to: to);
+    final pick = points.where((p) => p.day == selected).firstOrNull;
+    final each = range.weekly ? 'week' : 'day';
     return Card(
       margin: EdgeInsets.zero,
       color: theme.colorScheme.surfaceContainerHigh,
@@ -491,28 +451,29 @@ class _DayBarsCard extends StatelessWidget {
             Text(
               [
                 average == null
-                    ? 'Nothing eaten this week yet'
+                    ? 'Nothing logged in ${rangePhrase(range)}'
                     : 'Average ${text(average)} a day',
                 if (target case final t?) 'target ${text(t)}',
               ].join(' · '),
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 4),
-            Text(
-              pick == null
-                  ? (known.isEmpty ? ' ' : 'Tap a bar for its day.')
-                  : '${shortDay(days[pick])} · ${text(values[pick]!)}',
-              style: muted,
-            ),
+            Text(switch (pick) {
+              null when points.isEmpty => ' ',
+              null => 'Tap the line for a $each.',
+              final p when range.weekly =>
+                '${daySpan(p.first, p.last)} · ${text(p.value)} a day',
+              final p => '${shortDay(p.day)} · ${text(p.value)}',
+            }, style: muted),
             const SizedBox(height: 4),
-            DayBarChart(
-              days: days,
-              values: values,
-              today: today,
+            DayLineChart(
+              points: points,
+              from: from,
+              to: to,
               target: target,
-              selected: pick,
+              selected: pick?.day,
               onSelect: onSelect,
-              semanticLabel: '$title, a bar a day',
+              semanticLabel: '$title, a point a $each',
             ),
           ],
         ),
