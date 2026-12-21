@@ -20,6 +20,7 @@ import '../generated_migrations/schema_v6.dart' as v6;
 import '../generated_migrations/schema_v7.dart' as v7;
 import '../generated_migrations/schema_v8.dart' as v8;
 import '../generated_migrations/schema_v9.dart' as v9;
+import '../generated_migrations/schema_v10.dart' as v10;
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
 /// After a schema change: bump `schemaVersion`, add the step, then
@@ -54,9 +55,13 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(db, 2);
 
-    final recipe = await db.select(db.recipes).getSingle();
-    expect(recipe.title, 'Toast');
-    expect(recipe.servings, 4);
+    // Plain SQL for recipes in tests that stop before v11: today's row
+    // class reads columns added later (`kind`, not null), L-116.
+    final recipe = await db
+        .customSelect('SELECT title, servings FROM recipes')
+        .getSingle();
+    expect(recipe.read<String>('title'), 'Toast');
+    expect(recipe.read<int>('servings'), 4);
     expect(await db.select(db.recipeTags).get(), hasLength(1));
     expect(await db.select(db.plannedMeals).get(), isEmpty);
     expect(await db.select(db.planPresets).get(), isEmpty);
@@ -194,17 +199,21 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(db, 5);
 
-    final rows = {for (final r in await db.select(db.recipes).get()) r.id: r};
-    expect(rows['r1']!.costPerServingCents, isNull);
-    expect(rows['r2']!.costPerServingCents, 300);
-    expect(rows['r3']!.costPerServingCents, 230);
-    expect(rows['r4']!.costPerServingCents, 410);
+    // Plain SQL: today's row class reads columns added later (L-116).
+    final rows = {
+      for (final r in await db.customSelect('SELECT * FROM recipes').get())
+        r.read<String>('id'): r.data,
+    };
+    expect(rows['r1']!['cost_per_serving_cents'], isNull);
+    expect(rows['r2']!['cost_per_serving_cents'], 300);
+    expect(rows['r3']!['cost_per_serving_cents'], 230);
+    expect(rows['r4']!['cost_per_serving_cents'], 410);
     for (final r in rows.values) {
-      expect(r.caloriesPerServing, isNull);
-      expect(r.proteinGramsPerServing, isNull);
-      expect(r.fatGramsPerServing, isNull);
-      expect(r.carbsGramsPerServing, isNull);
-      expect(r.nutritionSource, isNull);
+      expect(r['calories_per_serving'], isNull);
+      expect(r['protein_grams_per_serving'], isNull);
+      expect(r['fat_grams_per_serving'], isNull);
+      expect(r['carbs_grams_per_serving'], isNull);
+      expect(r['nutrition_source'], isNull);
     }
 
     // The new columns take numbers and a source.
@@ -217,11 +226,14 @@ void main() {
         nutritionSource: Value(NutritionSource.site),
       ),
     );
-    final lasagna = await (db.select(
-      db.recipes,
-    )..where((r) => r.id.equals('r4'))).getSingle();
-    expect(lasagna.carbsGramsPerServing, 37.5);
-    expect(lasagna.nutritionSource, NutritionSource.site);
+    final lasagna = await db
+        .customSelect(
+          'SELECT carbs_grams_per_serving AS carbs, nutrition_source AS source '
+          "FROM recipes WHERE id = 'r4'",
+        )
+        .getSingle();
+    expect(lasagna.read<double>('carbs'), 37.5);
+    expect(lasagna.read<String>('source'), NutritionSource.site.name);
     await db.close();
   });
 
@@ -253,7 +265,10 @@ void main() {
     final meal = await db.select(db.plannedMeals).getSingle();
     expect(meal.day, Day(2026, 12, 18));
     expect(meal.recipeId, 'r1');
-    expect((await db.select(db.recipes).getSingle()).caloriesPerServing, 520);
+    final chili = await db
+        .customSelect('SELECT calories_per_serving AS kcal FROM recipes')
+        .getSingle();
+    expect(chili.read<double>('kcal'), 520);
     expect(await db.select(db.pantryItems).get(), isEmpty);
     expect(await db.select(db.appSettings).get(), isEmpty);
 
@@ -496,4 +511,47 @@ void main() {
     );
     await db.close();
   });
+  test(
+    'v10 → v11 makes every recipe a recipe, and meal parts can be saved',
+    () async {
+      final schema = await verifier.schemaAt(10);
+      final old = v10.DatabaseAtV10(schema.newConnection());
+      const at = "'2026-12-21T12:00:00.000'";
+      Future<void> sql(String s) => old.customStatement(s);
+      await sql(
+        'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
+        "VALUES ('me', $at, $at, 'Me', 1)",
+      );
+      await sql(
+        'INSERT INTO recipes (id, created_at, updated_at, owner_id, title, '
+        "servings) VALUES ('r1', $at, $at, 'me', 'Chili', 6)",
+      );
+      await sql(
+        'INSERT INTO own_foods (id, created_at, updated_at, name, amount, kcal) '
+        "VALUES ('o1', $at, $at, 'protein bar', '1 bar', 190)",
+      );
+      await old.close();
+
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, 11);
+
+      final r = await db.select(db.recipes).getSingle();
+      expect((r.title, r.servings, r.kind), ('Chili', 6, RecipeKind.recipe));
+      expect((await db.select(db.ownFoods).getSingle()).kcal, 190);
+      await db
+          .into(db.recipes)
+          .insert(
+            RecipesCompanion.insert(
+              ownerId: 'me',
+              title: 'PB&J sandwich',
+              kind: const Value(RecipeKind.part),
+            ),
+          );
+      final part = await (db.select(
+        db.recipes,
+      )..where((r) => r.title.equals('PB&J sandwich'))).getSingle();
+      expect(part.kind, RecipeKind.part);
+      await db.close();
+    },
+  );
 }

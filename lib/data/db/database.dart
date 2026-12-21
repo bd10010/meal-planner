@@ -60,7 +60,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -139,6 +139,13 @@ class AppDatabase extends _$AppDatabase {
       // v10 (1i): the owner's own ingredients (D-104).
       if (step(10)) {
         await m.createTable(ownFoods);
+      }
+      // v11 (1j): meal parts are recipes of their own kind (D-106). Plain
+      // SQL, as drift writes the column (L-087, D-041).
+      if (step(11)) {
+        await customStatement(
+          "ALTER TABLE recipes ADD COLUMN kind TEXT NOT NULL DEFAULT 'recipe'",
+        );
       }
     },
     beforeOpen: (details) async {

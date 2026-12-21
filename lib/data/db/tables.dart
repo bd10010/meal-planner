@@ -89,6 +89,10 @@ class Recipes extends Table with SyncedRow {
 
   /// Null when there are no numbers of its own.
   TextColumn get nutritionSource => textEnum<NutritionSource>().nullable()();
+
+  /// A recipe or a meal part (schema v11, D-106).
+  TextColumn get kind =>
+      textEnum<RecipeKind>().withDefault(Constant(RecipeKind.recipe.name))();
 }
 
 class Tags extends Table with SyncedRow {

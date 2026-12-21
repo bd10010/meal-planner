@@ -748,3 +748,9 @@ Entry format:
 **Fix:** finders scoped to the sheet (`find.descendant(of: find.byType(OwnFoodSheet), …)`), keys on boxes whose label or hint isn't unique (`own-price`, `own-price-for`, `ingredient-amount`, `ingredient-name`), and `.last` for the topmost Save.
 **Rule:** in a widget test of a sheet or dialog, scope every finder to the sheet (its type or a key), or give its boxes keys. Never find a box by a label or hint the page underneath may also have.
 Also seen on the emulator in the same session (L-038 again): with the keyboard up the sheet moves; a tap aimed from an older screenshot opened the keyboard's settings. Take a screenshot after the keyboard opens, before tapping.
+
+## L-116 (2026-12-21) A NOT NULL column added later broke the old migration tests that read whole rows
+**Symptom:** after adding `recipes.kind` (schema v11, NOT NULL with a default), three migration tests for older versions (v1 → v2, v4 → v5, v5 → v6) failed with "Null check operator used on a null value" in `$RecipesTable.map`.
+**Root cause:** those tests stop at an older version, so the table has no `kind` column, but they read rows with `db.select(db.recipes)`, which maps through today's row class and expects every column. Nullable columns added before (v5's nutrition) read as null, so this never showed until a NOT NULL one came.
+**Fix:** those tests read recipes with plain SQL (`customSelect`, only the columns they check).
+**Rule:** a migration test for an old version reads its tables with `customSelect`, never `db.select(db.<table>)`, for any table that may get columns later. Writes (`update`, `into`) are fine.

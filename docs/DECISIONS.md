@@ -1246,3 +1246,8 @@ Entry format:
 - **A meal built from parts is a "Meal formula"**: e.g. "Sandwich lunch" = 1 Sandwich + 3 Lunch side (no repeats within the meal); "Chicken dinner" = chicken + 1 Seasoning + 1 Grain + 1 Canned.
 - **The planner mixes formulas in**, like recipes for their meal ("Another suggestion" re-rolls the parts); Adjust can make a meal use only formulas.
 **Order:** D-104 first (on the phone for a try), then the calendar's pop-up and meal parts, then meal formulas and the planner. Each gets its own decision with the details when it's built.
+
+## D-106 (2026-12-21) Meal parts (1j): recipes of their own kind, a Library view, and the calendar's "+" like the ingredient pop-up (schema v11)
+**The owner** (session "Meal parts", after trying 1i: "Works for now. Let's do meal parts now"). D-105 has their answers; this is how it's built (Claude's details; on `phase-1i-ingredient-picker`, which this session was given to work on, so 1j continues that branch rather than getting its own).
+- **Data: schema v11**, one column `recipes.kind` (`RecipeKind`: `recipe` | `part`, default `recipe`). A meal part is a recipe row with ingredients, servings (1 for a new one), tags, photo, notes and nutrition, and no steps, times, ways to cook, advance prep or storage. Everything that reads recipes for a recipe's sake filters by kind: the Library's view, the planner (`plannerRecipes`: parts never planned on their own until meal formulas), the Plan's pickers (`recipeSearchProvider`). Names are one namespace for both kinds (D-027's duplicate check covers both).
+- Details of the Library view, the editor, the page and the calendar's sheet: written as built (below).
