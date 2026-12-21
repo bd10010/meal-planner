@@ -515,11 +515,8 @@ class _MealSection extends ConsumerWidget {
             IconButton(
               tooltip: 'Add to ${slot.label.toLowerCase()}',
               icon: const Icon(Icons.add),
-              onPressed: () => showAppSheet<void>(
-                context,
-                scrollControlled: true,
-                builder: (_) => AddFoodSheet(day: log.day, slot: slot),
-              ),
+              onPressed: () =>
+                  showAddFoodSheet(context, day: log.day, slot: slot),
             ),
           ],
         ),

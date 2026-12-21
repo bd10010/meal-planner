@@ -119,6 +119,7 @@ class RecipeRepository {
         own?.toDouble() ?? (estimate.cents > 0 ? estimate.cents : null);
     return RecipeCard(
       id: r.id,
+      kind: r.kind,
       title: r.title,
       isFavorite: r.isFavorite,
       coverPhoto: r.coverPhoto,

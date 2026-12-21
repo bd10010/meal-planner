@@ -110,6 +110,9 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
     final repo = ref.read(recipeRepositoryProvider);
     final anyTimers = ref.watch(timersProvider.select((t) => t.isNotEmpty));
     final estimate = ref.watch(recipeEstimateProvider(widget.id));
+    // A meal part (D-106) has no steps, so no timers, cook mode or plan:
+    // it goes on the calendar from the calendar's "+".
+    final part = r.kind == RecipeKind.part;
 
     return Scaffold(
       // Only while there are timers: any bottom bar takes the phone's
@@ -156,8 +159,8 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
               ),
               _RecipeMenu(
                 onEdit: () => context.push(Paths.editRecipe(r.id)),
-                onCook: () => _cook(d, variant?.id, servings),
-                onDelete: () => _delete(r.id),
+                onCook: part ? null : () => _cook(d, variant?.id, servings),
+                onDelete: () => _delete(r.id, part: part),
               ),
             ],
           ),
@@ -241,38 +244,41 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                 // No big Cook button: the owner cooks from this page, and
                 // cook mode is in the ⋮ menu (D-024).
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.event_outlined),
-                        label: const Text('Add to plan'),
-                        onPressed: () => addMealInteractive(
-                          context,
-                          repo: ref.read(planRepositoryProvider),
-                          today: Day.of(ref.read(clockProvider)()),
-                          slot: MealSlot.usual({
-                            for (final t in d.tags)
-                              if (t.kind == TagKind.mealType)
-                                ?MealSlot.fromTagName(t.name),
-                          }),
-                          recipeId: r.id,
-                          recipeTitle: r.title,
-                          variantId: d.variants.length > 1 ? variant?.id : null,
+                if (!part)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.event_outlined),
+                          label: const Text('Add to plan'),
+                          onPressed: () => addMealInteractive(
+                            context,
+                            repo: ref.read(planRepositoryProvider),
+                            today: Day.of(ref.read(clockProvider)()),
+                            slot: MealSlot.usual({
+                              for (final t in d.tags)
+                                if (t.kind == TagKind.mealType)
+                                  ?MealSlot.fromTagName(t.name),
+                            }),
+                            recipeId: r.id,
+                            recipeTitle: r.title,
+                            variantId: d.variants.length > 1
+                                ? variant?.id
+                                : null,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.timer_outlined),
-                        label: const Text('Timer'),
-                        onPressed: () => _timer(r.id, r.title, steps),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.timer_outlined),
+                          label: const Text('Timer'),
+                          onPressed: () => _timer(r.id, r.title, steps),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const Divider(height: 32),
+                    ],
+                  ),
+                if (!part) const Divider(height: 32),
                 Row(
                   children: [
                     Expanded(
@@ -292,20 +298,25 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     alignment: Alignment.centerRight,
                     child: TextButton(
                       onPressed: () => setState(() => _servings = null),
-                      child: Text('Back to ${r.servings} (the recipe)'),
+                      child: Text(
+                        'Back to ${r.servings} '
+                        '(the ${part ? 'meal part' : 'recipe'})',
+                      ),
                     ),
                   ),
                 if (d.ingredients.isEmpty)
                   const MutedText('No ingredients yet.')
                 else
                   IngredientList(ingredients: d.ingredients, factor: factor),
-                const Divider(height: 32),
-                Text('Steps', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 8),
-                if (steps.isEmpty)
-                  const MutedText('No steps yet.')
-                else
-                  StepList(steps: steps, title: r.title, recipeId: r.id),
+                if (!part) ...[
+                  const Divider(height: 32),
+                  Text('Steps', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  if (steps.isEmpty)
+                    const MutedText('No steps yet.')
+                  else
+                    StepList(steps: steps, title: r.title, recipeId: r.id),
+                ],
                 const SizedBox(height: 8),
               ],
             ),
@@ -410,14 +421,14 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
 
   /// Deletes at once and offers Undo: no "are you sure?" (CLAUDE.md:
   /// removing things must take no effort).
-  Future<void> _delete(String id) async {
+  Future<void> _delete(String id, {required bool part}) async {
     final messenger = ScaffoldMessenger.of(context);
     final repo = ref.read(recipeRepositoryProvider);
     context.pop();
     await repo.delete(id);
     showSnackOn(
       messenger,
-      'Recipe deleted',
+      part ? 'Meal part deleted' : 'Recipe deleted',
       actionLabel: 'Undo',
       onAction: () => repo.restore(id),
     );
@@ -434,7 +445,9 @@ class _RecipeMenu extends StatelessWidget {
   });
 
   final VoidCallback onEdit;
-  final VoidCallback onCook;
+
+  /// Null for a meal part: no cook mode.
+  final VoidCallback? onCook;
   final VoidCallback onDelete;
 
   @override
@@ -442,22 +455,23 @@ class _RecipeMenu extends StatelessWidget {
     return PopupMenuButton<_MenuAction>(
       onSelected: (a) => switch (a) {
         _MenuAction.edit => onEdit(),
-        _MenuAction.cook => onCook(),
+        _MenuAction.cook => onCook?.call(),
         _MenuAction.delete => onDelete(),
       },
-      itemBuilder: (context) => const [
-        PopupMenuItem(
+      itemBuilder: (context) => [
+        const PopupMenuItem(
           value: _MenuAction.edit,
           child: ListTile(leading: Icon(Icons.edit), title: Text('Edit')),
         ),
-        PopupMenuItem(
-          value: _MenuAction.cook,
-          child: ListTile(
-            leading: Icon(Icons.play_arrow),
-            title: Text('Cook mode'),
+        if (onCook != null)
+          const PopupMenuItem(
+            value: _MenuAction.cook,
+            child: ListTile(
+              leading: Icon(Icons.play_arrow),
+              title: Text('Cook mode'),
+            ),
           ),
-        ),
-        PopupMenuItem(
+        const PopupMenuItem(
           value: _MenuAction.delete,
           child: ListTile(
             leading: Icon(Icons.delete_outline),

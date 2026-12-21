@@ -5,6 +5,7 @@ import 'package:meal_planner/domain/log/day_log.dart';
 import 'package:meal_planner/domain/nutrition/display.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
+import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 import 'package:meal_planner/features/calendar/calendar_screen.dart';
 import 'package:meal_planner/features/calendar/log_sheets.dart';
 import 'package:meal_planner/features/plan/plan_providers.dart';
@@ -189,17 +190,19 @@ void main() {
     final apple = FoodLogRepository.readTyped('1 apple')!.numbers;
 
     await tapAdd(tester, MealSlot.snack);
-    await tester.enterText(find.byType(TextField), '1 apple');
+    await tester.enterText(find.byKey(const Key('log-name')), '1 apple');
     await tester.pumpAndSettle();
-    await tapTile(tester, 'Add “1 apple”');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
     expect(find.text("Added 1 apple to today's snack"), findsOneWidget);
     expect(inTotals('≈ ${kcalText(apple.kcal!)}'), findsOneWidget);
 
     await tapAdd(tester, MealSlot.lunch);
-    await tester.enterText(find.byType(TextField), 'Chipotle bowl');
+    await tester.enterText(find.byKey(const Key('log-name')), 'Chipotle bowl');
     await tester.pumpAndSettle();
-    expect(find.textContaining('Add “Chipotle bowl”'), findsOneWidget);
-    await tapTile(tester, 'Add “Chipotle bowl” with your own numbers');
+    expect(find.text('No nutrition for “Chipotle bowl” yet.'), findsOneWidget);
+    await tester.tap(find.text('Type its numbers'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Calories'), '900');
     await tester.enterText(find.widgetWithText(TextField, 'Protein'), '45');
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
@@ -256,12 +259,72 @@ void main() {
     expect(inTotals('≈ ${kcalText(5)}'), findsOneWidget);
 
     await tapAdd(tester, MealSlot.lunch);
-    await tester.enterText(find.byType(TextField), 'chil');
+    await tester.enterText(find.byKey(const Key('log-name')), 'chil');
     await tester.pumpAndSettle();
     await tapTile(tester, 'Chili');
     expect(find.text("Added Chili to today's lunch"), findsOneWidget);
     expect(inTotals('≈ ${kcalText(n.kcal! + 5)}'), findsOneWidget);
   });
+
+  testWidgets(
+    'add food: two typed with Add another, saved as a meal part (D-106)',
+    (tester) async {
+      final (db, _) = await pumpCalendar(tester);
+      await tapAdd(tester, MealSlot.lunch);
+      final name = find.byKey(const Key('log-name'));
+      await tester.enterText(name, '2 slices bread');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Add another'));
+      await tester.pumpAndSettle();
+      await tester.enterText(name, '2 tbsp peanut butter');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Add another'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(InputChip, '2 slices bread'), findsOneWidget);
+      expect((await db.select(db.foodLog).get()).length, 2);
+
+      await tester.tap(find.widgetWithText(TextButton, 'Save as a meal part'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'PB toast',
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Saved “PB toast” as a meal part:'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.pumpAndSettle();
+      expect(find.text("Added PB toast to today's lunch"), findsOneWidget);
+
+      final part = (await (db.select(
+        db.recipes,
+      )..where((r) => r.kind.equalsValue(RecipeKind.part))).get()).single;
+      expect(part.kind, RecipeKind.part);
+      expect(part.servings, 1);
+      final lines = await (db.select(
+        db.recipeIngredients,
+      )..where((i) => i.recipeId.equals(part.id))).get();
+      expect(lines.length, 2);
+      final rows = await (db.select(
+        db.foodLog,
+      )..where((r) => r.deletedAt.isNull())).get();
+      expect(rows.single.recipeId, part.id);
+
+      // Next time it's one tap, among the meal parts.
+      await tapAdd(tester, MealSlot.dinner);
+      expect(find.text('Your meal parts'), findsOneWidget);
+      final tile = find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.widgetWithText(ListTile, 'PB toast'),
+      );
+      await tester.tap(tile.first);
+      await tester.pumpAndSettle();
+      expect(find.text("Added PB toast to today's dinner"), findsOneWidget);
+    },
+  );
 
   testWidgets('starting the app keeps the numbers of past meals', (
     tester,

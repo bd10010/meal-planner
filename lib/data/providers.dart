@@ -168,6 +168,7 @@ class LibraryFilterNotifier extends Notifier<LibraryFilter> {
   LibraryFilter build() => const LibraryFilter();
 
   void set(LibraryFilter filter) => state = filter;
+
   /// Clears the search and filters, keeping the view (recipes or parts).
   void clear() => state = LibraryFilter(kind: state.kind);
 

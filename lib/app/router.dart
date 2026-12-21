@@ -18,6 +18,7 @@ import '../features/shopping/shopping_screen.dart';
 import '../features/timers/timers_screen.dart';
 import '../features/weight/weight_screen.dart';
 import '../features/ingredients/own_foods_screen.dart';
+import '../domain/recipes/recipe_enums.dart';
 import '../importers/recipe_parser.dart';
 import 'home_shell.dart';
 
@@ -53,6 +54,9 @@ abstract final class Paths {
   static const receipt = '/receipt';
 
   static const newRecipe = '/recipe/new';
+
+  /// A new meal part (D-106). It opens at [recipe] once saved.
+  static const newPart = '/part/new';
   static String importRecipe(String url) =>
       Uri(path: '/recipe/import', queryParameters: {'url': url}).toString();
 
@@ -118,6 +122,11 @@ GoRouter buildRouter() => GoRouter(
       path: Paths.receipt,
       builder: (context, state) =>
           ReceiptScreen(photos: state.extra as List<String>? ?? const []),
+    ),
+    GoRoute(
+      path: Paths.newPart,
+      builder: (context, state) =>
+          const RecipeEditorScreen(kind: RecipeKind.part),
     ),
     // Before '/recipe/:id', or "new", "import" and "paste" would be taken
     // for ids.

@@ -76,7 +76,8 @@ class PlanRepository {
   Future<List<PlannerRecipe>> plannerRecipes() async {
     final recipes =
         await (_db.select(_db.recipes)..where(
-              (r) => r.deletedAt.isNull() & r.kind.equalsValue(RecipeKind.recipe),
+              (r) =>
+                  r.deletedAt.isNull() & r.kind.equalsValue(RecipeKind.recipe),
             ))
             .get();
 

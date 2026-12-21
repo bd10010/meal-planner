@@ -754,3 +754,7 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Root cause:** those tests stop at an older version, so the table has no `kind` column, but they read rows with `db.select(db.recipes)`, which maps through today's row class and expects every column. Nullable columns added before (v5's nutrition) read as null, so this never showed until a NOT NULL one came.
 **Fix:** those tests read recipes with plain SQL (`customSelect`, only the columns they check).
 **Rule:** a migration test for an old version reads its tables with `customSelect`, never `db.select(db.<table>)`, for any table that may get columns later. Writes (`update`, `into`) are fine.
+
+## L-117 (2026-12-21) Widget tests that count rows must not count the seeded recipe's
+**Symptom:** the new meal-part test failed with "Too many elements" and "Expected 2, Actual 5": `pumpCalendar` seeds a "Chili" recipe with its ingredients.
+**Rule:** in a test on a seeded database, filter what you count (`kind == part`, `recipeId == part.id`), never `.single` on a whole table.

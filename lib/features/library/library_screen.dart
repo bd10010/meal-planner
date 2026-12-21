@@ -88,6 +88,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     ref.read(libraryFilterProvider.notifier).clear();
   }
 
+  /// Recipes or meal parts (D-106): a clean search and filters each time.
+  void _showKind(RecipeKind kind) {
+    _debounce?.cancel();
+    _search.clear();
+    ref.read(libraryFilterProvider.notifier).view(kind);
+  }
+
   /// Deletes the selected recipes at once, with Undo (no "are you sure?",
   /// D-022).
   Future<void> _deleteSelected(Set<String> selection) async {
@@ -98,7 +105,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     await repo.deleteAll(ids);
     showSnackOn(
       messenger,
-      ids.length == 1 ? 'Deleted 1 recipe' : 'Deleted ${ids.length} recipes',
+      'Deleted ${countText(ids.length, ref.read(libraryFilterProvider).kind)}',
       actionLabel: 'Undo',
       onAction: () => repo.restoreAll(ids),
     );
@@ -143,28 +150,38 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       (_, _) => ref.read(librarySelectionProvider.notifier).clear(),
     );
 
+    final parts = filter.kind == RecipeKind.part;
     final Widget body;
     if (count == null) {
       body = const SizedBox.shrink();
     } else if (count == 0) {
-      body = const _EmptyLibrary();
+      body = parts ? const _EmptyParts() : const _EmptyLibrary();
     } else {
       final cards = library.value;
       body = Column(
         children: [
           _SearchField(
             controller: _search,
+            hint: parts
+                ? 'Search meal parts or ingredients'
+                : 'Search recipes or ingredients',
             onChanged: _onSearchChanged,
             onClear: _clearSearch,
           ),
           _FilterChips(filter: filter),
           if (!filter.isEmpty && cards != null)
-            _ResultsLine(count: cards.length, onClear: _clearFilters),
+            _ResultsLine(
+              text: countText(cards.length, filter.kind),
+              onClear: _clearFilters,
+            ),
           Expanded(
             child: cards == null
                 ? const SizedBox.shrink()
                 : cards.isEmpty
-                ? _NoMatches(onClear: _clearFilters)
+                ? _NoMatches(
+                    text: parts ? 'No meal parts match' : 'No recipes match',
+                    onClear: _clearFilters,
+                  )
                 : _RecipeGrid(cards: cards, selection: selection),
           ),
         ],
@@ -174,7 +191,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     return Scaffold(
       appBar: selection.isEmpty
           ? AppBar(
-              title: const Text('Recipes'),
+              title: _KindSwitch(kind: filter.kind, onPick: _showKind),
               actions: const [_LibraryMenu()],
             )
           : _selectionBar(selection, library.value ?? const []),
@@ -183,14 +200,64 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 }
 
+/// "Recipes | Meal parts" in the app bar (D-106), like the Plan tab's
+/// Period | Month switch (D-101).
+class _KindSwitch extends StatelessWidget {
+  const _KindSwitch({required this.kind, required this.onPick});
+
+  final RecipeKind kind;
+  final ValueChanged<RecipeKind> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: SegmentedButton<RecipeKind>(
+        segments: const [
+          ButtonSegment(
+            value: RecipeKind.recipe,
+            label: Text('Recipes'),
+            tooltip: 'Dishes you cook',
+          ),
+          ButtonSegment(
+            value: RecipeKind.part,
+            label: Text('Meal parts'),
+            tooltip: 'Quick things you put together, like a sandwich',
+          ),
+        ],
+        selected: {kind},
+        showSelectedIcon: false,
+        style: const ButtonStyle(
+          visualDensity: VisualDensity.compact,
+          padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+        ),
+        onSelectionChanged: (picked) {
+          unfocus();
+          onPick(picked.single);
+        },
+      ),
+    );
+  }
+}
+
+/// "1 recipe", "3 meal parts".
+String countText(int n, RecipeKind kind) => switch ((kind, n)) {
+  (RecipeKind.recipe, 1) => '1 recipe',
+  (RecipeKind.recipe, _) => '$n recipes',
+  (RecipeKind.part, 1) => '1 meal part',
+  (RecipeKind.part, _) => '$n meal parts',
+};
+
 class _SearchField extends StatelessWidget {
   const _SearchField({
     required this.controller,
+    required this.hint,
     required this.onChanged,
     required this.onClear,
   });
 
   final TextEditingController controller;
+  final String hint;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
 
@@ -203,7 +270,7 @@ class _SearchField extends StatelessWidget {
         onChanged: onChanged,
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
-          hintText: 'Search recipes or ingredients',
+          hintText: hint,
           prefixIcon: const Icon(Icons.search),
           suffixIcon: controller.text.isEmpty
               ? null
@@ -225,17 +292,20 @@ class _SearchField extends StatelessWidget {
 }
 
 /// Favorites, max time, and a chip per tag kind that opens a picker sheet.
+/// Meal parts have no time, and are tagged by meal and their own tags.
 class _FilterChips extends ConsumerWidget {
   const _FilterChips({required this.filter});
 
   final LibraryFilter filter;
 
   static const _tagKinds = [TagKind.cuisine, TagKind.method, TagKind.mealType];
+  static const _partTagKinds = [TagKind.mealType, TagKind.custom];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(libraryFilterProvider.notifier);
     LibraryFilter current() => ref.read(libraryFilterProvider);
+    final parts = filter.kind == RecipeKind.part;
 
     return SizedBox(
       height: 48,
@@ -253,28 +323,30 @@ class _FilterChips extends ConsumerWidget {
             onSelected: (on) =>
                 notifier.set(current().copyWith(favoritesOnly: on)),
           ),
-          const SizedBox(width: 8),
-          _MenuChip(
-            label: switch (filter.maxMinutes) {
-              null => 'Time',
-              final m => 'Less than ${formatMinutes(m)}',
-            },
-            selected: filter.maxMinutes != null,
-            onTap: () => showAppSheet<void>(
-              context,
-              builder: (ctx) => _TimeSheet(
-                current: current().maxMinutes,
-                onPick: (m) =>
-                    notifier.set(current().copyWith(maxMinutes: () => m)),
+          if (!parts) ...[
+            const SizedBox(width: 8),
+            _MenuChip(
+              label: switch (filter.maxMinutes) {
+                null => 'Time',
+                final m => 'Less than ${formatMinutes(m)}',
+              },
+              selected: filter.maxMinutes != null,
+              onTap: () => showAppSheet<void>(
+                context,
+                builder: (ctx) => _TimeSheet(
+                  current: current().maxMinutes,
+                  onPick: (m) =>
+                      notifier.set(current().copyWith(maxMinutes: () => m)),
+                ),
               ),
             ),
-          ),
-          for (final kind in _tagKinds) ...[
+          ],
+          for (final kind in parts ? _partTagKinds : _tagKinds) ...[
             const SizedBox(width: 8),
             _MenuChip(
               label: switch (filter.tags[kind]?.length ?? 0) {
-                0 => kind.label,
-                final n => '${kind.label} · $n',
+                0 => _chipLabel(kind),
+                final n => '${_chipLabel(kind)} · $n',
               },
               selected: (filter.tags[kind]?.isNotEmpty ?? false),
               onTap: () => showTagPicker(
@@ -290,6 +362,9 @@ class _FilterChips extends ConsumerWidget {
     );
   }
 }
+
+/// A tag kind's chip: "Other" reads "Tags" there.
+String _chipLabel(TagKind kind) => kind == TagKind.custom ? 'Tags' : kind.label;
 
 /// "Ready in": a few common limits, any number of minutes ("Custom…"), or
 /// any time. A limit includes recipes that take exactly that long (D-024).
@@ -382,9 +457,9 @@ class _MenuChip extends StatelessWidget {
 /// "3 recipes · Clear filters", shown while any filter is on. It sits under
 /// the chips rather than among them, so the chips never move under a finger.
 class _ResultsLine extends StatelessWidget {
-  const _ResultsLine({required this.count, required this.onClear});
+  const _ResultsLine({required this.text, required this.onClear});
 
-  final int count;
+  final String text;
   final VoidCallback onClear;
 
   @override
@@ -396,7 +471,7 @@ class _ResultsLine extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              count == 1 ? '1 recipe' : '$count recipes',
+              text,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -467,7 +542,9 @@ class _RecipeTile extends ConsumerWidget {
     final facts = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final nutrition = libraryNutritionText(card);
+    final nutrition = card.kind == RecipeKind.part
+        ? partNutritionText(card)
+        : libraryNutritionText(card);
     void toggle() {
       unfocus();
       ref.read(librarySelectionProvider.notifier).toggle(card.id);
@@ -580,6 +657,13 @@ String libraryNutritionText(RecipeCard card) => [
     card.costIsEstimate ? approxMoney(c) : formatCents(c.round()),
 ].join(' · ');
 
+/// A meal part's tile (D-106): "350 kcal · 12 g protein". Empty when
+/// neither is known.
+String partNutritionText(RecipeCard card) => [
+  if (card.kcal case final k?) kcalText(k),
+  if (card.protein case final g?) '${gramsText(g)} protein',
+].join(' · ');
+
 /// The round tick in a tile's corner while selecting.
 class _SelectMark extends StatelessWidget {
   const _SelectMark({required this.selected});
@@ -643,6 +727,50 @@ class _EmptyLibrary extends StatelessWidget {
   }
 }
 
+/// The Meal parts view with none yet: what they are, and the first one.
+class _EmptyParts extends StatelessWidget {
+  const _EmptyParts();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.lunch_dining,
+              size: 56,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(height: 16),
+            Text('No meal parts yet', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Text(
+              'A meal part is something quick you put together rather than '
+              'cook: a PB&J sandwich, a bowl of cereal, yogurt and fruit. '
+              'Give it its ingredients once, then add it to the calendar '
+              'with a tap.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: () => context.push(Paths.newPart),
+              icon: const Icon(Icons.add),
+              label: const Text('New meal part'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _LoadSamplesButton extends ConsumerStatefulWidget {
   const _LoadSamplesButton();
 
@@ -690,8 +818,9 @@ Future<void> loadSamplesInteractive(BuildContext context, WidgetRef ref) async {
 }
 
 class _NoMatches extends StatelessWidget {
-  const _NoMatches({required this.onClear});
+  const _NoMatches({required this.text, required this.onClear});
 
+  final String text;
   final VoidCallback onClear;
 
   @override
@@ -709,7 +838,7 @@ class _NoMatches extends StatelessWidget {
               color: theme.colorScheme.onSurfaceVariant,
             ),
             const SizedBox(height: 12),
-            Text('No recipes match', style: theme.textTheme.titleMedium),
+            Text(text, style: theme.textTheme.titleMedium),
             const SizedBox(height: 16),
             OutlinedButton(
               onPressed: onClear,
@@ -763,13 +892,22 @@ class _LibraryMenu extends ConsumerWidget {
   }
 }
 
-/// The Library tab's "+" button (shown by `HomeShell`): new recipe now;
-/// from a link (1b) and from a photo (Phase 2) later.
-class LibraryFab extends StatelessWidget {
+/// The Library tab's "+" button (shown by `HomeShell`): a recipe typed in,
+/// from a link or pasted; in the Meal parts view, a new meal part straight
+/// away (D-106).
+class LibraryFab extends ConsumerWidget {
   const LibraryFab({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final kind = ref.watch(libraryFilterProvider.select((f) => f.kind));
+    if (kind == RecipeKind.part) {
+      return FloatingActionButton(
+        tooltip: 'Add a meal part',
+        onPressed: () => context.push(Paths.newPart),
+        child: const Icon(Icons.add),
+      );
+    }
     return FloatingActionButton(
       tooltip: 'Add a recipe',
       onPressed: () => showAppSheet<void>(

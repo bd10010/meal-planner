@@ -69,6 +69,7 @@ class RecipeCard {
     this.totalMinutes,
     this.cuisine,
     this.rating,
+    this.kind = RecipeKind.recipe,
     this.kcal,
     this.protein,
     this.cents,
@@ -87,6 +88,9 @@ class RecipeCard {
 
   /// Calories per serving, as [protein] (shown on meal parts' tiles).
   final double? kcal;
+
+  /// A recipe or a meal part (D-106).
+  final RecipeKind kind;
 
   /// Grams of protein per serving: the recipe's own number, else the
   /// estimate's (D-085, D-086); null when neither is known.

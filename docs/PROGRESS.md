@@ -6,6 +6,12 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-21 (session "Meal parts", 1j, on `phase-1i-ingredient-picker`)
+- **Built (D-106):** schema **v11** (`recipes.kind`, so 1d2 moves to **v12**), the Library's Recipes | Meal parts switch and view, the meal-part editor and page, and the calendar "+" redone like the ingredient pop-up, with Add another and "Save as a meal part". 707 tests pass, analyze clean. Commits on top of `de119c0`: `ce9b670`, `d6ba8d9`, and the session's last commit (the UI and these docs).
+- **Not checked on the emulator, not on the phone** (the phone has v10). Before installing: check the Library switch, a new meal part, the calendar "+" (one tap on a part; Add another; Save as a meal part; swipe-close still shows the snack) on the emulator (see "How to check screens"), then ask the owner before installing.
+- **Next:** the emulator check above; then the owner's try; then meal formulas and the planner (D-105). Ideas not built: tag a part saved from the calendar with its meal (Lunch), an "Add to today" on a part's page.
+- `.claude/settings.local.json` (gitignored) holds the owner's permission rules: they asked that routine commands stop prompting.
+
 ## Status as of 2026-12-21 (session "Recipe ingredient entry with nutrition autofill", 1i)
 
 **D-104, D-105, L-115 on `phase-1i-ingredient-picker` (from `phase-3c-weight-graphs` at `06ebf7f`, in `b:\Personal\Meal-Plan_Repo`): the editor's "+ Add ingredient" pop-up, and the owner's own ingredients (schema v10).** The owner: "when adding ingredients to recipe by hand, i want to hit plus button to add ingredient ... can select ingredient from list of previous ingredients and will autofill nutrition ... or if your ingredient is not in that list, you can add it, along with nutrition informtion at a given amount". Asked (scenes): a list with "+" (the old box behind "Type or paste several"), and an optional price. Mid-build they asked for the calendar's "+" to work the same way, for "combinations" (milk and cereal, PB&J) and for meals built from random parts ("a sandwich + 3 different lunch sides"): **D-105** records their answers (Meal parts, a Library view of their own; choices from Library tags; "Meal formula"; the planner mixes formulas in) and the order; **not built yet**. The two other sessions ("Line graphs …", "Sharing meal plans with groups") were told this branch takes **schema v10 (1d2 moves to v11), D-104–D-109, L-115–L-119**; both are idle and committed nothing.

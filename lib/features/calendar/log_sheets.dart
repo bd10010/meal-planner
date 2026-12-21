@@ -5,13 +5,21 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 import '../../data/providers.dart';
+import '../../domain/ingredients/ingredient_line_parser.dart';
 import '../../domain/log/day_log.dart';
+import '../../domain/log/typed_food.dart';
 import '../../domain/nutrition/display.dart';
+import '../../domain/nutrition/ingredient_suggestions.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
+import '../../domain/recipes/ingredient_text.dart';
+import '../../domain/recipes/recipe_draft.dart';
+import '../../domain/recipes/recipe_enums.dart';
+import '../../domain/recipes/recipe_names.dart';
 import '../common/money.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
+import '../ingredients/own_food_sheet.dart';
 import '../plan/plan_format.dart';
 import '../plan/plan_providers.dart';
 import 'calendar_providers.dart';
@@ -300,15 +308,95 @@ class _NumbersFormState extends State<NumbersForm> {
   }
 }
 
-/// "+" on a meal of the calendar's day: type what was eaten ("1 apple",
-/// weighed with the food table), pick something added before or a recipe,
-/// copy yesterday's meal, or give a name with its own numbers (a
-/// restaurant, a label).
+/// What one "+" sheet added (D-106), so the calendar can say so, with
+/// Undo, once the sheet closes, however it's closed.
+class AddedFoods {
+  final List<AddedFood> items = [];
+
+  /// "today's lunch", as of the last thing added.
+  String where = '';
+  FoodLogRepository? log;
+
+  List<String> get ids => [for (final i in items) ...i.ids];
+
+  /// "PB&J sandwich", "eggs and toast", "3 foods".
+  String get what => switch (items.length) {
+    1 => items.single.label,
+    2 => '${items[0].label} and ${items[1].label}',
+    final n => '$n foods',
+  };
+
+  /// The snack once the sheet is closed: what was added, with Undo.
+  void report(ScaffoldMessengerState messenger) {
+    final ids = this.ids;
+    final log = this.log;
+    if (ids.isEmpty || log == null) return;
+    showSnackOn(
+      messenger,
+      'Added $what to $where',
+      actionLabel: 'Undo',
+      onAction: () => log.deleteAll(ids),
+    );
+  }
+}
+
+/// One thing added in the sheet: its rows of the log, and for typed food
+/// ("2 eggs") its line, so it can become a meal part's ingredient.
+class AddedFood {
+  const AddedFood(this.ids, this.label, {this.line});
+  final List<String> ids;
+  final String label;
+  final String? line;
+}
+
+/// Opens the calendar's "+" ([AddFoodSheet]) on [slot] of [day], then says
+/// what was added, with Undo.
+Future<void> showAddFoodSheet(
+  BuildContext context, {
+  required Day day,
+  required MealSlot slot,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final added = AddedFoods();
+  await showAppSheet<void>(
+    context,
+    scrollControlled: true,
+    builder: (_) => AddFoodSheet(day: day, slot: slot, added: added),
+  );
+  added.report(messenger);
+}
+
+/// The servings an amount box asks for ("2", "1/2", "½"); null when empty
+/// or not a number.
+double? servingsOf(String amount) {
+  final text = amount.trim();
+  if (text.isEmpty) return null;
+  final parsed = parseIngredientLine('$text serving');
+  final q = parsed is IngredientLine ? parsed.quantity : null;
+  final v = q ?? double.tryParse(text.replaceAll(',', '.'));
+  return v == null || v <= 0 ? null : v;
+}
+
+/// "+" on a meal of the calendar's day, laid out like the recipe editor's
+/// "+ Add ingredient" (D-104, D-106): an amount and what was eaten, with
+/// suggestions and what it comes to. A meal part, a recipe or something
+/// added before goes in with one tap (the amount is its servings); typed
+/// food ("2 eggs", weighed with the food table) with Add. "Add another"
+/// keeps the sheet open, and typed foods added together can be saved as a
+/// meal part. With nothing typed: yesterday's meal, the meal parts and
+/// what was added before. A name with its own numbers (a restaurant, a
+/// label) still works ("Type its numbers").
 class AddFoodSheet extends ConsumerStatefulWidget {
-  const AddFoodSheet({super.key, required this.day, required this.slot});
+  const AddFoodSheet({
+    super.key,
+    required this.day,
+    required this.slot,
+    required this.added,
+  });
 
   final Day day;
   final MealSlot slot;
+  final AddedFoods added;
 
   @override
   ConsumerState<AddFoodSheet> createState() => _AddFoodSheetState();
@@ -316,34 +404,204 @@ class AddFoodSheet extends ConsumerStatefulWidget {
 
 class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
   late MealSlot _slot = widget.slot;
-  final _text = TextEditingController();
+  final _amount = TextEditingController();
+  final _name = TextEditingController();
+  final _nameFocus = FocusNode();
 
   /// Showing the boxes for the typed name's own numbers.
   bool _own = false;
 
+  /// The meal parts and recipes on screen, for an exact name typed in.
+  List<RecipeCard> _shown = const [];
+
+  /// Saved as a meal part in this sheet, to say so.
+  String? _savedPart;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameFocus.addListener(() => setState(() {}));
+  }
+
   @override
   void dispose() {
-    _text.dispose();
+    _amount.dispose();
+    _name.dispose();
+    _nameFocus.dispose();
     super.dispose();
   }
 
-  String get _query => _text.text.trim();
+  AddedFoods get _added => widget.added;
+  String get _query => _name.text.trim();
 
-  /// Adds, closes the sheet and says where it went, with Undo.
-  Future<void> _added(Future<List<String>> Function() add, String what) async {
-    final messenger = ScaffoldMessenger.of(context);
+  /// The amount and the name as one line: "2 eggs".
+  String get _line =>
+      [_amount.text.trim(), _query].where((s) => s.isNotEmpty).join(' ');
+
+  double? get _servings => servingsOf(_amount.text);
+
+  /// Writes, keeps what was added, and closes the sheet or makes it ready
+  /// for the next thing.
+  Future<void> _add(
+    Future<List<String>> Function() write,
+    String label, {
+    String? line,
+    bool close = true,
+  }) async {
     final log = ref.read(foodLogRepositoryProvider);
-    final where = mealName(widget.day, _slot, ref.read(logTodayProvider));
-    unfocus(); // L-010
-    Navigator.pop(context);
-    final ids = await add();
-    if (ids.isEmpty) return;
-    showSnackOn(
-      messenger,
-      'Added $what to $where',
-      actionLabel: 'Undo',
-      onAction: () => log.deleteAll(ids),
+    _added
+      ..log = log
+      ..where = mealName(widget.day, _slot, ref.read(logTodayProvider));
+    final ids = await write();
+    if (ids.isNotEmpty) _added.items.add(AddedFood(ids, label, line: line));
+    if (!mounted) return;
+    if (close) {
+      unfocus(); // L-010
+      Navigator.pop(context);
+    } else {
+      setState(() {
+        _amount.clear();
+        _name.clear();
+        _own = false;
+        _savedPart = null;
+      });
+      _nameFocus.requestFocus();
+    }
+  }
+
+  Future<void> _addRecipe(RecipeCard r, {bool close = true}) {
+    final log = ref.read(foodLogRepositoryProvider);
+    return _add(
+      () async => [
+        await log.addRecipe(
+          day: widget.day,
+          slot: _slot,
+          recipeId: r.id,
+          servings: _servings ?? 1,
+        ),
+      ],
+      r.title,
+      close: close,
     );
+  }
+
+  Future<void> _addRecent(LoggedFood r, {bool close = true}) {
+    final log = ref.read(foodLogRepositoryProvider);
+    return _add(
+      () async => [
+        await log.addFood(
+          day: widget.day,
+          slot: _slot,
+          name: r.name,
+          servings: _servings ?? r.servings,
+          numbers: r.perServing,
+          estimated: r.estimated,
+        ),
+      ],
+      r.name,
+      close: close,
+    );
+  }
+
+  /// What's typed: a meal part or recipe of that exact name, else food
+  /// weighed with the food table (no numbers when it can't be).
+  Future<void> _addTyped({required bool close}) async {
+    if (_query.isEmpty) {
+      if (close && _added.items.isNotEmpty) {
+        unfocus(); // L-010
+        Navigator.pop(context);
+      }
+      return;
+    }
+    final named = _shown
+        .where((r) => r.title.toLowerCase() == _query.toLowerCase())
+        .firstOrNull;
+    if (named != null) return _addRecipe(named, close: close);
+    final line = _line;
+    final typed = FoodLogRepository.readTyped(line);
+    final log = ref.read(foodLogRepositoryProvider);
+    return _add(
+      () async => [
+        await log.addFood(
+          day: widget.day,
+          slot: _slot,
+          name: line,
+          numbers: typed?.numbers ?? FoodNumbers.none,
+          estimated: typed != null,
+          foodId: typed?.foodId,
+        ),
+      ],
+      line,
+      line: line,
+      close: close,
+    );
+  }
+
+  /// Takes one thing added here back out.
+  Future<void> _remove(AddedFood item) async {
+    await ref.read(foodLogRepositoryProvider).deleteAll(item.ids);
+    setState(() => _added.items.remove(item));
+  }
+
+  /// The typed foods added here, as one meal part (D-106): it's made with
+  /// them as its ingredients (one serving), and the log has the meal part
+  /// in their place.
+  Future<void> _saveAsPart() async {
+    final name = await askText(
+      context,
+      title: 'Save as a meal part',
+      hint: 'PB&J sandwich',
+      action: 'Save',
+    );
+    if (name == null || !mounted) return;
+    final recipes = ref.read(recipeRepositoryProvider);
+    final log = ref.read(foodLogRepositoryProvider);
+    final items = [..._added.items];
+    final String partId;
+    try {
+      partId = await recipes.saveRecipe(
+        RecipeDraft(
+          title: name,
+          kind: RecipeKind.part,
+          servings: 1,
+          ingredients: ingredientDraftsFromText(
+            [for (final i in items) i.line!].join('\n'),
+            newId: newId,
+          ),
+        ),
+      );
+    } on DuplicateRecipeName catch (e) {
+      if (mounted) {
+        showSnack(
+          context,
+          'You already have a recipe or meal part called '
+          '“${e.existingTitle}”',
+        );
+      }
+      return;
+    }
+    await log.deleteAll([for (final i in items) ...i.ids]);
+    final id = await log.addRecipe(
+      day: widget.day,
+      slot: _slot,
+      recipeId: partId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _added.items
+        ..removeWhere(items.contains)
+        ..add(AddedFood([id], name));
+      _savedPart = name;
+    });
+  }
+
+  Future<void> _addNutrition() async {
+    final parsed = parseIngredientLine(_query);
+    await showOwnFoodSheet(
+      context,
+      name: parsed is IngredientLine ? parsed.name : _query,
+    );
+    if (mounted) setState(() {});
   }
 
   @override
@@ -354,23 +612,56 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
     );
     final media = MediaQuery.of(context);
     final log = ref.read(foodLogRepositoryProvider);
+    // Rebuilt when the owner's own ingredients change (added just now).
+    ref.watch(ownFoodsProvider);
     final q = _query;
     final lower = q.toLowerCase();
-    final typed = q.isEmpty ? null : FoodLogRepository.readTyped(q);
-    final recents = [
-      for (final r in ref.watch(recentFoodsProvider).value ?? <LoggedFood>[])
-        if (lower.isEmpty || r.name.toLowerCase().contains(lower)) r,
-    ].take(8).toList();
+    final servings = _servings;
+    final typed = q.isEmpty ? null : FoodLogRepository.readTyped(_line);
+    final parts = (ref.watch(partSearchProvider(q)).value ?? const [])
+        .take(8)
+        .toList();
     final recipes = [
       if (q.isNotEmpty)
         ...(ref.watch(recipeSearchProvider(q)).value ?? const []).take(8),
     ];
+    _shown = [...parts, ...recipes];
+    final shownIds = {for (final r in _shown) r.id};
+    final recents = [
+      for (final r in ref.watch(recentFoodsProvider).value ?? <LoggedFood>[])
+        if ((lower.isEmpty || r.name.toLowerCase().contains(lower)) &&
+            !shownIds.contains(r.recipeId))
+          r,
+    ].take(8).toList();
+    final used = ref.watch(ingredientNamesProvider).value ?? const [];
+    final foods = q.isEmpty || !_nameFocus.hasFocus
+        ? const <IngredientSuggestion>[]
+        : suggestIngredients(q, used: used, limit: 4)
+              // Not what's typed, nor a meal part or recipe shown below.
+              .where(
+                (s) =>
+                    s.name.toLowerCase() != lower &&
+                    !_shown.any(
+                      (r) => r.title.toLowerCase() == s.name.toLowerCase(),
+                    ),
+              )
+              .toList();
     final yesterday = widget.day.add(-1);
     final before = ref
         .watch(monthLogProvider(Month.of(yesterday)))?[yesterday]
         ?.inSlot(_slot)
         .where((e) => e.state != EntryState.skipped)
         .toList();
+    final canSave =
+        _added.items.length >= 2 && _added.items.every((i) => i.line != null);
+
+    Widget more(VoidCallback onPressed) => IconButton(
+      tooltip: 'Add, then add more',
+      icon: const Icon(Icons.add_circle_outline),
+      onPressed: onPressed,
+    );
+    String amountText(double s, double? kcal) =>
+        [servingsText(s), if (kcal != null) kcalText(kcal * s)].join(' · ');
 
     return Padding(
       // Above the keyboard while typing.
@@ -404,39 +695,86 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                 ],
               ),
             ),
+            if (_added.items.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      _savedPart == null
+                          ? 'Added:'
+                          : 'Saved “$_savedPart” as a meal part:',
+                      style: muted,
+                    ),
+                    for (final i in _added.items)
+                      InputChip(
+                        label: Text(i.label),
+                        visualDensity: VisualDensity.compact,
+                        deleteButtonTooltipMessage: 'Take out',
+                        onDeleted: () => _remove(i),
+                      ),
+                  ],
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: TextField(
-                controller: _text,
-                autofocus: true,
-                textCapitalization: TextCapitalization.sentences,
-                textInputAction: TextInputAction.done,
-                onChanged: (_) => setState(() => _own = false),
-                onSubmitted: (_) {
-                  if (typed != null) {
-                    _addTyped(log, q, typed.numbers, typed.foodId);
-                  } else if (q.isNotEmpty) {
-                    setState(() => _own = true);
-                  }
-                },
-                decoration: const InputDecoration(
-                  hintText: 'What did you eat?',
-                  helperText: '1 apple · 2 eggs · 1 cup milk · Chipotle bowl',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 84,
+                    child: TextField(
+                      key: const Key('log-amount'),
+                      controller: _amount,
+                      textInputAction: TextInputAction.next,
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => _nameFocus.requestFocus(),
+                      decoration: const InputDecoration(
+                        labelText: 'Amount',
+                        hintText: '1',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('log-name'),
+                      controller: _name,
+                      focusNode: _nameFocus,
+                      autofocus: true,
+                      textCapitalization: TextCapitalization.sentences,
+                      textInputAction: TextInputAction.done,
+                      onChanged: (_) => setState(() {
+                        _own = false;
+                        _savedPart = null;
+                      }),
+                      onSubmitted: (_) => _addTyped(close: false),
+                      decoration: const InputDecoration(
+                        labelText: 'What did you eat?',
+                        helperText: '2 eggs · 1 cup milk · PB&J sandwich',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
                 children: [
                   if (_own) ...[
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                       child: Text(
-                        '“$q”: the numbers you know (from a label or the '
-                        'restaurant), per serving. Any can stay empty.',
+                        '“$_line”: the numbers you know (from a label or '
+                        'the restaurant), per serving. Any can stay empty.',
                         style: muted,
                       ),
                     ),
@@ -444,20 +782,50 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: NumbersForm(
                         action: 'Add',
-                        onSave: (n) => _added(
-                          () async => [
-                            await log.addFood(
-                              day: widget.day,
-                              slot: _slot,
-                              name: q,
-                              numbers: n,
-                            ),
-                          ],
-                          q,
-                        ),
+                        onSave: (n) {
+                          final line = _line;
+                          _add(
+                            () async => [
+                              await log.addFood(
+                                day: widget.day,
+                                slot: _slot,
+                                name: line,
+                                numbers: n,
+                              ),
+                            ],
+                            line,
+                          );
+                        },
                       ),
                     ),
                   ] else ...[
+                    if (q.isNotEmpty)
+                      _TypedCard(
+                        line: _line,
+                        typed: typed,
+                        named: _shown.any(
+                          (r) => r.title.toLowerCase() == lower,
+                        ),
+                        onOwnNumbers: () => setState(() => _own = true),
+                        onAddNutrition: _addNutrition,
+                      ),
+                    for (final s in foods)
+                      ListTile(
+                        dense: true,
+                        visualDensity: VisualDensity.compact,
+                        leading: Icon(
+                          s.own ? Icons.person_outline : Icons.search,
+                          size: 20,
+                        ),
+                        title: Text(s.name),
+                        subtitle: s.own ? const Text('Yours') : null,
+                        onTap: () => setState(() {
+                          _name.text = s.name;
+                          _name.selection = TextSelection.collapsed(
+                            offset: s.name.length,
+                          );
+                        }),
+                      ),
                     if (q.isEmpty && before != null && before.isNotEmpty)
                       ListTile(
                         leading: const Icon(Icons.replay),
@@ -469,27 +837,19 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        onTap: () => _added(
+                        onTap: () => _add(
                           () => log.copy(before, widget.day, _slot),
                           "yesterday's ${_slot.label.toLowerCase()}",
                         ),
                       ),
-                    if (typed != null)
+                    if (parts.isNotEmpty) const _Heading('Your meal parts'),
+                    for (final r in parts)
                       ListTile(
-                        leading: const Icon(Icons.add),
-                        title: Text('Add “$q”'),
-                        subtitle: Text(
-                          '${numbersLine(typed.numbers)} (estimated)',
-                        ),
-                        onTap: () =>
-                            _addTyped(log, q, typed.numbers, typed.foodId),
-                      ),
-                    if (q.isNotEmpty)
-                      ListTile(
-                        leading: const Icon(Icons.edit_note),
-                        title: Text('Add “$q” with your own numbers'),
-                        subtitle: const Text('From a label or a restaurant'),
-                        onTap: () => setState(() => _own = true),
+                        leading: const Icon(Icons.lunch_dining_outlined),
+                        title: Text(r.title),
+                        subtitle: Text(amountText(servings ?? 1, r.kcal)),
+                        trailing: more(() => _addRecipe(r, close: false)),
+                        onTap: () => _addRecipe(r),
                       ),
                     if (recents.isNotEmpty)
                       _Heading(q.isEmpty ? 'Recent' : 'Added before'),
@@ -499,72 +859,133 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                         title: Text(r.name),
                         subtitle: Text(
                           [
-                            if (r.servings != 1) servingsText(r.servings),
-                            if ((r.perServing * r.servings).kcal case final k?)
+                            if ((servings ?? r.servings) != 1)
+                              servingsText(servings ?? r.servings),
+                            if ((r.perServing * (servings ?? r.servings)).kcal
+                                case final k?)
                               kcalText(k),
                             if (r.perServing.cents case final c? when c > 0)
-                              approxMoney(c * r.servings),
+                              approxMoney(c * (servings ?? r.servings)),
                           ].join(' · '),
                         ),
-                        onTap: () => _added(
-                          () async => [
-                            await log.addFood(
-                              day: widget.day,
-                              slot: _slot,
-                              name: r.name,
-                              servings: r.servings,
-                              numbers: r.perServing,
-                              estimated: r.estimated,
-                            ),
-                          ],
-                          r.name,
-                        ),
+                        trailing: more(() => _addRecent(r, close: false)),
+                        onTap: () => _addRecent(r),
                       ),
                     if (recipes.isNotEmpty) const _Heading('Your recipes'),
                     for (final r in recipes)
                       ListTile(
                         leading: const Icon(Icons.menu_book_outlined),
                         title: Text(r.title),
-                        subtitle: const Text('1 serving'),
-                        onTap: () => _added(
-                          () async => [
-                            await log.addRecipe(
-                              day: widget.day,
-                              slot: _slot,
-                              recipeId: r.id,
-                            ),
-                          ],
-                          r.title,
-                        ),
+                        subtitle: Text(amountText(servings ?? 1, r.kcal)),
+                        trailing: more(() => _addRecipe(r, close: false)),
+                        onTap: () => _addRecipe(r),
                       ),
                   ],
                 ],
               ),
             ),
+            if (!_own)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(
+                  children: [
+                    if (canSave)
+                      Flexible(
+                        child: TextButton(
+                          onPressed: _saveAsPart,
+                          child: const Text('Save as a meal part'),
+                        ),
+                      ),
+                    const Spacer(),
+                    OutlinedButton(
+                      onPressed: q.isEmpty
+                          ? null
+                          : () => _addTyped(close: false),
+                      child: const Text('Add another'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: q.isEmpty && _added.items.isEmpty
+                          ? null
+                          : () => _addTyped(close: true),
+                      child: Text(q.isEmpty ? 'Done' : 'Add'),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
     );
   }
+}
 
-  void _addTyped(
-    FoodLogRepository log,
-    String name,
-    FoodNumbers numbers,
-    String foodId,
-  ) => _added(
-    () async => [
-      await log.addFood(
-        day: widget.day,
-        slot: _slot,
-        name: name,
-        numbers: numbers,
-        estimated: true,
-        foodId: foodId,
+/// What the typed line comes to, or how to give it numbers.
+class _TypedCard extends StatelessWidget {
+  const _TypedCard({
+    required this.line,
+    required this.typed,
+    required this.named,
+    required this.onOwnNumbers,
+    required this.onAddNutrition,
+  });
+
+  final String line;
+  final TypedFood? typed;
+
+  /// The name is a meal part's or recipe's: Add adds that.
+  final bool named;
+  final VoidCallback onOwnNumbers;
+  final VoidCallback onAddNutrition;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final t = typed;
+    final children = <Widget>[
+      if (named)
+        Text('Add adds the one of this name below.', style: muted)
+      else if (t != null) ...[
+        Text(
+          '≈\u00a0${[numbersLine(t.numbers), if ((t.numbers.cents ?? 0) > 0) approxMoney(t.numbers.cents!)].join(' · ')}',
+          style: theme.textTheme.bodyMedium,
+        ),
+        Text('“$line”, estimated', style: muted),
+      ] else ...[
+        Text('No nutrition for “$line” yet.', style: muted),
+        Wrap(
+          spacing: 4,
+          children: [
+            TextButton.icon(
+              icon: const Icon(Icons.edit_note),
+              label: const Text('Type its numbers'),
+              onPressed: onOwnNumbers,
+            ),
+            TextButton.icon(
+              icon: const Icon(Icons.add),
+              label: const Text('Add its nutrition'),
+              onPressed: onAddNutrition,
+            ),
+          ],
+        ),
+      ],
+    ];
+    return Container(
+      margin: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(8),
       ),
-    ],
-    name,
-  );
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
+  }
 }
 
 class _Heading extends StatelessWidget {
