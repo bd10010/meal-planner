@@ -605,4 +605,35 @@ void main() {
     expect(kept.includedRecipeIds, isEmpty);
     expect(kept.toJson(), settings.forPreset.toJson());
   });
+
+  test('the planner sees each recipe\'s sides (D-115)', () async {
+    final side = await tagId('Side');
+    final parm = await recipe('Chicken Parmesan');
+    final bread = await recipe('Garlic bread', tagIds: {side});
+    final gone = await recipe('Old side', tagIds: {side});
+    final veggie = await TagRepository(db).addTag(TagKind.custom, 'Veggie');
+    final oldTag = await TagRepository(db).addTag(TagKind.custom, 'Old');
+    await recipes.setSides(
+      parm,
+      sideCount: 2,
+      onlyListedSides: true,
+      goesWith: [
+        SideDraft.recipe(bread),
+        SideDraft.recipe(gone),
+        SideDraft.tag(veggie.id),
+        SideDraft.tag(oldTag.id),
+      ],
+    );
+    await recipes.delete(gone);
+    await TagRepository(db).deleteTag(oldTag.id);
+    final seen = {for (final r in await plans.plannerRecipes()) r.id: r};
+    final p = seen[parm]!;
+    expect(p.sideCount, 2);
+    expect(p.onlyListedSides, isTrue);
+    expect(p.goesWithRecipeIds, {bread});
+    expect(p.goesWithTagIds, {veggie.id});
+    expect(p.isSide, isFalse);
+    expect(seen[bread]!.isSide, isTrue);
+    expect(seen[bread]!.sideCount, 0);
+  });
 }

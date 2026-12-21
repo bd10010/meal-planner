@@ -379,6 +379,10 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
         for (final t in _tools.text.split(RegExp(r'[,\n]')))
           if (t.trim().isNotEmpty) t.trim(),
       ],
+      // Set on the recipe page, not here (D-115): kept as loaded.
+      sideCount: o.sideCount,
+      onlyListedSides: o.onlyListedSides,
+      goesWith: o.goesWith,
     );
   }
 

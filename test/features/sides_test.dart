@@ -1,0 +1,192 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:meal_planner/data/providers.dart';
+import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+import 'package:meal_planner/domain/recipes/recipe_enums.dart';
+
+import '../helpers.dart';
+
+/// The recipe page's "Goes with" (D-115).
+void main() {
+  Finder tile(String title) =>
+      find.descendant(of: find.byType(GridView), matching: find.text(title));
+
+  Future<void> openRecipe(WidgetTester tester, String title) async {
+    await openLibrary(tester);
+    await tester.tap(tile(title));
+    await tester.pumpAndSettle();
+  }
+
+  Finder chip(String label) =>
+      find.widgetWithText(FilterChip, label, skipOffstage: false);
+
+  Future<String> setUpLibrary(AppDatabase db) async {
+    final side = await tagId(db, 'Side');
+    final veggie = await TagRepository(db).addTag(TagKind.custom, 'Veggie');
+    await addRecipe(db, 'Garlic bread', tagIds: {side});
+    await addRecipe(db, 'Roasted broccoli', tagIds: {side, veggie.id});
+    await addRecipe(db, 'Tomato soup');
+    return addRecipe(db, 'Chicken Parmesan');
+  }
+
+  testWidgets('pick sides, how many and "Only these" on a recipe\'s page', (
+    tester,
+  ) async {
+    final db = await pumpApp(tester);
+    final parm = await setUpLibrary(db);
+    await openRecipe(tester, 'Chicken Parmesan');
+
+    await scrollTo(tester, find.text('Goes with'));
+    expect(find.text('No sides yet.'), findsOneWidget);
+    await tester.tap(find.text('Pick sides'));
+    await tester.pumpAndSettle();
+
+    // The sides as chips, their tag as a kind of side.
+    expect(chip('Garlic bread'), findsOneWidget);
+    expect(chip('Roasted broccoli'), findsOneWidget);
+    expect(chip('Any Veggie'), findsOneWidget);
+    expect(chip('Chicken Parmesan'), findsNothing);
+    expect(find.text('None'), findsOneWidget);
+    // Nothing to keep to yet.
+    expect(find.text('Pick some sides first.'), findsOneWidget);
+
+    // The first side picked makes it 1 side.
+    await tester.tap(chip('Garlic bread'));
+    await tester.pumpAndSettle();
+    expect(find.text('1'), findsOneWidget);
+    await tester.tap(chip('Any Veggie'));
+    await tester.tap(find.byTooltip('More sides'));
+    await tester.pumpAndSettle();
+    expect(find.text('2'), findsOneWidget);
+
+    // A recipe that isn't tagged Side, found by name.
+    await tester.enterText(fieldLabelled('Another recipe'), 'soup');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Tomato soup'));
+    await tester.pumpAndSettle();
+    expect(chip('Tomato soup'), findsOneWidget);
+    expect(tester.widget<FilterChip>(chip('Tomato soup')).selected, isTrue);
+
+    final only = find.text('Only these sides');
+    await tester.ensureVisible(only);
+    await tester.tap(only);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Plans add 2 sides with it, only from these.'),
+      findsOneWidget,
+    );
+    // In the order picked: recipes open, a tag only shows.
+    expect(find.widgetWithText(ActionChip, 'Garlic bread'), findsOneWidget);
+    expect(find.widgetWithText(ActionChip, 'Tomato soup'), findsOneWidget);
+    expect(find.widgetWithText(Chip, 'Any Veggie'), findsOneWidget);
+    final d0 = (await RecipeRepository(db).loadRecipe(parm))!;
+    expect(
+      [for (final s in d0.goesWith) s.name],
+      ['Garlic bread', 'Veggie', 'Tomato soup'],
+    );
+    final d = (await RecipeRepository(db).loadRecipe(parm))!;
+    expect(d.recipe.sideCount, 2);
+    expect(d.recipe.onlyListedSides, isTrue);
+
+    // A side's chip opens that recipe.
+    await tester.tap(find.widgetWithText(ActionChip, 'Garlic bread'));
+    await tester.pumpAndSettle();
+    expect(find.text('Goes with'), findsNothing); // a side has none
+    expect(find.text('Garlic bread'), findsWidgets);
+  });
+
+  testWidgets('closing the sheet any way saves; untouched, nothing changes', (
+    tester,
+  ) async {
+    final db = await pumpApp(tester);
+    final parm = await setUpLibrary(db);
+    await openRecipe(tester, 'Chicken Parmesan');
+    final before = (await RecipeRepository(db).loadRecipe(parm))!;
+
+    await scrollTo(tester, find.text('Goes with'));
+    await tester.tap(find.text('Pick sides'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(192, 40)); // above the sheet
+    await tester.pumpAndSettle();
+    final same = (await RecipeRepository(db).loadRecipe(parm))!;
+    expect(same.recipe.updatedAt, before.recipe.updatedAt);
+
+    await tester.tap(find.text('Pick sides'));
+    await tester.pumpAndSettle();
+    await tester.tap(chip('Roasted broccoli'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(192, 40));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Plans add 1 side with it, mostly from these.'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(ActionChip, 'Roasted broccoli'), findsOneWidget);
+  });
+
+  testWidgets('saving the recipe in the editor keeps its sides', (
+    tester,
+  ) async {
+    final db = await pumpApp(tester);
+    final parm = await setUpLibrary(db);
+    final bread = (await (db.select(
+      db.recipes,
+    )..where((r) => r.title.equals('Garlic bread'))).getSingle()).id;
+    await RecipeRepository(db).setSides(
+      parm,
+      sideCount: 1,
+      onlyListedSides: true,
+      goesWith: [SideDraft.recipe(bread)],
+    );
+    await openRecipe(tester, 'Chicken Parmesan');
+    await tester.tap(find.byTooltip('Show menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(fieldLabelled('Recipe name'), 'Chicken Parm');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    final d = (await RecipeRepository(db).loadRecipe(parm))!;
+    expect(d.recipe.title, 'Chicken Parm');
+    expect(d.recipe.sideCount, 1);
+    expect(d.recipe.onlyListedSides, isTrue);
+    expect([for (final s in d.goesWith) s.name], ['Garlic bread']);
+  });
+
+  testWidgets('a deleted side stays on the list through the sheet, for Undo', (
+    tester,
+  ) async {
+    final db = await pumpApp(tester);
+    final parm = await setUpLibrary(db);
+    final repo = RecipeRepository(db);
+    final soup = (await (db.select(
+      db.recipes,
+    )..where((r) => r.title.equals('Tomato soup'))).getSingle()).id;
+    await repo.setSides(
+      parm,
+      sideCount: 1,
+      onlyListedSides: false,
+      goesWith: [SideDraft.recipe(soup)],
+    );
+    await repo.delete(soup);
+    await openRecipe(tester, 'Chicken Parmesan');
+    await scrollTo(tester, find.text('Pick sides'));
+    await tester.tap(find.text('Pick sides'));
+    await tester.pumpAndSettle();
+    expect(chip('Tomato soup'), findsNothing);
+    await tester.tap(chip('Garlic bread'));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    await repo.restore(soup);
+    final d = (await repo.loadRecipe(parm))!;
+    expect(
+      [for (final s in d.goesWith) s.name],
+      ['Garlic bread', 'Tomato soup'],
+    );
+  });
+}

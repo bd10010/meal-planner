@@ -30,6 +30,11 @@ class PlannerRecipe {
     this.variants = const [],
     this.perishables = const [],
     this.fridgeDays,
+    this.isSide = false,
+    this.sideCount = 0,
+    this.onlyListedSides = false,
+    this.goesWithRecipeIds = const {},
+    this.goesWithTagIds = const {},
   });
 
   final String id;
@@ -81,6 +86,23 @@ class PlannerRecipe {
 
   /// How many days its leftovers keep.
   int get leftoversKeep => fridgeDays ?? defaultFridgeDays;
+
+  /// Has the course tag Side ([isSideCourse]): a random side can be it.
+  final bool isSide;
+
+  /// How many sides it suggests when it's the main dish; 0 = none (D-115).
+  final int sideCount;
+
+  /// "Only these sides": its sides come only from its "Goes with" list.
+  final bool onlyListedSides;
+
+  /// Its "Goes with" list: side recipes, and tags standing for every
+  /// recipe with them (D-115). See `pickSides` in `sides.dart`.
+  final Set<String> goesWithRecipeIds;
+  final Set<String> goesWithTagIds;
+
+  bool get hasSideList =>
+      goesWithRecipeIds.isNotEmpty || goesWithTagIds.isNotEmpty;
 }
 
 class PlannerVariant {
@@ -113,6 +135,11 @@ const sideCourses = {'side', 'sauce', 'drink', 'dessert', 'appetizer'};
 bool isSideOnly(Iterable<String> courseNames) =>
     courseNames.isNotEmpty &&
     courseNames.every((c) => sideCourses.contains(c.trim().toLowerCase()));
+
+/// Whether a recipe with these course tag names is a side dish: one of them
+/// is "Side" (D-115). Random sides come from these.
+bool isSideCourse(Iterable<String> courseNames) =>
+    courseNames.any((c) => c.trim().toLowerCase() == 'side');
 
 /// How to cook [r] within [limits] (total, prep and cook): its own way
 /// (`fits` and no variant), the first variant whose times all fit, or not

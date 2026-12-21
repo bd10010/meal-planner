@@ -457,4 +457,110 @@ void main() {
         .getSingle();
     expect(raw.data['created_at'], isA<String>());
   });
+
+  group('"Goes with" (D-115)', () {
+    test('saved from the page, read back in order with their names', () async {
+      final parm = await repo.saveRecipe(draft('Chicken Parmesan'));
+      final bread = await repo.saveRecipe(draft('Garlic bread'));
+      final veggie = await tagRepo.addTag(TagKind.custom, 'Veggie');
+      await repo.setSides(
+        parm,
+        sideCount: 2,
+        onlyListedSides: true,
+        goesWith: [
+          SideDraft.recipe(bread),
+          SideDraft.tag(veggie.id),
+          SideDraft.recipe(bread), // twice: kept once
+          SideDraft.recipe(parm), // itself: dropped
+        ],
+      );
+      final d = (await repo.loadRecipe(parm))!;
+      expect(d.recipe.sideCount, 2);
+      expect(d.recipe.onlyListedSides, isTrue);
+      expect(
+        [for (final s in d.goesWith) (s.name, s.isTag)],
+        [('Garlic bread', false), ('Veggie', true)],
+      );
+    });
+
+    test('editing the recipe keeps its sides', () async {
+      final parm = await repo.saveRecipe(draft('Chicken Parmesan'));
+      final bread = await repo.saveRecipe(draft('Garlic bread'));
+      await repo.setSides(
+        parm,
+        sideCount: 1,
+        onlyListedSides: false,
+        goesWith: [SideDraft.recipe(bread)],
+      );
+      // As the editor saves: from the loaded draft.
+      await repo.saveRecipe((await repo.loadRecipe(parm))!.toDraft());
+      final d = (await repo.loadRecipe(parm))!;
+      expect(d.recipe.sideCount, 1);
+      expect([for (final s in d.goesWith) s.name], ['Garlic bread']);
+    });
+
+    test('a deleted side is hidden, kept, and back with Undo', () async {
+      final parm = await repo.saveRecipe(draft('Chicken Parmesan'));
+      final bread = await repo.saveRecipe(draft('Garlic bread'));
+      final salad = await repo.saveRecipe(draft('Caesar salad'));
+      final veggie = await tagRepo.addTag(TagKind.custom, 'Veggie');
+      await repo.setSides(
+        parm,
+        sideCount: 1,
+        onlyListedSides: false,
+        goesWith: [
+          SideDraft.recipe(bread),
+          SideDraft.recipe(salad),
+          SideDraft.tag(veggie.id),
+        ],
+      );
+      await repo.delete(bread);
+      await tagRepo.deleteTag(veggie.id);
+      var d = (await repo.loadRecipe(parm))!;
+      expect([for (final s in d.goesWith) s.name], ['Caesar salad']);
+      // A save in between (the editor) keeps the hidden rows.
+      await repo.saveRecipe(d.toDraft());
+      await repo.restore(bread);
+      await tagRepo.restoreTag(veggie.id);
+      d = (await repo.loadRecipe(parm))!;
+      expect(
+        [for (final s in d.goesWith) s.name],
+        ['Garlic bread', 'Caesar salad', 'Veggie'],
+      );
+    });
+
+    test('at most $maxSides sides', () async {
+      final parm = await repo.saveRecipe(draft('Chicken Parmesan'));
+      await repo.setSides(
+        parm,
+        sideCount: 40,
+        onlyListedSides: false,
+        goesWith: const [],
+      );
+      expect((await repo.loadRecipe(parm))!.recipe.sideCount, maxSides);
+    });
+
+    test('the sheet offers the sides and their tags', () async {
+      final side = await tag('Side');
+      final veggie = await tagRepo.addTag(TagKind.custom, 'Veggie');
+      final dinner = await tag('Dinner');
+      final italian = await tag('Italian');
+      await repo.saveRecipe(
+        draft('Roasted broccoli', tagIds: {side.id, veggie.id, dinner.id}),
+      );
+      await repo.saveRecipe(
+        draft('Garlic bread', tagIds: {side.id, italian.id}),
+      );
+      await repo.saveRecipe(draft('Lasagna', tagIds: {italian.id, dinner.id}));
+      final gone = await repo.saveRecipe(draft('Old side', tagIds: {side.id}));
+      await repo.delete(gone);
+      final choices = await repo.watchSideChoices().first;
+      expect(
+        [for (final r in choices.recipes) r.title],
+        ['Garlic bread', 'Roasted broccoli'],
+      );
+      // No meal tags, not Side itself; cuisines before Other.
+      expect([for (final t in choices.tags) t.name], ['Italian', 'Veggie']);
+    });
+  });
 }

@@ -89,6 +89,16 @@ class Recipes extends Table with SyncedRow {
 
   /// Null when there are no numbers of its own.
   TextColumn get nutritionSource => textEnum<NutritionSource>().nullable()();
+
+  // Added in schema v13 (1c3, D-115).
+
+  /// How many sides the planner adds when it picks this recipe; 0 = none.
+  IntColumn get sideCount => integer().withDefault(const Constant(0))();
+
+  /// Its sides come only from [RecipeSides] ("Only these sides"), even
+  /// when a plan asks for random sides (D-115).
+  BoolColumn get onlyListedSides =>
+      boolean().withDefault(const Constant(false))();
 }
 
 class Tags extends Table with SyncedRow {
@@ -160,6 +170,15 @@ class RecipeIngredients extends Table with RecipeChild {
 
 class RecipeTools extends Table with RecipeChild {
   TextColumn get name => text()();
+}
+
+/// One line of a recipe's "Goes with" list (D-115): a side recipe, or a
+/// tag that stands for every recipe with it ("Veggie"). Exactly one of the
+/// two is set. Rows pointing at a deleted recipe or tag are kept, so Undo
+/// brings them back; readers skip them.
+class RecipeSides extends Table with RecipeChild {
+  TextColumn get sideRecipeId => text().nullable().references(Recipes, #id)();
+  TextColumn get sideTagId => text().nullable().references(Tags, #id)();
 }
 
 class Comments extends Table with SyncedRow {

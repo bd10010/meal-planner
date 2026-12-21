@@ -146,6 +146,23 @@ class PlanRepository {
           );
     }
 
+    // "Goes with" lists (D-115), without deleted recipes and tags.
+    final sideRecipes = <String, Set<String>>{};
+    final sideTags = <String, Set<String>>{};
+    for (final s in await _db.select(_db.recipeSides).get()) {
+      if (s.sideRecipeId case final id? when byId.containsKey(id)) {
+        sideRecipes.putIfAbsent(s.recipeId, () => {}).add(id);
+      } else if (s.sideTagId case final id?) {
+        sideTags.putIfAbsent(s.recipeId, () => {}).add(id);
+      }
+    }
+    final allLiveTags = {
+      for (final t in await (_db.select(
+        _db.tags,
+      )..where((t) => t.deletedAt.isNull())).get())
+        t.id,
+    };
+
     return [
       for (final r in recipes)
         PlannerRecipe(
@@ -183,6 +200,17 @@ class PlanRepository {
               : Day.of(r.lastCookedAt!.toLocal()),
           variants: variants[r.id] ?? const [],
           perishables: perishablesOf(lines[r.id] ?? const []),
+          isSide: isSideCourse([
+            for (final t in tags[r.id] ?? const <Tag>[])
+              if (t.kind == TagKind.course) t.name,
+          ]),
+          sideCount: r.sideCount,
+          onlyListedSides: r.onlyListedSides,
+          goesWithRecipeIds: sideRecipes[r.id] ?? const {},
+          goesWithTagIds: {
+            for (final id in sideTags[r.id] ?? const <String>{})
+              if (allLiveTags.contains(id)) id,
+          },
           fridgeDays: r.fridgeDays,
         ),
     ];

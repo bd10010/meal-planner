@@ -163,6 +163,7 @@ class RecipeRepository {
           _db.recipeSteps,
           _db.recipeIngredients,
           _db.recipeTools,
+          _db.recipeSides,
           _db.comments,
         },
       )
@@ -189,9 +190,17 @@ class RecipeRepository {
             : a.name.toLowerCase().compareTo(b.name.toLowerCase()),
       );
 
+    final sides =
+        await (_db.select(_db.recipeSides)
+              ..where((t) => t.recipeId.equals(id))
+              ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+            .get();
+
     return RecipeDetail(
       recipe: recipe,
       tags: tags,
+      sides: sides,
+      goesWith: await _goesWith(sides),
       variants:
           await (_db.select(_db.recipeVariants)
                 ..where((t) => t.recipeId.equals(id))
@@ -222,6 +231,108 @@ class RecipeRepository {
               .get(),
     );
   }
+
+  /// The "Goes with" lines that still point at something: deleted
+  /// recipes and tags are left out (their rows stay, D-115).
+  Future<List<GoesWithItem>> _goesWith(List<RecipeSide> sides) async {
+    if (sides.isEmpty) return const [];
+    final recipeIds = {for (final s in sides) ?s.sideRecipeId};
+    final tagIds = {for (final s in sides) ?s.sideTagId};
+    final titles = {
+      for (final r in await (_db.select(
+        _db.recipes,
+      )..where((r) => r.id.isIn(recipeIds) & r.deletedAt.isNull())).get())
+        r.id: r.title,
+    };
+    final tagNames = {
+      for (final t in await (_db.select(
+        _db.tags,
+      )..where((t) => t.id.isIn(tagIds) & t.deletedAt.isNull())).get())
+        t.id: t.name,
+    };
+    return [
+      for (final s in sides)
+        if (s.sideRecipeId case final id? when titles.containsKey(id))
+          GoesWithItem(recipeId: id, name: titles[id]!)
+        else if (s.sideTagId case final id? when tagNames.containsKey(id))
+          GoesWithItem(tagId: id, name: tagNames[id]!),
+    ];
+  }
+
+  /// What the "Goes with" sheet offers (D-115): the recipes with the
+  /// course tag Side, by name, and the other tags those have (no meal
+  /// tags, not Side itself), by kind and name. Updates live.
+  Stream<SideChoices> watchSideChoices() => _db
+      .customSelect(
+        'SELECT 1',
+        readsFrom: {_db.recipes, _db.recipeTags, _db.tags},
+      )
+      .watch()
+      .asyncMap((_) async {
+        final rows =
+            await (_db.select(_db.recipeTags).join([
+                  innerJoin(
+                    _db.tags,
+                    _db.tags.id.equalsExp(_db.recipeTags.tagId),
+                  ),
+                  innerJoin(
+                    _db.recipes,
+                    _db.recipes.id.equalsExp(_db.recipeTags.recipeId),
+                  ),
+                ])..where(
+                  _db.tags.deletedAt.isNull() & _db.recipes.deletedAt.isNull(),
+                ))
+                .get();
+        final tagsOf = <String, List<Tag>>{};
+        final recipes = <String, Recipe>{};
+        for (final row in rows) {
+          final r = row.readTable(_db.recipes);
+          recipes[r.id] = r;
+          tagsOf.putIfAbsent(r.id, () => []).add(row.readTable(_db.tags));
+        }
+        bool isSideTag(Tag t) =>
+            t.kind == TagKind.course && t.name.trim().toLowerCase() == 'side';
+        final sides =
+            [
+              for (final e in tagsOf.entries)
+                if (e.value.any(isSideTag)) recipes[e.key]!,
+            ]..sort(
+              (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+            );
+        final tags = <String, Tag>{
+          for (final r in sides)
+            for (final t in tagsOf[r.id]!)
+              if (t.kind != TagKind.mealType && !isSideTag(t)) t.id: t,
+        };
+        return SideChoices(
+          recipes: [for (final r in sides) (id: r.id, title: r.title)],
+          tags: tags.values.toList()
+            ..sort(
+              (a, b) => a.kind.index != b.kind.index
+                  ? a.kind.index - b.kind.index
+                  : a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+            ),
+        );
+      });
+
+  /// Changes a recipe's sides (the page's "Goes with", D-115). Goes
+  /// through [saveRecipe] like every other change to a recipe's parts.
+  Future<void> setSides(
+    String id, {
+    required int sideCount,
+    required bool onlyListedSides,
+    required List<SideDraft> goesWith,
+  }) => _db.transaction(() async {
+    final d = await loadRecipe(id);
+    if (d == null) return;
+    await saveRecipe(
+      d.toDraft().withSides(
+        sideCount: sideCount,
+        onlyListedSides: onlyListedSides,
+        goesWith: goesWith,
+      ),
+    );
+  });
 
   /// The name of the owner's other recipe that has the same name as
   /// [title] (by [recipeNameKey]), or null when it's free (D-027). Deleted
@@ -283,6 +394,8 @@ class RecipeRepository {
       sourceType: Value(d.sourceType),
       sourceUrl: Value(_blankToNull(d.sourceUrl)),
       notes: Value(_blankToNull(d.notes)),
+      sideCount: Value(d.sideCount.clamp(0, maxSides)),
+      onlyListedSides: Value(d.onlyListedSides),
       updatedAt: Value(now),
     );
 
@@ -342,6 +455,20 @@ class RecipeRepository {
         for (final (i, name) in d.tools.indexed)
           RecipeToolsCompanion.insert(recipeId: id, position: i, name: name),
       ]);
+      // Each line once, and never the recipe itself.
+      final sides = [
+        for (final s in {...d.goesWith})
+          if (s.recipeId != id && (s.recipeId ?? s.tagId) != null) s,
+      ];
+      b.insertAll(_db.recipeSides, [
+        for (final (i, s) in sides.indexed)
+          RecipeSidesCompanion.insert(
+            recipeId: id,
+            position: i,
+            sideRecipeId: Value(s.recipeId),
+            sideTagId: Value(s.recipeId == null ? s.tagId : null),
+          ),
+      ]);
     });
 
     final ingredientIds = await _canonicalIngredients(d.ingredients);
@@ -383,6 +510,9 @@ class RecipeRepository {
     )..where((t) => t.recipeId.equals(recipeId))).go();
     await (_db.delete(
       _db.recipeTags,
+    )..where((t) => t.recipeId.equals(recipeId))).go();
+    await (_db.delete(
+      _db.recipeSides,
     )..where((t) => t.recipeId.equals(recipeId))).go();
   }
 

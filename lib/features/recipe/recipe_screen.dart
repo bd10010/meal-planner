@@ -19,6 +19,7 @@ import '../timers/timer_providers.dart';
 import '../timers/timer_widgets.dart';
 import 'nutrition_parts.dart';
 import 'recipe_parts.dart';
+import 'sides_parts.dart';
 
 /// One recipe: photo, times, variants, ingredients scaled to the chosen
 /// servings, steps, and everything else about it. It's also the page to
@@ -272,6 +273,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     ),
                   ],
                 ),
+                if (showsGoesWith(d)) GoesWithSection(detail: d),
                 const Divider(height: 32),
                 Row(
                   children: [

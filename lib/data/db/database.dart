@@ -50,6 +50,7 @@ part 'database.g.dart';
     MealTimes,
     WeightLog,
     OwnFoods,
+    RecipeSides,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -60,7 +61,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -152,6 +153,18 @@ class AppDatabase extends _$AppDatabase {
       // sqlite3_flutter_libs). What was a meal part shows as a recipe.
       if (step(12)) {
         await customStatement('ALTER TABLE recipes DROP COLUMN kind');
+      }
+      // v13 (1c3): the sides a recipe goes with, and how many (D-115).
+      // Plain SQL that copies drift's own column text (L-087).
+      if (step(13)) {
+        for (final column in [
+          'side_count INTEGER NOT NULL DEFAULT 0',
+          'only_listed_sides INTEGER NOT NULL DEFAULT 0 '
+              'CHECK ("only_listed_sides" IN (0, 1))',
+        ]) {
+          await customStatement('ALTER TABLE recipes ADD COLUMN $column');
+        }
+        await m.createTable(recipeSides);
       }
     },
     beforeOpen: (details) async {

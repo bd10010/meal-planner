@@ -791,6 +791,33 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   ).withConverter<NutritionSource?>($RecipesTable.$converternutritionSourcen);
+  static const VerificationMeta _sideCountMeta = const VerificationMeta(
+    'sideCount',
+  );
+  @override
+  late final GeneratedColumn<int> sideCount = GeneratedColumn<int>(
+    'side_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _onlyListedSidesMeta = const VerificationMeta(
+    'onlyListedSides',
+  );
+  @override
+  late final GeneratedColumn<bool> onlyListedSides = GeneratedColumn<bool>(
+    'only_listed_sides',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("only_listed_sides" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -827,6 +854,8 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
     fatGramsPerServing,
     carbsGramsPerServing,
     nutritionSource,
+    sideCount,
+    onlyListedSides,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1069,6 +1098,21 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
         ),
       );
     }
+    if (data.containsKey('side_count')) {
+      context.handle(
+        _sideCountMeta,
+        sideCount.isAcceptableOrUnknown(data['side_count']!, _sideCountMeta),
+      );
+    }
+    if (data.containsKey('only_listed_sides')) {
+      context.handle(
+        _onlyListedSidesMeta,
+        onlyListedSides.isAcceptableOrUnknown(
+          data['only_listed_sides']!,
+          _onlyListedSidesMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1222,6 +1266,14 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
           data['${effectivePrefix}nutrition_source'],
         ),
       ),
+      sideCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}side_count'],
+      )!,
+      onlyListedSides: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}only_listed_sides'],
+      )!,
     );
   }
 
@@ -1292,6 +1344,13 @@ class Recipe extends DataClass implements Insertable<Recipe> {
 
   /// Null when there are no numbers of its own.
   final NutritionSource? nutritionSource;
+
+  /// How many sides the planner adds when it picks this recipe; 0 = none.
+  final int sideCount;
+
+  /// Its sides come only from [RecipeSides] ("Only these sides"), even
+  /// when a plan asks for random sides (D-115).
+  final bool onlyListedSides;
   const Recipe({
     required this.id,
     required this.createdAt,
@@ -1327,6 +1386,8 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     this.fatGramsPerServing,
     this.carbsGramsPerServing,
     this.nutritionSource,
+    required this.sideCount,
+    required this.onlyListedSides,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1425,6 +1486,8 @@ class Recipe extends DataClass implements Insertable<Recipe> {
         $RecipesTable.$converternutritionSourcen.toSql(nutritionSource),
       );
     }
+    map['side_count'] = Variable<int>(sideCount);
+    map['only_listed_sides'] = Variable<bool>(onlyListedSides);
     return map;
   }
 
@@ -1510,6 +1573,8 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       nutritionSource: nutritionSource == null && nullToAbsent
           ? const Value.absent()
           : Value(nutritionSource),
+      sideCount: Value(sideCount),
+      onlyListedSides: Value(onlyListedSides),
     );
   }
 
@@ -1575,6 +1640,8 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       nutritionSource: $RecipesTable.$converternutritionSourcen.fromJson(
         serializer.fromJson<String?>(json['nutritionSource']),
       ),
+      sideCount: serializer.fromJson<int>(json['sideCount']),
+      onlyListedSides: serializer.fromJson<bool>(json['onlyListedSides']),
     );
   }
   @override
@@ -1625,6 +1692,8 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       'nutritionSource': serializer.toJson<String?>(
         $RecipesTable.$converternutritionSourcen.toJson(nutritionSource),
       ),
+      'sideCount': serializer.toJson<int>(sideCount),
+      'onlyListedSides': serializer.toJson<bool>(onlyListedSides),
     };
   }
 
@@ -1663,6 +1732,8 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     Value<double?> fatGramsPerServing = const Value.absent(),
     Value<double?> carbsGramsPerServing = const Value.absent(),
     Value<NutritionSource?> nutritionSource = const Value.absent(),
+    int? sideCount,
+    bool? onlyListedSides,
   }) => Recipe(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -1718,6 +1789,8 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     nutritionSource: nutritionSource.present
         ? nutritionSource.value
         : this.nutritionSource,
+    sideCount: sideCount ?? this.sideCount,
+    onlyListedSides: onlyListedSides ?? this.onlyListedSides,
   );
   Recipe copyWithCompanion(RecipesCompanion data) {
     return Recipe(
@@ -1799,6 +1872,10 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       nutritionSource: data.nutritionSource.present
           ? data.nutritionSource.value
           : this.nutritionSource,
+      sideCount: data.sideCount.present ? data.sideCount.value : this.sideCount,
+      onlyListedSides: data.onlyListedSides.present
+          ? data.onlyListedSides.value
+          : this.onlyListedSides,
     );
   }
 
@@ -1838,7 +1915,9 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           ..write('proteinGramsPerServing: $proteinGramsPerServing, ')
           ..write('fatGramsPerServing: $fatGramsPerServing, ')
           ..write('carbsGramsPerServing: $carbsGramsPerServing, ')
-          ..write('nutritionSource: $nutritionSource')
+          ..write('nutritionSource: $nutritionSource, ')
+          ..write('sideCount: $sideCount, ')
+          ..write('onlyListedSides: $onlyListedSides')
           ..write(')'))
         .toString();
   }
@@ -1879,6 +1958,8 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     fatGramsPerServing,
     carbsGramsPerServing,
     nutritionSource,
+    sideCount,
+    onlyListedSides,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1917,7 +1998,9 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           other.proteinGramsPerServing == this.proteinGramsPerServing &&
           other.fatGramsPerServing == this.fatGramsPerServing &&
           other.carbsGramsPerServing == this.carbsGramsPerServing &&
-          other.nutritionSource == this.nutritionSource);
+          other.nutritionSource == this.nutritionSource &&
+          other.sideCount == this.sideCount &&
+          other.onlyListedSides == this.onlyListedSides);
 }
 
 class RecipesCompanion extends UpdateCompanion<Recipe> {
@@ -1955,6 +2038,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
   final Value<double?> fatGramsPerServing;
   final Value<double?> carbsGramsPerServing;
   final Value<NutritionSource?> nutritionSource;
+  final Value<int> sideCount;
+  final Value<bool> onlyListedSides;
   final Value<int> rowid;
   const RecipesCompanion({
     this.id = const Value.absent(),
@@ -1991,6 +2076,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     this.fatGramsPerServing = const Value.absent(),
     this.carbsGramsPerServing = const Value.absent(),
     this.nutritionSource = const Value.absent(),
+    this.sideCount = const Value.absent(),
+    this.onlyListedSides = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RecipesCompanion.insert({
@@ -2028,6 +2115,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     this.fatGramsPerServing = const Value.absent(),
     this.carbsGramsPerServing = const Value.absent(),
     this.nutritionSource = const Value.absent(),
+    this.sideCount = const Value.absent(),
+    this.onlyListedSides = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : ownerId = Value(ownerId),
        title = Value(title);
@@ -2066,6 +2155,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     Expression<double>? fatGramsPerServing,
     Expression<double>? carbsGramsPerServing,
     Expression<String>? nutritionSource,
+    Expression<int>? sideCount,
+    Expression<bool>? onlyListedSides,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2108,6 +2199,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
       if (carbsGramsPerServing != null)
         'carbs_grams_per_serving': carbsGramsPerServing,
       if (nutritionSource != null) 'nutrition_source': nutritionSource,
+      if (sideCount != null) 'side_count': sideCount,
+      if (onlyListedSides != null) 'only_listed_sides': onlyListedSides,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2147,6 +2240,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     Value<double?>? fatGramsPerServing,
     Value<double?>? carbsGramsPerServing,
     Value<NutritionSource?>? nutritionSource,
+    Value<int>? sideCount,
+    Value<bool>? onlyListedSides,
     Value<int>? rowid,
   }) {
     return RecipesCompanion(
@@ -2185,6 +2280,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
       fatGramsPerServing: fatGramsPerServing ?? this.fatGramsPerServing,
       carbsGramsPerServing: carbsGramsPerServing ?? this.carbsGramsPerServing,
       nutritionSource: nutritionSource ?? this.nutritionSource,
+      sideCount: sideCount ?? this.sideCount,
+      onlyListedSides: onlyListedSides ?? this.onlyListedSides,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2306,6 +2403,12 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
         $RecipesTable.$converternutritionSourcen.toSql(nutritionSource.value),
       );
     }
+    if (sideCount.present) {
+      map['side_count'] = Variable<int>(sideCount.value);
+    }
+    if (onlyListedSides.present) {
+      map['only_listed_sides'] = Variable<bool>(onlyListedSides.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2349,6 +2452,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
           ..write('fatGramsPerServing: $fatGramsPerServing, ')
           ..write('carbsGramsPerServing: $carbsGramsPerServing, ')
           ..write('nutritionSource: $nutritionSource, ')
+          ..write('sideCount: $sideCount, ')
+          ..write('onlyListedSides: $onlyListedSides, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -16024,6 +16129,383 @@ class OwnFoodsCompanion extends UpdateCompanion<OwnFoodRow> {
   }
 }
 
+class $RecipeSidesTable extends RecipeSides
+    with TableInfo<$RecipeSidesTable, RecipeSide> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RecipeSidesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newId,
+  );
+  static const VerificationMeta _recipeIdMeta = const VerificationMeta(
+    'recipeId',
+  );
+  @override
+  late final GeneratedColumn<String> recipeId = GeneratedColumn<String>(
+    'recipe_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES recipes (id)',
+    ),
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sideRecipeIdMeta = const VerificationMeta(
+    'sideRecipeId',
+  );
+  @override
+  late final GeneratedColumn<String> sideRecipeId = GeneratedColumn<String>(
+    'side_recipe_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES recipes (id)',
+    ),
+  );
+  static const VerificationMeta _sideTagIdMeta = const VerificationMeta(
+    'sideTagId',
+  );
+  @override
+  late final GeneratedColumn<String> sideTagId = GeneratedColumn<String>(
+    'side_tag_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES tags (id)',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    recipeId,
+    position,
+    sideRecipeId,
+    sideTagId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'recipe_sides';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RecipeSide> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('recipe_id')) {
+      context.handle(
+        _recipeIdMeta,
+        recipeId.isAcceptableOrUnknown(data['recipe_id']!, _recipeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_recipeIdMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('side_recipe_id')) {
+      context.handle(
+        _sideRecipeIdMeta,
+        sideRecipeId.isAcceptableOrUnknown(
+          data['side_recipe_id']!,
+          _sideRecipeIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('side_tag_id')) {
+      context.handle(
+        _sideTagIdMeta,
+        sideTagId.isAcceptableOrUnknown(data['side_tag_id']!, _sideTagIdMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RecipeSide map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RecipeSide(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      recipeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}recipe_id'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      sideRecipeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}side_recipe_id'],
+      ),
+      sideTagId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}side_tag_id'],
+      ),
+    );
+  }
+
+  @override
+  $RecipeSidesTable createAlias(String alias) {
+    return $RecipeSidesTable(attachedDatabase, alias);
+  }
+}
+
+class RecipeSide extends DataClass implements Insertable<RecipeSide> {
+  final String id;
+  final String recipeId;
+  final int position;
+  final String? sideRecipeId;
+  final String? sideTagId;
+  const RecipeSide({
+    required this.id,
+    required this.recipeId,
+    required this.position,
+    this.sideRecipeId,
+    this.sideTagId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['recipe_id'] = Variable<String>(recipeId);
+    map['position'] = Variable<int>(position);
+    if (!nullToAbsent || sideRecipeId != null) {
+      map['side_recipe_id'] = Variable<String>(sideRecipeId);
+    }
+    if (!nullToAbsent || sideTagId != null) {
+      map['side_tag_id'] = Variable<String>(sideTagId);
+    }
+    return map;
+  }
+
+  RecipeSidesCompanion toCompanion(bool nullToAbsent) {
+    return RecipeSidesCompanion(
+      id: Value(id),
+      recipeId: Value(recipeId),
+      position: Value(position),
+      sideRecipeId: sideRecipeId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sideRecipeId),
+      sideTagId: sideTagId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sideTagId),
+    );
+  }
+
+  factory RecipeSide.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RecipeSide(
+      id: serializer.fromJson<String>(json['id']),
+      recipeId: serializer.fromJson<String>(json['recipeId']),
+      position: serializer.fromJson<int>(json['position']),
+      sideRecipeId: serializer.fromJson<String?>(json['sideRecipeId']),
+      sideTagId: serializer.fromJson<String?>(json['sideTagId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'recipeId': serializer.toJson<String>(recipeId),
+      'position': serializer.toJson<int>(position),
+      'sideRecipeId': serializer.toJson<String?>(sideRecipeId),
+      'sideTagId': serializer.toJson<String?>(sideTagId),
+    };
+  }
+
+  RecipeSide copyWith({
+    String? id,
+    String? recipeId,
+    int? position,
+    Value<String?> sideRecipeId = const Value.absent(),
+    Value<String?> sideTagId = const Value.absent(),
+  }) => RecipeSide(
+    id: id ?? this.id,
+    recipeId: recipeId ?? this.recipeId,
+    position: position ?? this.position,
+    sideRecipeId: sideRecipeId.present ? sideRecipeId.value : this.sideRecipeId,
+    sideTagId: sideTagId.present ? sideTagId.value : this.sideTagId,
+  );
+  RecipeSide copyWithCompanion(RecipeSidesCompanion data) {
+    return RecipeSide(
+      id: data.id.present ? data.id.value : this.id,
+      recipeId: data.recipeId.present ? data.recipeId.value : this.recipeId,
+      position: data.position.present ? data.position.value : this.position,
+      sideRecipeId: data.sideRecipeId.present
+          ? data.sideRecipeId.value
+          : this.sideRecipeId,
+      sideTagId: data.sideTagId.present ? data.sideTagId.value : this.sideTagId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecipeSide(')
+          ..write('id: $id, ')
+          ..write('recipeId: $recipeId, ')
+          ..write('position: $position, ')
+          ..write('sideRecipeId: $sideRecipeId, ')
+          ..write('sideTagId: $sideTagId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, recipeId, position, sideRecipeId, sideTagId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RecipeSide &&
+          other.id == this.id &&
+          other.recipeId == this.recipeId &&
+          other.position == this.position &&
+          other.sideRecipeId == this.sideRecipeId &&
+          other.sideTagId == this.sideTagId);
+}
+
+class RecipeSidesCompanion extends UpdateCompanion<RecipeSide> {
+  final Value<String> id;
+  final Value<String> recipeId;
+  final Value<int> position;
+  final Value<String?> sideRecipeId;
+  final Value<String?> sideTagId;
+  final Value<int> rowid;
+  const RecipeSidesCompanion({
+    this.id = const Value.absent(),
+    this.recipeId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.sideRecipeId = const Value.absent(),
+    this.sideTagId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RecipeSidesCompanion.insert({
+    this.id = const Value.absent(),
+    required String recipeId,
+    required int position,
+    this.sideRecipeId = const Value.absent(),
+    this.sideTagId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : recipeId = Value(recipeId),
+       position = Value(position);
+  static Insertable<RecipeSide> custom({
+    Expression<String>? id,
+    Expression<String>? recipeId,
+    Expression<int>? position,
+    Expression<String>? sideRecipeId,
+    Expression<String>? sideTagId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (recipeId != null) 'recipe_id': recipeId,
+      if (position != null) 'position': position,
+      if (sideRecipeId != null) 'side_recipe_id': sideRecipeId,
+      if (sideTagId != null) 'side_tag_id': sideTagId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RecipeSidesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? recipeId,
+    Value<int>? position,
+    Value<String?>? sideRecipeId,
+    Value<String?>? sideTagId,
+    Value<int>? rowid,
+  }) {
+    return RecipeSidesCompanion(
+      id: id ?? this.id,
+      recipeId: recipeId ?? this.recipeId,
+      position: position ?? this.position,
+      sideRecipeId: sideRecipeId ?? this.sideRecipeId,
+      sideTagId: sideTagId ?? this.sideTagId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (recipeId.present) {
+      map['recipe_id'] = Variable<String>(recipeId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (sideRecipeId.present) {
+      map['side_recipe_id'] = Variable<String>(sideRecipeId.value);
+    }
+    if (sideTagId.present) {
+      map['side_tag_id'] = Variable<String>(sideTagId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecipeSidesCompanion(')
+          ..write('id: $id, ')
+          ..write('recipeId: $recipeId, ')
+          ..write('position: $position, ')
+          ..write('sideRecipeId: $sideRecipeId, ')
+          ..write('sideTagId: $sideTagId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -16057,6 +16539,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $MealTimesTable mealTimes = $MealTimesTable(this);
   late final $WeightLogTable weightLog = $WeightLogTable(this);
   late final $OwnFoodsTable ownFoods = $OwnFoodsTable(this);
+  late final $RecipeSidesTable recipeSides = $RecipeSidesTable(this);
   late final Index plannedMealsDay = Index(
     'planned_meals_day',
     'CREATE INDEX planned_meals_day ON planned_meals (day)',
@@ -16121,6 +16604,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     mealTimes,
     weightLog,
     ownFoods,
+    recipeSides,
     plannedMealsDay,
     shoppingItemsTrip,
     pantryUsesMeal,
@@ -16689,6 +17173,8 @@ typedef $$RecipesTableCreateCompanionBuilder =
       Value<double?> fatGramsPerServing,
       Value<double?> carbsGramsPerServing,
       Value<NutritionSource?> nutritionSource,
+      Value<int> sideCount,
+      Value<bool> onlyListedSides,
       Value<int> rowid,
     });
 typedef $$RecipesTableUpdateCompanionBuilder =
@@ -16727,6 +17213,8 @@ typedef $$RecipesTableUpdateCompanionBuilder =
       Value<double?> fatGramsPerServing,
       Value<double?> carbsGramsPerServing,
       Value<NutritionSource?> nutritionSource,
+      Value<int> sideCount,
+      Value<bool> onlyListedSides,
       Value<int> rowid,
     });
 
@@ -17099,6 +17587,16 @@ class $$RecipesTableFilterComposer
   get nutritionSource => $composableBuilder(
     column: $table.nutritionSource,
     builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get sideCount => $composableBuilder(
+    column: $table.sideCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get onlyListedSides => $composableBuilder(
+    column: $table.onlyListedSides,
+    builder: (column) => ColumnFilters(column),
   );
 
   $$ProfilesTableFilterComposer get ownerId {
@@ -17524,6 +18022,16 @@ class $$RecipesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get sideCount => $composableBuilder(
+    column: $table.sideCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get onlyListedSides => $composableBuilder(
+    column: $table.onlyListedSides,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ProfilesTableOrderingComposer get ownerId {
     final $$ProfilesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -17700,6 +18208,14 @@ class $$RecipesTableAnnotationComposer
   GeneratedColumnWithTypeConverter<NutritionSource?, String>
   get nutritionSource => $composableBuilder(
     column: $table.nutritionSource,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get sideCount =>
+      $composableBuilder(column: $table.sideCount, builder: (column) => column);
+
+  GeneratedColumn<bool> get onlyListedSides => $composableBuilder(
+    column: $table.onlyListedSides,
     builder: (column) => column,
   );
 
@@ -18026,6 +18542,8 @@ class $$RecipesTableTableManager
                 Value<double?> fatGramsPerServing = const Value.absent(),
                 Value<double?> carbsGramsPerServing = const Value.absent(),
                 Value<NutritionSource?> nutritionSource = const Value.absent(),
+                Value<int> sideCount = const Value.absent(),
+                Value<bool> onlyListedSides = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecipesCompanion(
                 id: id,
@@ -18062,6 +18580,8 @@ class $$RecipesTableTableManager
                 fatGramsPerServing: fatGramsPerServing,
                 carbsGramsPerServing: carbsGramsPerServing,
                 nutritionSource: nutritionSource,
+                sideCount: sideCount,
+                onlyListedSides: onlyListedSides,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -18100,6 +18620,8 @@ class $$RecipesTableTableManager
                 Value<double?> fatGramsPerServing = const Value.absent(),
                 Value<double?> carbsGramsPerServing = const Value.absent(),
                 Value<NutritionSource?> nutritionSource = const Value.absent(),
+                Value<int> sideCount = const Value.absent(),
+                Value<bool> onlyListedSides = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecipesCompanion.insert(
                 id: id,
@@ -18136,6 +18658,8 @@ class $$RecipesTableTableManager
                 fatGramsPerServing: fatGramsPerServing,
                 carbsGramsPerServing: carbsGramsPerServing,
                 nutritionSource: nutritionSource,
+                sideCount: sideCount,
+                onlyListedSides: onlyListedSides,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -18480,6 +19004,24 @@ final class $$TagsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$RecipeSidesTable, List<RecipeSide>>
+  _recipeSidesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.recipeSides,
+    aliasName: $_aliasNameGenerator(db.tags.id, db.recipeSides.sideTagId),
+  );
+
+  $$RecipeSidesTableProcessedTableManager get recipeSidesRefs {
+    final manager = $$RecipeSidesTableTableManager(
+      $_db,
+      $_db.recipeSides,
+    ).filter((f) => f.sideTagId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_recipeSidesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$TagsTableFilterComposer extends Composer<_$AppDatabase, $TagsTable> {
@@ -18562,6 +19104,31 @@ class $$TagsTableFilterComposer extends Composer<_$AppDatabase, $TagsTable> {
           }) => $$RecipeVariantsTableFilterComposer(
             $db: $db,
             $table: $db.recipeVariants,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> recipeSidesRefs(
+    Expression<bool> Function($$RecipeSidesTableFilterComposer f) f,
+  ) {
+    final $$RecipeSidesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.recipeSides,
+      getReferencedColumn: (t) => t.sideTagId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecipeSidesTableFilterComposer(
+            $db: $db,
+            $table: $db.recipeSides,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -18687,6 +19254,31 @@ class $$TagsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> recipeSidesRefs<T extends Object>(
+    Expression<T> Function($$RecipeSidesTableAnnotationComposer a) f,
+  ) {
+    final $$RecipeSidesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.recipeSides,
+      getReferencedColumn: (t) => t.sideTagId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecipeSidesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.recipeSides,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$TagsTableTableManager
@@ -18702,7 +19294,11 @@ class $$TagsTableTableManager
           $$TagsTableUpdateCompanionBuilder,
           (Tag, $$TagsTableReferences),
           Tag,
-          PrefetchHooks Function({bool recipeTagsRefs, bool recipeVariantsRefs})
+          PrefetchHooks Function({
+            bool recipeTagsRefs,
+            bool recipeVariantsRefs,
+            bool recipeSidesRefs,
+          })
         > {
   $$TagsTableTableManager(_$AppDatabase db, $TagsTable table)
     : super(
@@ -18758,12 +19354,17 @@ class $$TagsTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({recipeTagsRefs = false, recipeVariantsRefs = false}) {
+              ({
+                recipeTagsRefs = false,
+                recipeVariantsRefs = false,
+                recipeSidesRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (recipeTagsRefs) db.recipeTags,
                     if (recipeVariantsRefs) db.recipeVariants,
+                    if (recipeSidesRefs) db.recipeSides,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -18804,6 +19405,22 @@ class $$TagsTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (recipeSidesRefs)
+                        await $_getPrefetchedData<Tag, $TagsTable, RecipeSide>(
+                          currentTable: table,
+                          referencedTable: $$TagsTableReferences
+                              ._recipeSidesRefsTable(db),
+                          managerFromTypedResult: (p0) => $$TagsTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).recipeSidesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.sideTagId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -18824,7 +19441,11 @@ typedef $$TagsTableProcessedTableManager =
       $$TagsTableUpdateCompanionBuilder,
       (Tag, $$TagsTableReferences),
       Tag,
-      PrefetchHooks Function({bool recipeTagsRefs, bool recipeVariantsRefs})
+      PrefetchHooks Function({
+        bool recipeTagsRefs,
+        bool recipeVariantsRefs,
+        bool recipeSidesRefs,
+      })
     >;
 typedef $$RecipeTagsTableCreateCompanionBuilder =
     RecipeTagsCompanion Function({
@@ -28744,6 +29365,511 @@ typedef $$OwnFoodsTableProcessedTableManager =
       OwnFoodRow,
       PrefetchHooks Function()
     >;
+typedef $$RecipeSidesTableCreateCompanionBuilder =
+    RecipeSidesCompanion Function({
+      Value<String> id,
+      required String recipeId,
+      required int position,
+      Value<String?> sideRecipeId,
+      Value<String?> sideTagId,
+      Value<int> rowid,
+    });
+typedef $$RecipeSidesTableUpdateCompanionBuilder =
+    RecipeSidesCompanion Function({
+      Value<String> id,
+      Value<String> recipeId,
+      Value<int> position,
+      Value<String?> sideRecipeId,
+      Value<String?> sideTagId,
+      Value<int> rowid,
+    });
+
+final class $$RecipeSidesTableReferences
+    extends BaseReferences<_$AppDatabase, $RecipeSidesTable, RecipeSide> {
+  $$RecipeSidesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $RecipesTable _recipeIdTable(_$AppDatabase db) =>
+      db.recipes.createAlias(
+        $_aliasNameGenerator(db.recipeSides.recipeId, db.recipes.id),
+      );
+
+  $$RecipesTableProcessedTableManager get recipeId {
+    final $_column = $_itemColumn<String>('recipe_id')!;
+
+    final manager = $$RecipesTableTableManager(
+      $_db,
+      $_db.recipes,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_recipeIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $RecipesTable _sideRecipeIdTable(_$AppDatabase db) =>
+      db.recipes.createAlias(
+        $_aliasNameGenerator(db.recipeSides.sideRecipeId, db.recipes.id),
+      );
+
+  $$RecipesTableProcessedTableManager? get sideRecipeId {
+    final $_column = $_itemColumn<String>('side_recipe_id');
+    if ($_column == null) return null;
+    final manager = $$RecipesTableTableManager(
+      $_db,
+      $_db.recipes,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sideRecipeIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $TagsTable _sideTagIdTable(_$AppDatabase db) => db.tags.createAlias(
+    $_aliasNameGenerator(db.recipeSides.sideTagId, db.tags.id),
+  );
+
+  $$TagsTableProcessedTableManager? get sideTagId {
+    final $_column = $_itemColumn<String>('side_tag_id');
+    if ($_column == null) return null;
+    final manager = $$TagsTableTableManager(
+      $_db,
+      $_db.tags,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sideTagIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$RecipeSidesTableFilterComposer
+    extends Composer<_$AppDatabase, $RecipeSidesTable> {
+  $$RecipeSidesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$RecipesTableFilterComposer get recipeId {
+    final $$RecipesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.recipeId,
+      referencedTable: $db.recipes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecipesTableFilterComposer(
+            $db: $db,
+            $table: $db.recipes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$RecipesTableFilterComposer get sideRecipeId {
+    final $$RecipesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sideRecipeId,
+      referencedTable: $db.recipes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecipesTableFilterComposer(
+            $db: $db,
+            $table: $db.recipes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TagsTableFilterComposer get sideTagId {
+    final $$TagsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sideTagId,
+      referencedTable: $db.tags,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TagsTableFilterComposer(
+            $db: $db,
+            $table: $db.tags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RecipeSidesTableOrderingComposer
+    extends Composer<_$AppDatabase, $RecipeSidesTable> {
+  $$RecipeSidesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$RecipesTableOrderingComposer get recipeId {
+    final $$RecipesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.recipeId,
+      referencedTable: $db.recipes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecipesTableOrderingComposer(
+            $db: $db,
+            $table: $db.recipes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$RecipesTableOrderingComposer get sideRecipeId {
+    final $$RecipesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sideRecipeId,
+      referencedTable: $db.recipes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecipesTableOrderingComposer(
+            $db: $db,
+            $table: $db.recipes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TagsTableOrderingComposer get sideTagId {
+    final $$TagsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sideTagId,
+      referencedTable: $db.tags,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TagsTableOrderingComposer(
+            $db: $db,
+            $table: $db.tags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RecipeSidesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RecipeSidesTable> {
+  $$RecipeSidesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  $$RecipesTableAnnotationComposer get recipeId {
+    final $$RecipesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.recipeId,
+      referencedTable: $db.recipes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecipesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.recipes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$RecipesTableAnnotationComposer get sideRecipeId {
+    final $$RecipesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sideRecipeId,
+      referencedTable: $db.recipes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecipesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.recipes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TagsTableAnnotationComposer get sideTagId {
+    final $$TagsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sideTagId,
+      referencedTable: $db.tags,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TagsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.tags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RecipeSidesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RecipeSidesTable,
+          RecipeSide,
+          $$RecipeSidesTableFilterComposer,
+          $$RecipeSidesTableOrderingComposer,
+          $$RecipeSidesTableAnnotationComposer,
+          $$RecipeSidesTableCreateCompanionBuilder,
+          $$RecipeSidesTableUpdateCompanionBuilder,
+          (RecipeSide, $$RecipeSidesTableReferences),
+          RecipeSide,
+          PrefetchHooks Function({
+            bool recipeId,
+            bool sideRecipeId,
+            bool sideTagId,
+          })
+        > {
+  $$RecipeSidesTableTableManager(_$AppDatabase db, $RecipeSidesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RecipeSidesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RecipeSidesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RecipeSidesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> recipeId = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<String?> sideRecipeId = const Value.absent(),
+                Value<String?> sideTagId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RecipeSidesCompanion(
+                id: id,
+                recipeId: recipeId,
+                position: position,
+                sideRecipeId: sideRecipeId,
+                sideTagId: sideTagId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                required String recipeId,
+                required int position,
+                Value<String?> sideRecipeId = const Value.absent(),
+                Value<String?> sideTagId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RecipeSidesCompanion.insert(
+                id: id,
+                recipeId: recipeId,
+                position: position,
+                sideRecipeId: sideRecipeId,
+                sideTagId: sideTagId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$RecipeSidesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({recipeId = false, sideRecipeId = false, sideTagId = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (recipeId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.recipeId,
+                                    referencedTable:
+                                        $$RecipeSidesTableReferences
+                                            ._recipeIdTable(db),
+                                    referencedColumn:
+                                        $$RecipeSidesTableReferences
+                                            ._recipeIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+                        if (sideRecipeId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.sideRecipeId,
+                                    referencedTable:
+                                        $$RecipeSidesTableReferences
+                                            ._sideRecipeIdTable(db),
+                                    referencedColumn:
+                                        $$RecipeSidesTableReferences
+                                            ._sideRecipeIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+                        if (sideTagId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.sideTagId,
+                                    referencedTable:
+                                        $$RecipeSidesTableReferences
+                                            ._sideTagIdTable(db),
+                                    referencedColumn:
+                                        $$RecipeSidesTableReferences
+                                            ._sideTagIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$RecipeSidesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RecipeSidesTable,
+      RecipeSide,
+      $$RecipeSidesTableFilterComposer,
+      $$RecipeSidesTableOrderingComposer,
+      $$RecipeSidesTableAnnotationComposer,
+      $$RecipeSidesTableCreateCompanionBuilder,
+      $$RecipeSidesTableUpdateCompanionBuilder,
+      (RecipeSide, $$RecipeSidesTableReferences),
+      RecipeSide,
+      PrefetchHooks Function({bool recipeId, bool sideRecipeId, bool sideTagId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -28801,4 +29927,6 @@ class $AppDatabaseManager {
       $$WeightLogTableTableManager(_db, _db.weightLog);
   $$OwnFoodsTableTableManager get ownFoods =>
       $$OwnFoodsTableTableManager(_db, _db.ownFoods);
+  $$RecipeSidesTableTableManager get recipeSides =>
+      $$RecipeSidesTableTableManager(_db, _db.recipeSides);
 }

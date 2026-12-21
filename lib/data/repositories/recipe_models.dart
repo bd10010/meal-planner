@@ -102,6 +102,8 @@ class RecipeDetail {
     required this.ingredients,
     required this.tools,
     required this.comments,
+    this.sides = const [],
+    this.goesWith = const [],
   });
 
   final Recipe recipe;
@@ -115,6 +117,13 @@ class RecipeDetail {
 
   /// Oldest first.
   final List<Comment> comments;
+
+  /// Its "Goes with" rows as saved, deleted recipes and tags included (so
+  /// a save keeps them for Undo).
+  final List<RecipeSide> sides;
+
+  /// What the page shows of [sides]: those still there, with their names.
+  final List<GoesWithItem> goesWith;
 
   int? get totalMinutes => effectiveTotalMinutes(
     recipe.totalMinutes,
@@ -196,6 +205,15 @@ class RecipeDetail {
     ],
     ingredients: ingredientDrafts,
     tools: [for (final t in tools) t.name],
+    sideCount: recipe.sideCount,
+    onlyListedSides: recipe.onlyListedSides,
+    goesWith: [
+      for (final s in sides)
+        if (s.sideRecipeId case final id?)
+          SideDraft.recipe(id)
+        else if (s.sideTagId case final id?)
+          SideDraft.tag(id),
+    ],
   );
 
   /// The ingredient lines as drafts: for the editor and the estimate.
@@ -216,3 +234,26 @@ IngredientDraft ingredientDraftOf(RecipeIngredient i) => IngredientDraft(
   note: i.note,
   optional: i.optional,
 );
+
+/// One line of a recipe's "Goes with" list as the page shows it: a side
+/// recipe ([recipeId]) or a tag ([tagId]), with its name.
+class GoesWithItem {
+  const GoesWithItem({this.recipeId, this.tagId, required this.name});
+
+  final String? recipeId;
+  final String? tagId;
+  final String name;
+
+  bool get isTag => tagId != null;
+
+  SideDraft get draft =>
+      recipeId != null ? SideDraft.recipe(recipeId!) : SideDraft.tag(tagId!);
+}
+
+/// What the "Goes with" sheet offers: side recipes and the tags they have.
+class SideChoices {
+  const SideChoices({this.recipes = const [], this.tags = const []});
+
+  final List<({String id, String title})> recipes;
+  final List<Tag> tags;
+}

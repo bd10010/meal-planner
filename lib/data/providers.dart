@@ -184,6 +184,11 @@ final recipeProvider = StreamProvider.autoDispose.family<RecipeDetail?, String>(
   (ref, id) => ref.watch(recipeRepositoryProvider).watchRecipe(id),
 );
 
+/// What the "Goes with" sheet offers (D-115).
+final sideChoicesProvider = StreamProvider.autoDispose<SideChoices>(
+  (ref) => ref.watch(recipeRepositoryProvider).watchSideChoices(),
+);
+
 /// A recipe's nutrition and cost per serving, estimated from its
 /// ingredients (1h, D-080, D-082): worked out when shown, never stored
 /// (D-083). Null while the recipe loads, or when it's gone.
