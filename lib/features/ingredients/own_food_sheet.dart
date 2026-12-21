@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../domain/nutrition/own_food.dart';
+import '../../domain/planner/plan_enums.dart';
 import '../common/money.dart';
 import '../common/sheets.dart';
 
@@ -30,6 +31,21 @@ String ownFoodSummary(OwnFood f) {
   return '${n(f.kcal)}\u00a0kcal · ${n(f.protein)}\u00a0g protein · '
       '${n(f.fat)}\u00a0g fat · ${n(f.carbs)}\u00a0g carbs '
       'per ${f.per.text}$price';
+}
+
+/// "Planned for lunch and snack" (D-108); null when it isn't planned.
+String? ownFoodMealsText(OwnFood f) {
+  if (f.meals.isEmpty) return null;
+  final names = [
+    for (final s in [
+      ...MealSlot.values,
+    ]..sort((a, b) => a.usualHour - b.usualHour))
+      if (f.meals.contains(s)) s.label.toLowerCase(),
+  ];
+  final list = names.length == 1
+      ? names.single
+      : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+  return 'Planned for $list';
 }
 
 class OwnFoodSheet extends ConsumerStatefulWidget {
@@ -59,6 +75,7 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
   late final _priceFor = TextEditingController(
     text: widget.food?.priceFor?.text ?? '',
   );
+  late final Set<MealSlot> _meals = {...?widget.food?.meals};
   bool _tried = false;
   bool _saving = false;
 
@@ -109,6 +126,7 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
       carbs: _value(_carbs),
       priceCents: cents,
       priceFor: cents == null ? null : parseFoodAmount(_priceFor.text),
+      meals: _meals,
     );
   }
 
@@ -213,6 +231,37 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
                   Expanded(child: _number(_fat, 'Fat', 'g')),
                   const SizedBox(width: 12),
                   Expanded(child: _number(_carbs, 'Carbs', 'g')),
+                ],
+              ),
+              const SizedBox(height: 20),
+              // A single item a plan can use (D-108).
+              Text(
+                'Plan it as a single item',
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Plans can add it as a side at these meals, or make a meal '
+                'of single items (Adjust → a meal → Main dish from).',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final slot in [
+                    ...MealSlot.values,
+                  ]..sort((a, b) => a.usualHour - b.usualHour))
+                    FilterChip(
+                      label: Text(slot.label),
+                      selected: _meals.contains(slot),
+                      onSelected: (on) => setState(
+                        () => on ? _meals.add(slot) : _meals.remove(slot),
+                      ),
+                    ),
                 ],
               ),
               const SizedBox(height: 20),

@@ -69,6 +69,8 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
 
   Future<void> _generate(PlanSettingsArgs args) async {
     setState(() => _busy = true);
+    final targets = await loadPlanTargets(ref);
+    if (!mounted) return;
     await generateInteractive(
       context,
       repo: ref.read(planRepositoryProvider),
@@ -77,6 +79,7 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
       shoppingDay: args.shoppingDay,
       now: ref.read(clockProvider),
       presetId: _presetId,
+      targets: targets,
     );
     if (mounted) setState(() => _busy = false);
   }
@@ -825,6 +828,49 @@ class _MealSheetState extends State<_MealSheet> {
             value: dishes.mains,
             onChanged: (n) => _setDishes(dishes.copyWith(mains: n)),
           ),
+          // Where the main comes from: a recipe, or single items (D-108).
+          if (dishes.mains > 0) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text('Main dish from', style: theme.textTheme.bodyLarge),
+            ),
+            chips([
+              for (final from in MainFrom.values)
+                ChoiceChip(
+                  label: Text(from.label),
+                  selected: dishes.mainFrom == from,
+                  onSelected: (_) =>
+                      _setDishes(dishes.copyWith(mainFrom: from)),
+                ),
+            ]),
+            if (dishes.mainFrom != MainFrom.recipe) ...[
+              const SizedBox(height: 8),
+              chips([
+                ChoiceChip(
+                  label: const Text('Fill to calories'),
+                  tooltip:
+                      "Items until the meal reaches its share of the "
+                      "day's calories",
+                  selected: dishes.items == null,
+                  onSelected: (_) =>
+                      _setDishes(dishes.copyWith(items: () => null)),
+                ),
+                for (var n = 1; n <= Dishes.mostItems; n++)
+                  ChoiceChip(
+                    label: Text('$n'),
+                    selected: dishes.items == n,
+                    onSelected: (_) =>
+                        _setDishes(dishes.copyWith(items: () => n)),
+                  ),
+              ]),
+              help(
+                'Single items are your ingredients ticked for $meal in '
+                'More → My ingredients. Without a calorie target, '
+                '"Fill to calories" is ${Dishes.defaultItems} items.',
+              ),
+            ],
+            const SizedBox(height: 4),
+          ],
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Text('Sides', style: theme.textTheme.bodyLarge),

@@ -61,7 +61,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -139,7 +139,18 @@ class AppDatabase extends _$AppDatabase {
       }
       // v10 (1i): the owner's own ingredients (D-104).
       if (step(10)) {
-        await m.createTable(ownFoods);
+        // The table as it was at v10, in plain SQL: today's has v14's
+        // `meals` too (L-087).
+        await customStatement(
+          'CREATE TABLE "own_foods" ("id" TEXT NOT NULL, '
+          '"created_at" TEXT NOT NULL, "updated_at" TEXT NOT NULL, '
+          '"deleted_at" TEXT NULL, "name" TEXT NOT NULL, '
+          '"amount" TEXT NOT NULL, "kcal" REAL NOT NULL DEFAULT 0.0, '
+          '"protein" REAL NOT NULL DEFAULT 0.0, '
+          '"fat" REAL NOT NULL DEFAULT 0.0, '
+          '"carbs" REAL NOT NULL DEFAULT 0.0, "price_cents" INTEGER NULL, '
+          '"price_amount" TEXT NULL, PRIMARY KEY(id))',
+        );
       }
       // v11 (1j): meal parts are recipes of their own kind (D-106). Plain
       // SQL, as drift writes the column (L-087, D-041).
@@ -165,6 +176,18 @@ class AppDatabase extends _$AppDatabase {
           await customStatement('ALTER TABLE recipes ADD COLUMN $column');
         }
         await m.createTable(recipeSides);
+      }
+      // v14 (1m): single items (D-108): the meals an own ingredient may be
+      // planned for, and the one-line recipe standing for it. Plain SQL
+      // (L-087). The recipes themselves are made when the app starts
+      // (`OwnFoodRepository.publish`).
+      if (step(14)) {
+        await customStatement(
+          "ALTER TABLE own_foods ADD COLUMN meals TEXT NOT NULL DEFAULT ''",
+        );
+        await customStatement(
+          'ALTER TABLE recipes ADD COLUMN own_food_id TEXT NULL',
+        );
       }
     },
     beforeOpen: (details) async {

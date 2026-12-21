@@ -165,6 +165,21 @@ class MealLeftovers {
 /// sides session's rules (D-115 on): [sides] null is each main's own
 /// suggested number; [sidesFromList] picks from each main's "Goes with"
 /// list, else at random.
+/// Where a meal's main dish comes from (D-108).
+enum MainFrom {
+  /// A recipe, as always.
+  recipe('A recipe'),
+
+  /// A recipe or single items, as it happens (half the time each).
+  either('Either'),
+
+  /// Single items only: a banana and a yogurt for breakfast.
+  items('Single items');
+
+  const MainFrom(this.label);
+  final String label;
+}
+
 class Dishes {
   const Dishes({
     this.mains = 1,
@@ -172,6 +187,8 @@ class Dishes {
     this.sidesFromList = true,
     this.desserts = 0,
     this.drinks = 0,
+    this.mainFrom = MainFrom.recipe,
+    this.items,
   });
 
   /// One main, its own sides, nothing else.
@@ -180,11 +197,26 @@ class Dishes {
   /// The most of one kind a meal can ask for.
   static const most = 3;
 
+  /// The most single items a meal is made of.
+  static const mostItems = 6;
+
   final int mains;
   final int? sides;
   final bool sidesFromList;
   final int desserts;
   final int drinks;
+
+  /// Where the main dish comes from (with [mains] above 0): a recipe,
+  /// single items, or either (D-108).
+  final MainFrom mainFrom;
+
+  /// How many single items make the main, when it's single items; null:
+  /// as many as bring the meal to its share of the day's calorie target
+  /// (D-108), or [defaultItems] without targets.
+  final int? items;
+
+  /// Single items in a meal of them when neither a number nor targets say.
+  static const defaultItems = 2;
 
   /// No dish at all: the meal isn't planned.
   bool get isNone =>
@@ -196,12 +228,16 @@ class Dishes {
     bool? sidesFromList,
     int? desserts,
     int? drinks,
+    MainFrom? mainFrom,
+    int? Function()? items,
   }) => Dishes(
     mains: mains ?? this.mains,
     sides: sides == null ? this.sides : sides(),
     sidesFromList: sidesFromList ?? this.sidesFromList,
     desserts: desserts ?? this.desserts,
     drinks: drinks ?? this.drinks,
+    mainFrom: mainFrom ?? this.mainFrom,
+    items: items == null ? this.items : items(),
   );
 
   Map<String, Object?> toJson() => {
@@ -210,6 +246,8 @@ class Dishes {
     'sidesFromList': sidesFromList,
     'desserts': desserts,
     'drinks': drinks,
+    if (mainFrom != MainFrom.recipe) 'mainFrom': mainFrom.name,
+    'items': ?items,
   };
 
   static Dishes? fromJson(Object? json) {
@@ -224,6 +262,12 @@ class Dishes {
           : true,
       desserts: count(json['desserts'], 0),
       drinks: count(json['drinks'], 0),
+      mainFrom:
+          _enumByName(MainFrom.values, json['mainFrom']) ?? MainFrom.recipe,
+      items: switch (json['items']) {
+        final num n when n >= 1 => n.toInt().clamp(1, mostItems),
+        _ => null,
+      },
     );
   }
 
@@ -234,11 +278,20 @@ class Dishes {
       other.sides == sides &&
       other.sidesFromList == sidesFromList &&
       other.desserts == desserts &&
-      other.drinks == drinks;
+      other.drinks == drinks &&
+      other.mainFrom == mainFrom &&
+      other.items == items;
 
   @override
-  int get hashCode =>
-      Object.hash(mains, sides, sidesFromList, desserts, drinks);
+  int get hashCode => Object.hash(
+    mains,
+    sides,
+    sidesFromList,
+    desserts,
+    drinks,
+    mainFrom,
+    items,
+  );
 
   @override
   String toString() => 'Dishes(${toJson()})';

@@ -14,6 +14,7 @@ import '../../domain/recipes/recipe_enums.dart';
 import '../common/recipe_photo.dart';
 import '../common/screen_awake.dart';
 import '../common/snack.dart';
+import '../ingredients/own_food_sheet.dart';
 import '../plan/add_meal.dart';
 import '../timers/timer_providers.dart';
 import '../timers/timer_widgets.dart';
@@ -68,6 +69,10 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
   Widget build(BuildContext context) {
     final async = ref.watch(recipeProvider(widget.id));
     return switch (async) {
+      // A single item's one-line recipe (D-108): its own short page.
+      AsyncData(value: final d?) when d.recipe.ownFoodId != null => ItemPage(
+        detail: d,
+      ),
       AsyncData(value: final d?) => _page(d),
       AsyncData() => _message('This recipe was deleted.'),
       AsyncError() => _message("Couldn't open this recipe."),
@@ -476,4 +481,60 @@ String formatDays(int days) {
   if (days >= 60 && days % 30 == 0) return '${days ~/ 30} months';
   if (days >= 60) return 'about ${(days / 30).round()} months';
   return days == 1 ? '1 day' : '$days days';
+}
+
+/// What a planned single item opens (D-108): it isn't a recipe to cook,
+/// so its amount, its label's numbers and the meals it's planned for,
+/// with a way to change it in My ingredients.
+@visibleForTesting
+class ItemPage extends ConsumerWidget {
+  const ItemPage({super.key, required this.detail});
+
+  final RecipeDetail detail;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final food = (ref.watch(ownFoodsProvider).value ?? const [])
+        .where((f) => f.id == detail.recipe.ownFoodId)
+        .firstOrNull;
+    return Scaffold(
+      appBar: AppBar(title: Text(detail.recipe.title)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          Text(
+            'A single item from My ingredients',
+            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+          ),
+          const SizedBox(height: 16),
+          if (food != null) ...[
+            Text(
+              'One serving: ${food.per.text}',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(ownFoodSummary(food), style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 4),
+            Text(
+              ownFoodMealsText(food) ??
+                  'Plans add it only where a recipe '
+                      'lists it as a side.',
+              style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+            ),
+            const SizedBox(height: 20),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Change it'),
+                onPressed: () => showOwnFoodSheet(context, food: food),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }

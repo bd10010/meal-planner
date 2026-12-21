@@ -30,6 +30,7 @@ class PlanEditor {
     this.kept = const [],
     this.recentMeals = const [],
     this.shoppingDay,
+    this.targets,
     DateTime Function()? now,
     required int seed,
   }) : _now = now,
@@ -54,6 +55,9 @@ class PlanEditor {
   /// The shopping period's first day, for food storage (D-048); null: the
   /// plan's first day.
   final Day? shoppingDay;
+
+  /// The owner's daily targets, which plans aim at (D-109); null: none.
+  final PlanTargets? targets;
 
   /// The app's clock: a recipe that needs prep ahead goes only on a meal
   /// whose prep can still start (D-051). Null: no check.
@@ -156,6 +160,7 @@ class PlanEditor {
       recentMeals: recentMeals,
       shoppingDay: _shop,
       now: _now?.call(),
+      targets: targets,
       seed: seed,
     );
     _meals = [...keep, ...result.meals]..sort(_byTime);
@@ -227,11 +232,21 @@ class PlanEditor {
               ),
               includedRecipeIds: {?main},
               dishes: Dishes(
-                mains: course == DishCourse.main || main != null ? 1 : 0,
+                mains:
+                    course == DishCourse.main ||
+                        course == DishCourse.item ||
+                        main != null
+                    ? 1
+                    : 0,
                 sides: course == DishCourse.side ? 1 : 0,
                 sidesFromList: ask.dishes.sidesFromList,
                 desserts: course == DishCourse.dessert ? 1 : 0,
                 drinks: course == DishCourse.drink ? 1 : 0,
+                // Another single item for an item (D-108).
+                mainFrom: course == DishCourse.item
+                    ? MainFrom.items
+                    : MainFrom.recipe,
+                items: course == DishCourse.item ? 1 : null,
               ),
               leftovers: MealLeftovers.never,
             ),
@@ -256,6 +271,20 @@ class PlanEditor {
         ],
         shoppingDay: _shop,
         now: _now?.call(),
+        // The day's other meals count for the targets (D-109); not for an
+        // item, which is one of several.
+        targets: course == DishCourse.item ? null : targets,
+        kept: [
+          if (targets != null)
+            for (final m in _meals)
+              if (m.day == day && m.slot != slot)
+                KeptMeal(
+                  day: m.day,
+                  slot: m.slot,
+                  mode: m.mode,
+                  recipeId: m.recipeId,
+                ),
+        ],
         seed: seed,
       ).meals.where((m) => m.course == course).firstOrNull;
     }
@@ -322,6 +351,30 @@ class PlanEditor {
       _meals.remove(m);
     }
     _locked.remove(key);
+  }
+
+  /// What [day]'s planned and kept dishes come to per person, for the
+  /// targets (D-109): calories and protein of those that know them, and
+  /// how many dishes don't know their calories.
+  ({double kcal, double protein, int unknown}) dayNutrition(Day day) {
+    var kcal = 0.0, protein = 0.0;
+    var unknown = 0;
+    for (final id in [
+      for (final k in kept)
+        if (k.day == day) k.recipeId,
+      for (final m in _meals)
+        if (m.day == day) m.recipeId,
+    ]) {
+      if (id == null) continue;
+      final r = _byId[id];
+      if (r?.kcal case final k?) {
+        kcal += k;
+      } else {
+        unknown++;
+      }
+      protein += r?.protein ?? 0;
+    }
+    return (kcal: kcal, protein: protein, unknown: unknown);
   }
 
   /// Everything the owner can change, for Undo.

@@ -252,8 +252,15 @@ class GoesWithItem {
 
 /// What the "Goes with" sheet offers: side recipes and the tags they have.
 class SideChoices {
-  const SideChoices({this.recipes = const [], this.tags = const []});
+  const SideChoices({
+    this.recipes = const [],
+    this.tags = const [],
+    this.items = const [],
+  });
 
   final List<({String id, String title})> recipes;
   final List<Tag> tags;
+
+  /// Single items (D-108): the one-line recipes of the own ingredients.
+  final List<({String id, String title})> items;
 }

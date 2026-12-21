@@ -51,7 +51,11 @@ enum DishCourse {
   main('Main'),
   side('Side'),
   dessert('Dessert'),
-  drink('Drink');
+  drink('Drink'),
+
+  /// A single item making up the meal in place of a main (D-108): a banana
+  /// and a yogurt for breakfast.
+  item('Item');
 
   const DishCourse(this.label);
   final String label;
@@ -59,12 +63,13 @@ enum DishCourse {
   /// Whether a recipe with these course tag names (lower case) is this
   /// kind of dish. A main is any recipe that isn't only part of a meal
   /// (D-035); the others go by their course tag ("Side", "Dessert",
-  /// "Drink").
+  /// "Drink"). Single items aren't told by tags (`PlannerRecipe.isItem`).
   bool fits(Set<String> courses, {required bool sideOnly}) => switch (this) {
     main => !sideOnly,
     side => courses.contains('side'),
     dessert => courses.contains('dessert'),
     drink => courses.contains('drink'),
+    item => false,
   };
 }
 

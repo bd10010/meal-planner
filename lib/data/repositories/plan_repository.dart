@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:drift/drift.dart';
 
+import '../../domain/nutrition/estimate.dart';
+import '../../domain/nutrition/own_food.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_enums.dart';
@@ -13,6 +15,7 @@ import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/storage/shelf_life.dart';
 import '../db/database.dart';
 import 'pantry_repository.dart';
+import 'recipe_models.dart';
 import 'settings_repository.dart';
 
 /// A meal on the calendar with what's needed to show it.
@@ -102,8 +105,10 @@ class PlanRepository {
             .get();
     final ingredients = <String, Set<String>>{};
     final lines = <String, List<StorageLine>>{};
+    final drafts = <String, List<IngredientDraft>>{};
     for (final row in ingredientRows) {
       final line = row.readTable(_db.recipeIngredients);
+      drafts.putIfAbsent(line.recipeId, () => []).add(ingredientDraftOf(line));
       final name = row.readTableOrNull(_db.ingredients)?.name ?? line.name;
       ingredients
           .putIfAbsent(line.recipeId, () => {})
@@ -163,61 +168,109 @@ class PlanRepository {
         t.id,
     };
 
+    // Single items (D-108): the meals each own ingredient is ticked for.
+    final itemMeals = {
+      for (final f in await (_db.select(
+        _db.ownFoods,
+      )..where((f) => f.deletedAt.isNull())).get())
+        f.id: mealsFromText(f.meals),
+    };
+
+    // Calories and protein per serving (D-109): the recipe's own, else the
+    // estimate from its ingredients; null when neither knows.
+    ({double? kcal, double? protein}) perServing(Recipe r) {
+      if (r.caloriesPerServing != null) {
+        return (kcal: r.caloriesPerServing, protein: r.proteinGramsPerServing);
+      }
+      final e = estimateRecipe(drafts[r.id] ?? const [], r.servings);
+      return e.isEmpty
+          ? (kcal: null, protein: r.proteinGramsPerServing)
+          : (kcal: e.kcal, protein: r.proteinGramsPerServing ?? e.protein);
+    }
+
     return [
       for (final r in recipes)
-        PlannerRecipe(
-          id: r.id,
-          title: r.title,
-          servings: r.servings,
-          totalMinutes: effectiveTotalMinutes(
-            r.totalMinutes,
-            r.prepMinutes,
-            r.cookMinutes,
+        if (r.ownFoodId == null || itemMeals.containsKey(r.ownFoodId))
+          _plannerRecipe(
+            r,
+            tags: tags[r.id] ?? const [],
+            ingredientNames: ingredients[r.id] ?? const {},
+            variants: variants[r.id] ?? const [],
+            perishables: perishablesOf(lines[r.id] ?? const []),
+            goesWithRecipeIds: sideRecipes[r.id] ?? const {},
+            goesWithTagIds: {
+              for (final id in sideTags[r.id] ?? const <String>{})
+                if (allLiveTags.contains(id)) id,
+            },
+            itemMeals: itemMeals[r.ownFoodId],
+            nutrition: perServing(r),
           ),
-          prepMinutes: r.prepMinutes,
-          cookMinutes: r.cookMinutes,
-          effort: r.effort,
-          mealSlots: {
-            for (final t in tags[r.id] ?? const <Tag>[])
-              if (t.kind == TagKind.mealType) ?MealSlot.fromTagName(t.name),
-          },
-          sideOnly: isSideOnly([
-            for (final t in tags[r.id] ?? const <Tag>[])
-              if (t.kind == TagKind.course) t.name,
-          ]),
-          courses: {
-            for (final t in tags[r.id] ?? const <Tag>[])
-              if (t.kind == TagKind.course) t.name.trim().toLowerCase(),
-          },
-          tagIds: {for (final t in tags[r.id] ?? const <Tag>[]) t.id},
-          cuisineIds: {
-            for (final t in tags[r.id] ?? const <Tag>[])
-              if (t.kind == TagKind.cuisine) t.id,
-          },
-          ingredientNames: ingredients[r.id] ?? const {},
-          isFavorite: r.isFavorite,
-          rating: r.rating,
-          leadTimeMinutes: r.leadTimeMinutes,
-          autoPlan: r.autoPlan,
-          lastCooked: r.lastCookedAt == null
-              ? null
-              : Day.of(r.lastCookedAt!.toLocal()),
-          variants: variants[r.id] ?? const [],
-          perishables: perishablesOf(lines[r.id] ?? const []),
-          isSide: isSideCourse([
-            for (final t in tags[r.id] ?? const <Tag>[])
-              if (t.kind == TagKind.course) t.name,
-          ]),
-          sideCount: r.sideCount,
-          onlyListedSides: r.onlyListedSides,
-          goesWithRecipeIds: sideRecipes[r.id] ?? const {},
-          goesWithTagIds: {
-            for (final id in sideTags[r.id] ?? const <String>{})
-              if (allLiveTags.contains(id)) id,
-          },
-          fridgeDays: r.fridgeDays,
-        ),
     ];
+  }
+
+  static PlannerRecipe _plannerRecipe(
+    Recipe r, {
+    required List<Tag> tags,
+    required Set<String> ingredientNames,
+    required List<PlannerVariant> variants,
+    required List<Perishable> perishables,
+    required Set<String> goesWithRecipeIds,
+    required Set<String> goesWithTagIds,
+    required Set<MealSlot>? itemMeals,
+    required ({double? kcal, double? protein}) nutrition,
+  }) {
+    final courseNames = [
+      for (final t in tags)
+        if (t.kind == TagKind.course) t.name,
+    ];
+    final isItem = r.ownFoodId != null;
+    return PlannerRecipe(
+      id: r.id,
+      title: r.title,
+      servings: r.servings,
+      totalMinutes: effectiveTotalMinutes(
+        r.totalMinutes,
+        r.prepMinutes,
+        r.cookMinutes,
+      ),
+      prepMinutes: r.prepMinutes,
+      cookMinutes: r.cookMinutes,
+      effort: r.effort,
+      // A single item's meals are its ticks (D-108).
+      mealSlots: isItem
+          ? itemMeals ?? const {}
+          : {
+              for (final t in tags)
+                if (t.kind == TagKind.mealType) ?MealSlot.fromTagName(t.name),
+            },
+      sideOnly: isItem || isSideOnly(courseNames),
+      courses: {for (final c in courseNames) c.trim().toLowerCase()},
+      tagIds: {for (final t in tags) t.id},
+      cuisineIds: {
+        for (final t in tags)
+          if (t.kind == TagKind.cuisine) t.id,
+      },
+      ingredientNames: ingredientNames,
+      isFavorite: r.isFavorite,
+      rating: r.rating,
+      leadTimeMinutes: r.leadTimeMinutes,
+      autoPlan: r.autoPlan,
+      lastCooked: r.lastCookedAt == null
+          ? null
+          : Day.of(r.lastCookedAt!.toLocal()),
+      variants: variants,
+      perishables: perishables,
+      // A single item is a side at the meals it's ticked for.
+      isSide: isItem || isSideCourse(courseNames),
+      sideCount: r.sideCount,
+      onlyListedSides: r.onlyListedSides,
+      goesWithRecipeIds: goesWithRecipeIds,
+      goesWithTagIds: goesWithTagIds,
+      fridgeDays: r.fridgeDays,
+      isItem: isItem,
+      kcal: nutrition.kcal,
+      protein: nutrition.protein,
+    );
   }
 
   /// Each recipe's perishables (D-048), by recipe id, kept up to date: the

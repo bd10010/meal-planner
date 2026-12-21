@@ -9,8 +9,8 @@ import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/receipts/receipt_match.dart';
 import 'package:meal_planner/domain/reminders/meal_reminders.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
+import 'package:meal_planner/data/repositories/own_food_repository.dart';
 import 'package:meal_planner/data/repositories/recipe_repository.dart';
-import 'package:meal_planner/domain/recipes/recipe_draft.dart';
 
 import '../generated_migrations/schema.dart';
 import '../generated_migrations/schema_v1.dart' as v1;
@@ -25,6 +25,7 @@ import '../generated_migrations/schema_v9.dart' as v9;
 import '../generated_migrations/schema_v10.dart' as v10;
 import '../generated_migrations/schema_v11.dart' as v11;
 import '../generated_migrations/schema_v12.dart' as v12;
+import '../generated_migrations/schema_v13.dart' as v13;
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
 /// After a schema change: bump `schemaVersion`, add the step, then
@@ -504,13 +505,27 @@ void main() {
     await verifier.migrateAndValidate(db, 10);
 
     expect((await db.select(db.weightLog).getSingle()).grams, 78200);
-    expect(await db.select(db.ownFoods).get(), isEmpty);
-    await db
-        .into(db.ownFoods)
-        .insert(OwnFoodsCompanion.insert(name: 'protein bar', amount: '1 bar'));
-    final f = await db.select(db.ownFoods).getSingle();
+    // Plain SQL: today's row class has v14's `meals` (L-125).
+    Future<List<QueryRow>> foods() => db
+        .customSelect(
+          'SELECT name, amount, kcal, price_cents, deleted_at FROM own_foods',
+        )
+        .get();
+    expect(await foods(), isEmpty);
+    await db.customStatement(
+      'INSERT INTO own_foods (id, created_at, updated_at, name, amount) '
+      "VALUES ('o1', '2026-12-21T12:00:00.000', "
+      "'2026-12-21T12:00:00.000', 'protein bar', '1 bar')",
+    );
+    final f = (await foods()).single;
     expect(
-      (f.name, f.amount, f.kcal, f.priceCents, f.deletedAt),
+      (
+        f.read<String>('name'),
+        f.read<String>('amount'),
+        f.read<double>('kcal'),
+        f.read<int?>('price_cents'),
+        f.read<String?>('deleted_at'),
+      ),
       ('protein bar', '1 bar', 0.0, null, null),
     );
     await db.close();
@@ -549,7 +564,11 @@ void main() {
       ),
       ('Chili', 6, 'recipe'),
     );
-    expect((await db.select(db.ownFoods).getSingle()).kcal, 190);
+    expect(
+      (await db.customSelect('SELECT kcal FROM own_foods').getSingle())
+          .read<double>('kcal'),
+      190,
+    );
     await db.close();
   });
 
@@ -633,21 +652,61 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(db, 13);
 
-    final recipes = RecipeRepository(db);
-    final parm = (await recipes.loadRecipe('r1'))!;
-    expect(parm.recipe.sideCount, 0);
-    expect(parm.recipe.onlyListedSides, isFalse);
-    expect(parm.goesWith, isEmpty);
-    await recipes.setSides(
-      'r1',
-      sideCount: 1,
-      onlyListedSides: true,
-      goesWith: const [SideDraft.recipe('r2')],
+    // Plain SQL: today's row class has v14's columns (L-087, L-125).
+    final row = await db
+        .customSelect(
+          'SELECT side_count, only_listed_sides FROM recipes '
+          "WHERE id = 'r1'",
+        )
+        .getSingle();
+    expect(row.read<int>('side_count'), 0);
+    expect(row.read<int>('only_listed_sides'), 0);
+    await db.customStatement(
+      'INSERT INTO recipe_sides (id, recipe_id, position, side_recipe_id) '
+      "VALUES ('s1', 'r1', 0, 'r2')",
     );
+    final sides = await db
+        .customSelect('SELECT side_recipe_id FROM recipe_sides')
+        .get();
+    expect([for (final r in sides) r.read<String>('side_recipe_id')], ['r2']);
+    await db.close();
+  });
+
+  test('v13 → v14: own ingredients get meals (none), recipes ownFoodId; '
+      'the item recipes are made at start', () async {
+    final schema = await verifier.schemaAt(13);
+    final old = v13.DatabaseAtV13(schema.newConnection());
+    const at = "'2026-12-21T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
+      "VALUES ('me', $at, $at, 'Me', 1)",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, owner_id, title) '
+      "VALUES ('r1', $at, $at, 'me', 'Chili')",
+    );
+    await sql(
+      'INSERT INTO own_foods (id, created_at, updated_at, name, amount, '
+      "kcal, protein) VALUES ('f1', $at, $at, 'Chips', '1 bag (28 g)', "
+      '150, 2)',
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 14);
+
+    final foods = OwnFoodRepository(db);
+    final chips = (await foods.all()).single;
+    expect(chips.meals, isEmpty);
+    await foods.publish();
+    final recipes = await db.select(db.recipes).get();
     expect(
-      [for (final s in (await recipes.loadRecipe('r1'))!.goesWith) s.name],
-      ['Garlic bread'],
+      {for (final r in recipes) r.title: r.ownFoodId},
+      {'Chili': null, 'Chips': 'f1'},
     );
+    // The Library still has only the recipe.
+    expect(await RecipeRepository(db).watchCount().first, 1);
     await db.close();
   });
 }

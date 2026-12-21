@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
+import 'package:meal_planner/data/repositories/own_food_repository.dart';
+import 'package:meal_planner/domain/nutrition/own_food.dart';
+import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 
@@ -222,5 +225,48 @@ void main() {
     final result = find.widgetWithText(ListTile, 'Tomato soup');
     expect(result, findsOneWidget);
     expect(tester.getBottomLeft(result).dy, lessThanOrEqualTo(832 - 300));
+  });
+
+  testWidgets('single items (D-108): picked as sides; the chip opens the '
+      "item's own page, not the Library's", (tester) async {
+    final db = await pumpApp(tester);
+    final parm = await setUpLibrary(db);
+    await OwnFoodRepository(db).save(
+      OwnFood(
+        id: '',
+        name: 'Chips',
+        per: parseFoodAmount('1 bag (28 g)')!,
+        kcal: 150,
+        meals: const {MealSlot.lunch},
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Not in the Library.
+    await openLibrary(tester);
+    expect(tile('Chips'), findsNothing);
+    await tester.tap(tile('Chicken Parmesan'));
+    await tester.pumpAndSettle();
+
+    await scrollTo(tester, find.text('Goes with'));
+    await tester.tap(find.text('Pick sides'));
+    await tester.pumpAndSettle();
+    expect(find.text('Single items'), findsOneWidget);
+    await tester.ensureVisible(chip('Chips'));
+    await tester.tap(chip('Chips'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    final d = (await RecipeRepository(db).loadRecipe(parm))!;
+    expect([for (final s in d.goesWith) s.name], ['Chips']);
+
+    await tester.tap(find.widgetWithText(ActionChip, 'Chips'));
+    await tester.pumpAndSettle();
+    expect(find.text('A single item from My ingredients'), findsOneWidget);
+    expect(find.text('One serving: 1 bag (28 g)'), findsOneWidget);
+    expect(find.text('Planned for lunch'), findsOneWidget);
+    expect(find.text('Steps'), findsNothing);
+    await tester.tap(find.text('Change it'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your ingredient'), findsOneWidget);
   });
 }

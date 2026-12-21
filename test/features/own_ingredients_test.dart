@@ -79,6 +79,9 @@ void main() {
       await tester.enterText(find.byKey(const Key('own-price')), '5.99');
       await tester.enterText(find.byKey(const Key('own-price-for')), '6 bars');
       await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.widgetWithText(FilledButton, 'Save').last,
+      );
       await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
       await tester.pumpAndSettle();
       // Back in the pop-up: the new numbers, and its share of the box.
@@ -106,6 +109,9 @@ void main() {
       expect(fieldText(tester, amountBox), '1');
       await tester.enterText(amountBox, '2');
       await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.widgetWithText(FilledButton, 'Save').last,
+      );
       await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
       await tester.pumpAndSettle();
       expect(row('2  kroger protein bar'), findsOneWidget);
@@ -161,6 +167,7 @@ void main() {
     await tester.tap(find.text('Oat milk'));
     await tester.pumpAndSettle();
     await tester.enterText(ownField('Calories'), '90');
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Save').last);
     await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
     await tester.pumpAndSettle();
     expect(find.textContaining('90\u00a0kcal'), findsOneWidget);

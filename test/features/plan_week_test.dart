@@ -1,12 +1,19 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show innerJoin;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
+import 'package:meal_planner/data/repositories/own_food_repository.dart';
+import 'package:meal_planner/domain/body/targets.dart';
+import 'package:meal_planner/domain/nutrition/serving_nutrition.dart';
+import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+import 'package:meal_planner/domain/nutrition/own_food.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/periods.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/features/plan/plan_result_screen.dart';
+import 'package:meal_planner/features/ingredients/own_food_sheet.dart';
 import 'package:meal_planner/features/plan/plan_settings_screen.dart';
 
 import '../helpers.dart';
@@ -891,5 +898,96 @@ void main() {
         },
       },
     });
+  });
+
+  testWidgets('single items (D-108): Banana ticked for Breakfast in My '
+      'ingredients; Adjust → Breakfast → Single items, 2: a breakfast of '
+      'two items', (tester) async {
+    final db = await pumpWithRecipes(tester, from: dec(21), to: dec(21));
+    await OwnFoodRepository(db).save(
+      OwnFood(
+        id: '',
+        name: 'Yogurt',
+        per: parseFoodAmount('1 cup')!,
+        kcal: 150,
+        meals: const {MealSlot.breakfast},
+      ),
+    );
+
+    // Banana through the form, ticked for Breakfast.
+    await tester.tap(navTab('More'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'My ingredients');
+    await tester.tap(find.byTooltip('Add an ingredient'));
+    await tester.pumpAndSettle();
+    Finder field(String label) => find.descendant(
+      of: find.byType(OwnFoodSheet),
+      matching: fieldLabelled(label),
+    );
+    await tester.enterText(field('Name'), 'Banana');
+    await tester.enterText(field('Numbers are for'), '1 medium');
+    await tester.enterText(field('Calories'), '105');
+    await tapVisible(tester, find.widgetWithText(FilterChip, 'Breakfast'));
+    await tapVisible(tester, find.widgetWithText(FilledButton, 'Save').last);
+    expect(find.textContaining('Planned for breakfast'), findsNWidgets(2));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(navTab('Plan'));
+    await tester.pumpAndSettle();
+
+    await openPlanSheet(tester);
+    await tapText(tester, 'Adjust');
+    await tickMeal(tester, 'Breakfast');
+    await openMeal(tester, 'Breakfast');
+    expect(inSheet('Main dish from'), findsOneWidget);
+    await tapVisible(tester, inSheet('Single items'));
+    await tapVisible(tester, inSheet('2').first);
+    await closeSheet(tester);
+    expect(
+      find.descendant(
+        of: mealRow('Breakfast'),
+        matching: find.textContaining('2 single items'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    expect(find.text('Banana'), findsOneWidget);
+    expect(find.text('Yogurt'), findsOneWidget);
+    expect(find.textContaining('Breakfast · Item'), findsNWidgets(2));
+    await tapText(tester, 'Save plan');
+
+    final breakfast = await (db.select(db.plannedMeals).join([
+      innerJoin(db.recipes, db.recipes.id.equalsExp(db.plannedMeals.recipeId)),
+    ])..where(db.plannedMeals.slot.equalsValue(MealSlot.breakfast))).get();
+    expect(
+      {for (final r in breakfast) r.readTable(db.recipes).title},
+      {'Banana', 'Yogurt'},
+    );
+  });
+
+  testWidgets('with targets set, each day of a proposed plan says how close '
+      'it comes (D-109)', (tester) async {
+    final db = await pumpApp(tester, overrides: [clock]);
+    await RecipeRepository(db).saveRecipe(
+      const RecipeDraft(
+        title: 'Chili',
+        servings: 1,
+        nutrition: ServingNutrition(kcal: 650, protein: 40),
+      ),
+    );
+    await SettingsRepository(
+      db,
+    ).setBodyProfile(const BodyProfile(ownKcal: 2000, ownProtein: 120));
+    await addPeriod(db, dec(21), dec(21));
+    await tester.pumpAndSettle();
+    await openPlanSheet(tester);
+    await tapText(tester, 'Generate');
+    // Dinner of Chili: 650 of 2,000.
+    expect(
+      find.text('≈\u00a0650 of 2,000\u00a0kcal · 40 of 120 g protein'),
+      findsOneWidget,
+    );
   });
 }

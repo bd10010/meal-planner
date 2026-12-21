@@ -6,10 +6,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 import '../../data/providers.dart';
+import '../../domain/body/targets.dart';
+import '../../domain/body/trend.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_editor.dart';
 import '../../domain/planner/plan_settings.dart';
+import '../../domain/planner/planner.dart';
 import '../../domain/storage/shelf_life.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
@@ -54,6 +57,7 @@ Future<NewPlan?> makePlan(
   required Day shoppingDay,
   required DateTime Function() now,
   String? presetId,
+  PlanTargets? targets,
 }) async {
   final recipes = await repo.plannerRecipes();
   if (recipes.isEmpty) return null;
@@ -68,6 +72,7 @@ Future<NewPlan?> makePlan(
     shoppingDay: foodBoughtOn(shoppingDay, days.start),
     // No marinade that should have started already (D-051).
     now: now,
+    targets: targets,
     seed: Random().nextInt(1 << 31),
   );
   return NewPlan(editor: editor, shoppingDay: shoppingDay, presetId: presetId);
@@ -83,6 +88,7 @@ Future<void> generateInteractive(
   required Day shoppingDay,
   required DateTime Function() now,
   String? presetId,
+  PlanTargets? targets,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final plan = await makePlan(
@@ -92,6 +98,7 @@ Future<void> generateInteractive(
     shoppingDay: shoppingDay,
     now: now,
     presetId: presetId,
+    targets: targets,
   );
   if (plan == null) {
     showSnackOn(
@@ -101,6 +108,23 @@ Future<void> generateInteractive(
     return;
   }
   if (context.mounted) context.push(Paths.planWeek, extra: plan);
+}
+
+/// The owner's daily targets for a plan to aim at (D-109): their own or
+/// worked out (D-102), read now rather than from `targetsProvider`, which
+/// may have no listener (L-028). Null without a calorie target.
+Future<PlanTargets?> loadPlanTargets(WidgetRef ref) async {
+  final profile = await ref.read(settingsRepositoryProvider).profile();
+  final trend = weightTrend(await ref.read(weightRepositoryProvider).all());
+  final t = targetsFor(
+    profile,
+    kg: trend.isEmpty ? null : trend.last.trend / 1000,
+    year: ref.read(clockProvider)().year,
+  );
+  final kcal = t?.kcal;
+  return kcal == null
+      ? null
+      : PlanTargets(kcal: kcal.toDouble(), protein: t!.protein?.toDouble());
 }
 
 /// What the owner chose in the "Plan meals" sheet.
@@ -181,6 +205,8 @@ Future<void> planMealsInteractive(BuildContext context, WidgetRef ref) async {
     );
     return;
   }
+  final targets = await loadPlanTargets(ref);
+  if (!context.mounted) return;
   await generateInteractive(
     context,
     repo: ref.read(planRepositoryProvider),
@@ -189,6 +215,7 @@ Future<void> planMealsInteractive(BuildContext context, WidgetRef ref) async {
     shoppingDay: choice.shoppingDay,
     now: ref.read(clockProvider),
     presetId: choice.presetId,
+    targets: targets,
   );
 }
 

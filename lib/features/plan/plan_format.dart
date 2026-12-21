@@ -126,8 +126,18 @@ String effortLimit(Effort e) =>
 /// so; a main's own number of sides says nothing.
 String? dishesText(Dishes d) {
   if (d == Dishes.usual) return null;
+  // Single items in place of the main (D-108): "3 single items",
+  // "single items to calories", "a recipe or single items".
+  final items = d.items == null
+      ? 'single items to calories'
+      : plural(d.items!, 'single item');
   final parts = [
-    if (d.mains > 0 || d.isNone) plural(d.mains, 'main'),
+    if (d.mains > 0 && d.mainFrom == MainFrom.items)
+      items
+    else if (d.mains > 0 && d.mainFrom == MainFrom.either)
+      '${plural(d.mains, 'main')} or $items'
+    else if (d.mains > 0 || d.isNone)
+      plural(d.mains, 'main'),
     if (d.sides case final n? when n > 0) plural(n, 'side'),
     if (d.sides == 0 && d.mains > 0) 'no sides',
     if (d.sides == null && !d.sidesFromList && d.mains > 0)

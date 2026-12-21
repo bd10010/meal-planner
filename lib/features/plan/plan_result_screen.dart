@@ -3,9 +3,11 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../app/router.dart';
 import '../../data/providers.dart';
+import '../../domain/nutrition/display.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_editor.dart';
 import '../../domain/planner/plan_enums.dart';
@@ -280,6 +282,16 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                 ),
               ),
             ),
+            if (_e.targets case final t?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  dayTargetText(_e.dayNutrition(day), t),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             Card.filled(
               margin: EdgeInsets.zero,
               clipBehavior: Clip.antiAlias,
@@ -359,6 +371,21 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
 }
 
 enum _Action { lock, another, pick, removeDish, remove }
+
+/// "≈ 1,950 of 2,100 kcal · 118 of 130 g protein" for a planned day
+/// against the targets (D-109), per person; a quiet line, never a warning.
+@visibleForTesting
+String dayTargetText(
+  ({double kcal, double protein, int unknown}) n,
+  PlanTargets t,
+) => [
+  '≈\u00a0${_k(n.kcal)} of ${_k(t.kcal)}\u00a0kcal',
+  if (t.protein case final p?)
+    '${roundGrams(n.protein)} of ${gramsText(p)} protein',
+  if (n.unknown > 0) '${plural(n.unknown, 'dish', 'dishes')} not counted',
+].join(' · ');
+
+String _k(double kcal) => NumberFormat.decimalPattern().format(roundKcal(kcal));
 
 class _DraftRow extends StatelessWidget {
   const _DraftRow({

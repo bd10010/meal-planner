@@ -25,6 +25,9 @@ bool goesWith(PlannerRecipe main, PlannerRecipe side) =>
 /// - Otherwise (random sides, or no list): any side, its listed ones
 ///   included.
 ///
+/// [weigh]: how likely each is, relative to the others (the targets,
+/// D-109); without it, all alike.
+///
 /// Never [main] itself, never the same side twice. Sides in [alreadyUsed]
 /// (planned elsewhere in the plan) are picked only when nothing else is
 /// left, so a week's sides vary. Fewer than [count] when there aren't
@@ -36,6 +39,7 @@ List<PlannerRecipe> pickSides({
   required Iterable<PlannerRecipe> candidates,
   required Random rng,
   Set<String> alreadyUsed = const {},
+  double Function(PlannerRecipe)? weigh,
 }) {
   if (count <= 0) return const [];
   final seen = <String>{main.id};
@@ -70,10 +74,28 @@ List<PlannerRecipe> pickSides({
         if (!alreadyUsed.contains(c.id)) c,
     ];
     final from = fresh.isNotEmpty ? fresh : group;
-    final side = from[rng.nextInt(from.length)];
+    final side = weigh == null
+        ? from[rng.nextInt(from.length)]
+        : _weighted(from, weigh, rng);
     picked.add(side);
     listed.remove(side);
     others.remove(side);
   }
   return picked;
+}
+
+PlannerRecipe _weighted(
+  List<PlannerRecipe> from,
+  double Function(PlannerRecipe) weigh,
+  Random rng,
+) {
+  final weights = [for (final r in from) weigh(r)];
+  final total = weights.fold(0.0, (a, b) => a + b);
+  if (total <= 0) return from[rng.nextInt(from.length)];
+  var at = rng.nextDouble() * total;
+  for (var i = 0; i < from.length; i++) {
+    at -= weights[i];
+    if (at < 0) return from[i];
+  }
+  return from.last;
 }

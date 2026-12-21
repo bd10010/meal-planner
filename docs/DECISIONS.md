@@ -1298,6 +1298,7 @@ Entry format:
 **Claude's details when built:** what "close" means (e.g. within about 10% of calories, protein at least near its target), which targets count and how much (calories and protein first), how servings and the number of people come in (the targets are for the owner, one person), how the existing logged food of a day counts, and what the plan shows (e.g. "≈ 2,050 of 2,100 kcal" on a day). Recipes without nutrition: counted as unknown, never as zero. Ask the owner as a scene if any of these turns into a product choice.
 **Order:** with or after D-108, on top of "Per-meal planning options" (D-110–D-114), which reworks the planned meal.
 **Why:** the owner's words.
+
 ## D-110 (2026-12-21) Settings for each meal: dishes, people, time, effort, Must include, Leave out, leftovers; Brunch (1k)
 **The owner** (session "Per-meal planning options"): "when planning a meal, i want the ability to, for each meal (lunch, dinner, breakfast, brunch, etc.) the ability to specify number of entrees/sides/desserts, etc., prep/cook/total time, number of people served, must include, leave out, leftovers, etc." Their answers (AskUserQuestion, as scenes):
 - **Each meal once, then change one day:** set lunch and dinner once for every day; with "Each day on its own", tap Tue 22 Dec to change only that day's dinner (3 people). (The first wording, "cards… then days", got "clarify question", L-046.)

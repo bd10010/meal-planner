@@ -99,6 +99,15 @@ class Recipes extends Table with SyncedRow {
   /// when a plan asks for random sides (D-115).
   BoolColumn get onlyListedSides =>
       boolean().withDefault(const Constant(false))();
+
+  // Added in schema v14 (1m, D-108).
+
+  /// Set on the one-line recipe that stands for one of the owner's own
+  /// ingredients as a single item (chips, a banana): the planner, the
+  /// shopping list and the food log treat it as a recipe, but it's never
+  /// shown in the Library ([OwnFoods.meals]). No foreign key: the own
+  /// ingredient keeps it in step (`OwnFoodRepository`).
+  TextColumn get ownFoodId => text().nullable()();
 }
 
 class Tags extends Table with SyncedRow {
@@ -527,4 +536,11 @@ class OwnFoods extends Table with SyncedRow {
   /// The price in cents, for [priceAmount] (as typed; null: for [amount]).
   IntColumn get priceCents => integer().nullable()();
   TextColumn get priceAmount => text().nullable()();
+
+  // Added in schema v14 (1m, D-108).
+
+  /// The meals a plan may use it for as a single item (a side, or part of
+  /// a meal of single items), as `MealSlot` names joined by commas; empty:
+  /// never planned on its own.
+  TextColumn get meals => text().withDefault(const Constant(''))();
 }

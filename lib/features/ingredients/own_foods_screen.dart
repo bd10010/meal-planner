@@ -82,7 +82,9 @@ class _OwnFoodTile extends ConsumerWidget {
       },
       child: ListTile(
         title: Text(food.name),
-        subtitle: Text(ownFoodSummary(food)),
+        subtitle: Text(
+          [ownFoodSummary(food), ?ownFoodMealsText(food)].join('\n'),
+        ),
         onTap: () => showOwnFoodSheet(context, food: food),
       ),
     );

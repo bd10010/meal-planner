@@ -211,7 +211,10 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final choices = ref.watch(sideChoicesProvider).value ?? const SideChoices();
-    final sideIds = {for (final r in choices.recipes) r.id};
+    final sideIds = {
+      for (final r in choices.recipes) r.id,
+      for (final r in choices.items) r.id,
+    };
     // Listed recipes that aren't sides (found by name) come first.
     final recipes = [
       for (final s in edit.list)
@@ -295,6 +298,29 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
               runSpacing: 8,
               children: [
                 for (final r in recipes)
+                  FilterChip(
+                    label: Text(r.title),
+                    selected: edit.has(SideDraft.recipe(r.id)),
+                    onSelected: (_) =>
+                        setState(() => edit.toggle(SideDraft.recipe(r.id))),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 16),
+          // Chips, a banana: own ingredients as single items (D-108).
+          Text('Single items', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          if (choices.items.isEmpty)
+            const MutedText(
+              'Add chips, fruit and the like in More → My ingredients to '
+              'pick them here.',
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final r in choices.items)
                   FilterChip(
                     label: Text(r.title),
                     selected: edit.has(SideDraft.recipe(r.id)),

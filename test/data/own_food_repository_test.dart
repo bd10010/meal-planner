@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/db/database.dart';
 import 'package:meal_planner/data/repositories/own_food_repository.dart';
+import 'package:meal_planner/data/repositories/plan_repository.dart';
 import 'package:meal_planner/data/repositories/recipe_repository.dart';
 import 'package:meal_planner/domain/nutrition/food_match.dart';
 import 'package:meal_planner/domain/nutrition/own_food.dart';
+import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
 
@@ -114,4 +116,86 @@ void main() {
       expect(names, isNot(contains('saffron')));
     },
   );
+
+  group('single items: each own ingredient has a one-line recipe (D-108)', () {
+    OwnFood chips({String id = '', String amount = '1 bag (28 g)'}) => OwnFood(
+      id: id,
+      name: 'Chips',
+      per: parseFoodAmount(amount)!,
+      kcal: 150,
+      protein: 2,
+      fat: 10,
+      carbs: 15,
+      meals: const {MealSlot.lunch, MealSlot.snack},
+    );
+
+    Future<List<Recipe>> items() =>
+        (db.select(db.recipes)..where((r) => r.ownFoodId.isNotNull())).get();
+
+    test('made with its line and numbers, kept out of the Library and the '
+        'name check, and kept in step', () async {
+      final recipes = RecipeRepository(db);
+      final id = await repo.save(chips());
+      expect((await repo.all()).single.meals, {MealSlot.lunch, MealSlot.snack});
+
+      final item = (await items()).single;
+      expect(
+        (item.title, item.servings, item.ownFoodId, item.caloriesPerServing),
+        ('Chips', 1, id, 150.0),
+      );
+      final detail = (await recipes.loadRecipe(item.id))!;
+      final line = detail.ingredients.single;
+      expect(
+        (line.rawText, line.name, line.quantity, line.unit),
+        ('1 bag Chips', 'Chips', 1.0, 'bag'),
+      );
+
+      expect(await recipes.watchLibrary(const LibraryFilter()).first, isEmpty);
+      expect(await recipes.watchCount().first, 0);
+      expect(await recipes.sameNameAs('chips'), isNull);
+      await recipes.saveRecipe(const RecipeDraft(title: 'Chips'));
+      expect(await recipes.watchCount().first, 1);
+
+      // Publishing again writes nothing when nothing changed.
+      final before = (await items()).single.updatedAt;
+      await repo.publish();
+      expect((await items()).single.updatedAt, before);
+
+      // A change follows, on the same recipe.
+      await repo.save(chips(id: id, amount: '2 oz'));
+      final changed = (await items()).single;
+      expect(changed.id, item.id);
+      expect(
+        (await recipes.loadRecipe(item.id))!.ingredients.single.rawText,
+        '2 oz Chips',
+      );
+
+      // Deleted with the ingredient, back with Undo.
+      await repo.delete(id);
+      expect((await items()).single.deletedAt, isNotNull);
+      await repo.restore(id);
+      expect((await items()).single.deletedAt, isNull);
+    });
+
+    test('the planner sees it as a single item with its meals and '
+        'calories; "Pick sides" offers it', () async {
+      await repo.save(chips());
+      await repo.save(
+        OwnFood(id: '', name: 'Salsa', per: parseFoodAmount('2 tbsp')!),
+      );
+      final planned = {
+        for (final r in await PlanRepository(db).plannerRecipes()) r.title: r,
+      };
+      final c = planned['Chips']!;
+      expect(
+        (c.isItem, c.isSide, c.sideOnly, c.kcal),
+        (true, true, true, 150.0),
+      );
+      expect(c.mealSlots, {MealSlot.lunch, MealSlot.snack});
+      expect(planned['Salsa']!.mealSlots, isEmpty);
+      final choices = await RecipeRepository(db).watchSideChoices().first;
+      expect([for (final i in choices.items) i.title], ['Chips', 'Salsa']);
+      expect(choices.recipes, isEmpty);
+    });
+  });
 }

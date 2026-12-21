@@ -30,7 +30,8 @@ class RecipeRepository {
   Stream<List<RecipeCard>> watchLibrary(LibraryFilter filter) {
     final r = _db.recipes;
     final q = _db.select(r)
-      ..where((r) => r.deletedAt.isNull())
+      // Not the one-line recipes of single items (D-108).
+      ..where((r) => r.deletedAt.isNull() & r.ownFoodId.isNull())
       ..orderBy([
         (r) => OrderingTerm.desc(r.createdAt),
         (r) => OrderingTerm.desc(r.rowId),
@@ -138,12 +139,12 @@ class RecipeRepository {
     );
   }
 
-  /// How many recipes exist (not deleted). Updates live.
+  /// How many recipes exist (not deleted, not single items). Updates live.
   Stream<int> watchCount() {
     final count = _db.recipes.id.count();
     final q = _db.selectOnly(_db.recipes)
       ..addColumns([count])
-      ..where(_db.recipes.deletedAt.isNull());
+      ..where(_db.recipes.deletedAt.isNull() & _db.recipes.ownFoodId.isNull());
     return q.watchSingle().map((row) => row.read(count) ?? 0);
   }
 
@@ -266,7 +267,8 @@ class RecipeRepository {
 
   /// What the "Goes with" sheet offers (D-115): the recipes with the
   /// course tag Side, by name, and the course and own tags those have
-  /// (not Side itself), by kind and name. Updates live.
+  /// (not Side itself), by kind and name; and the single items, the own
+  /// ingredients' one-line recipes, by name (D-108). Updates live.
   Stream<SideChoices> watchSideChoices() => _db
       .customSelect(
         'SELECT 1',
@@ -309,8 +311,14 @@ class RecipeRepository {
             for (final t in tagsOf[r.id]!)
               if (_sideKinds.contains(t.kind) && !isSideTag(t)) t.id: t,
         };
+        final items =
+            await (_db.select(_db.recipes)
+                  ..where((r) => r.deletedAt.isNull() & r.ownFoodId.isNotNull())
+                  ..orderBy([(r) => OrderingTerm.asc(r.title.lower())]))
+                .get();
         return SideChoices(
           recipes: [for (final r in sides) (id: r.id, title: r.title)],
+          items: [for (final r in items) (id: r.id, title: r.title)],
           tags: tags.values.toList()
             ..sort(
               (a, b) => a.kind.index != b.kind.index
@@ -348,7 +356,11 @@ class RecipeRepository {
     final rows =
         await (_db.selectOnly(r)
               ..addColumns([r.id, r.title])
-              ..where(r.deletedAt.isNull() & r.ownerId.equals(await meId())))
+              ..where(
+                r.deletedAt.isNull() &
+                    r.ownFoodId.isNull() &
+                    r.ownerId.equals(await meId()),
+              ))
             .get();
     for (final row in rows) {
       final name = row.read(r.title)!;
@@ -363,9 +375,18 @@ class RecipeRepository {
   /// ingredients, variants, tags, tools) are replaced in one transaction
   /// (D-018). Favorite, rating and cooking history are kept. Throws
   /// [DuplicateRecipeName] when another recipe has the same name (D-027).
-  Future<String> saveRecipe(RecipeDraft d) => _db.transaction(() async {
-    if (await sameNameAs(d.title, exceptId: d.id) case final taken?) {
-      throw DuplicateRecipeName(taken);
+  ///
+  /// [ownFoodId]: the recipe is the one-line recipe of that own ingredient
+  /// (a single item, D-108; `OwnFoodRepository` makes them): no name check,
+  /// as it's never in the Library. Without it, an edit keeps the column.
+  Future<String> saveRecipe(
+    RecipeDraft d, {
+    String? ownFoodId,
+  }) => _db.transaction(() async {
+    if (ownFoodId == null) {
+      if (await sameNameAs(d.title, exceptId: d.id) case final taken?) {
+        throw DuplicateRecipeName(taken);
+      }
     }
     final now = DateTime.now();
     final id = d.id ?? newId();
@@ -401,6 +422,7 @@ class RecipeRepository {
       notes: Value(_blankToNull(d.notes)),
       sideCount: Value(d.sideCount.clamp(0, maxSides)),
       onlyListedSides: Value(d.onlyListedSides),
+      ownFoodId: ownFoodId == null ? const Value.absent() : Value(ownFoodId),
       updatedAt: Value(now),
     );
 
@@ -558,7 +580,10 @@ class RecipeRepository {
         .customSelect(
           'SELECT MIN(ri.name) AS name, COUNT(*) AS n '
           'FROM recipe_ingredients ri JOIN recipes r ON r.id = ri.recipe_id '
-          'WHERE r.deleted_at IS NULL AND TRIM(ri.name) <> \'\' '
+          // Not single items' lines (D-108): their own ingredient is
+          // suggested already.
+          'WHERE r.deleted_at IS NULL AND r.own_food_id IS NULL '
+          'AND TRIM(ri.name) <> \'\' '
           'GROUP BY LOWER(TRIM(ri.name)) ORDER BY n DESC, name LIMIT 500',
           readsFrom: {_db.recipeIngredients, _db.recipes},
         )

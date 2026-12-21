@@ -4,6 +4,7 @@
 library;
 
 import '../ingredients/scaler.dart';
+import '../planner/plan_enums.dart';
 import '../ingredients/units.dart';
 import 'food.dart';
 
@@ -144,10 +145,15 @@ class OwnFood {
     this.carbs = 0,
     this.priceCents,
     this.priceFor,
+    this.meals = const {},
   });
 
   final String id;
   final String name;
+
+  /// The meals a plan may use it for as a single item (D-108): a side, or
+  /// part of a meal of single items. Empty: never planned on its own.
+  final Set<MealSlot> meals;
 
   /// The amount the numbers are for.
   final FoodAmount per;
@@ -260,4 +266,37 @@ class OwnFood {
     return "Can't tell how much ${p.text} is next to ${per.text}: "
         'add its weight, like "${p.text} (200 g)".';
   }
+}
+
+/// [meals] as saved: `MealSlot` names joined by commas, in meal order.
+String mealsText(Set<MealSlot> meals) => [
+  for (final m in MealSlot.values)
+    if (meals.contains(m)) m.name,
+].join(',');
+
+/// The meals saved by [mealsText]; unknown names are skipped.
+Set<MealSlot> mealsFromText(String text) => {
+  for (final name in text.split(','))
+    ?MealSlot.values.where((m) => m.name == name.trim()).firstOrNull,
+};
+
+/// The ingredient line of the one-line recipe that stands for [food] as a
+/// single item (D-108): its amount without the label's weight and without
+/// a counted word ("1 bag", "1", "2 tbsp"), then its name. So the shopping
+/// list says "1 bag Chips" and "1 Kroger protein bar", and the estimate
+/// matches the food by its whole name.
+({double quantity, String? unit, String name, String rawText}) itemLine(
+  OwnFood food,
+) {
+  final amount = formatAmount(
+    quantity: food.per.quantity,
+    unitKey: food.per.unit,
+  );
+  final name = food.name.trim();
+  return (
+    quantity: food.per.quantity,
+    unit: food.per.unit,
+    name: name,
+    rawText: '$amount $name',
+  );
 }
