@@ -60,8 +60,8 @@ class LeaveOut {
   @override
   bool operator ==(Object other) =>
       other is LeaveOut &&
-      DayRule._sameSet(other.recipeIds, recipeIds) &&
-      DayRule._sameSet(other.tagIds, tagIds) &&
+      _sameSet(other.recipeIds, recipeIds) &&
+      _sameSet(other.tagIds, tagIds) &&
       other.ingredients.length == ingredients.length &&
       other.ingredients.toSet().containsAll(ingredients);
 
@@ -76,112 +76,266 @@ class LeaveOut {
   String toString() => 'LeaveOut($recipeIds, $tagIds, $ingredients)';
 }
 
-/// What one day of a plan asks for (D-040, D-046, D-057, D-062): the meals
-/// to plan, for how many people, how quick and easy they must be, which are
-/// leftovers, what it must include and what it leaves out. Set for a
-/// weekday ("every Monday", [PlanSettings.days], kept in presets) or for
-/// one date ([PlanSettings.dates], kept with the plan only); a date's rule
-/// wins over its weekday's. Day rules apply only while
-/// [PlanSettings.perDay] is on ("Each day on its own").
-///
-/// Its meals, people, limits and what it leaves out are the plan's own when
-/// null ([PlanSettings.limitsOn], [PlanSettings.peopleOn],
-/// [PlanSettings.leaveOutOn]): a day starts from "All days at once" and can
-/// be stricter or looser: [anyTime] lifts a plan's time limit that day,
-/// [Effort.hard] its effort limit. Must include is the day's own only.
-class DayRule {
-  const DayRule({
-    this.meals,
+/// The most days apart a meal's leftovers can be from the meal that made
+/// them (D-046, D-110): "Cook extra for" up to 3 days later, "Eat
+/// leftovers here" from up to 3 days before.
+const leftoverDays = 3;
+
+/// What a meal does about leftovers, on its sheet (D-110).
+enum LeftoverChoice {
+  /// Cooked with extra servings for a later meal ([MealLeftovers.slot],
+  /// [MealLeftovers.days] later).
+  cookExtra,
+
+  /// Eaten from the extra servings of an earlier meal, at most
+  /// [MealLeftovers.days] before.
+  eatHere,
+
+  /// Always cooked fresh, and never makes extra.
+  never,
+}
+
+/// A meal's own leftover choice (D-110). A meal without one ("As usual")
+/// follows the plan's Leftovers rule ([PlanSettings.leftovers], D-030).
+class MealLeftovers {
+  const MealLeftovers.cookExtra(MealSlot this.slot, {this.days = 1})
+    : choice = LeftoverChoice.cookExtra;
+  const MealLeftovers.eatHere({this.days = leftoverDays})
+    : choice = LeftoverChoice.eatHere,
+      slot = null;
+  const MealLeftovers._never()
+    : choice = LeftoverChoice.never,
+      slot = null,
+      days = 0;
+
+  static const never = MealLeftovers._never();
+
+  final LeftoverChoice choice;
+
+  /// For [LeftoverChoice.cookExtra]: the meal the leftovers are eaten at.
+  final MealSlot? slot;
+
+  /// For [LeftoverChoice.cookExtra]: how many days later (1 is the next
+  /// day). For [LeftoverChoice.eatHere]: at most how many days before.
+  final int days;
+
+  Map<String, Object?> toJson() => {
+    'choice': choice.name,
+    'slot': ?slot?.name,
+    if (choice != LeftoverChoice.never) 'days': days,
+  };
+
+  static MealLeftovers? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final days = switch (json['days']) {
+      final num d => d.toInt().clamp(1, leftoverDays),
+      _ => null,
+    };
+    return switch (_enumByName(LeftoverChoice.values, json['choice'])) {
+      LeftoverChoice.cookExtra => switch (_enumByName(
+        MealSlot.values,
+        json['slot'],
+      )) {
+        final s? => MealLeftovers.cookExtra(s, days: days ?? 1),
+        null => null,
+      },
+      LeftoverChoice.eatHere => MealLeftovers.eatHere(
+        days: days ?? leftoverDays,
+      ),
+      LeftoverChoice.never => never,
+      null => null,
+    };
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is MealLeftovers &&
+      other.choice == choice &&
+      other.slot == slot &&
+      other.days == days;
+
+  @override
+  int get hashCode => Object.hash(choice, slot, days);
+
+  @override
+  String toString() => 'MealLeftovers(${toJson()})';
+}
+
+/// How many dishes of each kind a meal has (D-110). Sides follow the
+/// sides session's rules (D-115 on): [sides] null is each main's own
+/// suggested number; [sidesFromList] picks from each main's "Goes with"
+/// list, else at random.
+class Dishes {
+  const Dishes({
+    this.mains = 1,
+    this.sides,
+    this.sidesFromList = true,
+    this.desserts = 0,
+    this.drinks = 0,
+  });
+
+  /// One main, its own sides, nothing else.
+  static const usual = Dishes();
+
+  /// The most of one kind a meal can ask for.
+  static const most = 3;
+
+  final int mains;
+  final int? sides;
+  final bool sidesFromList;
+  final int desserts;
+  final int drinks;
+
+  /// No dish at all: the meal isn't planned.
+  bool get isNone =>
+      mains == 0 && (sides ?? 0) == 0 && desserts == 0 && drinks == 0;
+
+  Dishes copyWith({
+    int? mains,
+    int? Function()? sides,
+    bool? sidesFromList,
+    int? desserts,
+    int? drinks,
+  }) => Dishes(
+    mains: mains ?? this.mains,
+    sides: sides == null ? this.sides : sides(),
+    sidesFromList: sidesFromList ?? this.sidesFromList,
+    desserts: desserts ?? this.desserts,
+    drinks: drinks ?? this.drinks,
+  );
+
+  Map<String, Object?> toJson() => {
+    'mains': mains,
+    'sides': ?sides,
+    'sidesFromList': sidesFromList,
+    'desserts': desserts,
+    'drinks': drinks,
+  };
+
+  static Dishes? fromJson(Object? json) {
+    if (json is! Map) return null;
+    int count(Object? v, int fallback) =>
+        v is num ? v.toInt().clamp(0, most) : fallback;
+    return Dishes(
+      mains: count(json['mains'], 1),
+      sides: json['sides'] is num ? count(json['sides'], 0) : null,
+      sidesFromList: json['sidesFromList'] is bool
+          ? json['sidesFromList']! as bool
+          : true,
+      desserts: count(json['desserts'], 0),
+      drinks: count(json['drinks'], 0),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is Dishes &&
+      other.mains == mains &&
+      other.sides == sides &&
+      other.sidesFromList == sidesFromList &&
+      other.desserts == desserts &&
+      other.drinks == drinks;
+
+  @override
+  int get hashCode =>
+      Object.hash(mains, sides, sidesFromList, desserts, drinks);
+
+  @override
+  String toString() => 'Dishes(${toJson()})';
+}
+
+/// What one meal asks for (D-110): on every day ([PlanSettings.mealRules])
+/// or on one day ([DayRule.mealRules]). Null is "as above": a day's meal
+/// takes what every day's meal says, which takes the plan's own settings
+/// ([PlanSettings.askAt]). [anyTime] lifts a time limit from above,
+/// [Effort.hard] an effort limit. Must include is the meal's own only.
+class MealRule {
+  const MealRule({
     this.people,
     this.maxMinutes,
     this.maxPrepMinutes,
     this.maxCookMinutes,
     this.maxEffort,
-    this.leftovers = const {},
     this.includedRecipeIds = const {},
     this.leaveOut,
+    this.dishes,
+    this.leftovers,
   });
 
-  /// Nothing planned that day.
-  static const off = DayRule(meals: {});
-
-  /// A time limit meaning "no limit that day", even when the plan has one.
+  /// A time limit meaning "no limit for this meal", whatever is above.
   static const int anyTime = 0;
 
-  /// The meals planned that day; null: the plan's own
-  /// ([PlanSettings.meals]). Empty: nothing that day.
-  final Set<MealSlot>? meals;
-
-  /// How many people each meal that day is for; null: the plan's.
+  /// How many people eat it.
   final int? people;
 
-  /// Longest total time, in minutes ("quick Monday"); null: the plan's.
+  /// Longest total, prep and cooking time of each dish, in minutes.
   final int? maxMinutes;
-
-  /// Longest prep time, in minutes; null: the plan's.
   final int? maxPrepMinutes;
-
-  /// Longest cooking time, in minutes; null: the plan's.
   final int? maxCookMinutes;
 
-  /// Hardest effort ("easy Monday"); null: the plan's.
+  /// Hardest effort of each dish.
   final Effort? maxEffort;
 
-  /// Meals that day eaten as leftovers: an earlier meal is cooked bigger.
-  final Set<MealSlot> leftovers;
-
-  /// "Must include" that day: each of these recipes once, on a meal of
-  /// that day it fits ("Chili on Wednesday").
+  /// "Must include": each of these once, on this meal (D-110).
   final Set<String> includedRecipeIds;
 
-  /// What that day never picks, in place of the plan's; null: the plan's.
+  /// What it never picks, in place of what's above.
   final LeaveOut? leaveOut;
+  final Dishes? dishes;
 
-  /// The time limits that apply with this rule: its own, else [plan]'s;
-  /// [anyTime] is no limit.
-  TimeLimits limitsWith(TimeLimits plan) {
-    int? limit(int? own, int? planned) => switch (own ?? planned) {
-      anyTime => null,
-      final m => m,
-    };
-    return TimeLimits(
-      total: limit(maxMinutes, plan.total),
-      prep: limit(maxPrepMinutes, plan.prep),
-      cook: limit(maxCookMinutes, plan.cook),
-    );
-  }
+  /// Its own leftover choice; null: the plan's Leftovers rule.
+  final MealLeftovers? leftovers;
 
-  /// The hardest effort with this rule: its own, else [plan]; null (or
-  /// [Effort.hard]): any.
-  Effort? effortWith(Effort? plan) => switch (maxEffort ?? plan) {
-    Effort.hard => null,
-    final e => e,
-  };
-
-  /// Nothing differs from the plan's own settings.
+  /// Nothing set: everything as above.
   bool get isPlain =>
-      meals == null &&
       people == null &&
       maxMinutes == null &&
       maxPrepMinutes == null &&
       maxCookMinutes == null &&
       maxEffort == null &&
-      leftovers.isEmpty &&
       includedRecipeIds.isEmpty &&
-      leaveOut == null;
+      leaveOut == null &&
+      dishes == null &&
+      leftovers == null;
 
-  DayRule copyWith({
-    Set<MealSlot>? Function()? meals,
+  /// What a meal asks for with this rule over [above] (what applies a
+  /// level up): each field set here wins; [anyTime] and [Effort.hard] lift
+  /// a limit.
+  MealAsk applyTo(MealAsk above) {
+    int? limit(int? own, int? up) => switch (own) {
+      null => up,
+      anyTime => null,
+      final m => m,
+    };
+    return MealAsk(
+      people: people ?? above.people,
+      limits: TimeLimits(
+        total: limit(maxMinutes, above.limits.total),
+        prep: limit(maxPrepMinutes, above.limits.prep),
+        cook: limit(maxCookMinutes, above.limits.cook),
+      ),
+      effort: switch (maxEffort) {
+        null => above.effort,
+        Effort.hard => null,
+        final e => e,
+      },
+      leaveOut: leaveOut ?? above.leaveOut,
+      dishes: dishes ?? above.dishes,
+      leftovers: leftovers ?? above.leftovers,
+    );
+  }
+
+  MealRule copyWith({
     int? Function()? people,
     int? Function()? maxMinutes,
     int? Function()? maxPrepMinutes,
     int? Function()? maxCookMinutes,
     Effort? Function()? maxEffort,
-    Set<MealSlot>? leftovers,
     Set<String>? includedRecipeIds,
     LeaveOut? Function()? leaveOut,
-  }) => DayRule(
-    meals: meals == null ? this.meals : meals(),
+    Dishes? Function()? dishes,
+    MealLeftovers? Function()? leftovers,
+  }) => MealRule(
     people: people == null ? this.people : people(),
     maxMinutes: maxMinutes == null ? this.maxMinutes : maxMinutes(),
     maxPrepMinutes: maxPrepMinutes == null
@@ -191,93 +345,293 @@ class DayRule {
         ? this.maxCookMinutes
         : maxCookMinutes(),
     maxEffort: maxEffort == null ? this.maxEffort : maxEffort(),
-    leftovers: leftovers ?? this.leftovers,
     includedRecipeIds: includedRecipeIds ?? this.includedRecipeIds,
     leaveOut: leaveOut == null ? this.leaveOut : leaveOut(),
+    dishes: dishes == null ? this.dishes : dishes(),
+    leftovers: leftovers == null ? this.leftovers : leftovers(),
   );
 
   Map<String, Object?> toJson() => {
-    if (meals case final m?) 'meals': _slotNames(m),
     'people': ?people,
     'maxMinutes': ?maxMinutes,
     'maxPrepMinutes': ?maxPrepMinutes,
     'maxCookMinutes': ?maxCookMinutes,
     'maxEffort': ?maxEffort?.name,
-    if (leftovers.isNotEmpty) 'leftovers': _slotNames(leftovers),
     if (includedRecipeIds.isNotEmpty)
       'includedRecipeIds': [...includedRecipeIds]..sort(),
     'leaveOut': ?leaveOut?.toJson(),
+    'dishes': ?dishes?.toJson(),
+    'leftovers': ?leftovers?.toJson(),
   };
 
-  /// Reads [toJson]'s output; anything unknown is left out. Before D-062 a
-  /// day had only `excludedTagIds`, left out on top of the plan's own: that
-  /// reads as the [plan]'s leave-outs plus those tags.
+  factory MealRule.fromJson(Map<String, Object?> json) => MealRule(
+    people: switch (json['people']) {
+      final num p when p >= 1 => p.toInt(),
+      _ => null,
+    },
+    maxMinutes: _dayMinutes(json['maxMinutes']),
+    maxPrepMinutes: _dayMinutes(json['maxPrepMinutes']),
+    maxCookMinutes: _dayMinutes(json['maxCookMinutes']),
+    maxEffort: _enumByName(Effort.values, json['maxEffort']),
+    includedRecipeIds: {
+      ..._list(json['includedRecipeIds']).whereType<String>(),
+    },
+    leaveOut: switch (json['leaveOut']) {
+      final Map<Object?, Object?> m => LeaveOut.fromJson(
+        m.cast<String, Object?>(),
+      ),
+      _ => null,
+    },
+    dishes: Dishes.fromJson(json['dishes']),
+    leftovers: MealLeftovers.fromJson(json['leftovers']),
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is MealRule &&
+      other.people == people &&
+      other.maxMinutes == maxMinutes &&
+      other.maxPrepMinutes == maxPrepMinutes &&
+      other.maxCookMinutes == maxCookMinutes &&
+      other.maxEffort == maxEffort &&
+      _sameSet(other.includedRecipeIds, includedRecipeIds) &&
+      other.leaveOut == leaveOut &&
+      other.dishes == dishes &&
+      other.leftovers == leftovers;
+
+  @override
+  int get hashCode => Object.hash(
+    people,
+    maxMinutes,
+    maxPrepMinutes,
+    maxCookMinutes,
+    maxEffort,
+    Object.hashAllUnordered(includedRecipeIds),
+    leaveOut,
+    dishes,
+    leftovers,
+  );
+
+  @override
+  String toString() => 'MealRule(${toJson()})';
+}
+
+/// What applies to one meal of one day, from the plan, every day's meal
+/// and that day's meal ([PlanSettings.askAt], D-110).
+class MealAsk {
+  const MealAsk({
+    this.people = 1,
+    this.limits = TimeLimits.none,
+    this.effort,
+    this.leaveOut = LeaveOut.none,
+    this.dishes = Dishes.usual,
+    this.leftovers,
+  });
+
+  final int people;
+
+  /// Each dish's time limits.
+  final TimeLimits limits;
+
+  /// Each dish's hardest effort; null: any.
+  final Effort? effort;
+  final LeaveOut leaveOut;
+  final Dishes dishes;
+
+  /// The meal's own leftover choice; null: the plan's rule.
+  final MealLeftovers? leftovers;
+}
+
+/// What one day of a plan asks for (D-040, D-046, D-062, D-110): the meals
+/// to plan, what it must include, and what each of its meals asks for.
+/// Set for a weekday ("every Monday", [PlanSettings.days], kept in
+/// presets) or for one date ([PlanSettings.dates], kept with the plan
+/// only); a date's rule wins over its weekday's, whole. Day rules apply
+/// only while [PlanSettings.perDay] is on ("Each day on its own").
+///
+/// Before D-110 a day had its own People, Time, Effort, Leave out and
+/// "Lunch from leftovers"; those are read into each of its meals now
+/// ([DayRule.fromJson]).
+class DayRule {
+  const DayRule({
+    this.meals,
+    this.includedRecipeIds = const {},
+    this.mealRules = const {},
+  });
+
+  /// Nothing planned that day.
+  static const off = DayRule(meals: {});
+
+  /// The meals planned that day; null: the plan's own
+  /// ([PlanSettings.meals]). Empty: nothing that day.
+  final Set<MealSlot>? meals;
+
+  /// "Must include" that day: each of these recipes once, on a meal of
+  /// that day it fits ("Chili on Wednesday").
+  final Set<String> includedRecipeIds;
+
+  /// What each meal that day asks for, over every day's ([D-110]).
+  final Map<MealSlot, MealRule> mealRules;
+
+  /// Nothing differs from the plan's own settings.
+  bool get isPlain =>
+      meals == null &&
+      includedRecipeIds.isEmpty &&
+      mealRules.values.every((r) => r.isPlain);
+
+  /// This rule with [slot]'s meal asking for [rule] (a plain one is
+  /// dropped).
+  DayRule withMeal(MealSlot slot, MealRule rule) =>
+      copyWith(mealRules: _withRule(mealRules, slot, rule));
+
+  DayRule copyWith({
+    Set<MealSlot>? Function()? meals,
+    Set<String>? includedRecipeIds,
+    Map<MealSlot, MealRule>? mealRules,
+  }) => DayRule(
+    meals: meals == null ? this.meals : meals(),
+    includedRecipeIds: includedRecipeIds ?? this.includedRecipeIds,
+    mealRules: mealRules ?? this.mealRules,
+  );
+
+  Map<String, Object?> toJson() => {
+    if (meals case final m?) 'meals': _slotNames(m),
+    if (includedRecipeIds.isNotEmpty)
+      'includedRecipeIds': [...includedRecipeIds]..sort(),
+    if (_mealRulesJson(mealRules) case final m when m.isNotEmpty)
+      'mealRules': m,
+  };
+
+  /// A day whose every meal asks the same: what a day was before D-110
+  /// (a day-wide People, Time, Effort and Leave out, and the meals eaten as
+  /// [leftovers]), as meal rules.
+  factory DayRule.everyMeal({
+    Set<MealSlot>? meals,
+    Set<String> includedRecipeIds = const {},
+    int? people,
+    int? maxMinutes,
+    int? maxPrepMinutes,
+    int? maxCookMinutes,
+    Effort? maxEffort,
+    LeaveOut? leaveOut,
+    Set<MealSlot> leftovers = const {},
+  }) {
+    final base = MealRule(
+      people: people,
+      maxMinutes: maxMinutes,
+      maxPrepMinutes: maxPrepMinutes,
+      maxCookMinutes: maxCookMinutes,
+      maxEffort: maxEffort,
+      leaveOut: leaveOut,
+    );
+    return DayRule(
+      meals: meals,
+      includedRecipeIds: includedRecipeIds,
+      mealRules: {
+        for (final s in MealSlot.values)
+          if (leftovers.contains(s)
+                  ? base.copyWith(
+                      leftovers: () => const MealLeftovers.eatHere(),
+                    )
+                  : base
+              case final r when !r.isPlain)
+            s: r,
+      },
+    );
+  }
+
+  /// Reads [toJson]'s output; anything unknown is left out.
+  ///
+  /// Older days had day-wide settings: `people`, the time limits,
+  /// `maxEffort`, `leaveOut` (D-062; before it, `excludedTagIds` on top of
+  /// the [plan]'s leave-outs) and `leftovers` (the meals eaten as
+  /// leftovers). Each becomes that setting on every meal of the day
+  /// ([DayRule.everyMeal]), so the day plans as before.
   factory DayRule.fromJson(
     Map<String, Object?> json, {
     LeaveOut plan = LeaveOut.none,
   }) {
     final oldTags = {..._list(json['excludedTagIds']).whereType<String>()};
-    return DayRule(
+    final dayWide = MealRule.fromJson(json);
+    final old = DayRule.everyMeal(
       meals: json.containsKey('meals') ? _slots(json['meals']) : null,
-      people: switch (json['people']) {
-        final num p when p >= 1 => p.toInt(),
-        _ => null,
-      },
-      maxMinutes: _dayMinutes(json['maxMinutes']),
-      maxPrepMinutes: _dayMinutes(json['maxPrepMinutes']),
-      maxCookMinutes: _dayMinutes(json['maxCookMinutes']),
-      maxEffort: _enumByName(Effort.values, json['maxEffort']),
-      leftovers: _slots(json['leftovers']),
       includedRecipeIds: {
         ..._list(json['includedRecipeIds']).whereType<String>(),
       },
-      leaveOut: switch (json['leaveOut']) {
-        final Map<Object?, Object?> m => LeaveOut.fromJson(
-          m.cast<String, Object?>(),
-        ),
-        _ when oldTags.isNotEmpty => plan.copyWith(
-          tagIds: {...plan.tagIds, ...oldTags},
-        ),
-        _ => null,
-      },
+      people: dayWide.people,
+      maxMinutes: dayWide.maxMinutes,
+      maxPrepMinutes: dayWide.maxPrepMinutes,
+      maxCookMinutes: dayWide.maxCookMinutes,
+      maxEffort: dayWide.maxEffort,
+      leaveOut:
+          dayWide.leaveOut ??
+          (oldTags.isEmpty
+              ? null
+              : plan.copyWith(tagIds: {...plan.tagIds, ...oldTags})),
+      leftovers: _slots(json['leftovers']),
     );
+    final own = _mealRulesFromJson(json['mealRules']);
+    return old.copyWith(mealRules: {...old.mealRules, ...own});
   }
 
   @override
   bool operator ==(Object other) =>
       other is DayRule &&
       _sameSet(other.meals, meals) &&
-      other.people == people &&
-      other.maxMinutes == maxMinutes &&
-      other.maxPrepMinutes == maxPrepMinutes &&
-      other.maxCookMinutes == maxCookMinutes &&
-      other.maxEffort == maxEffort &&
-      _sameSet(other.leftovers, leftovers) &&
       _sameSet(other.includedRecipeIds, includedRecipeIds) &&
-      other.leaveOut == leaveOut;
+      _sameRules(other.mealRules, mealRules);
 
   @override
   int get hashCode => Object.hash(
     meals == null ? null : Object.hashAllUnordered(meals!),
-    people,
-    maxMinutes,
-    maxPrepMinutes,
-    maxCookMinutes,
-    maxEffort,
-    Object.hashAllUnordered(leftovers),
     Object.hashAllUnordered(includedRecipeIds),
-    leaveOut,
+    Object.hashAllUnordered([
+      for (final e in mealRules.entries)
+        if (!e.value.isPlain) Object.hash(e.key, e.value),
+    ]),
   );
 
   @override
   String toString() => 'DayRule(${toJson()})';
-
-  static bool _sameSet<T>(Set<T>? a, Set<T>? b) => a == null
-      ? b == null
-      : b != null && a.length == b.length && a.containsAll(b);
 }
 
-/// A day's time limit from JSON: minutes, or [DayRule.anyTime] (0).
+bool _sameSet<T>(Set<T>? a, Set<T>? b) => a == null
+    ? b == null
+    : b != null && a.length == b.length && a.containsAll(b);
+
+/// Meal rules equal when every meal asks the same (a plain rule is the
+/// same as none).
+bool _sameRules(Map<MealSlot, MealRule> a, Map<MealSlot, MealRule> b) =>
+    MealSlot.values.every(
+      (s) => (a[s] ?? const MealRule()) == (b[s] ?? const MealRule()),
+    );
+
+Map<MealSlot, MealRule> _withRule(
+  Map<MealSlot, MealRule> rules,
+  MealSlot slot,
+  MealRule rule,
+) => {
+  for (final e in rules.entries)
+    if (e.key != slot) e.key: e.value,
+  if (!rule.isPlain) slot: rule,
+};
+
+Map<String, Object?> _mealRulesJson(Map<MealSlot, MealRule> rules) => {
+  for (final s in MealSlot.values)
+    if (rules[s] case final r? when !r.isPlain) s.name: r.toJson(),
+};
+
+Map<MealSlot, MealRule> _mealRulesFromJson(Object? json) => {
+  if (json is Map)
+    for (final e in json.entries)
+      if ((_enumByName(MealSlot.values, e.key), e.value) case (
+        final s?,
+        final Map<Object?, Object?> m,
+      ))
+        s: MealRule.fromJson(m.cast<String, Object?>()),
+};
+
+/// A meal's time limit from JSON: minutes, or [MealRule.anyTime] (0).
 int? _dayMinutes(Object? v) => switch (v) {
   final num m when m >= 0 => m.toInt(),
   _ => null,
@@ -343,6 +697,10 @@ T? _enumByName<T extends Enum>(List<T> values, Object? name) {
   return null;
 }
 
+/// A Must include recipe ([PlanSettings.includesIn]) and where it goes:
+/// on [day] (null: any day), at [slot] (null: any meal).
+typedef Include = ({String id, Day? day, MealSlot? slot});
+
 /// What a plan is generated from: the wizard's choices, saved in presets as
 /// JSON (D-009). Presets are relative to the week (weekdays), never fixed
 /// dates, so a preset works for any week: [dates] and [includedRecipeIds]
@@ -357,6 +715,7 @@ class PlanSettings {
     this.maxPrepMinutes,
     this.maxCookMinutes,
     this.maxEffort,
+    this.mealRules = const {},
     this.perDay = false,
     this.days = const {},
     this.dates = const {},
@@ -395,6 +754,11 @@ class PlanSettings {
 
   /// Hardest effort of every meal; null: any.
   final Effort? maxEffort;
+
+  /// What each meal asks for on every day, over the settings above
+  /// (D-110): "every lunch: 15 min", "every dinner: 2 people, a main and
+  /// 2 sides".
+  final Map<MealSlot, MealRule> mealRules;
 
   /// "Set each day on its own" (D-057): only while on do [days] and
   /// [dates] apply. Off, they stay saved, so switching it on again brings
@@ -451,17 +815,6 @@ class PlanSettings {
   TimeLimits get limits =>
       TimeLimits(total: maxMinutes, prep: maxPrepMinutes, cook: maxCookMinutes);
 
-  /// The time limits on [day]: the day's own, else the plan's.
-  TimeLimits limitsOn(Day day) => ruleFor(day).limitsWith(limits);
-
-  /// The hardest effort on [day]: the day's own, else the plan's; null:
-  /// any.
-  Effort? effortOn(Day day) => ruleFor(day).effortWith(maxEffort);
-
-  /// How many people each meal on [day] is for: the day's own, else the
-  /// plan's.
-  int peopleOn(Day day) => ruleFor(day).people ?? people;
-
   /// What the whole plan leaves out.
   LeaveOut get leaveOut => LeaveOut(
     recipeIds: excludedRecipeIds,
@@ -476,21 +829,70 @@ class PlanSettings {
     excludedIngredients: l.ingredients,
   );
 
-  /// What [day] leaves out: its own, else the plan's.
-  LeaveOut leaveOutOn(Day day) => ruleFor(day).leaveOut ?? leaveOut;
+  /// What [slot] on [day] asks for (D-110): that day's meal's own (with
+  /// [perDay] on), else every day's meal's ([mealRules]), else the plan's.
+  /// A Leave out replaces the one above whole; [MealRule.anyTime] and
+  /// [Effort.hard] lift a limit from above.
+  MealAsk askAt(Day day, MealSlot slot) =>
+      _ask(slot, ruleFor(day).mealRules[slot]);
 
-  /// The recipes Must include puts in the plan, each with the day it goes
-  /// on (null: any day): the plan's own while [perDay] is off, else each
-  /// day's (D-062). Never both.
-  List<(String, Day?)> includesIn(PlanPeriod period) => perDay
-      ? [
-          for (final day in period.days)
-            for (final id in [...ruleFor(day).includedRecipeIds]..sort())
-              (id, day),
-        ]
-      : [
-          for (final id in [...includedRecipeIds]..sort()) (id, null),
-        ];
+  /// What [slot] asks for on every day, before any day's own: what the
+  /// meal's sheet under "All days at once" shows.
+  MealAsk askEvery(MealSlot slot) => _ask(slot, null);
+
+  MealAsk _ask(MealSlot slot, MealRule? own) {
+    final every = mealRules[slot]?.applyTo(planAsk) ?? planAsk;
+    return own?.applyTo(every) ?? every;
+  }
+
+  /// What every meal asks for from the plan's own settings alone, before
+  /// any meal's ("Every meal").
+  MealAsk get planAsk => MealAsk(
+    people: people,
+    limits: limits,
+    effort: maxEffort == Effort.hard ? null : maxEffort,
+    leaveOut: leaveOut,
+  );
+
+  /// These settings with every day's [slot] asking for [rule].
+  PlanSettings withMealRule(MealSlot slot, MealRule rule) =>
+      copyWith(mealRules: _withRule(mealRules, slot, rule));
+
+  /// The recipes Must include puts in the plan, each with the day and the
+  /// meal it goes on (null: any). With [perDay] off: the plan's own and
+  /// every day's meals' ([mealRules]); on: each day's and its meals'
+  /// (D-062, D-110). Never both. A recipe in a meal's list as well as in
+  /// the plan's (or the day's) goes on that meal only.
+  List<Include> includesIn(PlanPeriod period) {
+    List<Include> from(
+      Set<String> any,
+      Map<MealSlot, MealRule> meals,
+      Day? day,
+    ) {
+      final byMeal = [
+        for (final s in MealSlot.values)
+          for (final id in [...?meals[s]?.includedRecipeIds]..sort())
+            (id: id, day: day, slot: s),
+      ];
+      final onMeals = {for (final i in byMeal) i.id};
+      return [
+        for (final id in [...any]..sort())
+          if (!onMeals.contains(id)) (id: id, day: day, slot: null),
+        ...byMeal,
+      ];
+    }
+
+    return perDay
+        ? [
+            for (final day in period.days)
+              ...from(
+                ruleFor(day).includedRecipeIds,
+                ruleFor(day).mealRules,
+                day,
+              ),
+          ]
+        : from(includedRecipeIds, mealRules, null);
+  }
 
   /// These settings with nothing planned on the weekdays not in
   /// [weekdays] (and day rules on, so that applies).
@@ -505,8 +907,16 @@ class PlanSettings {
 
   /// What a preset and "Last used" keep: everything but the rules for
   /// single dates and Must include, which are for one plan.
-  PlanSettings get forPreset =>
-      copyWith(dates: const {}, includedRecipeIds: const {});
+  PlanSettings get forPreset => copyWith(
+    dates: const {},
+    includedRecipeIds: const {},
+    mealRules: {
+      for (final e in mealRules.entries)
+        if (e.value.copyWith(includedRecipeIds: const {}) case final r
+            when !r.isPlain)
+          e.key: r,
+    },
+  );
 
   PlanSettings copyWith({
     int? shoppingDay,
@@ -517,6 +927,7 @@ class PlanSettings {
     int? Function()? maxPrepMinutes,
     int? Function()? maxCookMinutes,
     Effort? Function()? maxEffort,
+    Map<MealSlot, MealRule>? mealRules,
     bool? perDay,
     Map<int, DayRule>? days,
     Map<Day, DayRule>? dates,
@@ -541,6 +952,7 @@ class PlanSettings {
         ? this.maxCookMinutes
         : maxCookMinutes(),
     maxEffort: maxEffort == null ? this.maxEffort : maxEffort(),
+    mealRules: mealRules ?? this.mealRules,
     perDay: perDay ?? this.perDay,
     days: days ?? this.days,
     dates: dates ?? this.dates,
@@ -563,6 +975,7 @@ class PlanSettings {
     'maxPrepMinutes': ?maxPrepMinutes,
     'maxCookMinutes': ?maxCookMinutes,
     'maxEffort': ?maxEffort?.name,
+    'mealRules': _mealRulesJson(mealRules),
     'perDay': perDay,
     'days': {
       for (final w in [...days.keys]..sort())
@@ -637,11 +1050,11 @@ class PlanSettings {
       };
       days = {
         for (var w = 1; w <= 7; w++)
-          if (DayRule(
-                meals: planned.contains(w) ? null : const {},
-                maxMinutes: minutes[w],
-                maxEffort: effort[w],
-              )
+          if (DayRule.fromJson({
+                if (!planned.contains(w)) 'meals': const <String>[],
+                'maxMinutes': ?minutes[w],
+                'maxEffort': ?effort[w]?.name,
+              })
               case final rule when !rule.isPlain)
             w: rule,
       };
@@ -668,6 +1081,7 @@ class PlanSettings {
       maxPrepMinutes: _planMinutes(json['maxPrepMinutes']),
       maxCookMinutes: _planMinutes(json['maxCookMinutes']),
       maxEffort: enumByName(Effort.values, json['maxEffort']),
+      mealRules: _mealRulesFromJson(json['mealRules']),
       perDay: switch (json['perDay']) {
         final bool on => on,
         _ => days.isNotEmpty || dates.isNotEmpty,

@@ -12,9 +12,11 @@ import '../planner/plan_enums.dart';
 enum MealTimeKind { eatAt, startAt }
 
 /// The owner's usual meal times, in minutes from midnight (D-091):
-/// breakfast 8:00, lunch 12:30, snack 15:00, dinner 18:30.
+/// breakfast 8:00, lunch 12:30, snack 15:00, dinner 18:30; brunch 11:00
+/// (D-110).
 const defaultMealMinutes = {
   MealSlot.breakfast: 8 * 60,
+  MealSlot.brunch: 11 * 60,
   MealSlot.lunch: 12 * 60 + 30,
   MealSlot.snack: 15 * 60,
   MealSlot.dinner: 18 * 60 + 30,

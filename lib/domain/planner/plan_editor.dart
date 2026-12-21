@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../recipes/recipe_enums.dart';
 import '../storage/shelf_life.dart';
 import 'day.dart';
 import 'plan_enums.dart';
@@ -13,9 +14,14 @@ import 'planner.dart';
 /// What the owner can do:
 /// - [regenerate]: new picks for every meal that isn't locked or removed;
 /// - [toggleLock]: keep a meal (with its leftovers) through regenerating;
-/// - [suggestAnother]: another recipe for one meal;
-/// - [setRecipe]: a recipe of their choosing for one meal (then locked);
+/// - [suggestAnother]: another recipe for one dish of a meal;
+/// - [setRecipe]: a recipe of their choosing for one dish (then the meal
+///   is locked);
+/// - [removeDish]: one dish less;
 /// - [remove]: nothing at that meal, even after regenerating.
+///
+/// A meal can have several dishes (D-110): drafts with the same key, in
+/// position order. Locking and removing are by meal; the rest by dish.
 class PlanEditor {
   PlanEditor({
     required this.settings,
@@ -64,9 +70,9 @@ class PlanEditor {
   final _locked = <MealKey>{};
   final _removed = <MealKey>{};
 
-  /// Recipes already offered for a meal by [suggestAnother], so each tap
+  /// Recipes already offered for a dish by [suggestAnother], so each tap
   /// brings one not seen yet.
-  final _offered = <MealKey, Set<String>>{};
+  final _offered = <DishKey, Set<String>>{};
 
   /// The seed of the last [regenerate], saved with the plan.
   int get seed => _seed;
@@ -84,12 +90,23 @@ class PlanEditor {
     for (final day in period.days)
       for (final slot in MealSlot.values)
         if (settings.mealsOn(day).contains(slot) &&
+            !settings.askAt(day, slot).dishes.isNone &&
             !_keptAt.contains((day, slot)))
           (day, slot),
   ];
 
+  /// The meal's first dish.
   PlannedMealDraft? draftAt(MealKey key) =>
       _meals.where((m) => m.key == key).firstOrNull;
+
+  /// The meal's dishes, in order.
+  List<PlannedMealDraft> dishesAt(MealKey key) => [
+    for (final m in _meals)
+      if (m.key == key) m,
+  ];
+
+  PlannedMealDraft? dishAt(DishKey dish) =>
+      _meals.where((m) => m.dish == dish).firstOrNull;
 
   bool isLocked(MealKey key) => _locked.contains(key);
 
@@ -100,11 +117,11 @@ class PlanEditor {
 
   Day get _shop => shoppingDay ?? period.start;
 
-  /// What keeping the fresh food for the cooked meal at [key] takes: what
+  /// What keeping the fresh food for the cooked dish at [dish] takes: what
   /// to freeze when you shop, what may not keep (D-048). Leftovers and
   /// empty meals need nothing.
-  Storage storageAt(MealKey key) {
-    final m = draftAt(key);
+  Storage storageAt(DishKey dish) {
+    final m = dishAt(dish);
     if (m == null || m.mode != MealMode.cook) return const Storage();
     final r = recipe(m.recipeId);
     if (r == null) return const Storage();
@@ -155,42 +172,64 @@ class PlanEditor {
     }
   }
 
-  /// Another recipe for the meal at [key], or a first one for an empty
-  /// meal. The week's other meals count as repeats, and each call brings a
-  /// recipe not offered for this meal yet, until they've all been offered.
-  /// The new recipe goes to the meal's leftovers too; leftovers given
-  /// their own recipe become a meal of their own. False when no other
-  /// recipe fits.
-  bool suggestAnother(MealKey key, int seed) {
-    final current = draftAt(key);
-    final offered = _offered.putIfAbsent(key, () => {});
+  /// Another recipe for the dish at [dish], or a first main for an empty
+  /// meal. It's the same kind of dish (a side for a side), fits what the
+  /// meal asks for, and isn't another dish of the meal. The plan's other
+  /// meals count as repeats, and each call brings a recipe not offered for
+  /// this dish yet, until they've all been offered. The new recipe goes
+  /// to the meal's leftovers too; leftovers given their own recipe become
+  /// a meal of their own. False when no other recipe fits.
+  bool suggestAnother(DishKey dish, int seed) {
+    final (day, slot, position) = dish;
+    final key = (day, slot);
+    final current = dishAt(dish);
+    final course = current?.course ?? DishCourse.main;
+    final offered = _offered.putIfAbsent(dish, () => {});
     if (current?.recipeId case final id?) offered.add(id);
+    final others = {
+      for (final m in dishesAt(key))
+        if (m.position != position) ?m.recipeId,
+    };
 
-    // That one meal, cooked, with the day's limits and what it leaves out:
-    // a rule for its date, which applies only with day rules on (whatever
-    // the owner's choice). The recipes offered already are left out that
-    // day. No Must include: it would come straight back.
+    // That one dish, cooked, with the meal's limits and what it leaves
+    // out: a rule for that day's meal, which applies only with day rules
+    // on (whatever the owner's choice). The recipes offered already and
+    // the meal's other dishes are left out. No Must include: it would come
+    // straight back.
     PlannedMealDraft? attempt() {
-      final leaveOut = settings.leaveOutOn(key.$1);
+      final ask = settings.askAt(day, slot);
       final rule = settings
-          .ruleFor(key.$1)
-          .copyWith(
-            meals: () => {key.$2},
-            people: () => settings.peopleOn(key.$1),
-            leftovers: const {},
-            includedRecipeIds: const {},
-            leaveOut: () => leaveOut.copyWith(
-              recipeIds: {...leaveOut.recipeIds, ...offered},
+          .ruleFor(day)
+          .copyWith(meals: () => {slot}, includedRecipeIds: const {})
+          .withMeal(
+            slot,
+            MealRule(
+              people: ask.people,
+              maxMinutes: ask.limits.total ?? MealRule.anyTime,
+              maxPrepMinutes: ask.limits.prep ?? MealRule.anyTime,
+              maxCookMinutes: ask.limits.cook ?? MealRule.anyTime,
+              maxEffort: ask.effort ?? Effort.hard,
+              leaveOut: ask.leaveOut.copyWith(
+                recipeIds: {...ask.leaveOut.recipeIds, ...offered, ...others},
+              ),
+              dishes: Dishes(
+                mains: course == DishCourse.main ? 1 : 0,
+                sides: course == DishCourse.side ? 1 : 0,
+                desserts: course == DishCourse.dessert ? 1 : 0,
+                drinks: course == DishCourse.drink ? 1 : 0,
+              ),
+              leftovers: MealLeftovers.never,
             ),
           );
       return generatePlan(
         settings: settings.copyWith(
           perDay: true,
-          dates: {...settings.dates, key.$1: rule},
+          dates: {...settings.dates, day: rule},
           leftovers: LeftoverRule.off,
           includedRecipeIds: const {},
+          mealRules: const {},
         ),
-        period: PlanPeriod(key.$1, key.$1),
+        period: PlanPeriod(day, day),
         recipes: recipes,
         recentMeals: [
           ...recentMeals,
@@ -215,41 +254,58 @@ class PlanEditor {
       pick = attempt();
     }
     if (pick == null) return false;
-    _replaceRecipe(key, pick.recipeId!, pick.variantId);
+    _replaceRecipe(dish, pick.recipeId!, pick.variantId);
     offered.add(pick.recipeId!);
     return true;
   }
 
-  /// The owner's pick for the meal at [key]: cooked the way that fits the
-  /// day's time limits, if one does. The meal is then locked, with its
-  /// leftovers.
-  void setRecipe(MealKey key, String recipeId) {
+  /// The owner's pick for the dish at [dish] (a first main for an empty
+  /// meal): cooked the way that fits the meal's time limits, if one does.
+  /// The meal is then locked, with its leftovers.
+  void setRecipe(DishKey dish, String recipeId) {
+    final (day, slot, _) = dish;
     final r = _byId[recipeId];
     final variantId = r == null
         ? null
-        : wayToCook(r, settings.limitsOn(key.$1)).variantId;
-    _replaceRecipe(key, recipeId, variantId);
-    for (final m in _group(key)) {
+        : wayToCook(r, settings.askAt(day, slot).limits).variantId;
+    _replaceRecipe(dish, recipeId, variantId);
+    for (final m in _group((day, slot))) {
       _locked.add(m.key);
     }
+  }
+
+  /// One dish less at [dish], with its leftovers; the last dish of a meal
+  /// goes as [remove] does.
+  void removeDish(DishKey dish) {
+    final (day, slot, position) = dish;
+    final key = (day, slot);
+    final m = dishAt(dish);
+    if (m == null) return;
+    if (dishesAt(key).length == 1) return remove(key);
+    if (m.mode == MealMode.leftovers) {
+      _shareServings(m, -m.people);
+    } else {
+      _meals.removeWhere((x) => x.leftoverOf == key && x.position == position);
+    }
+    _meals.remove(m);
   }
 
   /// Nothing at [key], even after regenerating. A cooked meal's leftovers
   /// go too (their meal opens up again); removing leftovers makes the
   /// meal they come from for fewer.
   void remove(MealKey key) {
-    final m = draftAt(key);
     _removed.add(key);
-    if (m == null) return;
-    if (m.mode == MealMode.leftovers) {
-      _shareServings(m, -m.people);
-    } else {
-      for (final l in _meals.where((x) => x.leftoverOf == key).toList()) {
-        _meals.remove(l);
-        _locked.remove(l.key);
+    for (final m in dishesAt(key)) {
+      if (m.mode == MealMode.leftovers) {
+        _shareServings(m, -m.people);
+      } else {
+        for (final l in _meals.where((x) => x.leftoverOf == key).toList()) {
+          _meals.remove(l);
+          _locked.remove(l.key);
+        }
       }
+      _meals.remove(m);
     }
-    _meals.remove(m);
     _locked.remove(key);
   }
 
@@ -274,20 +330,24 @@ class PlanEditor {
       ..addAll(s._removed);
   }
 
-  void _replaceRecipe(MealKey key, String recipeId, String? variantId) {
+  void _replaceRecipe(DishKey dish, String recipeId, String? variantId) {
+    final (day, slot, position) = dish;
+    final key = (day, slot);
     _removed.remove(key);
-    final current = draftAt(key);
+    final current = dishAt(dish);
     if (current == null) {
+      final ask = settings.askAt(day, slot);
       _meals
         ..add(
           PlannedMealDraft(
-            day: key.$1,
-            slot: key.$2,
+            day: day,
+            slot: slot,
             mode: MealMode.cook,
             recipeId: recipeId,
             variantId: variantId,
-            servings: settings.peopleOn(key.$1),
-            people: settings.peopleOn(key.$1),
+            servings: ask.people,
+            people: ask.people,
+            position: dishesAt(key).length,
           ),
         )
         ..sort(_byTime);
@@ -295,21 +355,27 @@ class PlanEditor {
     }
     final i = _meals.indexOf(current);
     if (current.mode == MealMode.leftovers) {
-      _shareServings(current, -current.people);
+      // Its own recipe: the whole meal is cooked now, each dish fresh.
+      for (final m in dishesAt(key)) {
+        _shareServings(m, -m.people);
+        final j = _meals.indexOf(m);
+        _meals[j] = m.copyWith(
+          mode: MealMode.cook,
+          servings: m.people,
+          leftoverOf: () => null,
+        );
+      }
       _locked.remove(key);
-      _meals[i] = current.copyWith(
-        mode: MealMode.cook,
+      _meals[i] = _meals[i].copyWith(
         recipeId: recipeId,
         variantId: () => variantId,
-        servings: current.people,
-        leftoverOf: () => null,
       );
       return;
     }
     if (current.mode != MealMode.cook) return;
     for (var j = 0; j < _meals.length; j++) {
       final m = _meals[j];
-      if (m.key == key || m.leftoverOf == key) {
+      if (m.position == position && (m.key == key || m.leftoverOf == key)) {
         _meals[j] = m.copyWith(recipeId: recipeId, variantId: () => variantId);
       }
     }
@@ -318,7 +384,9 @@ class PlanEditor {
   /// The servings of the meal [leftovers] come from change [by] (its extra
   /// servings were for them), never below the people it feeds.
   void _shareServings(PlannedMealDraft leftovers, int by) {
-    final i = _meals.indexWhere((m) => m.key == leftovers.leftoverOf);
+    final i = _meals.indexWhere(
+      (m) => m.key == leftovers.leftoverOf && m.position == leftovers.position,
+    );
     if (i < 0) return;
     final source = _meals[i];
     _meals[i] = source.copyWith(
@@ -339,7 +407,9 @@ class PlanEditor {
 
   static int _byTime(PlannedMealDraft a, PlannedMealDraft b) {
     final byDay = a.day.compareTo(b.day);
-    return byDay != 0 ? byDay : a.slot.index - b.slot.index;
+    if (byDay != 0) return byDay;
+    final bySlot = a.slot.index - b.slot.index;
+    return bySlot != 0 ? bySlot : a.position - b.position;
   }
 }
 

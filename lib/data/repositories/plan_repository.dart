@@ -168,6 +168,10 @@ class PlanRepository {
             for (final t in tags[r.id] ?? const <Tag>[])
               if (t.kind == TagKind.course) t.name,
           ]),
+          courses: {
+            for (final t in tags[r.id] ?? const <Tag>[])
+              if (t.kind == TagKind.course) t.name.trim().toLowerCase(),
+          },
           tagIds: {for (final t in tags[r.id] ?? const <Tag>[]) t.id},
           cuisineIds: {
             for (final t in tags[r.id] ?? const <Tag>[])
@@ -309,23 +313,27 @@ class PlanRepository {
           ),
         );
 
-    final ids = {for (final m in meals) (m.day, m.slot): newId()};
+    // A dish's leftovers point at the dish in the same place of the meal
+    // they come from (D-110).
+    final ids = {for (final m in meals) m.dish: newId()};
     await _db.batch((b) {
       b.insertAll(_db.plannedMeals, [
         for (final m in meals)
           PlannedMealsCompanion.insert(
-            id: Value(ids[(m.day, m.slot)]!),
+            id: Value(ids[m.dish]!),
             day: m.day,
             slot: m.slot,
+            position: Value(m.position),
             mode: m.mode,
             recipeId: Value(m.recipeId),
             variantId: Value(m.variantId),
             servings: m.servings,
             people: m.people,
             locked: Value(locked.contains(m.key)),
-            leftoverOfId: Value(
-              m.leftoverOf == null ? null : ids[m.leftoverOf!],
-            ),
+            leftoverOfId: Value(switch (m.leftoverOf) {
+              (final day, final slot) => ids[(day, slot, m.position)],
+              null => null,
+            }),
             planId: Value(plan.id),
             createdAt: Value(now),
             updatedAt: Value(now),

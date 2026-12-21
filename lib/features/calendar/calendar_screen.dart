@@ -358,7 +358,10 @@ class _DayPanel extends ConsumerWidget {
           if (!log.day.isAfter(today)) DayWeight(day: log.day),
           const SizedBox(height: 8),
           for (final slot in MealSlot.values)
-            _MealSection(log: log, slot: slot, today: today),
+            // Brunch only when something's in it (D-110): most days have
+            // none.
+            if (slot != MealSlot.brunch || log.inSlot(slot).isNotEmpty)
+              _MealSection(log: log, slot: slot, today: today),
         ],
       ),
     );

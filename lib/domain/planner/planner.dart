@@ -19,6 +19,7 @@ class PlannerRecipe {
     this.effort,
     this.mealSlots = const {},
     this.sideOnly = false,
+    this.courses = const {},
     this.tagIds = const {},
     this.cuisineIds = const {},
     this.ingredientNames = const {},
@@ -50,6 +51,13 @@ class PlannerRecipe {
   /// Only ever part of a meal (a side, a sauce, a dessert): never planned
   /// as a lunch or dinner by itself. See [isSideOnly].
   final bool sideOnly;
+
+  /// Its course tags' names, lower case ("side", "dessert"): what kind of
+  /// dish it can be besides a main ([DishCourse.fits], D-110).
+  final Set<String> courses;
+
+  /// Whether it can be a [course] dish.
+  bool canBe(DishCourse course) => course.fits(courses, sideOnly: sideOnly);
 
   /// Every tag it has, for exclusions.
   final Set<String> tagIds;
@@ -160,8 +168,9 @@ class KeptMeal {
 /// A meal's place in the calendar: its day and which meal of the day.
 typedef MealKey = (Day, MealSlot);
 
-/// A meal the planner proposes. Nothing is saved until the owner keeps
-/// the plan.
+/// A meal the planner proposes: one dish of it (D-110). A meal with a main
+/// and two sides is three drafts with the same [key], in [position] order.
+/// Nothing is saved until the owner keeps the plan.
 class PlannedMealDraft {
   const PlannedMealDraft({
     required this.day,
@@ -172,6 +181,8 @@ class PlannedMealDraft {
     required this.servings,
     required this.people,
     this.leftoverOf,
+    this.position = 0,
+    this.course = DishCourse.main,
   });
 
   final Day day;
@@ -179,20 +190,30 @@ class PlannedMealDraft {
   final MealMode mode;
   final String? recipeId;
 
-  /// The way to cook it that fits the day's time limit; null for the
+  /// The way to cook it that fits the meal's time limits; null for the
   /// recipe's own.
   final String? variantId;
 
-  /// Servings to cook (twice [people] when it makes leftovers) or to eat.
+  /// Servings to cook (more when it makes leftovers) or to eat.
   final int servings;
 
   /// How many people eat this meal.
   final int people;
 
-  /// For leftovers: the day and slot of the meal they come from.
+  /// For leftovers: the meal they come from (its dish at the same
+  /// [position]).
   final MealKey? leftoverOf;
 
+  /// Its place among the meal's dishes, from 0.
+  final int position;
+
+  /// What it is in its meal: a main, a side, a dessert or a drink.
+  final DishCourse course;
+
   MealKey get key => (day, slot);
+
+  /// This dish's place: its meal and [position].
+  DishKey get dish => (day, slot, position);
 
   PlannedMealDraft copyWith({
     String? recipeId,
@@ -201,6 +222,7 @@ class PlannedMealDraft {
     int? servings,
     int? people,
     MealKey? Function()? leftoverOf,
+    int? position,
   }) => PlannedMealDraft(
     day: day,
     slot: slot,
@@ -210,29 +232,29 @@ class PlannedMealDraft {
     servings: servings ?? this.servings,
     people: people ?? this.people,
     leftoverOf: leftoverOf == null ? this.leftoverOf : leftoverOf(),
+    position: position ?? this.position,
+    course: course,
   );
 
   @override
   String toString() =>
-      '$day ${slot.name} ${mode.name} $recipeId'
+      '$day ${slot.name}#$position ${course.name} ${mode.name} $recipeId'
       '${variantId == null ? '' : '/$variantId'} ×$servings'
       '${leftoverOf == null ? '' : ' of ${leftoverOf!.$1} ${leftoverOf!.$2.name}'}';
 }
 
+/// One dish's place in the calendar: its meal and its position there.
+typedef DishKey = (Day, MealSlot, int);
+
 class PlanResult {
   const PlanResult(this.meals, this.warnings);
 
-  /// In date order, then meal order.
+  /// In date order, then meal order, then dish order.
   final List<PlannedMealDraft> meals;
 
   /// For the owner, e.g. "Nothing fits Tuesday's dinner (15-minute limit)."
   final List<String> warnings;
 }
-
-/// A day's rule takes its leftovers from a meal at most this many days
-/// earlier (D-046), and only from a recipe whose dish keeps that long
-/// (D-048).
-const leftoverDays = 3;
 
 /// How long a cooked dish keeps in the fridge when its recipe doesn't
 /// say: FoodSafety.gov gives 3–4 days for leftovers, soups and stews.
@@ -259,27 +281,34 @@ const _staples = {
   'cooking spray',
 };
 
-/// Plans [period] (D-008, D-030, D-046): for each open meal, in date
-/// order, the recipes that pass the hard filters are weighted and one is
-/// picked at random from [seed], so the same seed gives the same plan.
-/// Each day's rule ([PlanSettings.ruleFor]) says which meals to plan, for
-/// how many people, its time and effort limits and what it leaves out
-/// (else the plan's: [PlanSettings.limitsOn], [PlanSettings.peopleOn],
-/// [PlanSettings.leaveOutOn]).
+/// The meals "Eat leftovers here" takes its leftovers from (D-046, D-110).
+const _leftoverSources = {MealSlot.brunch, MealSlot.lunch, MealSlot.dinner};
+
+/// Plans [period] (D-008, D-030, D-046, D-110): for each open meal, in date
+/// order, its dishes are picked: its mains, then sides, desserts and drinks
+/// ([Dishes]). For each, the recipes that pass the hard filters are
+/// weighted and one is picked at random from [seed], so the same seed gives
+/// the same plan. What each meal asks for comes from
+/// [PlanSettings.askAt]: the plan's settings, every day's meal and that
+/// day's meal. Every dish must fit the meal's time and effort limits on
+/// its own; no recipe is two dishes of one meal.
 ///
-/// Must include (D-057, D-062; [PlanSettings.includesIn]): each recipe goes
-/// on one open meal it fits (of its day, when a day asks for it), picked at
-/// random before the rest is planned, unless a kept meal already has it
-/// (that day, or in the period); with none, a warning. Other meals never
-/// get it. When its fresh food keeps until no open meal, it goes on the
-/// earliest one it fits, with a warning (D-058).
+/// Must include (D-057, D-062, D-110; [PlanSettings.includesIn]): each
+/// recipe is the first main of one open meal it fits (of its day and meal,
+/// when it names them), picked at random before the rest is planned,
+/// unless a kept meal there already has it; with none, a warning. Other
+/// meals never get it. When its fresh food keeps until no open meal, it
+/// goes on the earliest one it fits, with a warning (D-058).
 ///
-/// Leftovers: a meal a day's rule asks to be leftovers comes from the
-/// latest lunch or dinner before it still to be cooked, at most
-/// [leftoverDays] earlier, which is made with extra servings; with none, it
-/// is cooked fresh, with a warning. Otherwise a cooked dinner is made with
-/// extra servings for the next day's lunch or dinner
-/// ([LeftoverRule.targetFor]) when that meal is planned and still open.
+/// Leftovers (D-110): a meal that says "Cook extra for" feeds the meal it
+/// names, if that's planned and open; a meal that says "Eat leftovers here"
+/// comes from the latest brunch, lunch or dinner before it still to be
+/// cooked, at most its days earlier (with none, it's cooked fresh, with a
+/// warning). Otherwise a cooked dinner whose meal says nothing is made
+/// with extra servings for the next day's lunch or dinner
+/// ([LeftoverRule.targetFor]) when that meal is open. A meal that says
+/// "Never" neither makes nor eats leftovers. A leftovers meal gets every
+/// dish of its meal whose dish keeps that long.
 ///
 /// Food storage (D-048): a recipe goes on a day only if its fresh
 /// ingredients keep from [shoppingDay] (null: the period's first day) until
@@ -287,9 +316,10 @@ const _staples = {
 /// are favoured while it's fresh. Leftovers come only from a recipe whose
 /// dish keeps until they're eaten ([PlannerRecipe.leftoversKeep]).
 ///
-/// When nothing fits a meal, the planner gives in on repeats first, then
-/// on a day's leftovers (that meal is cooked fresh), then on food storage
-/// last, with a warning for each.
+/// When nothing fits a main, the planner gives in on repeats first, then
+/// on the meal's leftovers (that meal is cooked fresh), then on food
+/// storage last, with a warning for each. Sides, desserts and drinks may
+/// repeat from one meal to the next.
 ///
 /// Prep ahead (D-051): with [now] given, a recipe that needs prep ahead
 /// ([PlannerRecipe.leadTimeMinutes]) goes only on a meal whose prep can
@@ -315,34 +345,54 @@ PlanResult generatePlan({
   final shop = shoppingDay ?? period.start;
   int afterShop(Day day) => max(0, day.difference(shop));
 
-  // Every meal of the period to plan, in order.
-  final slots = [
-    for (final day in period.days)
-      for (final slot in MealSlot.values)
-        if (settings.mealsOn(day).contains(slot)) (day, slot),
-  ];
+  // Every meal of the period to plan, in order, with what it asks for.
+  final asks = <MealKey, MealAsk>{};
+  for (final day in period.days) {
+    for (final slot in MealSlot.values) {
+      if (!settings.mealsOn(day).contains(slot)) continue;
+      final ask = settings.askAt(day, slot);
+      if (!ask.dishes.isNone) asks[(day, slot)] = ask;
+    }
+  }
+  final slots = [...asks.keys];
   final keptAt = {for (final k in kept) (k.day, k.slot)};
+  bool isOpen(MealKey k) => asks.containsKey(k) && !keptAt.contains(k);
+  LeftoverChoice? choiceAt(MealKey k) => asks[k]?.leftovers?.choice;
 
-  // Meals a day's rule wants as leftovers, and the meal each comes from:
-  // source → the leftovers.
-  final wanted = <MealKey>{
-    for (final (day, slot) in slots)
-      if (settings.ruleFor(day).leftovers.contains(slot) &&
-          !keptAt.contains((day, slot)))
-        (day, slot),
-  };
+  // Leftovers the meals ask for: source → the meal eating them.
   final feeds = <MealKey, MealKey>{};
+  final wanted = <MealKey>{};
+  for (final key in slots) {
+    final l = asks[key]!.leftovers;
+    if (l == null || l.choice != LeftoverChoice.cookExtra) continue;
+    if (keptAt.contains(key)) continue;
+    final target = (key.$1.add(l.days), l.slot!);
+    if (!isOpen(target) ||
+        wanted.contains(target) ||
+        choiceAt(target) == LeftoverChoice.never ||
+        choiceAt(target) == LeftoverChoice.cookExtra) {
+      continue;
+    }
+    feeds[key] = target;
+    wanted.add(target);
+  }
   for (var i = 0; i < slots.length; i++) {
     final want = slots[i];
-    if (!wanted.contains(want)) continue;
+    final l = asks[want]!.leftovers;
+    if (l == null || l.choice != LeftoverChoice.eatHere) continue;
+    if (keptAt.contains(want) || wanted.contains(want)) continue;
     MealKey? source;
     for (var j = i - 1; j >= 0; j--) {
       final s = slots[j];
-      if (want.$1.difference(s.$1) > leftoverDays) break;
-      if ((s.$2 == MealSlot.lunch || s.$2 == MealSlot.dinner) &&
+      if (want.$1.difference(s.$1) > l.days) break;
+      final c = choiceAt(s);
+      if (_leftoverSources.contains(s.$2) &&
+          asks[s]!.dishes.mains > 0 &&
           !keptAt.contains(s) &&
           !wanted.contains(s) &&
-          !feeds.containsKey(s)) {
+          !feeds.containsKey(s) &&
+          c != LeftoverChoice.never &&
+          c != LeftoverChoice.eatHere) {
         source = s;
         break;
       }
@@ -354,11 +404,12 @@ PlanResult generatePlan({
       );
     } else {
       feeds[source] = want;
+      wanted.add(want);
     }
   }
 
-  // Leftovers waiting for a slot: target → the cooked meal.
-  final claimed = <MealKey, PlannedMealDraft>{};
+  // Leftovers waiting for a meal: target → the cooked dishes.
+  final claimed = <MealKey, List<PlannedMealDraft>>{};
 
   // When each recipe was last planned, for repeats.
   final used = <String, List<Day>>{};
@@ -376,29 +427,32 @@ PlanResult generatePlan({
       if (byId[k.recipeId]?.ingredientNames case final names?) ...names,
   }..removeAll(_staples);
 
-  /// The recipes of [pool] that may go in the meal at [key], with that
-  /// day's limits and what it leaves out (see [_candidates]); [eatenOn]:
-  /// the day its leftovers are eaten, which mustn't leave it out either.
+  /// The recipes of [pool] that may be a [course] dish of the meal at
+  /// [key], with its limits and what it leaves out (see [_candidates]);
+  /// [eatenOn]: the meal its leftovers are eaten at, which mustn't leave it
+  /// out either.
   List<(PlannerRecipe, String?)> candidates(
     List<PlannerRecipe> pool,
     MealKey key, {
+    DishCourse course = DishCourse.main,
     required bool repeatsOk,
     int? keepFor,
-    Day? eatenOn,
+    MealKey? eatenOn,
     int? daysAfterShop,
     bool included = false,
   }) {
     final (day, slot) = key;
+    final ask = asks[key]!;
+    final later = eatenOn == null ? null : asks[eatenOn];
     return _candidates(
       pool,
       settings,
       day,
       slot,
-      settings.limitsOn(day),
-      settings.effortOn(day),
-      eatenOn == null
-          ? settings.leaveOutOn(day)
-          : settings.leaveOutOn(day).plus(settings.leaveOutOn(eatenOn)),
+      ask.limits,
+      ask.effort,
+      later == null ? ask.leaveOut : ask.leaveOut.plus(later.leaveOut),
+      course: course,
       repeatsOk: repeatsOk,
       used: used,
       keepFor: keepFor,
@@ -410,24 +464,27 @@ PlanResult generatePlan({
     );
   }
 
-  // Must include: one open meal each (of its day, if it has one), before
-  // anything else is planned.
+  // Must include: the first main of one open meal each (of its day and
+  // meal, if it names them), before anything else is planned.
   final includes = settings.includesIn(period);
-  final included = {for (final (id, _) in includes) id};
+  final included = {for (final i in includes) i.id};
   final reserved = <MealKey, _Choice>{};
-  for (final (id, onDay) in includes) {
+  for (final (:id, day: onDay, slot: onSlot) in includes) {
     final recipe = byId[id];
     if (recipe == null ||
         kept.any(
           (k) =>
               k.recipeId == id &&
-              (onDay == null ? period.contains(k.day) : k.day == onDay),
+              (onDay == null ? period.contains(k.day) : k.day == onDay) &&
+              (onSlot == null || k.slot == onSlot),
         )) {
       continue;
     }
     List<(MealKey, String?)> fitting({required bool storage}) => [
       for (final key in slots)
         if ((onDay == null || key.$1 == onDay) &&
+            (onSlot == null || key.$2 == onSlot) &&
+            asks[key]!.dishes.mains > 0 &&
             !keptAt.contains(key) &&
             !reserved.containsKey(key) &&
             !wanted.contains(key))
@@ -436,7 +493,7 @@ PlanResult generatePlan({
             key,
             repeatsOk: true,
             keepFor: feeds[key]?.$1.difference(key.$1),
-            eatenOn: feeds[key]?.$1,
+            eatenOn: feeds[key],
             daysAfterShop: storage ? afterShop(key.$1) : null,
             included: true,
           ))
@@ -449,9 +506,14 @@ PlanResult generatePlan({
       options = fitting(storage: false);
     }
     if (options.isEmpty) {
-      final where = onDay == null ? 'of this plan' : 'on ${shortDate(onDay)}';
+      final where = switch ((onDay, onSlot)) {
+        (null, null) => 'any meal of this plan',
+        (null, final s?) => 'any ${s.label.toLowerCase()} of this plan',
+        (final d?, null) => 'any meal on ${shortDate(d)}',
+        (final d?, final s?) => _mealOn((d, s)),
+      };
       warnings.add(
-        "${recipe.title} didn't fit any meal $where (its meal type, a time "
+        "${recipe.title} didn't fit $where (its meal type, a time "
         "or effort limit, or what's left out).",
       );
       continue;
@@ -482,91 +544,118 @@ PlanResult generatePlan({
 
   var warnedRepeats = false;
 
-  for (final (day, slot) in slots) {
-    if (keptAt.contains((day, slot))) continue;
-    if (claimed.remove((day, slot)) case final source?) {
-      meals.add(
-        PlannedMealDraft(
-          day: day,
-          slot: slot,
-          mode: MealMode.leftovers,
-          recipeId: source.recipeId,
-          variantId: source.variantId,
-          servings: settings.peopleOn(day),
-          people: settings.peopleOn(day),
-          leftoverOf: (source.day, source.slot),
-        ),
-      );
-      continue;
-    }
-
+  /// A main for the meal at [key] (besides [inMeal]), giving in on the
+  /// rules in [_tiers] order; null when nothing fits at all.
+  _Choice? pickMain(MealKey key, Set<String> inMeal) {
+    final day = key.$1;
     final daysAfter = afterShop(day);
-    final _Choice choice;
-    final mustInclude = reserved.containsKey((day, slot));
-    if (reserved[(day, slot)] case final r?) {
-      choice = r;
-    } else {
-      // A meal some later day asked to have as leftovers: its dish must
-      // keep until then.
-      final asked = feeds[(day, slot)];
-      final keepFor = asked?.$1.difference(day);
+    // A meal some later meal has leftovers from: its dish must keep until
+    // then.
+    final asked = feeds[key];
+    final keepFor = asked?.$1.difference(day);
+    final pool = [
+      for (final r in others)
+        if (!inMeal.contains(r.id)) r,
+    ];
+    var options = const <(PlannerRecipe, String?)>[];
+    var relaxed = _tiers.first;
+    for (final tier in _tiers) {
+      if (tier.leftovers && keepFor == null) continue;
+      options = candidates(
+        pool,
+        key,
+        repeatsOk: tier.repeats,
+        keepFor: tier.leftovers ? null : keepFor,
+        eatenOn: tier.leftovers ? null : asked,
+        daysAfterShop: tier.storage ? null : daysAfter,
+      );
+      relaxed = tier;
+      if (options.isNotEmpty) break;
+    }
+    if (options.isEmpty) return null;
+    if (relaxed.repeats) {
+      if (!warnedRepeats) {
+        warnedRepeats = true;
+        warnings.add(
+          'Not enough recipes to avoid repeats: some come up more than '
+          'once.',
+        );
+      }
+      // Repeat what was planned longest ago, not any recipe at random
+      // (D-049): late in a long period, food storage leaves few recipes.
+      int gap((PlannerRecipe, String?) o) => (used[o.$1.id] ?? const <Day>[])
+          .map((d) => d.difference(day).abs())
+          .fold(1 << 30, min);
+      final longest = options.map(gap).reduce(max);
+      options = [
+        for (final o in options)
+          if (gap(o) == longest) o,
+      ];
+    }
+    if (relaxed.leftovers && inMeal.isEmpty) {
+      // Nothing keeps that long: the asked-for meal is cooked fresh.
+      feeds.remove(key);
+      warnings.add(
+        'Nothing for ${_mealOn(key)} keeps $keepFor days: '
+        "${_mealOn(asked!)} is cooked fresh, not leftovers.",
+      );
+    }
+    final (recipe, variantId) = _pick(
+      options,
+      settings,
+      period,
+      planned,
+      daysAfter,
+      random,
+    );
+    return (
+      recipe: recipe,
+      variantId: variantId,
+      storageRelaxed: relaxed.storage,
+    );
+  }
+
+  /// Up to [count] [course] dishes for the meal at [key], none in
+  /// [inMeal]: what keeps as long as the meal's leftovers and hasn't come
+  /// up lately first, then the rest. Fewer when fewer fit.
+  List<_Choice> pickExtras(
+    MealKey key,
+    DishCourse course,
+    int count,
+    Set<String> inMeal,
+  ) {
+    final day = key.$1;
+    final daysAfter = afterShop(day);
+    final asked = feeds[key];
+    final keepFor = asked?.$1.difference(day);
+    final picked = <_Choice>[];
+    final taken = {...inMeal};
+    for (var n = 0; n < count; n++) {
+      final pool = [
+        for (final r in others)
+          if (!taken.contains(r.id)) r,
+      ];
       var options = const <(PlannerRecipe, String?)>[];
-      var relaxed = _tiers.first;
-      for (final tier in _tiers) {
-        if (tier.leftovers && keepFor == null) continue;
-        options = candidates(
-          others,
-          (day, slot),
-          repeatsOk: tier.repeats,
-          keepFor: tier.leftovers ? null : keepFor,
-          eatenOn: tier.leftovers ? null : asked?.$1,
-          daysAfterShop: tier.storage ? null : daysAfter,
-        );
-        relaxed = tier;
-        if (options.isNotEmpty) break;
-      }
-      if (options.isNotEmpty && relaxed.repeats) {
-        if (!warnedRepeats) {
-          warnedRepeats = true;
-          warnings.add(
-            'Not enough recipes to avoid repeats: some come up more than '
-            'once.',
-          );
+      var storageRelaxed = false;
+      search:
+      for (final storage in const [true, false]) {
+        for (final keep in [?keepFor, null]) {
+          for (final repeatsOk in const [false, true]) {
+            options = candidates(
+              pool,
+              key,
+              course: course,
+              repeatsOk: repeatsOk,
+              keepFor: keep,
+              eatenOn: keep == null ? null : asked,
+              daysAfterShop: storage ? daysAfter : null,
+            );
+            storageRelaxed = !storage;
+            if (options.isNotEmpty) break search;
+          }
         }
-        // Repeat what was planned longest ago, not any recipe at random
-        // (D-049): late in a long period, food storage leaves few recipes.
-        int gap((PlannerRecipe, String?) o) => (used[o.$1.id] ?? const <Day>[])
-            .map((d) => d.difference(day).abs())
-            .fold(1 << 30, min);
-        final longest = options.map(gap).reduce(max);
-        options = [
-          for (final o in options)
-            if (gap(o) == longest) o,
-        ];
       }
-      if (options.isNotEmpty && relaxed.leftovers) {
-        // Nothing keeps that long: the asked-for meal is cooked fresh.
-        feeds.remove((day, slot));
-        warnings.add(
-          'Nothing for ${_mealOn((day, slot))} keeps $keepFor days: '
-          "${_mealOn(asked!)} is cooked fresh, not leftovers.",
-        );
-      }
-      if (options.isEmpty) {
-        final limits = settings.limitsOn(day);
-        final effort = settings.effortOn(day);
-        final said = [
-          if (limits.total case final m?) '$m-minute limit',
-          if (limits.prep case final m?) '$m-minute prep',
-          if (limits.cook case final m?) '$m-minute cook',
-          if (effort != null) '${effort.label.toLowerCase()} only',
-        ];
-        warnings.add(
-          'Nothing fits ${_mealOn((day, slot))}'
-          '${said.isEmpty ? '' : ' (${said.join(', ')})'}.',
-        );
-        continue;
-      }
+      if (options.isEmpty) break;
       final (recipe, variantId) = _pick(
         options,
         settings,
@@ -575,70 +664,177 @@ PlanResult generatePlan({
         daysAfter,
         random,
       );
-      choice = (
+      picked.add((
         recipe: recipe,
         variantId: variantId,
-        storageRelaxed: relaxed.storage,
-      );
+        storageRelaxed: storageRelaxed,
+      ));
+      taken.add(recipe.id);
     }
+    return picked;
+  }
 
-    final (:recipe, :variantId, :storageRelaxed) = choice;
-    use(recipe.id, day);
-    planned.addAll(recipe.ingredientNames.difference(_staples));
-    if (storageRelaxed) {
-      final spoils = storageFor(recipe.perishables, daysAfter).spoils;
-      if (spoils.isNotEmpty) {
-        final least = spoils.map((p) => p.life.days).reduce(min);
-        // "may not keep": right for "cucumber" and "green onions" alike.
-        final keeps =
-            '${perishableNames(spoils)} may not keep until then: about '
-            '${least == 1 ? '1 day' : '$least days'} from the shop.';
-        warnings.add(
-          mustInclude
-              ? '${recipe.title} is on the earliest meal it fits, '
-                    '${_mealOn((day, slot))}, but its $keeps'
-              : 'Nothing fits ${_mealOn((day, slot))} with food that keeps. '
-                    "${recipe.title}'s $keeps",
+  void warnStorage(MealKey key, _Choice choice, {required bool mustInclude}) {
+    if (!choice.storageRelaxed) return;
+    final recipe = choice.recipe;
+    final spoils = storageFor(recipe.perishables, afterShop(key.$1)).spoils;
+    if (spoils.isEmpty) return;
+    final least = spoils.map((p) => p.life.days).reduce(min);
+    // "may not keep": right for "cucumber" and "green onions" alike.
+    final keeps =
+        '${perishableNames(spoils)} may not keep until then: about '
+        '${least == 1 ? '1 day' : '$least days'} from the shop.';
+    warnings.add(
+      mustInclude
+          ? '${recipe.title} is on the earliest meal it fits, '
+                '${_mealOn(key)}, but its $keeps'
+          : 'Nothing fits ${_mealOn(key)} with food that keeps. '
+                "${recipe.title}'s $keeps",
+    );
+  }
+
+  String fewer(int got, int asked, DishCourse course, MealKey key) {
+    final name = course.label.toLowerCase();
+    return got == 0
+        ? 'No ${asked == 1 ? '$name fits' : '${name}s fit'} ${_mealOn(key)}.'
+        : 'Only $got of $asked ${name}s fit ${_mealOn(key)}.';
+  }
+
+  for (final key in slots) {
+    if (keptAt.contains(key)) continue;
+    final (day, slot) = key;
+    final ask = asks[key]!;
+    if (claimed.remove(key) case final source?) {
+      for (final d in source) {
+        meals.add(
+          PlannedMealDraft(
+            day: day,
+            slot: slot,
+            mode: MealMode.leftovers,
+            recipeId: d.recipeId,
+            variantId: d.variantId,
+            servings: ask.people,
+            people: ask.people,
+            leftoverOf: d.key,
+            position: d.position,
+            course: d.course,
+          ),
         );
       }
+      continue;
     }
 
-    // Extra servings for a meal that asked for leftovers; else, for a
-    // dinner, the next day's lunch or dinner if it's open and the dish
-    // keeps a day.
-    var target = feeds[(day, slot)];
-    if (target == null &&
-        slot == MealSlot.dinner &&
-        recipe.leftoversKeep >= 1) {
-      final next = day.add(1);
-      final nextSlot = settings.leftovers.targetFor(settings.mealsOn(next));
-      final key = nextSlot == null ? null : (next, nextSlot);
-      if (key != null &&
-          period.contains(next) &&
-          // Not on a day that leaves it out (D-062).
-          !_leavesOut(settings.leaveOutOn(next), recipe) &&
-          !keptAt.contains(key) &&
-          !reserved.containsKey(key) &&
-          !claimed.containsKey(key) &&
-          !wanted.contains(key) &&
-          !feeds.containsKey(key)) {
-        target = key;
+    final dishes = ask.dishes;
+    final chosen = <(_Choice, DishCourse)>[];
+    final inMeal = <String>{};
+    void add(_Choice c, DishCourse course) {
+      chosen.add((c, course));
+      inMeal.add(c.recipe.id);
+    }
+
+    // Its mains.
+    for (var m = 0; m < dishes.mains; m++) {
+      final mustInclude = m == 0 && reserved.containsKey(key);
+      final choice = mustInclude ? reserved[key]! : pickMain(key, inMeal);
+      if (choice == null) {
+        if (m == 0) {
+          final said = [
+            if (ask.limits.total case final t?) '$t-minute limit',
+            if (ask.limits.prep case final t?) '$t-minute prep',
+            if (ask.limits.cook case final t?) '$t-minute cook',
+            if (ask.effort case final e?) '${e.label.toLowerCase()} only',
+          ];
+          warnings.add(
+            'Nothing fits ${_mealOn(key)}'
+            '${said.isEmpty ? '' : ' (${said.join(', ')})'}.',
+          );
+        } else {
+          warnings.add(fewer(m, dishes.mains, DishCourse.main, key));
+        }
+        break;
+      }
+      warnStorage(key, choice, mustInclude: mustInclude);
+      add(choice, DishCourse.main);
+    }
+    final mains = chosen.length;
+
+    // Sides: each main's own number unless the meal sets one (the sides
+    // session's rules, D-115 on); a meal without a main can still have the
+    // number it sets.
+    final sideCount = dishes.sides ?? 0;
+    final sidesWanted = mains == 0 ? sideCount : sideCount * mains;
+    for (final (course, count) in [
+      (DishCourse.side, dishes.mains == 0 || mains > 0 ? sidesWanted : 0),
+      (DishCourse.dessert, dishes.desserts),
+      (DishCourse.drink, dishes.drinks),
+    ]) {
+      if (count == 0) continue;
+      final extras = pickExtras(key, course, count, inMeal);
+      for (final c in extras) {
+        warnStorage(key, c, mustInclude: false);
+        add(c, course);
+      }
+      if (extras.length < count) {
+        warnings.add(fewer(extras.length, count, course, key));
       }
     }
-    final cooked = PlannedMealDraft(
-      day: day,
-      slot: slot,
-      mode: MealMode.cook,
-      recipeId: recipe.id,
-      variantId: variantId,
-      // Extra servings for the people eating the leftovers (D-062).
-      servings:
-          settings.peopleOn(day) +
-          (target == null ? 0 : settings.peopleOn(target.$1)),
-      people: settings.peopleOn(day),
-    );
-    meals.add(cooked);
-    if (target != null) claimed[target] = cooked;
+    if (chosen.isEmpty) continue;
+
+    // Extra servings for the meal that asked for leftovers; else, for a
+    // dinner that says nothing about leftovers, the next day's lunch or
+    // dinner if it's open and the mains keep a day.
+    var target = feeds[key];
+    if (target == null &&
+        ask.leftovers == null &&
+        slot == MealSlot.dinner &&
+        mains > 0 &&
+        chosen.every(
+          (c) => c.$2 != DishCourse.main || c.$1.recipe.leftoversKeep >= 1,
+        )) {
+      final next = day.add(1);
+      final nextSlot = settings.leftovers.targetFor(settings.mealsOn(next));
+      final k = nextSlot == null ? null : (next, nextSlot);
+      if (k != null &&
+          isOpen(k) &&
+          choiceAt(k) != LeftoverChoice.never &&
+          choiceAt(k) != LeftoverChoice.cookExtra &&
+          // Not on a meal that leaves a main out (D-062).
+          !chosen.any(
+            (c) =>
+                c.$2 == DishCourse.main &&
+                _leavesOut(asks[k]!.leaveOut, c.$1.recipe),
+          ) &&
+          !reserved.containsKey(k) &&
+          !claimed.containsKey(k) &&
+          !wanted.contains(k) &&
+          !feeds.containsKey(k)) {
+        target = k;
+      }
+    }
+    final days = target?.$1.difference(day);
+    final cooked = <PlannedMealDraft>[];
+    for (var i = 0; i < chosen.length; i++) {
+      final (c, course) = chosen[i];
+      use(c.recipe.id, day);
+      planned.addAll(c.recipe.ingredientNames.difference(_staples));
+      // Extra servings for the people eating the leftovers (D-062), of
+      // each dish that keeps until then.
+      final feedsLater = days != null && c.recipe.leftoversKeep >= days;
+      final draft = PlannedMealDraft(
+        day: day,
+        slot: slot,
+        mode: MealMode.cook,
+        recipeId: c.recipe.id,
+        variantId: c.variantId,
+        servings: ask.people + (feedsLater ? asks[target]!.people : 0),
+        people: ask.people,
+        position: i,
+        course: course,
+      );
+      meals.add(draft);
+      if (feedsLater) cooked.add(draft);
+    }
+    if (target != null && cooked.isNotEmpty) claimed[target] = cooked;
   }
 
   return PlanResult(meals, warnings);
@@ -666,15 +862,37 @@ const _tiers = [
   (repeats: true, leftovers: true, storage: true),
 ];
 
-/// The recipes that may go in this meal, each with the way to cook it
-/// (null: its own) that fits the day's time limits, leaving out what the
-/// day leaves out ([leaveOut]). [keepFor]: the dish
-/// must keep that many days as leftovers. [daysAfterShop]: its fresh
-/// ingredients must keep that long after the shop (null: no check).
-/// [prepMinutes]: the time left until the meal, for recipes that need prep
-/// ahead (D-051; null: no check). [included]: Must include recipes, which
-/// may go in even if left out by name or not to be planned automatically
-/// (D-057).
+/// Whether [r] can be the main of a [slot] meal by its meal-type tags
+/// (D-035, D-110): untagged is lunch or dinner; brunch takes what's tagged
+/// Brunch, Breakfast or Lunch. A side, sauce or dessert is never a lunch or
+/// dinner by itself, and a brunch only when tagged Breakfast or Brunch.
+bool fitsMeal(PlannerRecipe r, MealSlot slot) {
+  final tagged = r.mealSlots.isEmpty
+      ? const {MealSlot.lunch, MealSlot.dinner}
+      : r.mealSlots;
+  return switch (slot) {
+    MealSlot.brunch =>
+      r.sideOnly
+          ? tagged.contains(MealSlot.brunch) ||
+                tagged.contains(MealSlot.breakfast)
+          : tagged.contains(MealSlot.brunch) ||
+                tagged.contains(MealSlot.breakfast) ||
+                tagged.contains(MealSlot.lunch),
+    MealSlot.lunch || MealSlot.dinner => !r.sideOnly && tagged.contains(slot),
+    MealSlot.breakfast || MealSlot.snack => tagged.contains(slot),
+  };
+}
+
+/// The recipes that may be a [course] dish of this meal, each with the way
+/// to cook it (null: its own) that fits the meal's time limits, leaving
+/// out what the meal leaves out ([leaveOut]). A main must fit the meal by
+/// its tags ([fitsMeal]); a side, dessert or drink by its course tag
+/// ([PlannerRecipe.canBe]). [keepFor]: the dish must keep that many days as
+/// leftovers. [daysAfterShop]: its fresh ingredients must keep that long
+/// after the shop (null: no check). [prepMinutes]: the time left until the
+/// meal, for recipes that need prep ahead (D-051; null: no check).
+/// [included]: Must include recipes, which may go in even if left out by
+/// name or not to be planned automatically (D-057).
 List<(PlannerRecipe, String?)> _candidates(
   List<PlannerRecipe> recipes,
   PlanSettings settings,
@@ -683,6 +901,7 @@ List<(PlannerRecipe, String?)> _candidates(
   TimeLimits limits,
   Effort? limitEffort,
   LeaveOut leaveOut, {
+  DishCourse course = DishCourse.main,
   required bool repeatsOk,
   required Map<String, List<Day>> used,
   int? keepFor,
@@ -705,11 +924,9 @@ List<(PlannerRecipe, String?)> _candidates(
         r.cuisineIds.every((c) => (settings.cuisineWeights[c] ?? 1) <= 0)) {
       continue;
     }
-    final mainMeal = slot == MealSlot.lunch || slot == MealSlot.dinner;
-    final fitsSlot = r.mealSlots.isEmpty
-        ? mainMeal
-        : r.mealSlots.contains(slot);
-    if (!fitsSlot || (mainMeal && r.sideOnly)) continue;
+    if (course == DishCourse.main ? !fitsMeal(r, slot) : !r.canBe(course)) {
+      continue;
+    }
     final lead = r.leadTimeMinutes ?? 0;
     if (lead > 0 && !settings.allowAdvancePrep) continue;
     // Its prep should already have started (L-059).

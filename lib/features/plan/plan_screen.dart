@@ -1011,7 +1011,7 @@ class _DaySection extends StatelessWidget {
   /// The day's meals in order, each with its dishes (they come sorted).
   /// Breakfast, lunch and dinner are always there, empty or not, so a
   /// dish can be dragged into any of them and back (D-055, L-060); a
-  /// snack only when it has a dish.
+  /// brunch or a snack only when it has a dish (D-110).
   static List<(MealSlot, List<MealView>)> _bySlot(List<MealView> meals) {
     final groups = <MealSlot, List<MealView>>{};
     for (final m in meals) {
@@ -1019,7 +1019,8 @@ class _DaySection extends StatelessWidget {
     }
     return [
       for (final slot in MealSlot.values)
-        if (slot != MealSlot.snack || groups.containsKey(slot))
+        if ((slot != MealSlot.snack && slot != MealSlot.brunch) ||
+            groups.containsKey(slot))
           (slot, groups[slot] ?? const []),
     ];
   }

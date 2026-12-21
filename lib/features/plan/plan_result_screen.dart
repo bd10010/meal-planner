@@ -17,8 +17,9 @@ import 'plan_pickers.dart';
 import 'plan_week.dart';
 
 /// The proposed plan, to look over and tweak before saving: lock a meal,
-/// ask for another, pick one, remove one, or new suggestions for all that
-/// aren't locked. Back leaves without saving (another plan is one tap).
+/// ask for another dish, pick one, remove one, or new suggestions for all
+/// that aren't locked. A meal with several dishes (D-110) has a row for
+/// each. Back leaves without saving (another plan is one tap).
 class PlanResultScreen extends ConsumerStatefulWidget {
   const PlanResultScreen({super.key, required this.plan});
 
@@ -56,31 +57,38 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
     undoText: 'New suggestions',
   );
 
-  void _another(MealKey key, Day today) {
-    final empty = _e.draftAt(key) == null;
+  void _another(DishKey dish, Day today) {
+    final draft = _e.dishAt(dish);
     late final bool found;
-    setState(() => found = _e.suggestAnother(key, _random.nextInt(1 << 31)));
+    setState(() => found = _e.suggestAnother(dish, _random.nextInt(1 << 31)));
     if (!found) {
+      final what = switch (draft?.course) {
+        null || DishCourse.main => 'recipe',
+        final c => c.label.toLowerCase(),
+      };
       showSnack(
         context,
-        empty
-            ? 'No recipe fits ${mealName(key.$1, key.$2, today)}'
-            : 'No other recipe fits ${mealName(key.$1, key.$2, today)}',
+        draft == null
+            ? 'No recipe fits ${mealName(dish.$1, dish.$2, today)}'
+            : 'No other $what fits ${mealName(dish.$1, dish.$2, today)}',
       );
     }
   }
 
-  Future<void> _pick(MealKey key) async {
+  Future<void> _pick(DishKey dish) async {
     final card = await pickRecipe(context);
     if (card == null || !mounted) return;
-    setState(() => _e.setRecipe(key, card.id));
+    setState(() => _e.setRecipe(dish, card.id));
   }
 
-  Future<void> _mealSheet(MealKey key, Day today) async {
-    final draft = _e.draftAt(key);
+  Future<void> _mealSheet(DishKey dish, Day today) async {
+    final key = (dish.$1, dish.$2);
+    final draft = _e.dishAt(dish);
+    final several = _e.dishesAt(key).length > 1;
     final details = [
       shortDay(key.$1),
       key.$2.label,
+      if (draft != null && draft.course != DishCourse.main) draft.course.label,
       if (draft?.mode == MealMode.leftovers) 'Leftovers',
     ];
     final action = await showAppSheet<_Action>(
@@ -109,7 +117,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                 ),
               ),
               for (final line in storageSentences(
-                _e.storageAt(key),
+                _e.storageAt(dish),
                 day: key.$1,
                 today: today,
               ))
@@ -133,14 +141,23 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                     ? 'Suggest a meal'
                     : draft.mode == MealMode.leftovers
                     ? 'Cook something else'
-                    : 'Another suggestion',
+                    : draft.course == DishCourse.main
+                    ? 'Another suggestion'
+                    : 'Another ${draft.course.label.toLowerCase()}',
                 _Action.another,
               ),
               item(Icons.search, 'Pick a recipe', _Action.pick),
+              if (draft != null && several)
+                item(
+                  Icons.remove_circle_outline,
+                  'Remove this dish',
+                  _Action.removeDish,
+                  'The rest of the meal stays',
+                ),
               if (draft != null)
                 item(
                   Icons.remove_circle_outline,
-                  'Remove',
+                  several ? 'Remove the whole meal' : 'Remove',
                   _Action.remove,
                   draft.mode == MealMode.cook &&
                           _e.meals.any((m) => m.leftoverOf == key)
@@ -157,9 +174,14 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
       case _Action.lock:
         setState(() => _e.toggleLock(key));
       case _Action.another:
-        _another(key, today);
+        _another(dish, today);
       case _Action.pick:
-        await _pick(key);
+        await _pick(dish);
+      case _Action.removeDish:
+        _change(
+          () => _e.removeDish(dish),
+          undoText: 'Removed ${_e.recipe(draft?.recipeId)?.title ?? 'a dish'}',
+        );
       case _Action.remove:
         _change(
           () => _e.remove(key),
@@ -221,9 +243,9 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
         children: [
           Text(
             '${plural(_e.period.length, 'day')}'
-            '${_e.period.start == today ? ' from today' : ''}. Tap a meal '
-            'to lock it, swap it or remove it, or ask for new suggestions at '
-            'the top.',
+            '${_e.period.start == today ? ' from today' : ''}. Tap a dish '
+            'to lock its meal, swap it or remove it, or ask for new '
+            'suggestions at the top.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -292,22 +314,23 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
       for (final k in _e.kept)
         if (k.day == day && k.slot == slot) _KeptRow(meal: k, editor: _e),
       if (slots.contains(key))
-        if (_e.draftAt(key) case final draft?)
-          _DraftRow(
-            draft: draft,
-            title: _e.recipe(draft.recipeId)?.title ?? '?',
-            variant: _e
-                .recipe(draft.recipeId)
-                ?.variants
-                .where((v) => v.id == draft.variantId)
-                .firstOrNull
-                ?.name,
-            locked: _e.isLocked(key),
-            storage: storageHints(_e.storageAt(key)),
-            onTap: () => _mealSheet(key, today),
-            onLock: () => setState(() => _e.toggleLock(key)),
-            onAnother: () => _another(key, today),
-          )
+        if (_e.dishesAt(key) case final dishes when dishes.isNotEmpty)
+          for (final draft in dishes)
+            _DraftRow(
+              draft: draft,
+              title: _e.recipe(draft.recipeId)?.title ?? '?',
+              variant: _e
+                  .recipe(draft.recipeId)
+                  ?.variants
+                  .where((v) => v.id == draft.variantId)
+                  .firstOrNull
+                  ?.name,
+              locked: _e.isLocked(key),
+              storage: storageHints(_e.storageAt(draft.dish)),
+              onTap: () => _mealSheet(draft.dish, today),
+              onLock: () => setState(() => _e.toggleLock(key)),
+              onAnother: () => _another(draft.dish, today),
+            )
         else
           ListTile(
             title: Text(
@@ -318,15 +341,15 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
             trailing: IconButton(
               tooltip: 'Suggest a meal',
               icon: const Icon(Icons.shuffle),
-              onPressed: () => _another(key, today),
+              onPressed: () => _another((day, slot, 0), today),
             ),
-            onTap: () => _mealSheet(key, today),
+            onTap: () => _mealSheet((day, slot, 0), today),
           ),
     ];
   }
 }
 
-enum _Action { lock, another, pick, remove }
+enum _Action { lock, another, pick, removeDish, remove }
 
 class _DraftRow extends StatelessWidget {
   const _DraftRow({
@@ -356,6 +379,7 @@ class _DraftRow extends StatelessWidget {
     final leftovers = draft.mode == MealMode.leftovers;
     final details = [
       draft.slot.label,
+      if (draft.course != DishCourse.main) draft.course.label,
       if (leftovers) 'Leftovers',
       ?variant,
       if (!leftovers && draft.servings != draft.people)
@@ -376,7 +400,11 @@ class _DraftRow extends StatelessWidget {
             onPressed: onLock,
           ),
           IconButton(
-            tooltip: leftovers ? 'Cook something else' : 'Another suggestion',
+            tooltip: leftovers
+                ? 'Cook something else'
+                : draft.course == DishCourse.main
+                ? 'Another suggestion'
+                : 'Another ${draft.course.label.toLowerCase()}',
             icon: const Icon(Icons.shuffle),
             onPressed: onAnother,
           ),

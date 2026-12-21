@@ -7,6 +7,10 @@ import 'day.dart';
 /// The meals of a day, in the order they're eaten.
 enum MealSlot {
   breakfast('Breakfast', 8),
+
+  /// Off by default; recipes tagged Brunch, Breakfast or Lunch fit it
+  /// (D-110).
+  brunch('Brunch', 11),
   lunch('Lunch', 12),
   dinner('Dinner', 18),
   snack('Snack', 15);
@@ -14,7 +18,7 @@ enum MealSlot {
   const MealSlot(this.label, this.usualHour);
   final String label;
 
-  /// When the meal is usually eaten (8:00, 12:00, 18:00, 15:00): the
+  /// When the meal is usually eaten (8:00, 11:00, 12:00, 18:00, 15:00): the
   /// planner checks against it that prep ahead can still start in time
   /// (D-051). Prep reminders (1e) are meant to start from it too.
   final int usualHour;
@@ -38,6 +42,30 @@ enum MealSlot {
       tagged.isEmpty || tagged.contains(dinner)
       ? dinner
       : values.firstWhere(tagged.contains);
+}
+
+/// What a dish is in its meal (D-110): a main, or one of the dishes that
+/// go with it. Only plans know it; once saved, a meal's dishes are its
+/// rows in order (`planned_meals.position`).
+enum DishCourse {
+  main('Main'),
+  side('Side'),
+  dessert('Dessert'),
+  drink('Drink');
+
+  const DishCourse(this.label);
+  final String label;
+
+  /// Whether a recipe with these course tag names (lower case) is this
+  /// kind of dish. A main is any recipe that isn't only part of a meal
+  /// (D-035); the others go by their course tag ("Side", "Dessert",
+  /// "Drink").
+  bool fits(Set<String> courses, {required bool sideOnly}) => switch (this) {
+    main => !sideOnly,
+    side => courses.contains('side'),
+    dessert => courses.contains('dessert'),
+    drink => courses.contains('drink'),
+  };
 }
 
 /// What happens at a planned meal.

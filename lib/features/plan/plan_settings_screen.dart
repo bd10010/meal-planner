@@ -6,7 +6,6 @@ import '../../domain/format/durations.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/plan_settings.dart';
-import '../../domain/planner/planner.dart' show leftoverDays;
 import '../../domain/recipes/recipe_enums.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
@@ -30,11 +29,13 @@ Set<T> _toggled<T>(Set<T> set, T value) =>
 /// The time limits' choices, in minutes (D-057).
 const _timeChoices = [10, 15, 20, 30, 45, 60, 90];
 
-/// The plan wizard (D-009, D-030, D-046, D-057, D-062): everything a plan
-/// is generated from. At the top, "All days at once" or "Each day on its
-/// own": the first shows the meals, people, time, effort, Must include and
-/// Leave out for every day; the second lists each day of the plan by date,
-/// to set those on its own. Never both. Leftovers, Variety and the two
+/// The plan wizard (D-009, D-030, D-046, D-057, D-062, D-110): everything a
+/// plan is generated from. At the top, "All days at once" or "Each day on
+/// its own": the first shows a row for each meal (ticked when planned; tap
+/// it to set that meal on every day: its dishes, people, leftovers, time,
+/// effort, Must include and Leave out), then what every meal starts from;
+/// the second lists each day of the plan by date, to set its meals on
+/// their own. Never both. Leftovers, Variety and the two
 /// switches below are for the whole plan either way. Changes are for this
 /// plan only, unless saved to a preset from the ⋮ menu (presets keep the
 /// "every Monday" rules, never a single date's or the plan's Must
@@ -142,6 +143,21 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
         .copyWith(
           includedRecipeIds: {..._s.includedRecipeIds}..removeAll(l.recipeIds),
         ),
+  );
+
+  /// Every day's [slot] (D-110).
+  void _openMeal(MealSlot slot) => showAppSheet<void>(
+    context,
+    scrollControlled: true,
+    builder: (ctx) => _MealSheet(
+      slot: slot,
+      title: 'Every ${slot.label.toLowerCase()}',
+      rule: () => _s.mealRules[slot] ?? const MealRule(),
+      above: () => _s.planAsk,
+      includeHelp: 'Planned once, on a ${slot.label.toLowerCase()}.',
+      usualLeftovers: _leftoversHelp(_s.leftovers, _s.meals),
+      onChanged: (r) => _set(_s.withMealRule(slot, r)),
+    ),
   );
 
   void _openDay(Day day) => showAppSheet<void>(
@@ -278,24 +294,27 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
                 'What you set on each day is kept for when you pick "Each '
                 'day on its own".',
               ),
-            heading('Meals'),
-            chips([
-              for (final m in MealSlot.values)
-                FilterChip(
-                  label: Text(m.label),
-                  selected: s.meals.contains(m),
-                  // At least one meal stays planned.
-                  onSelected: s.meals.length == 1 && s.meals.contains(m)
-                      ? null
-                      : (_) => _set(s.copyWith(meals: _toggled(s.meals, m))),
+            heading('Meals', 'Tick the meals to plan. Tap one to set it.'),
+            for (final m in MealSlot.values)
+              _MealRow(
+                slot: m,
+                planned: s.meals.contains(m),
+                summary: describeMeal(
+                  s,
+                  m,
+                  tagNames: tagNames,
+                  recipeTitles: recipeTitles,
                 ),
-            ]),
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: _PeopleRow(
-                value: s.people,
-                onChanged: (n) => _set(_s.copyWith(people: n)),
+                // At least one meal stays planned.
+                onPlanned: s.meals.length == 1 && s.meals.contains(m)
+                    ? null
+                    : (_) => _set(_s.copyWith(meals: _toggled(_s.meals, m))),
+                onTap: () => _openMeal(m),
               ),
+            heading('Every meal', 'Each meal starts from these.'),
+            _PeopleRow(
+              value: s.people,
+              onChanged: (n) => _set(_s.copyWith(people: n)),
             ),
             heading('Time', 'A recipe with no time given always fits.'),
             _TimeRows(values: s.limits, onChanged: _setTime),
@@ -414,11 +433,11 @@ String _leftoversHelp(LeftoverRule rule, Set<MealSlot>? meals) {
   };
 }
 
-/// One date's options (D-046, D-062): its meals, people, which of them are
-/// leftovers, time and effort limits, what it must include and leaves out,
+/// One date's options (D-046, D-062, D-110): its meals, each set on its own
+/// (tap one: its sheet starts from every day's), what the day must include,
 /// and "Every Monday", which makes them the weekday's rule (kept in
 /// presets) instead of the date's. Shown only with "Each day on its own".
-class _DaySheet extends StatefulWidget {
+class _DaySheet extends ConsumerStatefulWidget {
   const _DaySheet({
     required this.day,
     required this.settings,
@@ -432,10 +451,10 @@ class _DaySheet extends StatefulWidget {
   final ValueChanged<PlanSettings> onChanged;
 
   @override
-  State<_DaySheet> createState() => _DaySheetState();
+  ConsumerState<_DaySheet> createState() => _DaySheetState();
 }
 
-class _DaySheetState extends State<_DaySheet> {
+class _DaySheetState extends ConsumerState<_DaySheet> {
   /// The weekday's rule when the sheet opened. With "Every Monday" off it
   /// stays as it was, so switching it on and off again changes no other
   /// Monday.
@@ -447,9 +466,6 @@ class _DaySheetState extends State<_DaySheet> {
   late bool _every;
 
   int get _weekday => widget.day.weekday;
-
-  /// What the day leaves out: its own, else the plan's.
-  LeaveOut get _leaveOut => _rule.leaveOut ?? widget.settings().leaveOut;
 
   @override
   void initState() {
@@ -504,65 +520,25 @@ class _DaySheetState extends State<_DaySheet> {
     final meals = _toggled(_rule.meals ?? planMeals, meal);
     final same =
         meals.length == planMeals.length && meals.containsAll(planMeals);
-    _change(
-      _rule.copyWith(
-        meals: () => same ? null : meals,
-        leftovers: _rule.leftovers.intersection(meals),
-      ),
-    );
+    _change(_rule.copyWith(meals: () => same ? null : meals));
   }
 
-  /// The plan's own number of people again means "as the plan".
-  void _setPeople(int people, int plan) =>
-      _change(_rule.copyWith(people: () => people == plan ? null : people));
-
-  /// Picking the plan's own limit means "as the plan" (null), so a later
-  /// change to the plan reaches this day; "Any time" under a plan limit is
-  /// [DayRule.anyTime].
-  void _setTime(_Time kind, int? minutes, TimeLimits plan) {
-    final planned = switch (kind) {
-      _Time.total => plan.total,
-      _Time.prep => plan.prep,
-      _Time.cook => plan.cook,
-    };
-    final own = minutes == planned ? null : minutes ?? DayRule.anyTime;
-    _change(switch (kind) {
-      _Time.total => _rule.copyWith(maxMinutes: () => own),
-      _Time.prep => _rule.copyWith(maxPrepMinutes: () => own),
-      _Time.cook => _rule.copyWith(maxCookMinutes: () => own),
-    });
-  }
-
-  /// The same for effort: "Any" under a plan limit is [Effort.hard].
-  void _setEffort(Effort? effort, Effort? plan) => _change(
-    _rule.copyWith(
-      maxEffort: () => effort == plan ? null : effort ?? Effort.hard,
+  /// The day's [slot], over every day's (D-110).
+  void _openMeal(MealSlot slot) => showAppSheet<void>(
+    context,
+    scrollControlled: true,
+    builder: (ctx) => _MealSheet(
+      slot: slot,
+      title: '${slot.label} · ${shortDay(widget.day)}',
+      rule: () => _rule.mealRules[slot] ?? const MealRule(),
+      above: () => widget.settings().askEvery(slot),
+      includeHelp: 'Planned once, on this ${slot.label.toLowerCase()}.',
+      usualLeftovers:
+          'As every ${slot.label.toLowerCase()} is set, or the plan\'s '
+          'Leftovers.',
+      onChanged: (r) => _change(_rule.withMeal(slot, r)),
     ),
   );
-
-  /// The day's Must include; a recipe in it isn't left out that day.
-  void _setIncludes(Set<String> ids) {
-    final l = _leaveOut;
-    _change(
-      _rule.copyWith(
-        includedRecipeIds: ids,
-        leaveOut: () =>
-            _own(l.copyWith(recipeIds: {...l.recipeIds}..removeAll(ids))),
-      ),
-    );
-  }
-
-  /// What the day leaves out; a recipe left out isn't in its Must include.
-  void _setLeaveOut(LeaveOut l) => _change(
-    _rule.copyWith(
-      leaveOut: () => _own(l),
-      includedRecipeIds: {..._rule.includedRecipeIds}..removeAll(l.recipeIds),
-    ),
-  );
-
-  /// The plan's own leave-outs again mean "as the plan", so a later change
-  /// to them reaches this day too.
-  LeaveOut? _own(LeaveOut l) => l == widget.settings().leaveOut ? null : l;
 
   @override
   Widget build(BuildContext context) {
@@ -570,10 +546,16 @@ class _DaySheetState extends State<_DaySheet> {
     final muted = theme.colorScheme.onSurfaceVariant;
     final plan = widget.settings();
     final planMeals = plan.meals;
-    final planEffort = plan.maxEffort == Effort.hard ? null : plan.maxEffort;
-    final effort = _rule.effortWith(planEffort);
     final meals = _rule.meals ?? planMeals;
     final weekday = weekdayName(_weekday);
+    final tagNames = {
+      for (final t in ref.watch(tagsProvider).value ?? const <Tag>[])
+        t.id: t.kind == TagKind.cuisine ? t.name : t.name.toLowerCase(),
+    };
+    final recipeTitles = <String, String>{
+      for (final c in ref.watch(recipeSearchProvider('')).value ?? const [])
+        c.id: c.title,
+    };
     Widget label(String text, [String? help]) => Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 8),
       child: Column(
@@ -588,12 +570,6 @@ class _DaySheetState extends State<_DaySheet> {
         ],
       ),
     );
-    Widget chips(List<Widget> children) =>
-        Wrap(spacing: 8, runSpacing: 8, children: children);
-    final leftoverMeals = [
-      for (final m in [MealSlot.lunch, MealSlot.dinner])
-        if (meals.contains(m)) m,
-    ];
 
     return SheetScaffold(
       title: shortDay(widget.day),
@@ -606,15 +582,21 @@ class _DaySheetState extends State<_DaySheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          label('Meals'),
-          chips([
-            for (final m in MealSlot.values)
-              FilterChip(
-                label: Text(m.label),
-                selected: meals.contains(m),
-                onSelected: (_) => _toggleMeal(m, planMeals),
+          label('Meals', 'Tap a meal to set it. Each starts as every day.'),
+          for (final m in MealSlot.values)
+            _MealRow(
+              slot: m,
+              planned: meals.contains(m),
+              summary: describeMealOn(
+                plan,
+                widget.day,
+                m,
+                tagNames: tagNames,
+                recipeTitles: recipeTitles,
               ),
-          ]),
+              onPlanned: (_) => _toggleMeal(m, planMeals),
+              onTap: () => _openMeal(m),
+            ),
           if (meals.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -624,59 +606,21 @@ class _DaySheetState extends State<_DaySheet> {
               ),
             )
           else ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: _PeopleRow(
-                value: _rule.people ?? plan.people,
-                onChanged: (n) => _setPeople(n, plan.people),
-              ),
-            ),
-            if (leftoverMeals.isNotEmpty) ...[
-              label(
-                'Leftovers',
-                'A lunch or dinner up to $leftoverDays days before is cooked '
-                    'for more.',
-              ),
-              chips([
-                for (final m in leftoverMeals)
-                  FilterChip(
-                    label: Text('${m.label} from leftovers'),
-                    selected: _rule.leftovers.contains(m),
-                    onSelected: (_) => _change(
-                      _rule.copyWith(leftovers: _toggled(_rule.leftovers, m)),
-                    ),
-                  ),
-              ]),
-            ],
-            label('Time'),
-            _TimeRows(
-              values: _rule.limitsWith(plan.limits),
-              onChanged: (kind, m) => _setTime(kind, m, plan.limits),
-            ),
-            label('Effort'),
-            chips([
-              ChoiceChip(
-                label: const Text('Any'),
-                selected: effort == null,
-                onSelected: (_) => _setEffort(null, planEffort),
-              ),
-              for (final e in [Effort.easy, Effort.medium])
-                ChoiceChip(
-                  label: Text(effortLimit(e)),
-                  selected: effort == e,
-                  onSelected: (_) => _setEffort(e, planEffort),
-                ),
-            ]),
             label('Must include', 'Each planned once this day.'),
             _RecipeChips(
               ids: _rule.includedRecipeIds,
               pickTitle: 'Must include a recipe',
-              onAdded: (id) => _setIncludes({..._rule.includedRecipeIds, id}),
-              onRemoved: (id) =>
-                  _setIncludes({..._rule.includedRecipeIds}..remove(id)),
+              onAdded: (id) => _change(
+                _rule.copyWith(
+                  includedRecipeIds: {..._rule.includedRecipeIds, id},
+                ),
+              ),
+              onRemoved: (id) => _change(
+                _rule.copyWith(
+                  includedRecipeIds: {..._rule.includedRecipeIds}..remove(id),
+                ),
+              ),
             ),
-            label('Leave out'),
-            _LeaveOutChips(latest: () => _leaveOut, onChanged: _setLeaveOut),
           ],
           const SizedBox(height: 8),
           SwitchListTile(
@@ -695,6 +639,400 @@ class _DaySheetState extends State<_DaySheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// A meal's row (D-110): a tick for planned or not, its name, what it asks
+/// for, and a tap to set it.
+class _MealRow extends StatelessWidget {
+  const _MealRow({
+    required this.slot,
+    required this.planned,
+    required this.summary,
+    required this.onPlanned,
+    required this.onTap,
+  });
+
+  final MealSlot slot;
+  final bool planned;
+
+  /// What it asks for ([describeMeal]); empty: nothing to say.
+  final String summary;
+
+  /// Null: it can't be unticked (the last meal planned).
+  final ValueChanged<bool>? onPlanned;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Checkbox(
+        value: planned,
+        onChanged: onPlanned == null ? null : (v) => onPlanned!(v ?? false),
+      ),
+      title: Text(slot.label),
+      subtitle: planned
+          ? (summary.isEmpty ? null : Text(summary))
+          : Text('Not planned', style: TextStyle(color: muted)),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: onTap,
+    );
+  }
+}
+
+/// One meal's options (D-110), on every day or on one day: its dishes,
+/// people, leftovers, time, effort, Must include and Leave out. It shows
+/// what applies ([MealRule.applyTo] over [above], the level up); a value
+/// set back to the level up's is stored as null, so a later change there
+/// reaches this meal.
+class _MealSheet extends StatefulWidget {
+  const _MealSheet({
+    required this.slot,
+    required this.title,
+    required this.rule,
+    required this.above,
+    required this.includeHelp,
+    required this.usualLeftovers,
+    required this.onChanged,
+  });
+
+  final MealSlot slot;
+  final String title;
+
+  /// The meal's own rule now (it changes while the sheet is open).
+  final MealRule Function() rule;
+
+  /// What applies a level up: the plan's ("Every meal"), or every day's
+  /// meal.
+  final MealAsk Function() above;
+
+  /// Under Must include: "Planned once, on a dinner."
+  final String includeHelp;
+
+  /// Under Leftovers when it's "As usual".
+  final String usualLeftovers;
+  final ValueChanged<MealRule> onChanged;
+
+  @override
+  State<_MealSheet> createState() => _MealSheetState();
+}
+
+class _MealSheetState extends State<_MealSheet> {
+  MealRule get _rule => widget.rule();
+  MealAsk get _above => widget.above();
+  MealAsk get _ask => _rule.applyTo(_above);
+
+  void _change(MealRule r) {
+    widget.onChanged(r);
+    setState(() {});
+  }
+
+  void _setTime(_Time kind, int? minutes) {
+    final up = switch (kind) {
+      _Time.total => _above.limits.total,
+      _Time.prep => _above.limits.prep,
+      _Time.cook => _above.limits.cook,
+    };
+    final own = minutes == up ? null : minutes ?? MealRule.anyTime;
+    _change(switch (kind) {
+      _Time.total => _rule.copyWith(maxMinutes: () => own),
+      _Time.prep => _rule.copyWith(maxPrepMinutes: () => own),
+      _Time.cook => _rule.copyWith(maxCookMinutes: () => own),
+    });
+  }
+
+  void _setDishes(Dishes d) =>
+      _change(_rule.copyWith(dishes: () => d == _above.dishes ? null : d));
+
+  void _setLeftovers(MealLeftovers? l) => _change(
+    _rule.copyWith(leftovers: () => l == _above.leftovers ? null : l),
+  );
+
+  /// The meal's Must include; a recipe in it isn't left out at this meal.
+  void _setIncludes(Set<String> ids) {
+    final l = _ask.leaveOut;
+    final left = l.copyWith(recipeIds: {...l.recipeIds}..removeAll(ids));
+    _change(
+      _rule.copyWith(
+        includedRecipeIds: ids,
+        leaveOut: () => left == _above.leaveOut ? null : left,
+      ),
+    );
+  }
+
+  /// What the meal leaves out; a recipe left out isn't in its Must include.
+  void _setLeaveOut(LeaveOut l) => _change(
+    _rule.copyWith(
+      leaveOut: () => l == _above.leaveOut ? null : l,
+      includedRecipeIds: {..._rule.includedRecipeIds}..removeAll(l.recipeIds),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final ask = _ask;
+    final dishes = ask.dishes;
+    final meal = widget.slot.label.toLowerCase();
+    Widget label(String text, [String? help]) => Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(text, style: theme.textTheme.titleSmall),
+          if (help != null)
+            Text(
+              help,
+              style: theme.textTheme.bodySmall?.copyWith(color: muted),
+            ),
+        ],
+      ),
+    );
+    Widget chips(List<Widget> children) =>
+        Wrap(spacing: 8, runSpacing: 8, children: children);
+    Widget help(String text) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        text,
+        style: theme.textTheme.bodySmall?.copyWith(color: muted),
+      ),
+    );
+    final leftovers = ask.leftovers;
+    final choice = leftovers?.choice;
+
+    return SheetScaffold(
+      title: widget.title,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Done'),
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          label('Dishes', 'Each one fits the time and effort below.'),
+          _CountRow(
+            label: 'Mains',
+            value: dishes.mains,
+            onChanged: (n) => _setDishes(dishes.copyWith(mains: n)),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text('Sides', style: theme.textTheme.bodyLarge),
+          ),
+          chips([
+            ChoiceChip(
+              label: const Text("Each recipe's"),
+              tooltip: 'As many as each main says',
+              selected: dishes.sides == null,
+              onSelected: (_) => _setDishes(dishes.copyWith(sides: () => null)),
+            ),
+            for (var n = 0; n <= Dishes.most; n++)
+              ChoiceChip(
+                label: Text('$n'),
+                selected: dishes.sides == n,
+                onSelected: (_) => _setDishes(dishes.copyWith(sides: () => n)),
+              ),
+          ]),
+          if (dishes.sides != 0) ...[
+            const SizedBox(height: 8),
+            chips([
+              ChoiceChip(
+                label: const Text("From each recipe's list"),
+                selected: dishes.sidesFromList,
+                onSelected: (_) =>
+                    _setDishes(dishes.copyWith(sidesFromList: true)),
+              ),
+              ChoiceChip(
+                label: const Text('At random'),
+                selected: !dishes.sidesFromList,
+                onSelected: (_) =>
+                    _setDishes(dishes.copyWith(sidesFromList: false)),
+              ),
+            ]),
+          ],
+          _CountRow(
+            label: 'Desserts',
+            value: dishes.desserts,
+            onChanged: (n) => _setDishes(dishes.copyWith(desserts: n)),
+          ),
+          _CountRow(
+            label: 'Drinks',
+            value: dishes.drinks,
+            onChanged: (n) => _setDishes(dishes.copyWith(drinks: n)),
+          ),
+          if (dishes.isNone) help("No dishes: this $meal isn't planned."),
+          const SizedBox(height: 8),
+          _PeopleRow(
+            value: ask.people,
+            onChanged: (n) => _change(
+              _rule.copyWith(people: () => n == _above.people ? null : n),
+            ),
+          ),
+          label('Leftovers'),
+          chips([
+            ChoiceChip(
+              label: const Text('As usual'),
+              selected: choice == null,
+              onSelected: (_) => _setLeftovers(null),
+            ),
+            ChoiceChip(
+              label: const Text('Cook extra'),
+              selected: choice == LeftoverChoice.cookExtra,
+              onSelected: (_) => _setLeftovers(
+                MealLeftovers.cookExtra(
+                  widget.slot == MealSlot.dinner
+                      ? MealSlot.lunch
+                      : MealSlot.dinner,
+                ),
+              ),
+            ),
+            ChoiceChip(
+              label: const Text('Eat leftovers here'),
+              selected: choice == LeftoverChoice.eatHere,
+              onSelected: (_) => _setLeftovers(const MealLeftovers.eatHere()),
+            ),
+            ChoiceChip(
+              label: const Text('Never'),
+              selected: choice == LeftoverChoice.never,
+              onSelected: (_) => _setLeftovers(MealLeftovers.never),
+            ),
+          ]),
+          switch (leftovers) {
+            null => help(widget.usualLeftovers),
+            MealLeftovers(choice: LeftoverChoice.cookExtra) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                help('For'),
+                chips([
+                  for (final s in MealSlot.values)
+                    if (s != MealSlot.snack)
+                      ChoiceChip(
+                        label: Text(s.label),
+                        selected: leftovers.slot == s,
+                        onSelected: (_) => _setLeftovers(
+                          MealLeftovers.cookExtra(s, days: leftovers.days),
+                        ),
+                      ),
+                ]),
+                const SizedBox(height: 8),
+                chips([
+                  for (var d = 1; d <= leftoverDays; d++)
+                    ChoiceChip(
+                      label: Text(d == 1 ? 'Next day' : '$d days later'),
+                      selected: leftovers.days == d,
+                      onSelected: (_) => _setLeftovers(
+                        MealLeftovers.cookExtra(leftovers.slot!, days: d),
+                      ),
+                    ),
+                ]),
+                help(
+                  'This $meal is cooked for more; '
+                  '${leftoversText(leftovers).replaceFirst('extra for ', '')}'
+                  ' is its leftovers.',
+                ),
+              ],
+            ),
+            MealLeftovers(choice: LeftoverChoice.eatHere) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                help('From a brunch, lunch or dinner up to'),
+                chips([
+                  for (var d = 1; d <= leftoverDays; d++)
+                    ChoiceChip(
+                      label: Text('${plural(d, 'day')} before'),
+                      selected: leftovers.days == d,
+                      onSelected: (_) =>
+                          _setLeftovers(MealLeftovers.eatHere(days: d)),
+                    ),
+                ]),
+              ],
+            ),
+            _ => help("Always cooked fresh, and never makes extra."),
+          },
+          label('Time', 'A recipe with no time given always fits.'),
+          _TimeRows(values: ask.limits, onChanged: _setTime),
+          label('Effort'),
+          chips([
+            ChoiceChip(
+              label: const Text('Any'),
+              selected: ask.effort == null,
+              onSelected: (_) => _change(
+                _rule.copyWith(
+                  maxEffort: () => _above.effort == null ? null : Effort.hard,
+                ),
+              ),
+            ),
+            for (final e in [Effort.easy, Effort.medium])
+              ChoiceChip(
+                label: Text(effortLimit(e)),
+                selected: ask.effort == e,
+                onSelected: (_) => _change(
+                  _rule.copyWith(
+                    maxEffort: () => e == _above.effort ? null : e,
+                  ),
+                ),
+              ),
+          ]),
+          label('Must include', widget.includeHelp),
+          _RecipeChips(
+            ids: _rule.includedRecipeIds,
+            pickTitle: 'Must include a recipe',
+            onAdded: (id) => _setIncludes({..._rule.includedRecipeIds, id}),
+            onRemoved: (id) =>
+                _setIncludes({..._rule.includedRecipeIds}..remove(id)),
+          ),
+          label('Leave out'),
+          _LeaveOutChips(latest: () => _ask.leaveOut, onChanged: _setLeaveOut),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+}
+
+/// A number of dishes with − and + (0 to [Dishes.most]).
+class _CountRow extends StatelessWidget {
+  const _CountRow({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: theme.textTheme.bodyLarge)),
+        IconButton(
+          tooltip: 'Fewer ${label.toLowerCase()}',
+          icon: const Icon(Icons.remove_circle_outline),
+          onPressed: value > 0 ? () => onChanged(value - 1) : null,
+        ),
+        SizedBox(
+          width: 28,
+          child: Text(
+            '$value',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium,
+          ),
+        ),
+        IconButton(
+          tooltip: 'More ${label.toLowerCase()}',
+          icon: const Icon(Icons.add_circle_outline),
+          onPressed: value < Dishes.most ? () => onChanged(value + 1) : null,
+        ),
+      ],
     );
   }
 }

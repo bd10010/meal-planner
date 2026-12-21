@@ -40,6 +40,9 @@ List<String> lines(PlanEditor e) => [
         '${m.recipeId} ×${m.servings}',
 ];
 
+/// The first dish of the meal at [key].
+DishKey dish(MealKey key) => (key.$1, key.$2, 0);
+
 void main() {
   test('starts as the planner\'s plan for the seed', () {
     final recipes = plain(10);
@@ -89,7 +92,7 @@ void main() {
 
     final seen = <String?>{};
     for (var i = 0; i < 2; i++) {
-      expect(e.suggestAnother(mon, i), isTrue);
+      expect(e.suggestAnother(dish(mon), i), isTrue);
       final now = e.draftAt(mon)!;
       expect(now.servings, 2);
       expect(e.draftAt(tue)!.recipeId, now.recipeId);
@@ -102,7 +105,7 @@ void main() {
     // Then the week's other recipes, then the round starts again.
     final later = [
       for (var i = 2; i < 8; i++)
-        if (e.suggestAnother(mon, i)) e.draftAt(mon)!.recipeId,
+        if (e.suggestAnother(dish(mon), i)) e.draftAt(mon)!.recipeId,
     ];
     expect(later, hasLength(6));
     expect(later.take(3).toSet(), others);
@@ -133,7 +136,7 @@ void main() {
     );
     expect(e.settings.perDay, isFalse);
     for (var seed = 1; seed <= 6; seed++) {
-      expect(e.suggestAnother(mon, seed), isTrue);
+      expect(e.suggestAnother(dish(mon), seed), isTrue);
       expect(e.draftAt(mon)!.recipeId, startsWith('stew'));
       expect(e.draftAt((week.start, MealSlot.lunch))!.recipeId, 'sandwich');
     }
@@ -149,7 +152,7 @@ void main() {
         m.recipeId == 'chili' && m.mode == MealMode.cook;
     final key = e.meals.singleWhere(isChili).key;
     for (var seed = 1; seed <= 5; seed++) {
-      expect(e.suggestAnother(key, seed), isTrue);
+      expect(e.suggestAnother(dish(key), seed), isTrue);
       expect(e.draftAt(key)!.recipeId, isNot('chili'));
     }
     expect(e.meals.where(isChili), isEmpty);
@@ -169,7 +172,7 @@ void main() {
         perDay: true,
         dates: {
           // Monday: r01 out, r00 back in; for two people.
-          week.start: const DayRule(
+          week.start: DayRule.everyMeal(
             people: 2,
             leaveOut: LeaveOut(recipeIds: {'r01'}),
           ),
@@ -178,7 +181,7 @@ void main() {
     );
     final seen = {e.draftAt(mon)!.recipeId};
     for (var seed = 1; seed <= 3; seed++) {
-      expect(e.suggestAnother(mon, seed), isTrue);
+      expect(e.suggestAnother(dish(mon), seed), isTrue);
       seen.add(e.draftAt(mon)!.recipeId);
       expect(e.draftAt(mon)!.servings, 2);
     }
@@ -186,11 +189,11 @@ void main() {
     expect(seen, {'r00', 'r02', 'r03', 'r04'});
 
     e.remove(mon);
-    e.setRecipe(mon, 'r03');
+    e.setRecipe(dish(mon), 'r03');
     expect(e.draftAt(mon)!.servings, 2);
     expect(e.draftAt(mon)!.people, 2);
     e.remove(tue);
-    e.setRecipe(tue, 'r03');
+    e.setRecipe(dish(tue), 'r03');
     expect(e.draftAt(tue)!.people, 1);
   });
 
@@ -220,14 +223,14 @@ void main() {
       ...plain(10),
       pie,
     ], settings: const PlanSettings(maxPrepMinutes: 15));
-    e.setRecipe(mon, 'pie');
+    e.setRecipe(dish(mon), 'pie');
     expect(e.draftAt(mon)!.variantId, 'bought');
     expect(e.locked, contains(mon));
   });
 
   test('another suggestion fails only when no other recipe fits', () {
     final e = editor(plain(1), settings: const PlanSettings().onlyOn({1}));
-    expect(e.suggestAnother(mon, 1), isFalse);
+    expect(e.suggestAnother(dish(mon), 1), isFalse);
     expect(e.draftAt(mon)!.recipeId, 'r00');
   });
 
@@ -235,7 +238,7 @@ void main() {
       'they came from is made for fewer', () {
     final e = editor(plain(10));
     final monday = e.draftAt(mon)!.recipeId;
-    expect(e.suggestAnother(tue, 1), isTrue);
+    expect(e.suggestAnother(dish(tue), 1), isTrue);
     final tuesday = e.draftAt(tue)!;
     expect(tuesday.mode, MealMode.cook);
     expect(tuesday.leftoverOf, isNull);
@@ -258,18 +261,18 @@ void main() {
     );
     final e = editor(
       [...plain(10), wings],
-      settings: const PlanSettings(
+      settings: PlanSettings(
         perDay: true,
-        days: {DateTime.monday: DayRule(maxMinutes: 30)},
+        days: {DateTime.monday: DayRule.everyMeal(maxMinutes: 30)},
       ),
     );
-    e.setRecipe(mon, 'wings');
+    e.setRecipe(dish(mon), 'wings');
     expect(e.draftAt(mon)!.variantId, 'air');
     expect(e.draftAt(tue)!.recipeId, 'wings');
     expect(e.locked, {mon, tue});
 
     // No limit on Wednesday: its own way.
-    e.setRecipe(wed, 'wings');
+    e.setRecipe(dish(wed), 'wings');
     expect(e.draftAt(wed)!.variantId, isNull);
     expect(e.recipe('wings')!.variants.last.name, 'Air fryer');
   });
@@ -301,7 +304,7 @@ void main() {
     expect(e.isRemoved(tue), isTrue);
 
     // A removed meal can be filled again.
-    expect(e.suggestAnother(tue, 1), isTrue);
+    expect(e.suggestAnother(dish(tue), 1), isTrue);
     expect(e.draftAt(tue)!.mode, MealMode.cook);
     expect(e.isRemoved(tue), isFalse);
   });
@@ -315,7 +318,7 @@ void main() {
     expect(e.draftAt(mon), isNull);
     expect(e.meals.map((m) => m.recipeId), isNot(contains('r00')));
     for (var i = 0; i < 6; i++) {
-      e.suggestAnother(wed, i);
+      e.suggestAnother(dish(wed), i);
       expect(e.draftAt(wed)!.recipeId, isNot('r00'));
     }
   });
@@ -334,19 +337,19 @@ void main() {
 
     // Shopped the Sunday before.
     final e = editor(recipes, shop: week.start.add(-1))
-      ..setRecipe(mon, 'chicken')
-      ..setRecipe(wed, 'chicken')
-      ..setRecipe(fri, 'salad');
-    expect(e.storageAt(mon).fresh, isTrue);
-    expect(e.storageAt(wed).freeze, [chicken]);
-    expect(e.storageAt(wed).spoils, isEmpty);
-    expect(e.storageAt(thu).fresh, isTrue); // Wednesday's leftovers
-    expect(e.storageAt(fri).spoils, [cucumber]);
-    expect(e.storageAt(fri).keeps, isFalse);
+      ..setRecipe(dish(mon), 'chicken')
+      ..setRecipe(dish(wed), 'chicken')
+      ..setRecipe(dish(fri), 'salad');
+    expect(e.storageAt(dish(mon)).fresh, isTrue);
+    expect(e.storageAt(dish(wed)).freeze, [chicken]);
+    expect(e.storageAt(dish(wed)).spoils, isEmpty);
+    expect(e.storageAt(dish(thu)).fresh, isTrue); // Wednesday's leftovers
+    expect(e.storageAt(dish(fri)).spoils, [cucumber]);
+    expect(e.storageAt(dish(fri)).keeps, isFalse);
 
     // Shopped on the period's first day: the cucumber keeps until Friday.
-    final onMonday = editor(recipes)..setRecipe(fri, 'salad');
-    expect(onMonday.storageAt(fri).fresh, isTrue);
+    final onMonday = editor(recipes)..setRecipe(dish(fri), 'salad');
+    expect(onMonday.storageAt(dish(fri)).fresh, isTrue);
   });
 
   test('a recipe that needs prep ahead stays off a meal whose prep should '
@@ -373,7 +376,7 @@ void main() {
     }
     final offered = <String?>{};
     for (var seed = 1; seed <= 8; seed++) {
-      expect(e.suggestAnother(mon, seed), isTrue);
+      expect(e.suggestAnother(dish(mon), seed), isTrue);
       offered.add(e.draftAt(mon)!.recipeId);
     }
     expect(offered, {'r00', 'r01', 'r02'});
@@ -382,7 +385,7 @@ void main() {
     now = DateTime(2026, 12, 20, 22);
     final later = <String?>{};
     for (var seed = 1; seed <= 8; seed++) {
-      expect(e.suggestAnother(mon, seed), isTrue);
+      expect(e.suggestAnother(dish(mon), seed), isTrue);
       later.add(e.draftAt(mon)!.recipeId);
     }
     expect(later, contains('tikka'));

@@ -579,8 +579,8 @@ void main() {
       maxMinutes: 30,
       maxEffort: Effort.easy,
       perDay: true,
-      days: const {2: DayRule(maxPrepMinutes: 10)},
-      dates: {week.start: const DayRule(maxMinutes: DayRule.anyTime)},
+      days: {2: DayRule.everyMeal(maxPrepMinutes: 10)},
+      dates: {week.start: DayRule.everyMeal(maxMinutes: MealRule.anyTime)},
       includedRecipeIds: {chili},
     );
     await planWeek(settings: settings);

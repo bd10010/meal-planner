@@ -94,13 +94,13 @@ void main() {
         excludedIngredients: const ['mushrooms'],
         perDay: true,
         dates: {
-          dec(21): const DayRule(
+          dec(21): DayRule.everyMeal(
             people: 2,
             includedRecipeIds: {'tacos', 'chili'},
             leaveOut: LeaveOut(tagIds: {'oven'}, recipeIds: {'stew'}),
           ),
-          dec(22): const DayRule(meals: {MealSlot.lunch}, people: 1),
-          dec(23): const DayRule(
+          dec(22): DayRule.everyMeal(meals: {MealSlot.lunch}, people: 1),
+          dec(23): DayRule.everyMeal(
             leaveOut: LeaveOut(
               tagIds: {'oven', 'indian'},
               ingredients: ['kale', 'tofu'],

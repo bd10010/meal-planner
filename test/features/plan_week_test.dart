@@ -124,6 +124,28 @@ Future<void> pickTime(WidgetTester tester, String kind, String choice) async {
   await tester.pumpAndSettle();
 }
 
+/// A meal's row ("Lunch", D-110) on the settings screen, or in the day's
+/// sheet when one is open (the last).
+Finder mealRow(String meal) => find.widgetWithText(ListTile, meal).last;
+
+/// Ticks or unticks [meal]'s row: planned or not.
+Future<void> tickMeal(WidgetTester tester, String meal) => tapVisible(
+  tester,
+  find.descendant(of: mealRow(meal), matching: find.byType(Checkbox)),
+);
+
+/// Opens [meal]'s sheet from its row.
+Future<void> openMeal(WidgetTester tester, String meal) => tapVisible(
+  tester,
+  find.descendant(of: mealRow(meal), matching: find.text(meal)),
+);
+
+/// "Done" on the sheet on top.
+Future<void> closeSheet(WidgetTester tester) async {
+  await tester.tap(find.text('Done').last);
+  await tester.pumpAndSettle();
+}
+
 bool everyWeekday(WidgetTester tester, String weekday) => tester
     .widget<SwitchListTile>(
       find.widgetWithText(SwitchListTile, 'Every $weekday'),
@@ -384,7 +406,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tapChip('Lunch');
+    await tickMeal(tester, 'Lunch');
     await tester.tap(find.byTooltip('More people'));
     await tester.pumpAndSettle();
     await tapChip('Ingredient…');
@@ -395,8 +417,12 @@ void main() {
     // Monday 21 only: quick meals. It starts as all days have it.
     await setEachDay(tester);
     await openDay(tester, 'Mon 21 Dec');
-    await pickTime(tester, 'Total', 'Up to 30 min');
-    await tapText(tester, 'Done');
+    for (final meal in ['Lunch', 'Dinner']) {
+      await openMeal(tester, meal);
+      await pickTime(tester, 'Total', 'Up to 30 min');
+      await closeSheet(tester);
+    }
+    await closeSheet(tester);
     expect(
       find.text('Lunch, dinner · 2 people · up to 30 min · no mushrooms'),
       findsOneWidget,
@@ -472,19 +498,23 @@ void main() {
     await openDay(tester, 'Mon 21 Dec');
     expect(everyWeekday(tester, 'Monday'), isFalse);
     expect(inSheet('Only Mon 21 Dec'), findsOneWidget);
+    await openMeal(tester, 'Dinner');
     await pickTime(tester, 'Total', 'Up to 30 min');
-    await tapText(tester, 'Done');
+    await closeSheet(tester);
+    await closeSheet(tester);
     expect(find.text('Dinner · up to 30 min'), findsOneWidget);
 
     // Every Monday: Mon 28 shows it, Mon 21 keeps its own.
     await openDay(tester, 'Mon 28 Dec');
+    await openMeal(tester, 'Dinner');
     await tapVisible(tester, inSheet('Easy only'));
+    await closeSheet(tester);
     await tapVisible(
       tester,
       find.widgetWithText(SwitchListTile, 'Every Monday'),
     );
     expect(everyWeekday(tester, 'Monday'), isTrue);
-    await tapText(tester, 'Done');
+    await closeSheet(tester);
     await scrollTo(tester, find.text('Mon 28 Dec'));
     expect(find.text('Dinner · easy only · every Monday'), findsOneWidget);
     await scrollUp(tester, find.text('Mon 21 Dec'));
@@ -498,8 +528,10 @@ void main() {
       tester,
       find.widgetWithText(SwitchListTile, 'Every Monday'),
     );
+    await openMeal(tester, 'Dinner');
     await tapVisible(tester, inSheet('Any'));
-    await tapText(tester, 'Done');
+    await closeSheet(tester);
+    await closeSheet(tester);
     await scrollTo(tester, find.text('Mon 28 Dec'));
     expect(
       find.descendant(of: dayRow('Mon 28 Dec'), matching: find.text('Dinner')),
@@ -514,7 +546,11 @@ void main() {
     await tapText(tester, 'Save');
     final preset = (await db.select(db.planPresets).get()).single;
     expect(json(preset.settings)['days'], {
-      '1': {'maxEffort': 'easy'},
+      '1': {
+        'mealRules': {
+          'dinner': {'maxEffort': 'easy'},
+        },
+      },
     });
     expect(json(preset.settings)['dates'], isEmpty);
 
@@ -524,10 +560,18 @@ void main() {
     await tapText(tester, 'Save plan');
     final plan = (await db.select(db.mealPlans).get()).single;
     expect(json(plan.settings)['days'], {
-      '1': {'maxEffort': 'easy'},
+      '1': {
+        'mealRules': {
+          'dinner': {'maxEffort': 'easy'},
+        },
+      },
     });
     expect(json(plan.settings)['dates'], {
-      '2026-12-21': {'maxMinutes': 30},
+      '2026-12-21': {
+        'mealRules': {
+          'dinner': {'maxMinutes': 30},
+        },
+      },
       '2026-12-28': <String, Object?>{},
     });
     final lastUsed = (await db.select(db.planPresets).get()).singleWhere(
@@ -535,7 +579,11 @@ void main() {
     );
     expect(json(lastUsed.settings)['dates'], isEmpty);
     expect(json(lastUsed.settings)['days'], {
-      '1': {'maxEffort': 'easy'},
+      '1': {
+        'mealRules': {
+          'dinner': {'maxEffort': 'easy'},
+        },
+      },
     });
   });
 
@@ -548,10 +596,12 @@ void main() {
 
     for (final day in ['Mon 21 Dec', 'Tue 22 Dec']) {
       await openDay(tester, day);
-      expect(inSheet('Lunch from leftovers'), findsNothing);
-      await tapVisible(tester, inSheet('Lunch'));
-      await tapVisible(tester, inSheet('Lunch from leftovers'));
-      await tapText(tester, 'Done');
+      await tickMeal(tester, 'Lunch');
+      // A meal's leftover choice is on its sheet (D-110).
+      await openMeal(tester, 'Lunch');
+      await tapVisible(tester, inSheet('Eat leftovers here'));
+      await closeSheet(tester);
+      await closeSheet(tester);
       expect(
         find.descendant(
           of: dayRow(day),
@@ -658,8 +708,8 @@ void main() {
     // Nothing on Monday 21.
     await setEachDay(tester);
     await openDay(tester, 'Mon 21 Dec');
-    await tapVisible(tester, inSheet('Dinner'));
-    await tapText(tester, 'Done');
+    await tickMeal(tester, 'Dinner');
+    await closeSheet(tester);
     expect(
       find.descendant(
         of: dayRow('Mon 21 Dec'),
@@ -703,10 +753,9 @@ void main() {
     });
   });
 
-  testWidgets('Each day on its own (D-062): only the days show, each with its '
-      'own People, Must include and Leave out; Generate follows them', (
-    tester,
-  ) async {
+  testWidgets('Each day on its own (D-062, D-110): only the days show, each '
+      'with its Must include and its meals\' People and Leave out; Generate '
+      'follows them', (tester) async {
     final db = await pumpApp(tester, overrides: [clock]);
     final chili = await addRecipe(db, 'Chili');
     final quesadillas = await addRecipe(db, 'Quesadillas');
@@ -743,14 +792,16 @@ void main() {
       expect(find.text(heading, skipOffstage: false), findsNothing);
     }
 
-    // Wednesday: Chili, for two, and no Quesadillas.
+    // Wednesday: Chili, and a dinner for two with no Quesadillas.
     await openDay(tester, 'Wed 23 Dec');
-    await tapVisible(tester, find.byTooltip('More people'));
     await tapVisible(tester, find.byTooltip('Must include a recipe'));
     await tapVisible(tester, inSheet('Chili'));
-    await tapVisible(tester, find.byTooltip('Leave out a recipe'));
+    await openMeal(tester, 'Dinner');
+    await tapVisible(tester, find.byTooltip('More people').last);
+    await tapVisible(tester, find.byTooltip('Leave out a recipe').last);
     await tapVisible(tester, inSheet('Quesadillas'));
-    await tapText(tester, 'Done');
+    await closeSheet(tester);
+    await closeSheet(tester);
     expect(
       find.descendant(
         of: dayRow('Wed 23 Dec'),
@@ -761,9 +812,11 @@ void main() {
 
     // Thursday: no Chili, not even Wednesday's leftovers.
     await openDay(tester, 'Thu 24 Dec');
-    await tapVisible(tester, find.byTooltip('Leave out a recipe'));
+    await openMeal(tester, 'Dinner');
+    await tapVisible(tester, find.byTooltip('Leave out a recipe').last);
     await tapVisible(tester, inSheet('Chili'));
-    await tapText(tester, 'Done');
+    await closeSheet(tester);
+    await closeSheet(tester);
     expect(
       find.descendant(
         of: dayRow('Thu 24 Dec'),
@@ -772,14 +825,16 @@ void main() {
       findsOneWidget,
     );
 
-    // Friday: left out, then included: it moves, and the day leaves out
-    // nothing of its own again.
+    // Friday's dinner: left out, then included: it moves, and the dinner
+    // leaves out nothing of its own again.
     await openDay(tester, 'Fri 25 Dec');
-    await tapVisible(tester, find.byTooltip('Leave out a recipe'));
+    await openMeal(tester, 'Dinner');
+    await tapVisible(tester, find.byTooltip('Leave out a recipe').last);
     await tapVisible(tester, inSheet('Chili'));
-    await tapVisible(tester, find.byTooltip('Must include a recipe'));
+    await tapVisible(tester, find.byTooltip('Must include a recipe').last);
     await tapVisible(tester, inSheet('Chili'));
-    await tapText(tester, 'Done');
+    await closeSheet(tester);
+    await closeSheet(tester);
     expect(
       find.descendant(
         of: dayRow('Fri 25 Dec'),
@@ -805,23 +860,35 @@ void main() {
     final saved = (await db.select(db.mealPlans).get()).single;
     expect(json(saved.settings)['dates'], {
       '2026-12-23': {
-        'people': 2,
         'includedRecipeIds': [chili],
-        'leaveOut': {
-          'recipeIds': [quesadillas],
-          'tagIds': <String>[],
-          'ingredients': <String>[],
+        'mealRules': {
+          'dinner': {
+            'people': 2,
+            'leaveOut': {
+              'recipeIds': [quesadillas],
+              'tagIds': <String>[],
+              'ingredients': <String>[],
+            },
+          },
         },
       },
       '2026-12-24': {
-        'leaveOut': {
-          'recipeIds': [chili],
-          'tagIds': <String>[],
-          'ingredients': <String>[],
+        'mealRules': {
+          'dinner': {
+            'leaveOut': {
+              'recipeIds': [chili],
+              'tagIds': <String>[],
+              'ingredients': <String>[],
+            },
+          },
         },
       },
       '2026-12-25': {
-        'includedRecipeIds': [chili],
+        'mealRules': {
+          'dinner': {
+            'includedRecipeIds': [chili],
+          },
+        },
       },
     });
   });
