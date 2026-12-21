@@ -614,7 +614,7 @@ void main() {
   });
 
   group('Must include by meal', () {
-    test('on every dinner\'s list: on a dinner, never a lunch', () {
+    test('on every dinner\'s list: on every dinner, never a lunch (D-120)', () {
       final s =
           const PlanSettings(
             meals: {MealSlot.lunch, MealSlot.dinner},
@@ -627,10 +627,123 @@ void main() {
         final r = plan(plain(30), s, seed: seed);
         final chili = [
           for (final m in r.meals)
-            if (m.recipeId == 'r00') m,
+            if (m.recipeId == 'r00') m.key,
         ];
-        expect(chili.single.slot, MealSlot.dinner);
+        expect(chili, [
+          for (final d in week.days) (d, MealSlot.dinner),
+        ], reason: 'seed $seed');
+        expect(r.warnings, isEmpty);
       }
+    });
+
+    test('two on every lunch\'s list, 1 main: both on every lunch, as '
+        'mains; with 2 mains, one more beside one', () {
+      const lunch = PlanSettings(
+        meals: {MealSlot.lunch},
+        leftovers: LeftoverRule.off,
+      );
+      final both = plan(
+        plain(30),
+        lunch.withMealRule(
+          MealSlot.lunch,
+          const MealRule(includedRecipeIds: {'r00', 'r01'}),
+        ),
+      );
+      for (final d in week.days) {
+        final dishes = at(both, d, MealSlot.lunch);
+        expect({for (final m in dishes) m.recipeId}, {'r00', 'r01'});
+        expect(dishes.every((m) => m.course == DishCourse.main), isTrue);
+      }
+      expect(both.warnings, isEmpty);
+
+      final two = plan(
+        plain(30),
+        lunch.withMealRule(
+          MealSlot.lunch,
+          const MealRule(includedRecipeIds: {'r00'}, dishes: Dishes(mains: 2)),
+        ),
+      );
+      for (final d in week.days) {
+        final ids = [for (final m in at(two, d, MealSlot.lunch)) m.recipeId];
+        expect(ids, hasLength(2));
+        expect(ids.first, 'r00');
+      }
+    });
+
+    test('every lunch: a kept lunch stays as it is; the plan\'s own Must '
+        'include goes on one lunch, beside it, when all have one', () {
+      final s =
+          const PlanSettings(
+            meals: {MealSlot.lunch},
+            leftovers: LeftoverRule.off,
+            includedRecipeIds: {'r05'},
+          ).withMealRule(
+            MealSlot.lunch,
+            const MealRule(includedRecipeIds: {'r00'}),
+          );
+      final r = generatePlan(
+        settings: s,
+        period: week,
+        recipes: plain(30),
+        kept: [KeptMeal(day: mon, slot: MealSlot.lunch, recipeId: 'r09')],
+        seed: 1,
+      );
+      expect(at(r, mon, MealSlot.lunch), isEmpty);
+      for (final d in week.days.skip(1)) {
+        expect(at(r, d, MealSlot.lunch).first.recipeId, 'r00');
+      }
+      final once = [
+        for (final m in r.meals)
+          if (m.recipeId == 'r05') m,
+      ];
+      expect(once.single.slot, MealSlot.lunch);
+      expect(at(r, once.single.day, MealSlot.lunch).map((m) => m.recipeId), {
+        'r00',
+        'r05',
+      });
+      expect(r.warnings, isEmpty);
+    });
+
+    test('every lunch: one warning when it fits none; when its food may not '
+        'keep, there anyway, with a warning for each', () {
+      const slow = PlannerRecipe(id: 'slow', title: 'Slow', totalMinutes: 90);
+      final none = plan(
+        [...plain(30), slow],
+        const PlanSettings(
+          meals: {MealSlot.lunch},
+          leftovers: LeftoverRule.off,
+        ).withMealRule(
+          MealSlot.lunch,
+          const MealRule(includedRecipeIds: {'slow'}, maxMinutes: 30),
+        ),
+      );
+      expect(none.meals.where((m) => m.recipeId == 'slow'), isEmpty);
+      expect(none.warnings, [
+        "Slow didn't fit any lunch of this plan (its meal type, a time or "
+            "effort limit, or what's left out).",
+      ]);
+
+      const fish = PlannerRecipe(
+        id: 'fish',
+        title: 'Fish',
+        perishables: [Perishable('cod', ShelfLife(1))],
+      );
+      final r = plan(
+        [...plain(30), fish],
+        const PlanSettings(
+          meals: {MealSlot.lunch},
+          leftovers: LeftoverRule.off,
+        ).withMealRule(
+          MealSlot.lunch,
+          const MealRule(includedRecipeIds: {'fish'}),
+        ),
+        period: PlanPeriod(mon, wed),
+      );
+      expect([for (final m in r.meals) m.recipeId], ['fish', 'fish', 'fish']);
+      expect(r.warnings, [
+        'Fish is on lunch on Wed 23 Dec as asked, but its cod may not keep '
+            'until then: about 1 day from the shop.',
+      ]);
     });
 
     test('on one day\'s meal: that meal; a warning names it when it does not '

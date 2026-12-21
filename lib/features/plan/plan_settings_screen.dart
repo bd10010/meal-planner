@@ -157,7 +157,7 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
       title: 'Every ${slot.label.toLowerCase()}',
       rule: () => _s.mealRules[slot] ?? const MealRule(),
       above: () => _s.planAsk,
-      includeHelp: 'Planned once, on a ${slot.label.toLowerCase()}.',
+      includeHelp: 'On every ${slot.label.toLowerCase()}.',
       usualLeftovers: _leftoversHelp(_s.leftovers, _s.meals),
       onChanged: (r) => _set(_s.withMealRule(slot, r)),
     ),
@@ -716,7 +716,7 @@ class _MealSheet extends StatefulWidget {
   /// meal.
   final MealAsk Function() above;
 
-  /// Under Must include: "Planned once, on a dinner."
+  /// Under Must include: "On every dinner."
   final String includeHelp;
 
   /// Under Leftovers when it's "As usual".
