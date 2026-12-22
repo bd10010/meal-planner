@@ -109,7 +109,7 @@ class AdvancePrepCard extends StatelessWidget {
         textColor: theme.colorScheme.onTertiaryContainer,
         title: Text(
           lead == null
-              ? 'Needs advance prep'
+              ? 'Needs prep ahead'
               : 'Start ${formatMinutes(lead)} ahead',
         ),
         subtitle: notes == null ? null : Text(notes!),

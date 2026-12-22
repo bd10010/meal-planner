@@ -169,7 +169,7 @@ class MealLeftovers {
 /// Where a meal's main dish comes from (D-108).
 enum MainFrom {
   /// A recipe, as always.
-  recipe('A recipe'),
+  recipe('Recipe'),
 
   /// A recipe or single items, as it happens (half the time each).
   either('Either'),

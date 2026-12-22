@@ -341,12 +341,12 @@ class _PlanSheetState extends ConsumerState<_PlanSheet> {
           ),
           if (plans.isNotEmpty)
             Text(
-              'Already planned. Meals you locked, made or added yourself '
-              'stay; the others are planned again.',
+              'Generate keeps meals you locked, made or added yourself, and '
+              'replaces the rest.',
               style: mutedStyle(),
             ),
           const SizedBox(height: 16),
-          Text('Settings', style: theme.textTheme.titleSmall),
+          Text('Presets', style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -380,8 +380,7 @@ class _PlanSheetState extends ConsumerState<_PlanSheet> {
           if (presets.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              'Press and hold a preset to rename it, delete it or make it '
-              'the default.',
+              'Press and hold a preset to edit it.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -390,20 +389,25 @@ class _PlanSheetState extends ConsumerState<_PlanSheet> {
           const SizedBox(height: 16),
           Row(
             children: [
-              OutlinedButton.icon(
-                icon: const Icon(Icons.tune),
-                label: const Text('Adjust'),
-                onPressed: days == null
-                    ? null
-                    : () => Navigator.pop(context, choice(adjust: true)),
+              // Each takes half the row, so longer words still fit.
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.tune),
+                  label: const Text('Settings'),
+                  onPressed: days == null
+                      ? null
+                      : () => Navigator.pop(context, choice(adjust: true)),
+                ),
               ),
-              const Spacer(),
-              FilledButton.icon(
-                icon: const Icon(Icons.auto_awesome),
-                label: const Text('Generate'),
-                onPressed: days == null
-                    ? null
-                    : () => Navigator.pop(context, choice()),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('Generate'),
+                  onPressed: days == null
+                      ? null
+                      : () => Navigator.pop(context, choice()),
+                ),
               ),
             ],
           ),

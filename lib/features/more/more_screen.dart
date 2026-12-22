@@ -37,13 +37,13 @@ class MoreScreen extends ConsumerWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push(Paths.mealTimes),
           ),
-          // Weight and graphs (3c, D-102): a page here, the owner's choice.
+          // Progress (3c, D-102, named in D-150): a page here.
           ListTile(
             leading: const Icon(Icons.monitor_weight_outlined),
-            title: const Text('Weight and graphs'),
+            title: const Text('Progress'),
             subtitle: Text(
               weighIns == null || weighIns.isEmpty
-                  ? 'Your weight, calories and protein over time'
+                  ? 'Weight and nutrition over time'
                   : 'Last: ${weightText(weighIns.last.grams, unit)}, '
                         '${shortDay(weighIns.last.day)}',
             ),
@@ -53,8 +53,8 @@ class MoreScreen extends ConsumerWidget {
           // The owner's own ingredients and their labels' numbers (D-104).
           ListTile(
             leading: const Icon(Icons.egg_outlined),
-            title: const Text('My ingredients'),
-            subtitle: const Text('Your own foods, with their nutrition'),
+            title: const Text('My foods'),
+            subtitle: const Text('Foods you added, with nutrition'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push(Paths.ownFoods),
           ),
@@ -73,11 +73,10 @@ class MoreScreen extends ConsumerWidget {
           // turned on; meals before then are never touched.
           SwitchListTile(
             secondary: const Icon(Icons.task_alt),
-            title: const Text('Count meals as made'),
+            title: const Text('Auto-mark meals as made'),
             subtitle: const Text(
-              "When a meal's day is over, it counts as made unless you mark "
-              'it Skipped, and its food comes off the pantry. Only from today '
-              'on.',
+              'After its day, a meal is marked Made unless you skipped it, '
+              'and its food comes off the pantry.',
             ),
             value: countMade.value != null,
             onChanged: countMade.hasValue
@@ -92,7 +91,7 @@ class MoreScreen extends ConsumerWidget {
             enabled: false,
             leading: const Icon(Icons.backup_outlined),
             title: const Text('Backup'),
-            subtitle: Text('Coming in 1g', style: TextStyle(color: muted)),
+            subtitle: Text('Coming soon', style: TextStyle(color: muted)),
           ),
         ],
       ),

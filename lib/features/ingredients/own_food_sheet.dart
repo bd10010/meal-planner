@@ -177,12 +177,12 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                widget.food == null ? 'Add its nutrition' : 'Your ingredient',
+                widget.food == null ? 'New food' : 'Edit food',
                 style: theme.textTheme.titleLarge,
               ),
               const SizedBox(height: 4),
               Text(
-                'From its label: the numbers, and the amount they are for.',
+                'Copy the numbers from its label.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -208,7 +208,7 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
                 autofocus: widget.food == null && widget.name.isNotEmpty,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  labelText: 'Numbers are for',
+                  labelText: 'Serving size',
                   hintText: '1 bar · 2 tbsp (32 g) · 100 g',
                   border: const OutlineInputBorder(),
                   isDense: true,
@@ -235,14 +235,11 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
               ),
               const SizedBox(height: 20),
               // A single item a plan can use (D-108).
-              Text(
-                'Plan it as a single item',
-                style: theme.textTheme.titleSmall,
-              ),
+              Text('Plan as a single item', style: theme.textTheme.titleSmall),
               const SizedBox(height: 2),
               Text(
                 'Plans can add it as a side at these meals, or make a meal '
-                'of single items (Adjust → a meal → Main dish from).',
+                'of single items (Plan settings → a meal → Main dish).',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -297,7 +294,7 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
                       controller: _priceFor,
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
-                        labelText: 'For how much',
+                        labelText: 'Package size',
                         hintText: per == null
                             ? 'e.g. 6 bars'
                             : 'blank: ${per.text}',

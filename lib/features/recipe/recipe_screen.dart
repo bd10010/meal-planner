@@ -299,7 +299,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     alignment: Alignment.centerRight,
                     child: TextButton(
                       onPressed: () => setState(() => _servings = null),
-                      child: Text('Back to ${r.servings} (the recipe)'),
+                      child: Text('Reset to ${r.servings}'),
                     ),
                   ),
                 if (d.ingredients.isEmpty)
@@ -505,7 +505,7 @@ class ItemPage extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
           Text(
-            'A single item from My ingredients',
+            'A single item from My foods',
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
           const SizedBox(height: 16),

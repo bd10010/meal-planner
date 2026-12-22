@@ -89,7 +89,7 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Weight and graphs')),
+      appBar: AppBar(title: const Text('Progress')),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
           16,
@@ -378,7 +378,7 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
       ListTile(
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.flag_outlined),
-        title: const Text('Targets'),
+        title: const Text('Nutrition targets'),
         subtitle: Text(
           targets == null
               ? 'Not set: the app can work them out for you'

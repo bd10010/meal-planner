@@ -72,7 +72,7 @@ void main() {
       await tester.tap(find.text('Add its nutrition'));
       await tester.pumpAndSettle();
       expect(fieldText(tester, ownField('Name')), 'kroger protein bar');
-      await tester.enterText(ownField('Numbers are for'), '1 bar (60 g)');
+      await tester.enterText(ownField('Serving size'), '1 bar (60 g)');
       await tester.enterText(ownField('Calories'), '190');
       await tester.enterText(ownField('Protein'), '20');
       await tester.enterText(ownField('Fat'), '7');
@@ -93,7 +93,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Your ingredient'), findsOneWidget);
+      expect(find.text('From My foods'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Add'));
       await tester.pumpAndSettle();
       expect(amountBox, findsNothing);
@@ -154,7 +154,7 @@ void main() {
     );
     await tester.tap(navTab('More'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('My ingredients'));
+    await tester.tap(find.text('My foods'));
     await tester.pumpAndSettle();
     expect(find.text('Oat milk'), findsOneWidget);
     expect(
@@ -189,7 +189,7 @@ void main() {
     expect(await repo.all(), hasLength(starterItems.length));
     await tester.tap(navTab('More'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('My ingredients'));
+    await tester.tap(find.text('My foods'));
     await tester.pumpAndSettle();
     expect(find.text('Almonds'), findsOneWidget);
     expect(find.textContaining('Planned for lunch'), findsWidgets);

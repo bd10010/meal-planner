@@ -204,8 +204,8 @@ class _MealSheet extends ConsumerWidget {
             title: Text(meal.locked ? 'Unlock' : 'Lock'),
             subtitle: Text(
               meal.locked
-                  ? 'Locked: planning the week again keeps it'
-                  : 'Keep it when planning the week again',
+                  ? "Locked: Generate won't replace it"
+                  : "Generate won't replace it",
             ),
             onTap: () => repo.setLocked(meal.id, !meal.locked),
           ),
@@ -215,7 +215,7 @@ class _MealSheet extends ConsumerWidget {
             title: Text(
               meal.mode == MealMode.leftovers
                   ? 'Cook something else'
-                  : 'Another recipe',
+                  : 'Swap recipe',
             ),
             onTap: () => close(_MealAction.another),
           ),

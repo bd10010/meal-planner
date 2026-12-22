@@ -101,9 +101,9 @@ String describeSettings(PlanSettings s) {
         : "leftovers for the next day's ${target.label.toLowerCase()}",
     ...limitWords(s.limits),
     if (effort != null) effortLimit(effort).toLowerCase(),
-    if (s.mealRules.values.any((r) => !r.isPlain)) 'options by meal',
+    if (s.mealRules.values.any((r) => !r.isPlain)) 'custom meal settings',
     if (s.perDay && (s.days.values.any(special) || s.dates.values.any(special)))
-      'options by day',
+      'custom day settings',
     if (left > 0) '$left left out',
   ];
   return parts.join(' · ');
@@ -117,9 +117,9 @@ String _capitalized(String s) =>
 bool followsWeekday(PlanSettings s, Day day) =>
     s.dates[day] == null && s.days[day.weekday] != null;
 
-/// "Easy only", "Up to medium effort".
+/// "Easy only", "Easy or medium".
 String effortLimit(Effort e) =>
-    e == Effort.easy ? 'Easy only' : 'Up to ${e.label.toLowerCase()} effort';
+    e == Effort.easy ? 'Easy only' : 'Easy or ${e.label.toLowerCase()}';
 
 /// A meal's dishes in a few words (D-110): "2 mains, 2 sides, 1 dessert";
 /// null for the usual (one main with its own sides). Sides at random say
@@ -129,7 +129,7 @@ String? dishesText(Dishes d) {
   // Single items in place of the main (D-108): "3 single items",
   // "single items to calories", "a recipe or single items".
   final items = d.items == null
-      ? 'single items to calories'
+      ? 'single items to fill calories'
       : plural(d.items!, 'single item');
   final parts = [
     if (d.mains > 0 && d.mainFrom == MainFrom.items)
@@ -185,7 +185,7 @@ List<String> _askWords(
   return [
     if (ask.people != 1) plural(ask.people, 'person', 'people'),
     ...limitWords(ask.limits),
-    if (ask.limits.isNone && !s.limits.isNone) 'any time',
+    if (ask.limits.isNone && !s.limits.isNone) 'no time limit',
     if (ask.effort case final e?)
       effortLimit(e).toLowerCase()
     else if (planEffort != null)

@@ -36,7 +36,7 @@ Future<void> centre(WidgetTester tester, Finder f) async {
   await tester.pumpAndSettle();
 }
 
-/// The app at [now] with [db], opened on More → Weight and graphs.
+/// The app at [now] with [db], opened on More → Progress.
 Future<FakeWeighInAlerts> pumpWeight(
   WidgetTester tester, {
   required AppDatabase db,
@@ -53,7 +53,7 @@ Future<FakeWeighInAlerts> pumpWeight(
   );
   await tester.tap(navTab('More'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Weight and graphs'));
+  await tester.tap(find.text('Progress'));
   await tester.pumpAndSettle();
   return alerts;
 }
@@ -309,12 +309,12 @@ void main() {
       await showOnPage(tester, find.text('Average 4 g fat a day'));
       await showOnPage(tester, find.text('Average 95 g carbs a day'));
 
-      await showOnPage(tester, find.text('Targets'));
+      await showOnPage(tester, find.text('Nutrition targets'));
       expect(
         find.text('Not set: the app can work them out for you'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Targets'));
+      await tester.tap(find.text('Nutrition targets'));
       await tester.pumpAndSettle();
       expect(
         inSheet(find.text('Fill in the rest to see your targets.')),
@@ -374,10 +374,10 @@ void main() {
       );
 
       // The owner's own numbers win.
-      await showOnPage(tester, find.text('Targets'));
-      await tester.tap(find.text('Targets'));
+      await showOnPage(tester, find.text('Nutrition targets'));
+      await tester.tap(find.text('Nutrition targets'));
       await tester.pumpAndSettle();
-      final own = inSheet(find.text('Use my own numbers'));
+      final own = inSheet(find.text('Set my own'));
       await tester.ensureVisible(own);
       await tester.tap(own);
       await tester.pumpAndSettle();

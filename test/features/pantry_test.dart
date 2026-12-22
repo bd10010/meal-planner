@@ -503,7 +503,7 @@ void countMadeTests() {
     final (db, _) = await pumpPantry(tester);
     await tester.tap(navTab('More'));
     await tester.pumpAndSettle();
-    final tile = find.widgetWithText(SwitchListTile, 'Count meals as made');
+    final tile = find.widgetWithText(SwitchListTile, 'Auto-mark meals as made');
     expect(tester.widget<SwitchListTile>(tile).value, isFalse);
     await tester.tap(tile);
     await tester.pumpAndSettle();

@@ -257,7 +257,7 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
             children: [
               Expanded(
                 child: Text(
-                  'Sides a plan adds',
+                  'Number of sides',
                   style: theme.textTheme.titleSmall,
                 ),
               ),
@@ -312,7 +312,7 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
           const SizedBox(height: 8),
           if (choices.items.isEmpty)
             const MutedText(
-              'Add chips, fruit and the like in More → My ingredients to '
+              'Add chips, fruit and the like in More → My foods to '
               'pick them here.',
             )
           else

@@ -590,7 +590,7 @@ class _PlanTitle extends ConsumerWidget {
           segments: const [
             ButtonSegment(
               value: PlanView.period,
-              label: Text('Period'),
+              label: Text('List'),
               tooltip: 'One shopping period, day by day',
             ),
             ButtonSegment(

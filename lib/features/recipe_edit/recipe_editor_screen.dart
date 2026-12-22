@@ -917,7 +917,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
       const SizedBox(height: 12),
       Row(
         children: [
-          Expanded(child: Text('Makes', style: theme.textTheme.titleSmall)),
+          Expanded(child: Text('Servings', style: theme.textTheme.titleSmall)),
           ServingsStepper(
             servings: _servings,
             onChanged: (n) => setState(() => _servings = n),
@@ -1075,13 +1075,13 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
       ),
       FoldSection(
         icon: Icons.alarm,
-        title: 'Advance prep',
+        title: 'Prep ahead',
         initiallyExpanded:
             o.leadTimeMinutes != null || o.advancePrepNotes != null,
         children: [
           Text(
-            'Marinating, thawing, soaking: how long before the meal it '
-            'has to start. The planner will remind you (1e).',
+            'Marinating, thawing, soaking: how long before the meal to '
+            'start.',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 8),
@@ -1216,11 +1216,8 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Let the planner pick it'),
-            subtitle: const Text(
-              'Off: it stays in your library but is never planned '
-              'automatically',
-            ),
+            title: const Text('Use in generated plans'),
+            subtitle: const Text('Off: Generate never picks it'),
             value: _autoPlan,
             onChanged: (v) => setState(() => _autoPlan = v),
           ),

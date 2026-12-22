@@ -104,7 +104,7 @@ Future<void> scrollFromTop(WidgetTester tester, Finder finder) async {
 /// On the settings screen: picks "Each day on its own" (the days are
 /// listed), or with [on] false "All days at once" (D-057, D-062).
 Future<void> setEachDay(WidgetTester tester, {bool on = true}) async {
-  final segment = find.text(on ? 'Each day on its own' : 'All days at once');
+  final segment = find.text(on ? 'By day' : 'Same every day');
   await scrollFromTop(tester, segment);
   await tester.tap(segment);
   await tester.pumpAndSettle();
@@ -155,7 +155,7 @@ Future<void> closeSheet(WidgetTester tester) async {
 
 bool everyWeekday(WidgetTester tester, String weekday) => tester
     .widget<SwitchListTile>(
-      find.widgetWithText(SwitchListTile, 'Every $weekday'),
+      find.widgetWithText(SwitchListTile, 'Repeat every $weekday'),
     )
     .value;
 
@@ -199,7 +199,7 @@ void main() {
     await openPlanSheet(tester);
     expect(inSheet('Tue 15 – Sun 20'), findsOneWidget);
     expect(find.text('6 days left · shopped Mon 14 Dec'), findsOneWidget);
-    expect(find.textContaining('Already planned'), findsNothing);
+    expect(find.textContaining('Generate keeps meals'), findsNothing);
     await tapText(tester, 'Generate');
 
     expect(find.byType(PlanResultScreen), findsOneWidget);
@@ -210,7 +210,7 @@ void main() {
     expect(find.text('Dinner · Leftovers'), findsWidgets);
 
     // Only Chili fits a dinner.
-    await tester.tap(find.byTooltip('Another suggestion').first);
+    await tester.tap(find.byTooltip('Swap').first);
     await tester.pumpAndSettle();
     expect(find.text("No other recipe fits today's dinner"), findsOneWidget);
 
@@ -232,7 +232,7 @@ void main() {
     expect(find.text('Removed'), findsNothing);
 
     // New suggestions keep the locked meals.
-    await tester.tap(find.byTooltip('New suggestions'));
+    await tester.tap(find.byTooltip('Regenerate'));
     await tester.pumpAndSettle();
     expect(find.text('Soup'), findsNWidgets(2));
 
@@ -262,7 +262,7 @@ void main() {
     expect(presets.single.name, PlanRepository.lastUsedName);
 
     await openPlanSheet(tester);
-    expect(find.textContaining('Already planned'), findsOneWidget);
+    expect(find.textContaining('Generate keeps meals'), findsOneWidget);
   });
 
   testWidgets('back from the proposed plan saves nothing', (tester) async {
@@ -400,7 +400,7 @@ void main() {
     final db = await pumpWithRecipes(tester, from: dec(21), to: dec(27));
     await openPlanSheet(tester);
     expect(find.text('7 days · shopping Mon 21 Dec'), findsOneWidget);
-    await tapText(tester, 'Adjust');
+    await tapText(tester, 'Settings');
     expect(find.byType(PlanSettingsScreen), findsOneWidget);
     expect(find.textContaining('7 days: Mon 21 – Sun 27.'), findsOneWidget);
 
@@ -446,13 +446,13 @@ void main() {
     // Save as a preset from the ⋮ menu.
     await tester.tap(find.byTooltip('Save as a preset'));
     await tester.pumpAndSettle();
-    await tapText(tester, 'Save as a new preset…');
+    await tapText(tester, 'Save as new preset…');
     await tester.enterText(find.byType(TextField), 'Exam week');
     await tapText(tester, 'Save');
     expect(find.text('Saved as Exam week'), findsOneWidget);
     await tester.tap(find.byTooltip('Save as a preset'));
     await tester.pumpAndSettle();
-    await tapText(tester, 'Save to Exam week');
+    await tapText(tester, 'Update Exam week');
     expect(find.text('Saved to Exam week'), findsOneWidget);
 
     await tester.tap(find.text('Generate'));
@@ -499,7 +499,7 @@ void main() {
       to: Day(2027, 1, 3),
     );
     await openPlanSheet(tester);
-    await tapText(tester, 'Adjust');
+    await tapText(tester, 'Settings');
     await setEachDay(tester);
 
     await openDay(tester, 'Mon 21 Dec');
@@ -518,7 +518,7 @@ void main() {
     await closeSheet(tester);
     await tapVisible(
       tester,
-      find.widgetWithText(SwitchListTile, 'Every Monday'),
+      find.widgetWithText(SwitchListTile, 'Repeat every Monday'),
     );
     expect(everyWeekday(tester, 'Monday'), isTrue);
     await closeSheet(tester);
@@ -533,7 +533,7 @@ void main() {
     expect(everyWeekday(tester, 'Monday'), isTrue);
     await tapVisible(
       tester,
-      find.widgetWithText(SwitchListTile, 'Every Monday'),
+      find.widgetWithText(SwitchListTile, 'Repeat every Monday'),
     );
     await openMeal(tester, 'Dinner');
     await tapVisible(tester, inSheet('Any'));
@@ -548,7 +548,7 @@ void main() {
     // A preset keeps the weekday's rule only.
     await tester.tap(find.byTooltip('Save as a preset'));
     await tester.pumpAndSettle();
-    await tapText(tester, 'Save as a new preset…');
+    await tapText(tester, 'Save as new preset…');
     await tester.enterText(find.byType(TextField), 'Mondays');
     await tapText(tester, 'Save');
     final preset = (await db.select(db.planPresets).get()).single;
@@ -598,7 +598,7 @@ void main() {
       'more, or the plan says there is none', (tester) async {
     await pumpWithRecipes(tester, from: dec(21), to: dec(27));
     await openPlanSheet(tester);
-    await tapText(tester, 'Adjust');
+    await tapText(tester, 'Settings');
     await setEachDay(tester);
 
     for (final day in ['Mon 21 Dec', 'Tue 22 Dec']) {
@@ -606,7 +606,7 @@ void main() {
       await tickMeal(tester, 'Lunch');
       // A meal's leftover choice is on its sheet (D-110).
       await openMeal(tester, 'Lunch');
-      await tapVisible(tester, inSheet('Eat leftovers here'));
+      await tapVisible(tester, inSheet('Eat leftovers'));
       await closeSheet(tester);
       await closeSheet(tester);
       expect(
@@ -647,10 +647,16 @@ void main() {
     await addPeriod(db, dec(21), dec(27));
     await tester.pumpAndSettle();
     await openPlanSheet(tester);
-    await tapText(tester, 'Adjust');
+    await tapText(tester, 'Settings');
 
     await scrollTo(tester, find.byTooltip('Cook time'));
-    expect(find.text('Any time'), findsNWidgets(3));
+    expect(
+      find.descendant(
+        of: find.byType(PopupMenuButton<int>),
+        matching: find.text('No limit'),
+      ),
+      findsNWidgets(3),
+    );
     await pickTime(tester, 'Total', 'Up to 30 min');
     expect(find.text('Up to 30 min'), findsOneWidget);
     // No days listed with all days at once.
@@ -673,7 +679,7 @@ void main() {
     await addPeriod(db, dec(21), dec(27));
     await tester.pumpAndSettle();
     await openPlanSheet(tester);
-    await tapText(tester, 'Adjust');
+    await tapText(tester, 'Settings');
 
     Future<void> pick(String title) async {
       await scrollFromTop(tester, find.byTooltip(title));
@@ -710,7 +716,7 @@ void main() {
   ) async {
     final db = await pumpWithRecipes(tester, from: dec(21), to: dec(27));
     await openPlanSheet(tester);
-    await tapText(tester, 'Adjust');
+    await tapText(tester, 'Settings');
 
     // Nothing on Monday 21.
     await setEachDay(tester);
@@ -729,10 +735,7 @@ void main() {
     await setEachDay(tester, on: false);
     expect(find.text('Mon 21 Dec'), findsNothing);
     expect(
-      find.text(
-        'What you set on each day is kept for when you pick "Each day on '
-        'its own".',
-      ),
+      find.text("Changes made under By day are kept, but don't apply now."),
       findsOneWidget,
     );
     await setEachDay(tester);
@@ -769,7 +772,7 @@ void main() {
     await addPeriod(db, dec(21), dec(27));
     await tester.pumpAndSettle();
     await openPlanSheet(tester);
-    await tapText(tester, 'Adjust');
+    await tapText(tester, 'Settings');
 
     // All days at once: the plan's own settings, no days.
     expect(await eachDayShown(tester), isFalse);
@@ -917,7 +920,7 @@ void main() {
     // Banana through the form, ticked for Breakfast.
     await tester.tap(navTab('More'));
     await tester.pumpAndSettle();
-    await tapText(tester, 'My ingredients');
+    await tapText(tester, 'My foods');
     await tester.tap(find.byTooltip('Add an ingredient'));
     await tester.pumpAndSettle();
     Finder field(String label) => find.descendant(
@@ -925,7 +928,7 @@ void main() {
       matching: fieldLabelled(label),
     );
     await tester.enterText(field('Name'), 'Banana');
-    await tester.enterText(field('Numbers are for'), '1 medium');
+    await tester.enterText(field('Serving size'), '1 medium');
     await tester.enterText(field('Calories'), '105');
     await tapVisible(tester, find.widgetWithText(FilterChip, 'Breakfast'));
     await tapVisible(tester, find.widgetWithText(FilledButton, 'Save').last);
@@ -936,10 +939,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await openPlanSheet(tester);
-    await tapText(tester, 'Adjust');
+    await tapText(tester, 'Settings');
     await tickMeal(tester, 'Breakfast');
     await openMeal(tester, 'Breakfast');
-    expect(inSheet('Main dish from'), findsOneWidget);
+    expect(inSheet('Main dish'), findsOneWidget);
     await tapVisible(tester, inSheet('Single items'));
     await tapVisible(tester, inSheet('2').first);
     await closeSheet(tester);
@@ -1014,15 +1017,15 @@ void main() {
     await addPeriod(db, dec(15), dec(15));
     await tester.pumpAndSettle();
     await openPlanSheet(tester);
-    await tapText(tester, 'Adjust');
+    await tapText(tester, 'Settings');
 
     // The row shows Weight and graphs' targets.
     final graphs = find.text('≈\u00a02,000\u00a0kcal · 120\u00a0g protein');
     await scrollTo(tester, graphs);
     await tester.tap(graphs);
     await tester.pumpAndSettle();
-    expect(inSheet('Aim at these targets'), findsOneWidget);
-    await tapVisible(tester, inSheet('Just for planning'));
+    expect(inSheet('Plan to hit targets'), findsOneWidget);
+    await tapVisible(tester, inSheet('Custom'));
     // The boxes start from Weight and graphs' numbers.
     expect(find.widgetWithText(TextField, '2000'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Calories'), '3000');
@@ -1033,7 +1036,7 @@ void main() {
     await closeSheet(tester);
     expect(
       find.text(
-        '≈\u00a03,000\u00a0kcal · 120\u00a0g protein (just for planning) · '
+        '≈\u00a03,000\u00a0kcal · 120\u00a0g protein (custom) · '
         r'$70 a week',
       ),
       findsOneWidget,

@@ -677,7 +677,7 @@ void main() {
     // Another recipe.
     await tester.tap(find.byTooltip('Meal options'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Another recipe'));
+    await tester.tap(find.text('Swap recipe'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Soup'));
     await tester.pumpAndSettle();

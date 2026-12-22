@@ -58,7 +58,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
 
   void _regenerate() => _change(
     () => _e.regenerate(_random.nextInt(1 << 31)),
-    undoText: 'New suggestions',
+    undoText: 'Regenerated the plan',
   );
 
   void _another(DishKey dish, Day today) {
@@ -138,7 +138,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                         Icons.lock_outline,
                         'Lock',
                         _Action.lock,
-                        'Keep it when you ask for new suggestions',
+                        "Regenerate won't replace it",
                       ),
               item(
                 Icons.shuffle,
@@ -147,27 +147,26 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                     : draft.mode == MealMode.leftovers
                     ? 'Cook something else'
                     : draft.course == DishCourse.main
-                    ? 'Another suggestion'
-                    : 'Another ${draft.course.label.toLowerCase()}',
+                    ? 'Swap'
+                    : 'Swap ${draft.course.label.toLowerCase()}',
                 _Action.another,
               ),
               item(Icons.search, 'Pick a recipe', _Action.pick),
               if (draft != null && several)
                 item(
                   Icons.remove_circle_outline,
-                  'Remove this dish',
+                  'Remove dish',
                   _Action.removeDish,
-                  'The rest of the meal stays',
                 ),
               if (draft != null)
                 item(
                   Icons.remove_circle_outline,
-                  several ? 'Remove the whole meal' : 'Remove',
+                  several ? 'Remove meal' : 'Remove',
                   _Action.remove,
                   draft.mode == MealMode.cook &&
                           _e.meals.any((m) => m.leftoverOf == key)
                       ? 'Its leftovers go too'
-                      : 'Nothing planned for this meal',
+                      : null,
                 ),
               if (draft != null && draft.course != DishCourse.item)
                 Padding(
@@ -286,7 +285,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
         title: Text(periodRange(_e.period)),
         actions: [
           IconButton(
-            tooltip: 'New suggestions',
+            tooltip: 'Regenerate',
             icon: const Icon(Icons.refresh),
             onPressed: _regenerate,
           ),
@@ -298,8 +297,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
           Text(
             '${plural(_e.period.length, 'day')}'
             '${_e.period.start == today ? ' from today' : ''}. Tap a dish '
-            'to lock its meal, swap it or remove it, or ask for new '
-            'suggestions at the top.',
+            'to lock, swap or remove it.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -521,8 +519,8 @@ class _DraftRow extends StatelessWidget {
             tooltip: leftovers
                 ? 'Cook something else'
                 : draft.course == DishCourse.main
-                ? 'Another suggestion'
-                : 'Another ${draft.course.label.toLowerCase()}',
+                ? 'Swap'
+                : 'Swap ${draft.course.label.toLowerCase()}',
             icon: const Icon(Icons.shuffle),
             onPressed: onAnother,
           ),

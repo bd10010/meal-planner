@@ -60,10 +60,10 @@ class MealTimesScreen extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text(
-              'When you usually eat. Each meal you cook reminds you '
-              "${headsUp.inMinutes} minutes before it's time to start, from "
-              "the recipe's time; also to prep ahead, thaw and preheat. "
-              "Change one day's time on the Calendar.",
+              'When you usually eat. You get a reminder '
+              "${headsUp.inMinutes} minutes before it's time to start "
+              'cooking, and to prep ahead, thaw and preheat. Change one '
+              "day's time in Plan → Month.",
               style: muted,
             ),
           ),

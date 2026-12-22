@@ -64,12 +64,12 @@ String measuredText(Measured m) => holdUnits(
   ].join(' · '),
 );
 
-/// "Your ingredient" (their own, by this name), "Counted as chicken thigh".
+/// "From My foods" (their own, by this name), "Counted as chicken thigh".
 String _countedAs(Food food, String name) {
   final own = food.id.startsWith('own:');
   final shown = foodName(food);
   if (own && shown.trim().toLowerCase() == name.trim().toLowerCase()) {
-    return 'Your ingredient';
+    return 'From My foods';
   }
   return own ? 'Counted as $shown (yours)' : 'Counted as $shown';
 }

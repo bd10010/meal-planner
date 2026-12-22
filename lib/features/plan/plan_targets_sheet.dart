@@ -33,10 +33,10 @@ String describeAim(Aim aim, PlanTargets? fromGraphs) {
       : '${wholeDollars(aim.budgetCents!.toDouble())} a week';
   final numbers = targetNumbers(aim.own ?? fromGraphs);
   final aiming = !aim.on
-      ? 'Off: your dishes as set, 1 serving each'
+      ? 'Off'
       : numbers == null
       ? 'No targets yet'
-      : '$numbers${aim.own == null ? '' : ' (just for planning)'}';
+      : '$numbers${aim.own == null ? '' : ' (custom)'}';
   return [aiming, ?budget].join(' · ');
 }
 
@@ -157,7 +157,7 @@ class _PlanTargetsSheetState extends State<PlanTargetsSheet> {
     final sum = eaten.fold(0, (n, s) => n + aim.shareOf(s));
 
     return SheetScaffold(
-      title: 'Targets',
+      title: 'Nutrition targets',
       avoidKeyboard: true,
       actions: [
         TextButton(
@@ -170,22 +170,21 @@ class _PlanTargetsSheetState extends State<PlanTargetsSheet> {
         children: [
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Aim at these targets'),
+            title: const Text('Plan to hit targets'),
             subtitle: Text(
               aim.on
-                  ? 'Your portion (½ to 2 servings) and, where a meal leaves '
-                        'its sides to the recipe, extra sides bring each day '
-                        'close.'
-                  : 'Your dishes as set, 1 serving each.',
+                  ? 'Changes your portions (½ to 2 servings) and adds '
+                        'sides to get each day close.'
+                  : 'Dishes as set, 1 serving each.',
             ),
             value: aim.on,
             onChanged: (v) => _change(aim.copyWith(on: v)),
           ),
-          label('Numbers'),
+          label('Targets from'),
           SegmentedButton<bool>(
             segments: const [
-              ButtonSegment(value: false, label: Text('Weight and graphs')),
-              ButtonSegment(value: true, label: Text('Just for planning')),
+              ButtonSegment(value: false, label: Text('Progress')),
+              ButtonSegment(value: true, label: Text('Custom')),
             ],
             selected: {own},
             showSelectedIcon: false,
@@ -212,8 +211,7 @@ class _PlanTargetsSheetState extends State<PlanTargetsSheet> {
           if (!own)
             Text(
               targetNumbers(widget.fromGraphs) ??
-                  'None yet: set them in More → Weight and graphs, or type '
-                      'some just for planning.',
+                  'None yet. Set them in More → Progress, or pick Custom.',
               style: theme.textTheme.bodyMedium,
             )
           else ...[
@@ -235,13 +233,13 @@ class _PlanTargetsSheetState extends State<PlanTargetsSheet> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'For plans only: Weight and graphs keeps its own. A blank '
-                'box is no target.',
+                'Only for planning; Progress keeps its own. Leave a box '
+                'blank for no target.',
                 style: theme.textTheme.bodySmall?.copyWith(color: muted),
               ),
             ),
           ],
-          label('Weekly budget', 'Plans lean cheaper to stay under it.'),
+          label('Weekly budget', 'Plans pick cheaper meals to stay under it.'),
           TextField(
             controller: _budget,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),

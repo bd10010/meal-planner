@@ -18,7 +18,7 @@ class OwnFoodsScreen extends ConsumerWidget {
     final foods = ref.watch(ownFoodsProvider).value;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My ingredients'),
+        title: const Text('My foods'),
         actions: const [_OwnFoodsMenu()],
       ),
       floatingActionButton: FloatingActionButton(
@@ -33,7 +33,7 @@ class OwnFoodsScreen extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.all(32),
                 child: Text(
-                  'Ingredients you add with their nutrition show here. '
+                  'Foods you add with their nutrition show here. '
                   'Add one with +, or from a recipe’s “Add ingredient”. '
                   'The ⋮ menu adds common single items: fruit, nuts, '
                   'canned goods, chips and breads.',

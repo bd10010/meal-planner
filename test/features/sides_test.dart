@@ -261,12 +261,12 @@ void main() {
 
     await tester.tap(find.widgetWithText(ActionChip, 'Chips'));
     await tester.pumpAndSettle();
-    expect(find.text('A single item from My ingredients'), findsOneWidget);
+    expect(find.text('A single item from My foods'), findsOneWidget);
     expect(find.text('One serving: 1 bag (28 g)'), findsOneWidget);
     expect(find.text('Planned for lunch'), findsOneWidget);
     expect(find.text('Steps'), findsNothing);
     await tester.tap(find.text('Change it'));
     await tester.pumpAndSettle();
-    expect(find.text('Your ingredient'), findsOneWidget);
+    expect(find.text('Edit food'), findsOneWidget);
   });
 }

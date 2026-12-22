@@ -808,7 +808,7 @@ class LibraryFab extends StatelessWidget {
               enabled: false,
               leading: Icon(Icons.photo_camera_outlined),
               title: Text('From a photo'),
-              subtitle: Text('Coming in Phase 2'),
+              subtitle: Text('Coming soon'),
             ),
           ],
         ),

@@ -114,7 +114,7 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
   Future<void> _askRepeatDays() async {
     final text = await askText(
       context,
-      title: "Don't plan a recipe again within",
+      title: "Don't repeat a recipe within",
       hint: 'Days',
       initial: _repeatDays.contains(_s.noRepeatDays)
           ? ''
@@ -251,12 +251,12 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
             itemBuilder: (context) => [
               PopupMenuItem(
                 value: _saveAsNew,
-                child: const Text('Save as a new preset…'),
+                child: const Text('Save as new preset…'),
               ),
               if (preset != null)
                 PopupMenuItem(
                   value: () => _saveTo(preset),
-                  child: Text('Save to ${preset.name}'),
+                  child: Text('Update ${preset.name}'),
                 ),
             ],
           ),
@@ -269,17 +269,17 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
             [
               '${plural(args.days.length, 'day')}: ${periodRange(args.days)}.',
               preset == null
-                  ? 'For this plan only, unless you save them as a preset (⋮).'
-                  : 'From ${preset.name}. Changes are for this plan only, '
-                        'unless you save them (⋮).',
+                  ? 'Only for this plan. To reuse them, save a preset (⋮).'
+                  : 'From ${preset.name}. Changes are only for this '
+                        'plan until you save them (⋮).',
             ].join(' '),
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
           const SizedBox(height: 16),
           SegmentedButton<bool>(
             segments: const [
-              ButtonSegment(value: false, label: Text('All days at once')),
-              ButtonSegment(value: true, label: Text('Each day on its own')),
+              ButtonSegment(value: false, label: Text('Same every day')),
+              ButtonSegment(value: true, label: Text('By day')),
             ],
             selected: {eachDay},
             showSelectedIcon: false,
@@ -287,10 +287,7 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
             onSelectionChanged: (v) => _set(s.copyWith(perDay: v.single)),
           ),
           if (eachDay) ...[
-            note(
-              'Tap a day to set it. Each starts as "All days at once" has '
-              'it.',
-            ),
+            note('Tap a day to change it.'),
             for (final day in args.days.days)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -308,11 +305,8 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
               ),
           ] else ...[
             if (hasDayRules)
-              note(
-                'What you set on each day is kept for when you pick "Each '
-                'day on its own".',
-              ),
-            heading('Meals', 'Tick the meals to plan. Tap one to set it.'),
+              note("Changes made under By day are kept, but don't apply now."),
+            heading('Meals', 'Tick the meals to plan; tap one to change it.'),
             for (final m in MealSlot.values)
               _MealRow(
                 slot: m,
@@ -329,12 +323,12 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
                     : (_) => _set(_s.copyWith(meals: _toggled(_s.meals, m))),
                 onTap: () => _openMeal(m),
               ),
-            heading('Every meal', 'Each meal starts from these.'),
+            heading('All meals', 'Each meal starts with these.'),
             _PeopleRow(
               value: s.people,
               onChanged: (n) => _set(_s.copyWith(people: n)),
             ),
-            heading('Time', 'A recipe with no time given always fits.'),
+            heading('Time', 'Recipes with no time listed always fit.'),
             _TimeRows(values: s.limits, onChanged: _setTime),
             heading('Effort'),
             chips([
@@ -350,7 +344,7 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
                   onSelected: (_) => _set(s.copyWith(maxEffort: () => e)),
                 ),
             ]),
-            heading('Must include', 'Each planned once, on a meal it fits.'),
+            heading('Must include', 'Each is planned once.'),
             _RecipeChips(
               ids: s.includedRecipeIds,
               pickTitle: 'Must include a recipe',
@@ -361,7 +355,10 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
             heading('Leave out'),
             _LeaveOutChips(latest: () => _s.leaveOut, onChanged: _setLeaveOut),
           ],
-          heading('Targets', 'Calories, protein, fat, carbs and a budget.'),
+          heading(
+            'Nutrition targets',
+            'Calories, protein, fat, carbs and a budget.',
+          ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(describeAim(s.aim, fromGraphs)),
@@ -391,11 +388,11 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
               style: theme.textTheme.bodySmall?.copyWith(color: muted),
             ),
           ),
-          heading('Variety', "Don't plan a recipe again within"),
+          heading('Variety', "Don't repeat a recipe within"),
           chips([
             for (final days in [..._repeatDays, ?customRepeat])
               ChoiceChip(
-                label: Text(days == 0 ? 'Any time' : plural(days, 'day')),
+                label: Text(days == 0 ? 'No limit' : plural(days, 'day')),
                 selected: s.noRepeatDays == days,
                 onSelected: (_) => _set(s.copyWith(noRepeatDays: days)),
               ),
@@ -408,14 +405,14 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Favorites come up more often'),
-            subtitle: const Text('Well-rated recipes too'),
+            title: const Text('Prefer favorites'),
+            subtitle: const Text('And well-rated recipes'),
             value: s.favoritesFirst,
             onChanged: (v) => _set(s.copyWith(favoritesFirst: v)),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Recipes that need prep ahead'),
+            title: const Text('Allow prep-ahead recipes'),
             subtitle: const Text('Marinating, thawing, soaking'),
             value: s.allowAdvancePrep,
             onChanged: (v) => _set(s.copyWith(allowAdvancePrep: v)),
@@ -557,10 +554,8 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
       title: '${slot.label} · ${shortDay(widget.day)}',
       rule: () => _rule.mealRules[slot] ?? const MealRule(),
       above: () => widget.settings().askEvery(slot),
-      includeHelp: 'Planned once, on this ${slot.label.toLowerCase()}.',
-      usualLeftovers:
-          'As every ${slot.label.toLowerCase()} is set, or the plan\'s '
-          'Leftovers.',
+      includeHelp: 'On this ${slot.label.toLowerCase()}.',
+      usualLeftovers: 'As set for all days.',
       onChanged: (r) => _change(_rule.withMeal(slot, r)),
     ),
   );
@@ -607,7 +602,7 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          label('Meals', 'Tap a meal to set it. Each starts as every day.'),
+          label('Meals', 'Tap a meal to change it.'),
           for (final m in MealSlot.values)
             _MealRow(
               slot: m,
@@ -631,7 +626,7 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
               ),
             )
           else ...[
-            label('Must include', 'Each planned once this day.'),
+            label('Must include', 'Each is planned once this day.'),
             _RecipeChips(
               ids: _rule.includedRecipeIds,
               pickTitle: 'Must include a recipe',
@@ -650,10 +645,10 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text('Every $weekday'),
+            title: Text('Repeat every $weekday'),
             subtitle: Text(
               _every
-                  ? 'Every $weekday you plan, and in presets you save'
+                  ? 'In every plan, and saved with presets'
                   : 'Only ${shortDay(widget.day)}',
             ),
             value: _every,
@@ -844,7 +839,7 @@ class _MealSheetState extends State<_MealSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          label('Dishes', 'Each one fits the time and effort below.'),
+          label('Dishes', 'Each fits the time and effort below.'),
           _CountRow(
             label: 'Mains',
             value: dishes.mains,
@@ -854,10 +849,14 @@ class _MealSheetState extends State<_MealSheet> {
           if (dishes.mains > 0) ...[
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text('Main dish from', style: theme.textTheme.bodyLarge),
+              child: Text('Main dish', style: theme.textTheme.bodyLarge),
             ),
             chips([
-              for (final from in MainFrom.values)
+              for (final from in const [
+                MainFrom.recipe,
+                MainFrom.items,
+                MainFrom.either,
+              ])
                 ChoiceChip(
                   label: Text(from.label),
                   selected: dishes.mainFrom == from,
@@ -886,9 +885,9 @@ class _MealSheetState extends State<_MealSheet> {
                   ),
               ]),
               help(
-                'Single items are your ingredients ticked for $meal in '
-                'More → My ingredients. Without a calorie target, '
-                '"Fill to calories" is ${Dishes.defaultItems} items.',
+                'Single items are foods in More → My foods marked for '
+                '$meal. With no calorie target, Fill to calories means '
+                '${Dishes.defaultItems} items.',
               ),
             ],
             const SizedBox(height: 4),
@@ -899,7 +898,7 @@ class _MealSheetState extends State<_MealSheet> {
           ),
           chips([
             ChoiceChip(
-              label: const Text("Each recipe's"),
+              label: const Text('Per recipe'),
               tooltip: 'As many as each main says',
               selected: dishes.sides == null,
               onSelected: (_) => _setDishes(dishes.copyWith(sides: () => null)),
@@ -915,13 +914,13 @@ class _MealSheetState extends State<_MealSheet> {
             const SizedBox(height: 8),
             chips([
               ChoiceChip(
-                label: const Text("From each recipe's list"),
+                label: const Text('Matching sides'),
                 selected: dishes.sidesFromList,
                 onSelected: (_) =>
                     _setDishes(dishes.copyWith(sidesFromList: true)),
               ),
               ChoiceChip(
-                label: const Text('At random'),
+                label: const Text('Random sides'),
                 selected: !dishes.sidesFromList,
                 onSelected: (_) =>
                     _setDishes(dishes.copyWith(sidesFromList: false)),
@@ -949,7 +948,7 @@ class _MealSheetState extends State<_MealSheet> {
           label('Leftovers'),
           chips([
             ChoiceChip(
-              label: const Text('As usual'),
+              label: const Text('Default'),
               selected: choice == null,
               onSelected: (_) => _setLeftovers(null),
             ),
@@ -965,12 +964,12 @@ class _MealSheetState extends State<_MealSheet> {
               ),
             ),
             ChoiceChip(
-              label: const Text('Eat leftovers here'),
+              label: const Text('Eat leftovers'),
               selected: choice == LeftoverChoice.eatHere,
               onSelected: (_) => _setLeftovers(const MealLeftovers.eatHere()),
             ),
             ChoiceChip(
-              label: const Text('Never'),
+              label: const Text('No leftovers'),
               selected: choice == LeftoverChoice.never,
               onSelected: (_) => _setLeftovers(MealLeftovers.never),
             ),
@@ -1003,17 +1002,13 @@ class _MealSheetState extends State<_MealSheet> {
                       ),
                     ),
                 ]),
-                help(
-                  'This $meal is cooked for more; '
-                  '${leftoversText(leftovers).replaceFirst('extra for ', '')}'
-                  ' is its leftovers.',
-                ),
+                help('Makes ${leftoversText(leftovers)}.'),
               ],
             ),
             MealLeftovers(choice: LeftoverChoice.eatHere) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                help('From a brunch, lunch or dinner up to'),
+                help('Leftovers made up to'),
                 chips([
                   for (var d = 1; d <= leftoverDays; d++)
                     ChoiceChip(
@@ -1027,7 +1022,7 @@ class _MealSheetState extends State<_MealSheet> {
             ),
             _ => help("Always cooked fresh, and never makes extra."),
           },
-          label('Time', 'A recipe with no time given always fits.'),
+          label('Time', 'Recipes with no time listed always fit.'),
           _TimeRows(values: ask.limits, onChanged: _setTime),
           label('Effort'),
           chips([
@@ -1222,9 +1217,9 @@ class _LeaveOutChips extends StatelessWidget {
   }
 }
 
-/// A time limit's choice in words: "Any time", "Up to 30 min".
+/// A time limit's choice in words: "No limit", "Up to 30 min".
 String _timeText(int? minutes) =>
-    minutes == null ? 'Any time' : 'Up to ${formatMinutes(minutes)}';
+    minutes == null ? 'No limit' : 'Up to ${formatMinutes(minutes)}';
 
 enum _Time {
   total('Total'),

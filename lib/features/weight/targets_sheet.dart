@@ -161,7 +161,7 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SheetScaffold(
-        title: 'Targets',
+        title: 'Nutrition targets',
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(context, _toSave),
@@ -307,7 +307,7 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Use my own numbers'),
+              title: const Text('Set my own'),
               value: _own,
               onChanged: (on) => setState(() => _own = on),
             ),

@@ -490,7 +490,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(SegmentedButton<PlanView>),
-        matching: find.text('Period'),
+        matching: find.text('List'),
       ),
     );
     await tester.pumpAndSettle();
