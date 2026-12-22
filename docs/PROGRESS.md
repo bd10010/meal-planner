@@ -6,6 +6,12 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-21 (session "Recipe library side dishes for meal planning", part 2: the combined build 1u + 1v)
+- **The owner:** "install all". Branch **`combined-1u-1v`** (pushed), in worktree `B:\Personal\Meal-Plan_sides2`: `phase-1v-sides-in-editor` at `e933fcc` with `origin/phase-1u-label-scan` at `fbe79ea` merged in (`59dfaaf`). Only the docs conflicted (both sides kept). **No schema change (v16).** **860 tests** (846 + 1u's 14), analyze and format clean.
+- **On the phone since 2026-12-21 22:50:26** (`install -r` over 1t's build of 21:34:43; installed `base.apk` SHA-1 `f7df36ed…4fb3` matches the build of `59dfaaf`; `firstInstallTime` 2026-12-15 00:26:57 kept). **From now on a build for the phone must carry both 1u and 1v** (this branch or later). The emulator has 1v's build alone (v16, harmless).
+- **Merge into `main`:** after `phase-1t-bought-food`, merge this branch (it brings 1u and 1v; neither needs its own merge). Merge message: "1u + 1v: scan a nutrition label into a food (D-200); a recipe's sides in Edit too, and New single item in Pick sides (D-190). No schema change (v16)."
+- **Next:** the owner's try: Edit → Goes with → Pick sides → New single item; a real can's label (Month → "+" → Scan label).
+
 ## Status as of 2026-12-21 (session "Recipe library side dishes for meal planning": 1v, D-190, L-200)
 - **The owner** couldn't find where to add sides to a recipe ("which could be anything, be it store/fastfood, single meal items, or other recipes"). It was D-115's "Goes with" on the recipe page; once shown, they asked for it **in Edit too**, said **restaurant food needn't be a side**, and asked to **add a new single item straight from Pick sides**. All in **D-190**.
 - **Where:** worktree **`B:\Personal\Meal-Plan_sides2`**, branch **`phase-1v-sides-in-editor`**, from `phase-1t-bought-food` at `e525b9f` (the phone's build). **No schema change (v16).** Doc numbers: this session D-190–D-199, L-200–L-209 (used D-190, L-200). **"Nutrition label scanning for packaged foods"** (1u, `phase-1u-label-scan`, worktree `B:\Personal\Meal-Plan_scan`, same base) took D-200–D-209, L-210–L-219; it changes `own_food_sheet.dart` (a Scan label button), which this branch only calls: no overlap.
