@@ -110,13 +110,13 @@ void main() {
       );
       await save('A', '1 cup rice\n2 eggs');
       await save('B', '1 cup Rice\n1 onion');
-      final gone = await save('C', '1 tsp saffron');
+      final gone = await save('C', '1 tsp fenugreek');
       await recipes.delete(gone);
       final names = await recipes.ingredientNames();
       expect(names.first.toLowerCase(), 'rice');
       expect(names.where((n) => n.toLowerCase() == 'rice'), hasLength(1));
       expect(names, containsAll(['eggs', 'onion']));
-      expect(names, isNot(contains('saffron')));
+      expect(names, isNot(contains('fenugreek')));
     },
   );
 

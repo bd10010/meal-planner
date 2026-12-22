@@ -719,7 +719,9 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
     final used = ref.watch(ingredientNamesProvider).value ?? const [];
     final foods = q.isEmpty || !_nameFocus.hasFocus
         ? const <IngredientSuggestion>[]
-        : suggestIngredients(q, used: used, limit: 4)
+        // 3 when a recipe is found too, so it shows without scrolling
+        // now the table has 600-odd foods (D-250).
+        : suggestIngredients(q, used: used, limit: recipes.isEmpty ? 4 : 3)
               // Not what's typed, nor a recipe shown below.
               .where(
                 (s) =>

@@ -48,7 +48,7 @@ class RecipeEstimate {
   bool get isEmpty => _withNumbers.isEmpty;
 
   /// The names of the lines whose nutrition wasn't counted, once each, in
-  /// order: "Not counted: saffron".
+  /// order: "Not counted: fenugreek".
   late final List<String> notCounted = [
     ...{
       for (final l in lines)

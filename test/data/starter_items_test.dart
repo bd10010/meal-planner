@@ -118,18 +118,18 @@ void main() {
     test('only an exact name borrows', () {
       final soup = OwnFood(
         id: 's',
-        name: 'Chicken noodle soup',
+        name: 'Chicken tortilla soup',
         per: parseFoodAmount('1 can (305 g)')!,
         kcal: 150,
       );
       useOwnFoods([soup.toFood()]);
       // Not the chicken's cup or "1 piece" (227 g): only its own can.
-      final food = matchFood('chicken noodle soup')!;
+      final food = matchFood('chicken tortilla soup')!;
       expect(food.id, 'own:s');
       expect(food.gramsPerCup, isNull);
       expect(food.units.keys, ['can']);
       expect(
-        measure(name: 'chicken noodle soup', quantity: 1, unit: 'cup'),
+        measure(name: 'chicken tortilla soup', quantity: 1, unit: 'cup'),
         isNull,
       );
     });

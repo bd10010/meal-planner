@@ -3,24 +3,131 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../data/seed/starter_items.dart';
+import '../../domain/nutrition/food.dart';
+import '../../domain/nutrition/food_list.dart';
 import '../../domain/nutrition/own_food.dart';
+import '../common/money.dart';
+import '../common/settings_parts.dart';
 import '../common/snack.dart';
 import 'own_food_sheet.dart';
 
-/// More → My ingredients (D-104): the owner's own ingredients with their
-/// label's numbers; tap to change, swipe to delete (with Undo), + to add.
-class OwnFoodsScreen extends ConsumerWidget {
+/// More → My foods (D-104): the owner's own foods with their label's
+/// numbers (tap to change, swipe to delete with Undo, + to add), then the
+/// app's own foods in their groups, to look up or copy (D-250). One
+/// search goes through both.
+class OwnFoodsScreen extends ConsumerStatefulWidget {
   const OwnFoodsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OwnFoodsScreen> createState() => _OwnFoodsScreenState();
+}
+
+class _OwnFoodsScreenState extends ConsumerState<OwnFoodsScreen> {
+  final _search = TextEditingController();
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final q = _search.text.trim();
+    final words = searchWords(q);
     // Restaurant and store food has its own page (D-180).
-    final foods = ref
+    final all = ref
         .watch(ownFoodsProvider)
         .value
         ?.where((f) => f.bought == null)
         .toList();
+    final mine = all
+        ?.where((f) => words.isEmpty || nameMatches(f.name, words))
+        .toList();
+    final groups = searchTableFoods(q);
+
+    // Always in sight, above the list: 600-odd foods to scroll.
+    final search = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: TextField(
+        key: const Key('own-foods-search'),
+        controller: _search,
+        onChanged: (_) => _searched(),
+        decoration: InputDecoration(
+          hintText: 'Search foods',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: q.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear',
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    _search.clear();
+                    _searched();
+                  },
+                ),
+          border: const OutlineInputBorder(),
+          isDense: true,
+        ),
+      ),
+    );
+
+    // The list's rows, built as they scroll into view.
+    final rows = <Widget Function()>[
+      if (all != null && all.isEmpty && q.isEmpty)
+        () => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Text(
+            'Foods you add with their nutrition show here, above the '
+            'app’s own. Add one with +, or from a recipe’s “Add '
+            'ingredient”. The ⋮ menu adds common single items: fruit, '
+            'nuts, canned goods, chips and breads.',
+            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+          ),
+        ),
+      if (mine != null && mine.isNotEmpty) ...[
+        () => _groupHeading(context, 'Yours'),
+        for (final f in mine) () => _OwnFoodTile(food: f),
+      ],
+      if (q.isNotEmpty && (mine?.isEmpty ?? true) && groups.isEmpty)
+        () => Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'Nothing matches “$q”. Add it with +.',
+            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+          ),
+        ),
+      if (groups.isNotEmpty)
+        () => const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: SectionHeading(
+            'Built into the app',
+            info:
+                'Numbers from the USDA, for 100 g. Recipes, plans and '
+                'the shopping list use them without you typing anything. '
+                'Tap one to make your own copy to change: yours is used '
+                'in its place.',
+          ),
+        ),
+      if (groups.isNotEmpty)
+        () => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: Text(
+            'Nutrition for 100 g of each.',
+            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+          ),
+        ),
+      for (final g in groups) ...[
+        () => _groupHeading(context, g.name),
+        for (final hit in g.foods)
+          () => _TableFoodTile(hit: hit, onCopied: _showCopy),
+      ],
+    ];
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('My foods'),
@@ -31,31 +138,102 @@ class OwnFoodsScreen extends ConsumerWidget {
         onPressed: () => showOwnFoodSheet(context),
         child: const Icon(Icons.add),
       ),
-      body: foods == null
+      body: all == null
           ? const Center(child: CircularProgressIndicator())
-          : foods.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(
-                  'Foods you add with their nutrition show here. '
-                  'Add one with +, or from a recipe’s “Add ingredient”. '
-                  'The ⋮ menu adds common single items: fruit, nuts, '
-                  'canned goods, chips and breads.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+          : Column(
+              children: [
+                search,
+                Expanded(
+                  child: ListView.builder(
+                    key: const Key('own-foods-list'),
+                    controller: _scroll,
+                    // Clear of the + button and the phone's buttons.
+                    padding: EdgeInsets.only(
+                      bottom: 88 + MediaQuery.paddingOf(context).bottom,
+                    ),
+                    itemCount: rows.length,
+                    itemBuilder: (_, i) => rows[i](),
                   ),
                 ),
-              ),
-            )
-          : ListView(
-              // Clear of the + button and the phone's buttons.
-              padding: EdgeInsets.only(
-                bottom: 88 + MediaQuery.paddingOf(context).bottom,
-              ),
-              children: [for (final f in foods) _OwnFoodTile(food: f)],
+              ],
             ),
+    );
+  }
+
+  /// What's found shows from its top.
+  void _searched() {
+    setState(() {});
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  /// After a copy is saved: the whole list from the top, where it is.
+  void _showCopy() {
+    _search.clear();
+    _searched();
+  }
+
+  static Widget _groupHeading(BuildContext context, String name) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Text(
+        name,
+        style: theme.textTheme.titleSmall?.copyWith(
+          color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+  }
+}
+
+/// "120 kcal · 22.5 g protein · 2.6 g fat · 0 g carbs": for 100 g, as the
+/// list says once above them (on one line at the phone's width).
+String tableFoodSummary(Food f) {
+  String n(double v) {
+    final r = double.parse(v.toStringAsFixed(1));
+    return r == r.roundToDouble() ? '${r.round()}' : '$r';
+  }
+
+  return '${n(f.kcal)}\u00a0kcal · ${n(f.protein)}\u00a0g protein · '
+      '${n(f.fat)}\u00a0g fat · ${n(f.carbs)}\u00a0g carbs';
+}
+
+/// "1 cup = 140 g · 1 = 227 g · ≈ $0.91 per 100 g"; null with neither.
+String? tableFoodMeasures(Food f) {
+  String g(double v) => '${v.round()}\u00a0g';
+  final cents = (f.centsPerKg / 10).round();
+  final parts = [
+    if (f.gramsPerCup case final c?) '1 cup = ${g(c)}',
+    if (f.gramsEach case final e?) '1 = ${g(e)}',
+    if (f.priced && cents > 0) '≈\u00a0${formatCents(cents)} per 100\u00a0g',
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
+}
+
+/// One of the app's foods (D-250): tap to make the owner's own copy.
+class _TableFoodTile extends StatelessWidget {
+  const _TableFoodTile({required this.hit, required this.onCopied});
+
+  final TableFoodHit hit;
+
+  /// Called once the copy is saved.
+  final VoidCallback onCopied;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = hit.food;
+    return ListTile(
+      title: Text(foodName(f.id)),
+      subtitle: Text(
+        [
+          if (hit.via case final via?) 'Also for “$via”',
+          tableFoodSummary(f),
+          ?tableFoodMeasures(f),
+        ].join('\n'),
+      ),
+      onTap: () async {
+        if (await showOwnFoodSheet(context, copyOf: f) != null) onCopied();
+      },
     );
   }
 }

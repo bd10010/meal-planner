@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
+import '../../domain/nutrition/food.dart';
+import '../../domain/nutrition/food_list.dart';
 import '../../domain/nutrition/nutrition_label.dart';
 import '../../domain/nutrition/own_food.dart';
 import '../../domain/planner/plan_enums.dart';
@@ -16,11 +18,14 @@ import '../receipts/receipt_providers.dart';
 /// Opens the form for one of the owner's own ingredients (D-104): a new one
 /// named [name], or [food] to change. With [bought], a new one is
 /// restaurant or store food (D-180), at [place]. With [scan], it opens
-/// the label scanner first (D-200). Returns the saved food's id, or null.
+/// the label scanner first (D-200). With [copyOf], a new one filled in
+/// from one of the app's foods (D-250). Returns the saved food's id, or
+/// null.
 Future<String?> showOwnFoodSheet(
   BuildContext context, {
   String name = '',
   OwnFood? food,
+  Food? copyOf,
   BoughtFrom? bought,
   String place = '',
   bool scan = false,
@@ -30,6 +35,7 @@ Future<String?> showOwnFoodSheet(
   builder: (_) => OwnFoodSheet(
     name: name,
     food: food,
+    copyOf: copyOf,
     bought: bought,
     place: place,
     scan: scan,
@@ -80,6 +86,7 @@ class OwnFoodSheet extends ConsumerStatefulWidget {
     super.key,
     this.name = '',
     this.food,
+    this.copyOf,
     this.bought,
     this.place = '',
     this.scan = false,
@@ -90,6 +97,9 @@ class OwnFoodSheet extends ConsumerStatefulWidget {
   /// Opens the label scanner as the sheet opens (D-200).
   final bool scan;
   final OwnFood? food;
+
+  /// For a new one: the app's food it starts as a copy of (D-250).
+  final Food? copyOf;
 
   /// For a new one: restaurant or store food (D-180), and where.
   final BoughtFrom? bought;
@@ -158,11 +168,30 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
   @override
   void initState() {
     super.initState();
+    if (widget.copyOf case final f?) _copy(f);
     if (widget.scan) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _scan();
       });
     }
+  }
+
+  /// Fills in one of the app's foods (D-250): its name, its numbers for
+  /// 100 g, and its price for that much. A 0 is written as 0 (known).
+  void _copy(Food f) {
+    String n(double v) {
+      final r = double.parse(v.toStringAsFixed(1));
+      return r == r.roundToDouble() ? '${r.round()}' : '$r';
+    }
+
+    _name.text = foodName(f.id);
+    _per.text = '100 g';
+    _kcal.text = n(f.kcal);
+    _protein.text = n(f.protein);
+    _fat.text = n(f.fat);
+    _carbs.text = n(f.carbs);
+    final cents = (f.centsPerKg / 10).round();
+    if (f.priced && cents > 0) _price.text = (cents / 100).toStringAsFixed(2);
   }
 
   /// Takes a photo of the label and fills in what it says (D-200).
