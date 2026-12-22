@@ -3,6 +3,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
+import 'package:meal_planner/data/repositories/own_food_repository.dart';
+import 'package:meal_planner/domain/nutrition/own_food.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/periods.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
@@ -428,8 +430,10 @@ void main() {
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Pick a recipe'), findsOneWidget);
+    expect(find.text("For Thursday's dinner"), findsOneWidget);
     await tester.tap(find.text('Chili'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(find.text("Added Chili to Thursday's dinner"), findsOneWidget);
     expect(find.text('Nothing planned yet'), findsNothing);
@@ -451,6 +455,151 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chili'), findsNothing);
     expect(await liveMeals(db), isEmpty);
+  });
+
+  testWidgets("a meal with a dish has a + for more (D-121): sides first, "
+      'single items too; each tap adds, a second takes it out; Done, then '
+      'Undo takes them all away', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
+    final side = await tagId(db, 'Side');
+    final eggs = await addRecipe(db, 'Scrambled eggs');
+    await addRecipe(db, 'Toast', tagIds: {side});
+    await addRecipe(db, 'Hash browns', tagIds: {side});
+    await OwnFoodRepository(db).save(
+      OwnFood(
+        id: '',
+        name: 'Banana',
+        per: parseFoodAmount('1 medium')!,
+        kcal: 105,
+        meals: const {MealSlot.breakfast},
+      ),
+    );
+    final first = await PlanRepository(db).addMeal(
+      day: today,
+      slot: MealSlot.breakfast,
+      recipeId: eggs,
+      servings: 1,
+      people: 1,
+    );
+    await tester.pumpAndSettle();
+    const todayHeading = 'Today · Tue 15 Dec';
+    // Breakfast has a dish: no empty row, but a "+" by its name.
+    expect(find.byTooltip("Add today's breakfast"), findsNothing);
+    await tester.tap(
+      find.descendant(
+        of: dayColumn(todayHeading),
+        matching: find.byTooltip("Add to today's breakfast"),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text("For today's breakfast"), findsOneWidget);
+
+    Finder inSheet(String text) => find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text(text),
+    );
+    // Sides first, then single items, then every recipe.
+    final sides = tester.getTopLeft(inSheet('Sides')).dy;
+    final items = tester.getTopLeft(inSheet('Single items')).dy;
+    final all = tester.getTopLeft(inSheet('All recipes')).dy;
+    expect(sides < items && items < all, isTrue);
+    expect(tester.getTopLeft(inSheet('Toast').first).dy, lessThan(items));
+    expect(inSheet('Banana'), findsOneWidget);
+
+    await tester.tap(inSheet('Toast').first);
+    await tester.pumpAndSettle();
+    await tester.tap(inSheet('Banana'));
+    await tester.pumpAndSettle();
+    await tester.tap(inSheet('Hash browns').first);
+    await tester.pumpAndSettle();
+    // Each tap added at once; the sheet stays open.
+    List<String?> breakfast() => [
+      for (final m
+          in tester
+              .widgetList<Text>(
+                find.descendant(
+                  of: dayColumn(todayHeading),
+                  matching: find.byType(Text),
+                ),
+              )
+              .map((t) => t.data))
+        if (const {
+          'Scrambled eggs',
+          'Toast',
+          'Banana',
+          'Hash browns',
+        }.contains(m))
+          m,
+    ];
+    expect(await liveMeals(db), hasLength(4));
+    // A second tap takes it out again.
+    await tester.tap(inSheet('Hash browns').first);
+    await tester.pumpAndSettle();
+    expect(await liveMeals(db), hasLength(3));
+
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text("Added Toast and Banana to today's breakfast"),
+      findsOneWidget,
+    );
+    expect(breakfast(), ['Scrambled eggs', 'Toast', 'Banana']);
+    final live = (await liveMeals(db)).values;
+    expect(live.every((m) => m.slot == MealSlot.breakfast), isTrue);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect((await liveMeals(db)).keys, [first]);
+    expect(breakfast(), ['Scrambled eggs']);
+  });
+
+  testWidgets("the dish picker's search finds single items; an empty meal's "
+      'list has no Sides heading (D-121)', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
+    await addRecipe(db, 'Toast', tagIds: {await tagId(db, 'Side')});
+    await addRecipe(db, 'Chili');
+    await OwnFoodRepository(db).save(
+      OwnFood(
+        id: '',
+        name: 'Yogurt',
+        per: parseFoodAmount('1 cup')!,
+        kcal: 150,
+        meals: const {MealSlot.breakfast},
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: dayColumn('Today · Tue 15 Dec'),
+        matching: find.byTooltip("Add today's breakfast"),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Finder inSheet(String text) => find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text(text),
+    );
+    expect(inSheet('Sides'), findsNothing);
+    expect(inSheet('Recipes'), findsOneWidget);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(TextField),
+      ),
+      'yog',
+    );
+    await tester.pumpAndSettle();
+    expect(inSheet('Yogurt'), findsOneWidget);
+    expect(inSheet('Chili'), findsNothing);
+    await tester.tap(inSheet('Yogurt'));
+    await tester.pumpAndSettle();
+    // Closed with Back, not Done: what was added stays.
+    await pressBack(tester);
+    await tester.pumpAndSettle();
+    expect(find.text("Added Yogurt to today's breakfast"), findsOneWidget);
+    expect(inDay('Today · Tue 15 Dec', 'Yogurt'), findsOneWidget);
   });
 
   testWidgets('"Add to plan" on a recipe page starts on its meal', (
@@ -916,6 +1065,10 @@ void main() {
     expect(inDay('Today · Tue 15 Dec', 'Chili'), findsOneWidget);
 
     // Onto Thursday's breakfast card: it lights up, and the dish joins it.
+    // The list goes up a little first, so the card isn't in the strip at
+    // the bottom where a drag scrolls the list.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -120));
+    await tester.pumpAndSettle();
     g = await lift(tester, inDay('Today · Tue 15 Dec', 'Chili'));
     await g.moveTo(tester.getCenter(find.text('Oats')));
     await tester.pump();
@@ -1044,6 +1197,10 @@ void main() {
         matching: find.text('Chili'),
       ),
     );
+    await tester.pumpAndSettle();
+    // Added at once (D-121): the sheet stays open for more, until Done.
+    expect(find.text("For Thursday's breakfast"), findsOneWidget);
+    await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(find.text("Added Chili to Thursday's breakfast"), findsOneWidget);
     expect(inDay('Thu 17 Dec', 'Chili'), findsOneWidget);
