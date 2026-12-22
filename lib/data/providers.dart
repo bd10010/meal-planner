@@ -140,6 +140,12 @@ final ownFoodsProvider = StreamProvider<List<OwnFood>>(
   (ref) => ref.watch(ownFoodRepositoryProvider).watchAll(),
 );
 
+/// The own food each single item's one-line recipe stands for, by the
+/// recipe's id (D-260).
+final itemFoodsProvider = StreamProvider<Map<String, OwnFood>>(
+  (ref) => ref.watch(ownFoodRepositoryProvider).watchItemFoods(),
+);
+
 /// Restaurant and store food with their recipes' ids, by place (D-180).
 final boughtItemsProvider = StreamProvider<List<BoughtItem>>(
   (ref) => ref.watch(ownFoodRepositoryProvider).watchBought(),

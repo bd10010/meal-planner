@@ -701,6 +701,34 @@ class PlanRepository {
     ),
   );
 
+  /// How much of a dish the owner eats, in servings ([portion], D-140,
+  /// D-260). What's cooked follows it in whole servings: a cooked dish's
+  /// servings change by as many as the owner's plate needs more or less
+  /// (3 bananas: 3 on the shopping list), and leftovers change the
+  /// servings of the meal they come from.
+  Future<void> setPortion(String id, double portion) =>
+      _db.transaction(() async {
+        final meal = await _meal(id);
+        if (meal.portion == portion) return;
+        final by =
+            wholeServings(eaters(meal.people, portion)) -
+            wholeServings(eaters(meal.people, meal.portion));
+        await _write(
+          id,
+          PlannedMealsCompanion(
+            portion: Value(portion),
+            servings: meal.mode == MealMode.cook
+                ? Value(max(1, meal.servings + by))
+                : meal.mode == MealMode.leftovers
+                ? Value(wholeServings(eaters(meal.people, portion)))
+                : const Value.absent(),
+          ),
+        );
+        if (meal.mode == MealMode.leftovers && by != 0) {
+          await _shareServings(meal, by);
+        }
+      });
+
   /// How many people eat a meal. Its servings change by as many, so a
   /// cooked meal still makes its leftovers.
   Future<void> setPeople(String id, int people) => _db.transaction(() async {

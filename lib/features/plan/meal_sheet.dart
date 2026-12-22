@@ -4,9 +4,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 import '../../data/providers.dart';
+import '../../domain/log/amount.dart';
+import '../../domain/log/day_log.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/storage/shelf_life.dart';
+import '../calendar/calendar_providers.dart' show rangeLogProvider;
+import '../common/amount_parts.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import 'plan_format.dart';
@@ -14,6 +18,54 @@ import 'plan_pickers.dart';
 import 'plan_providers.dart';
 
 enum _MealAction { open, another, move, delete }
+
+/// A planned dish as the log has it ([log], its day's, D-240): how much
+/// the owner eats of it, its numbers and its row. While the log loads, or
+/// when the dish isn't in it, one built from the meal itself.
+LogEntry entryOfMeal(MealView view, DayLog? log, Day today) {
+  final meal = view.meal;
+  final found = log?.entries.where((e) => e.mealId == meal.id).firstOrNull;
+  if (found != null) return found;
+  return LogEntry(
+    slot: meal.slot,
+    title: view.title,
+    state: meal.status == MealStatus.skipped
+        ? EntryState.skipped
+        : meal.day.isAfter(today)
+        ? EntryState.planned
+        : EntryState.eaten,
+    servings: meal.portion,
+    mealId: meal.id,
+    recipeId: meal.recipeId,
+    mode: meal.mode,
+    mealStatus: meal.status,
+  );
+}
+
+/// "Today's breakfast" for the top of a sheet.
+String mealTitle(Day day, MealSlot slot, Day today) {
+  final s = mealName(day, slot, today);
+  return s[0].toUpperCase() + s.substring(1);
+}
+
+/// A dish's "How much" sheet (D-260), opened from the Plan tab.
+Future<void> showDishAmount(
+  BuildContext context, {
+  required MealView view,
+  required LogEntry entry,
+  required Day today,
+}) {
+  final meal = view.meal;
+  final recipe = view.recipe;
+  return showAmountSheet(
+    context,
+    entry: entry,
+    day: meal.day,
+    when: mealTitle(meal.day, meal.slot, today),
+    openLabel: recipe?.ownFoodId == null ? 'Open recipe' : 'Open its page',
+    onOpen: recipe == null ? null : () => context.push(Paths.recipe(recipe.id)),
+  );
+}
 
 /// Moves a meal (by the sheet's Move, or by dragging it) and says where,
 /// with Undo.
@@ -47,12 +99,18 @@ Future<void> showMealSheet(
   required Day today,
 }) async {
   final meal = view.meal;
-  final action = await showAppSheet<_MealAction>(
+  // An action, or the dish's log entry for its How much (D-260).
+  final picked = await showAppSheet<Object>(
     context,
     scrollControlled: true,
     builder: (ctx) => _MealSheet(id: meal.id),
   );
-  if (action == null || !context.mounted) return;
+  if (picked == null || !context.mounted) return;
+  if (picked is LogEntry) {
+    await showDishAmount(context, view: view, entry: picked, today: today);
+    return;
+  }
+  final action = picked as _MealAction;
   final messenger = ScaffoldMessenger.of(context);
   final name = mealName(meal.day, meal.slot, today);
   switch (action) {
@@ -190,6 +248,8 @@ class _MealSheet extends ConsumerWidget {
               more: 'More servings',
               onChanged: (n) => repo.setServings(meal.id, n),
             ),
+          if (meal.mode != MealMode.skip)
+            _amountTile(ref, view, today, (e) => Navigator.pop(context, e)),
           const Divider(height: 16),
           if (view.recipe != null)
             ListTile(
@@ -235,6 +295,31 @@ class _MealSheet extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// "How much you eat: ½ bag (227 g)" (D-260): opens the dish's How much.
+Widget _amountTile(
+  WidgetRef ref,
+  MealView view,
+  Day today,
+  ValueChanged<LogEntry> open,
+) {
+  final meal = view.meal;
+  final log = ref.watch(rangeLogProvider((meal.day, meal.day)))?[meal.day];
+  final entry = entryOfMeal(view, log, today);
+  final measure = watchMeasure(ref, meal.recipeId);
+  return ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: const Icon(Icons.scale_outlined),
+    title: const Text('How much you eat'),
+    subtitle: Text(
+      [
+        amountText(entry.servings, measure),
+        amountNumbers(entry.perServing, entry.servings),
+      ].where((t) => t.isNotEmpty).join(' · '),
+    ),
+    onTap: () => open(entry),
+  );
 }
 
 /// "People eating  (−) 2 (+)".

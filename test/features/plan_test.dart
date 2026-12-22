@@ -623,6 +623,150 @@ void main() {
     expect(line('Today · Tue 15 Dec'), isNull);
   });
 
+  testWidgets('a single item says how much (D-260): its amount and calories '
+      'on its row; a tap opens How much: a chip, Undo, a weight typed in; the '
+      'day and the Month view follow', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
+    final foods = OwnFoodRepository(db);
+    final banana = await foods.save(
+      OwnFood(
+        id: '',
+        name: 'Banana',
+        per: parseFoodAmount('1 medium (118 g)')!,
+        kcal: 105,
+        protein: 1,
+        meals: const {MealSlot.breakfast},
+      ),
+    );
+    final item = (await foods.sideItemOf(banana))!.id;
+    final meal = await PlanRepository(db).addMeal(
+      day: today,
+      slot: MealSlot.breakfast,
+      recipeId: item,
+      servings: 1,
+      people: 1,
+    );
+    await tester.pumpAndSettle();
+    const todayHeading = 'Today · Tue 15 Dec';
+    String? row() => tester
+        .widgetList<Text>(
+          find.descendant(
+            of: dayColumn(todayHeading),
+            matching: find.byType(Text),
+          ),
+        )
+        .map((t) => t.data?.replaceAll('\u00a0', ' '))
+        .where((t) => t != null && t.contains('medium'))
+        .firstOrNull;
+    Future<double> portion() async => (await (db.select(
+      db.plannedMeals,
+    )..where((m) => m.id.equals(meal))).getSingle()).portion;
+
+    expect(row(), '1 medium (118 g) · 110 kcal');
+
+    await tester.tap(inDay(todayHeading, 'Banana'));
+    await tester.pumpAndSettle();
+    expect(find.text('How much did you eat?'), findsOneWidget);
+    expect(
+      find.text("Today's breakfast · one serving is 1 medium (118 g)"),
+      findsOneWidget,
+    );
+    await tapChip(tester, '½ medium');
+    expect(find.text('How much did you eat?'), findsNothing);
+    expect(find.text('Banana: ½ medium (59 g)'), findsOneWidget);
+    expect(await portion(), 0.5);
+    expect(row(), startsWith('½ medium (59 g) · '));
+    // The day's line counts the half.
+    expect(
+      tester
+          .widgetList<Text>(
+            find.descendant(
+              of: dayColumn(todayHeading),
+              matching: find.byType(Text),
+            ),
+          )
+          .map((t) => t.data?.replaceAll('\u00a0', ' '))
+          .any((t) => t != null && t.startsWith('≈ 50 kcal')),
+      isTrue,
+    );
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(await portion(), 1);
+    expect(row(), '1 medium (118 g) · 110 kcal');
+
+    // Weighed: 236 g is two of them; the count box follows.
+    await tester.tap(inDay(todayHeading, 'Banana'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('amount-grams')), '236');
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('amount-count')))
+          .controller!
+          .text,
+      '2',
+    );
+    expect(
+      find.text('2 medium (236 g) · 210 kcal · 2 g protein'),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(await portion(), 2);
+    expect(row(), '2 medium (236 g) · 210 kcal');
+
+    // The Month view has the same amount.
+    await openMonth(tester);
+    expect(
+      find.text('2 medium (236 g) · 210 kcal · 2 g protein'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a recipe: ⋮ → How much you eat, any amount typed (D-260); a '
+      'tap still opens the recipe', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
+    final chili = await RecipeRepository(db).saveRecipe(
+      const RecipeDraft(
+        title: 'Chili',
+        servings: 1,
+        nutrition: ServingNutrition(kcal: 600, protein: 40),
+      ),
+    );
+    await PlanRepository(db).addMeal(
+      day: today.add(1),
+      slot: MealSlot.dinner,
+      recipeId: chili,
+      servings: 1,
+      people: 1,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Meal options'));
+    await tester.pumpAndSettle();
+    expect(find.text('How much you eat'), findsOneWidget);
+    expect(find.text('1 serving · 600 kcal · 40 g protein'), findsOneWidget);
+    await tester.tap(find.text('How much you eat'));
+    await tester.pumpAndSettle();
+    expect(find.text('How much will you eat?'), findsOneWidget);
+    // No weight for a recipe.
+    expect(find.byKey(const Key('amount-grams')), findsNothing);
+    await tester.enterText(find.byKey(const Key('amount-count')), '.75');
+    await tester.pump();
+    expect(find.text('¾ serving · 450 kcal · 30 g protein'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chili: ¾ serving'), findsOneWidget);
+    expect(inList('you eat ¾'), findsOneWidget);
+
+    await tester.tap(inList('Chili'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RecipeScreen), findsOneWidget);
+  });
+
   testWidgets("the dish picker's search finds single items; an empty meal's "
       'list has no Sides heading (D-121)', (tester) async {
     final db = await pumpPlan(tester);

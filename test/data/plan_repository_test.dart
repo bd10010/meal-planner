@@ -455,6 +455,59 @@ void main() {
     expect((await meals())[2].meal.servings, 2);
   });
 
+  test('how much the owner eats (D-260): the portion, and what is cooked '
+      'follows it in whole servings, leftovers included', () async {
+    final chips = await recipe('Chips');
+    final id = await plans.addMeal(
+      day: week.start,
+      slot: MealSlot.lunch,
+      recipeId: chips,
+      servings: 1,
+      people: 1,
+    );
+    Future<PlannedMeal> get(String id) =>
+        (db.select(db.plannedMeals)..where((m) => m.id.equals(id))).getSingle();
+
+    await plans.setPortion(id, 3);
+    var m = await get(id);
+    expect((m.portion, m.servings), (3.0, 3));
+    await plans.setPortion(id, 0.5);
+    m = await get(id);
+    expect((m.portion, m.servings), (0.5, 1));
+
+    // Two people, two servings more for leftovers: only the owner's plate
+    // changes them.
+    final stew = await plans.addMeal(
+      day: week.start,
+      slot: MealSlot.dinner,
+      recipeId: chips,
+      servings: 4,
+      people: 2,
+    );
+    await plans.setPortion(stew, 1.5);
+    expect((await get(stew)).servings, 5);
+    await plans.setPortion(stew, 1);
+    expect((await get(stew)).servings, 4);
+
+    // Leftovers eaten bigger: the meal they come from cooks more.
+    final later = await plans.addMeal(
+      day: week.start.add(1),
+      slot: MealSlot.lunch,
+      recipeId: chips,
+      servings: 1,
+      people: 1,
+    );
+    await (db.update(db.plannedMeals)..where((m) => m.id.equals(later))).write(
+      PlannedMealsCompanion(
+        mode: const Value(MealMode.leftovers),
+        leftoverOfId: Value(stew),
+      ),
+    );
+    await plans.setPortion(later, 2);
+    expect((await get(later)).servings, 2);
+    expect((await get(stew)).servings, 5);
+  });
+
   test('meals locked before saving are saved locked; kept meals carry '
       'their titles', () async {
     await recipe('Chili');
