@@ -17,6 +17,11 @@ final receiptTextLogProvider = Provider<ReceiptTextLog>(
   (ref) => const FileReceiptTextLog(),
 );
 
+/// Where each nutrition label's text is kept, the same way (D-200).
+final labelTextLogProvider = Provider<ReceiptTextLog>(
+  (ref) => const FileReceiptTextLog(folder: 'labels'),
+);
+
 /// Opens the scanner, then the receipt's review with the photos taken.
 /// [router] and [messenger] are taken before the sheet that asked closed.
 Future<void> scanReceiptInteractive(

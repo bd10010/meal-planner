@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/log/day_log.dart';
@@ -41,6 +42,7 @@ Future<String> meal(
 Future<(AppDatabase, String)> pumpCalendar(
   WidgetTester tester, {
   Future<void> Function(AppDatabase db, String chili)? before,
+  List<Override> overrides = const [],
 }) async {
   final db = testDatabase();
   await PeriodRepository(
@@ -54,7 +56,7 @@ Future<(AppDatabase, String)> pumpCalendar(
     servings: 4,
   );
   await before?.call(db, chili);
-  await pumpApp(tester, db: db, overrides: [clock]);
+  await pumpApp(tester, db: db, overrides: [clock, ...overrides]);
   await openMonth(tester);
   return (db, chili);
 }

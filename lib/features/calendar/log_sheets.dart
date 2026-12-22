@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/router.dart';
 import '../../data/providers.dart';
 import '../../domain/ingredients/ingredient_line_parser.dart';
+import '../../domain/ingredients/units.dart';
 import '../../domain/log/day_log.dart';
 import '../../domain/log/typed_food.dart';
 import '../../domain/nutrition/display.dart';
@@ -624,6 +625,51 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
     });
   }
 
+  /// "Scan label" (D-200): the food's page opens with the label scanner;
+  /// once it's saved (to My foods), it's added to this meal at the Amount
+  /// typed (1 when blank), and the sheet closes.
+  Future<void> _scanLabel() async {
+    final parsed = _query.isEmpty ? null : parseIngredientLine(_query);
+    final id = await showOwnFoodSheet(
+      context,
+      name: parsed is IngredientLine ? parsed.name : _query,
+      scan: true,
+    );
+    if (id == null || !mounted) return;
+    final food = (await ref.read(ownFoodRepositoryProvider).all())
+        .where((f) => f.id == id)
+        .firstOrNull;
+    if (food == null || !mounted) return;
+    final servings = _servings ?? 1;
+    final log = ref.read(foodLogRepositoryProvider);
+    final cents = food.servingCents;
+    final per = food.per;
+    // For "Save as a recipe": its weight when known, else its amount.
+    final line = per.grams != null || per.dimension == Dimension.mass
+        ? '${(food.perGrams * servings).round()} g ${food.name}'
+        : '${FoodAmount(per.quantity * servings, unit: per.unit, word: per.word).text} ${food.name}';
+    await _add(
+      () async => [
+        await log.addFood(
+          day: widget.day,
+          slot: _slot,
+          name: food.name,
+          servings: servings,
+          numbers: FoodNumbers(
+            kcal: food.kcal,
+            protein: food.protein,
+            fat: food.fat,
+            carbs: food.carbs,
+            cents: cents?.toDouble(),
+          ),
+          foodId: food.foodId,
+        ),
+      ],
+      food.name,
+      line: line,
+    );
+  }
+
   Future<void> _addNutrition() async {
     final parsed = parseIngredientLine(_query);
     await showOwnFoodSheet(
@@ -715,10 +761,22 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-              child: Text(
-                'Add to ${shortDay(widget.day)}',
-                style: theme.textTheme.titleLarge,
+              padding: const EdgeInsets.fromLTRB(24, 0, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Add to ${shortDay(widget.day)}',
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: const Key('log-scan-label'),
+                    icon: const Icon(Icons.document_scanner_outlined),
+                    label: const Text('Scan label'),
+                    onPressed: _scanLabel,
+                  ),
+                ],
               ),
             ),
             SingleChildScrollView(

@@ -848,3 +848,8 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Symptom:** two new widget tests in `sides_test.dart` failed: `find.widgetWithText(TagChip, 'Side')` in the editor found nothing ("Bad state: No element" from `scrollUntilVisible`), and tapping `find.byIcon(Icons.cancel)` inside an `InputChip` found nothing.
 **Root cause:** the editor shows a tag kind inline only when it has 8 tags or fewer (`_tagSection`); Course has 9 seeded tags, so only the chosen ones show, plus "Choose…" (Cuisine and Method the same). Material 3's `InputChip` delete icon is `Icons.clear`, not `Icons.cancel`.
 **Rule:** in editor tests, start from a recipe that already has the tag and untick it, or go through "Choose…"; find a chip's delete button by its `deleteButtonTooltipMessage` (`find.byTooltip`), not its icon.
+
+## L-210 (2026-12-21) A test mutation that didn't apply read as "not caught"
+**Symptom:** in 1u's mutation check, taking out the reader's "Og" → "0g" fix left every test passing, which looked like a gap in the tests.
+**Root cause:** the mutation never happened. The script replaced `(_) => '0',` but `dart format` had put the call on one line as `(_) => '0');`, so the replace found nothing and the tests ran on unchanged code. Done again with the right text, two tests failed.
+**Rule:** after applying a mutation, check that it's there (`grep -c` the mutated text, or have the script assert the old text was found once) before reading the test result. "0 failing" means nothing until the mutation is known to be in.

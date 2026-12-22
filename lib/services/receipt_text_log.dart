@@ -14,18 +14,21 @@ abstract interface class ReceiptTextLog {
   Future<void> keep(List<OcrPage> pages, DateTime at);
 }
 
-/// Writes `receipts/<yyyyMMdd-HHmmss>.json` in the app's own folder on the
-/// phone's storage (`/sdcard/Android/data/com.personal.meal_planner/files/`),
-/// which `adb pull` can read over USB.
+/// Writes `receipts/<yyyyMMdd-HHmmss>.json` (or [folder]'s: `labels` for
+/// nutrition labels, D-200) in the app's own folder on the phone's storage
+/// (`/sdcard/Android/data/com.personal.meal_planner/files/`), which
+/// `adb pull` can read over USB.
 class FileReceiptTextLog implements ReceiptTextLog {
-  const FileReceiptTextLog();
+  const FileReceiptTextLog({this.folder = 'receipts'});
+
+  final String folder;
 
   @override
   Future<void> keep(List<OcrPage> pages, DateTime at) async {
     try {
       final root = await getExternalStorageDirectory();
       if (root == null) return;
-      final dir = Directory('${root.path}/receipts');
+      final dir = Directory('${root.path}/$folder');
       await dir.create(recursive: true);
       final name = DateFormat('yyyyMMdd-HHmmss').format(at);
       await File(
@@ -33,7 +36,7 @@ class FileReceiptTextLog implements ReceiptTextLog {
       ).writeAsString(jsonEncode([for (final p in pages) p.toJson()]));
     } on Object catch (e) {
       // Only for calibrating: the review never waits on it.
-      debugPrint("The receipt's text wasn't kept: $e");
+      debugPrint("The scan's text wasn't kept: $e");
     }
   }
 }
