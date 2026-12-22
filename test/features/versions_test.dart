@@ -85,6 +85,12 @@ void main() {
     expect(find.text('Versions'), findsOneWidget);
     expect(chip('A'), findsOneWidget);
     expect(tester.widget<ChoiceChip>(chip('B')).selected, isTrue);
+    // The page switched in place: A's page isn't left under it, and A
+    // after B is still one page.
+    await tester.tap(chip('A'));
+    await tester.pumpAndSettle();
+    await pressBack(tester);
+    expect(visibleTitle('Recipes'), findsOneWidget);
   });
 
   testWidgets('a new recipe named like one there is: "Add as version B"', (

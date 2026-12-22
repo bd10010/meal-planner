@@ -201,6 +201,22 @@ final recipeVersionsProvider = StreamProvider.autoDispose
       (ref, id) => ref.watch(recipeRepositoryProvider).watchVersions(id),
     );
 
+/// A version just saved from a recipe page's "Add a version" (D-230):
+/// that page ([AddedVersion.from]) switches to it once the editor closes.
+final addedVersionProvider =
+    NotifierProvider<AddedVersionNotifier, AddedVersion?>(
+      AddedVersionNotifier.new,
+    );
+
+typedef AddedVersion = ({String from, String id});
+
+class AddedVersionNotifier extends Notifier<AddedVersion?> {
+  @override
+  AddedVersion? build() => null;
+
+  void added(String from, String id) => state = (from: from, id: id);
+}
+
 /// What the "Goes with" sheet offers (D-115).
 final sideChoicesProvider = StreamProvider.autoDispose<SideChoices>(
   (ref) => ref.watch(recipeRepositoryProvider).watchSideChoices(),

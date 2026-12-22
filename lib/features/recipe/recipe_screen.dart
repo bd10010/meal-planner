@@ -41,6 +41,11 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
 
   final _scroll = ScrollController();
 
+  /// The recipe shown: [RecipeScreen.id], or another version of it picked
+  /// in the Versions row (D-230), switched in place so back still goes
+  /// where the page came from.
+  late String _id = widget.id;
+
   /// Servings chosen with the stepper; null = the recipe's own.
   int? _servings;
   String? _variantId;
@@ -68,7 +73,11 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final async = ref.watch(recipeProvider(widget.id));
+    // A version added from this page's "Add a version" (D-230).
+    ref.listen(addedVersionProvider, (_, added) {
+      if (added != null && added.from == _id) _showVersion(added.id);
+    });
+    final async = ref.watch(recipeProvider(_id));
     return switch (async) {
       // A single item's one-line recipe (D-108): its own short page.
       AsyncData(value: final d?) when d.recipe.ownFoodId != null => ItemPage(
@@ -82,6 +91,17 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
         body: const Center(child: CircularProgressIndicator()),
       ),
     };
+  }
+
+  /// Shows the version [id] in place of this one, from its top.
+  void _showVersion(String id) {
+    if (id == _id) return;
+    setState(() {
+      _id = id;
+      _servings = null;
+      _variantId = null;
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   Widget _message(String text) => Scaffold(
@@ -116,10 +136,9 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
     final steps = d.stepsFor(variant?.id);
     final repo = ref.read(recipeRepositoryProvider);
     final anyTimers = ref.watch(timersProvider.select((t) => t.isNotEmpty));
-    final estimate = ref.watch(recipeEstimateProvider(widget.id));
+    final estimate = ref.watch(recipeEstimateProvider(_id));
     final hasVersions =
-        (ref.watch(recipeVersionsProvider(widget.id)).value ?? const [])
-            .isNotEmpty;
+        (ref.watch(recipeVersionsProvider(_id)).value ?? const []).isNotEmpty;
 
     return Scaffold(
       // Only while there are timers: any bottom bar takes the phone's
@@ -190,7 +209,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                   ),
                 ],
                 // Chili A, B, C (D-230).
-                VersionsRow(recipeId: r.id),
+                VersionsRow(recipeId: r.id, onSelected: _showVersion),
                 const SizedBox(height: 4),
                 RatingStars(
                   rating: r.rating,

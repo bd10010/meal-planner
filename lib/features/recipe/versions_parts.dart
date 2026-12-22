@@ -40,9 +40,16 @@ String? versionHint(List<RecipeVersion> versions) {
 /// "+" to add one. Nothing for a recipe without versions (its ⋮ menu has
 /// "Add a version").
 class VersionsRow extends ConsumerWidget {
-  const VersionsRow({super.key, required this.recipeId});
+  const VersionsRow({
+    super.key,
+    required this.recipeId,
+    required this.onSelected,
+  });
 
   final String recipeId;
+
+  /// Another version tapped: the page shows it in place.
+  final ValueChanged<String> onSelected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -67,9 +74,10 @@ class VersionsRow extends ConsumerWidget {
                   label: Text(versionChipText(v)),
                   tooltip: v.title,
                   selected: v.id == recipeId,
-                  onSelected: v.id == recipeId
-                      ? null
-                      : (_) => context.replace(Paths.recipe(v.id)),
+                  // Never null: a chip without one looks greyed out.
+                  onSelected: (_) {
+                    if (v.id != recipeId) onSelected(v.id);
+                  },
                 ),
               ActionChip(
                 avatar: const Icon(Icons.add),

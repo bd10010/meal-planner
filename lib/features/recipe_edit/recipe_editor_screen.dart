@@ -644,7 +644,12 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     _newPhotos.clear();
     _savedSnapshot = _snapshot();
     if (!mounted) return;
-    if (_original!.id == null) {
+    if (widget.versionOf case final from? when from == _versionOf) {
+      // From a recipe page's "Add a version": back to that page, which
+      // switches to the new version (D-230), rather than a page on top.
+      ref.read(addedVersionProvider.notifier).added(from, id);
+      context.pop();
+    } else if (_original!.id == null) {
       context.pushReplacement(Paths.recipe(id));
     } else {
       context.pop();

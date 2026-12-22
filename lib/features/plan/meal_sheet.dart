@@ -183,9 +183,10 @@ class _MealSheet extends ConsumerWidget {
                     label: Text(versionChipText(v)),
                     tooltip: v.title,
                     selected: v.id == recipeId,
-                    onSelected: v.id == recipeId
-                        ? null
-                        : (_) => repo.changeRecipe(meal.id, v.id),
+                    // Never null: a chip without one looks greyed out.
+                    onSelected: (_) {
+                      if (v.id != recipeId) repo.changeRecipe(meal.id, v.id);
+                    },
                   ),
               ],
             ),
