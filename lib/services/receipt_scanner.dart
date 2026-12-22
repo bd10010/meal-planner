@@ -11,8 +11,9 @@ import '../domain/receipts/receipt_ocr.dart';
 /// code that talks to ML Kit, so tests put a fake in its place.
 abstract interface class ReceiptScanner {
   /// Opens the scanner. The photos taken (or picked from the gallery), or
-  /// null when the owner backed out.
-  Future<List<String>?> scan();
+  /// null when the owner backed out. At most [pages] photos (a nutrition
+  /// label is one, D-200); null: as many as a long receipt needs.
+  Future<List<String>?> scan({int? pages});
 
   /// The text on one photo.
   Future<OcrPage> read(String photo);
@@ -31,11 +32,11 @@ class MlKitReceiptScanner implements ReceiptScanner {
   static const maxPhotos = 5;
 
   @override
-  Future<List<String>?> scan() async {
+  Future<List<String>?> scan({int? pages}) async {
     final scanner = DocumentScanner(
       options: DocumentScannerOptions(
         documentFormats: const {DocumentFormat.jpeg},
-        pageLimit: maxPhotos,
+        pageLimit: pages ?? maxPhotos,
         mode: ScannerMode.full,
         isGalleryImport: true,
       ),

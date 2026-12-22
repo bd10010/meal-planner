@@ -74,7 +74,7 @@ class FakeScanner implements ReceiptScanner, ReceiptTextLog {
       kept.add((pages, at));
 
   @override
-  Future<List<String>?> scan() async {
+  Future<List<String>?> scan({int? pages}) async {
     if (scanError case final e?) throw e;
     final rows = receipts[scans.clamp(0, receipts.length - 1)];
     scans++;

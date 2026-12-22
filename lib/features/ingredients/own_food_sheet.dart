@@ -1,29 +1,39 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
+import '../../domain/nutrition/nutrition_label.dart';
 import '../../domain/nutrition/own_food.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../common/money.dart';
 import '../common/settings_parts.dart';
 import '../common/sheets.dart';
+import '../receipts/receipt_providers.dart';
 
 /// Opens the form for one of the owner's own ingredients (D-104): a new one
 /// named [name], or [food] to change. With [bought], a new one is
-/// restaurant or store food (D-180), at [place]. Returns the saved food's
-/// id, or null.
+/// restaurant or store food (D-180), at [place]. With [scan], it opens
+/// the label scanner first (D-200). Returns the saved food's id, or null.
 Future<String?> showOwnFoodSheet(
   BuildContext context, {
   String name = '',
   OwnFood? food,
   BoughtFrom? bought,
   String place = '',
+  bool scan = false,
 }) => showAppSheet<String>(
   context,
   scrollControlled: true,
-  builder: (_) =>
-      OwnFoodSheet(name: name, food: food, bought: bought, place: place),
+  builder: (_) => OwnFoodSheet(
+    name: name,
+    food: food,
+    bought: bought,
+    place: place,
+    scan: scan,
+  ),
 );
 
 /// "190 kcal · 20 g protein · 7 g fat · 22 g carbs per 1 bar".
@@ -61,9 +71,13 @@ class OwnFoodSheet extends ConsumerStatefulWidget {
     this.food,
     this.bought,
     this.place = '',
+    this.scan = false,
   });
 
   final String name;
+
+  /// Opens the label scanner as the sheet opens (D-200).
+  final bool scan;
   final OwnFood? food;
 
   /// For a new one: restaurant or store food (D-180), and where.
@@ -112,6 +126,179 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
   late final Set<MealSlot> _meals = {...?widget.food?.meals};
   bool _tried = false;
   bool _saving = false;
+
+  /// The label scanned (D-200), and whether its numbers are filled in for
+  /// the whole package (else one serving, as printed).
+  NutritionLabel? _label;
+  bool _whole = true;
+  bool _reading = false;
+
+  /// What the scan says: what was read, or why nothing was.
+  String? _scanNote;
+  bool _scanFailed = false;
+
+  /// The serving size and package size the scan filled in, to tell them
+  /// from what the owner typed.
+  String? _autoPer, _autoPriceFor;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.scan) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scan();
+      });
+    }
+  }
+
+  /// Takes a photo of the label and fills in what it says (D-200).
+  Future<void> _scan() async {
+    final scanner = ref.read(receiptScannerProvider);
+    final textLog = ref.read(labelTextLogProvider);
+    final now = ref.read(clockProvider)();
+    final List<String>? photos;
+    try {
+      photos = await scanner.scan(pages: 1);
+    } on Object catch (e) {
+      if (mounted) _noted("The scanner couldn't start ($e)", failed: true);
+      return;
+    }
+    if (photos == null || photos.isEmpty || !mounted) return;
+    setState(() => _reading = true);
+    var label = const NutritionLabel();
+    String? problem;
+    try {
+      final pages = [for (final p in photos) await scanner.read(p)];
+      unawaited(textLog.keep(pages, now));
+      label = readNutritionLabelPage(pages.first);
+    } on Object catch (e) {
+      problem = "The photo couldn't be read ($e)";
+    } finally {
+      await scanner.discard(photos);
+    }
+    if (!mounted) return;
+    setState(() {
+      _reading = false;
+      if (problem != null || label.isEmpty) {
+        _scanNote =
+            problem ??
+            'No nutrition label found in the photo. Try again closer, '
+                'or type the numbers.';
+        _scanFailed = true;
+        return;
+      }
+      _label = label;
+      _whole = label.hasPackage;
+      _scanFailed = label.missing.isNotEmpty;
+      _scanNote = label.missing.isEmpty
+          ? 'Filled in from the label. Check the numbers.'
+          : 'Not read: ${label.missing.join(', ')}. Type '
+                '${label.missing.length == 1 ? 'it' : 'them'} in.';
+      _fill();
+    });
+  }
+
+  void _noted(String note, {bool failed = false}) => setState(() {
+    _scanNote = note;
+    _scanFailed = failed;
+  });
+
+  /// The package's word, from the name as it is now: "can".
+  String get _packageWord => packageWord(_name.text);
+
+  /// Puts the scanned label's numbers in the boxes, for the whole package
+  /// or one serving. Numbers it didn't read are left as they are.
+  void _fill() {
+    final l = _label;
+    if (l == null) return;
+    final whole = _whole && l.hasPackage;
+    String n(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
+    void set(TextEditingController c, double? v) {
+      if (v != null) c.text = n(v);
+    }
+
+    final per = whole ? l.package(_packageWord) : l.serving;
+    if (per != null) _per.text = _autoPer = per.text;
+    set(_kcal, whole ? l.whole(l.kcal, kcal: true) : l.kcal);
+    set(_protein, whole ? l.whole(l.protein) : l.protein);
+    set(_fat, whole ? l.whole(l.fat) : l.fat);
+    set(_carbs, whole ? l.whole(l.carbs) : l.carbs);
+    // The price is usually for the whole package: blank means that when
+    // the numbers are for it; else say what the price buys.
+    final typedFor = _priceFor.text.trim();
+    if (typedFor.isEmpty || typedFor == _autoPriceFor) {
+      final package = l.package(_packageWord);
+      _autoPriceFor = whole || package == null ? '' : package.text;
+      _priceFor.text = _autoPriceFor!;
+    }
+  }
+
+  /// The name changed: a package filled in by the scan takes its word
+  /// ("Canned potatoes" makes it "1 can (455 g)").
+  void _nameChanged() {
+    final l = _label;
+    if (l == null || !l.hasPackage || _per.text != _autoPer) return;
+    final word = _packageWord;
+    final package = l.package(word)!.text;
+    if (_whole) {
+      _per.text = _autoPer = package;
+    } else if (_priceFor.text == _autoPriceFor) {
+      _priceFor.text = _autoPriceFor = package;
+    }
+  }
+
+  /// "Scan its label", and what came of it.
+  List<Widget> _scanParts(ThemeData theme) {
+    final l = _label;
+    return [
+      const SizedBox(height: 12),
+      OutlinedButton.icon(
+        key: const Key('scan-label'),
+        onPressed: _reading ? null : _scan,
+        icon: _reading
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.document_scanner_outlined),
+        label: Text(
+          _reading
+              ? 'Reading the label…'
+              : l == null
+              ? 'Scan its label'
+              : 'Scan again',
+        ),
+      ),
+      if (_scanNote != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            _scanNote!,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: _scanFailed
+                  ? theme.colorScheme.error
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      if (l != null && l.hasPackage) ...[
+        const SizedBox(height: 8),
+        SegmentedButton<bool>(
+          key: const Key('label-whole'),
+          segments: [
+            ButtonSegment(value: true, label: Text('Whole $_packageWord')),
+            const ButtonSegment(value: false, label: Text('1 serving')),
+          ],
+          selected: {_whole},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => setState(() {
+            _whole = s.single;
+            _fill();
+          }),
+        ),
+      ],
+    ];
+  }
 
   static String _num(double? v) {
     if (v == null || (v == 0)) return '';
@@ -289,20 +476,19 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
               ),
               const SizedBox(height: 4),
               Text(
-                _bought == null
-                    ? 'Copy the numbers from its label.'
-                    : _restaurant
+                _restaurant
                     ? 'Restaurants list nutrition on their menu or website.'
-                    : 'Copy the numbers from its label.',
+                    : 'Scan its label, or copy the numbers from it.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              if (!_restaurant) ..._scanParts(theme),
               const SizedBox(height: 16),
               TextField(
                 controller: _name,
                 textCapitalization: TextCapitalization.none,
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => setState(_nameChanged),
                 decoration: InputDecoration(
                   labelText: 'Name',
                   hintText: _bought == null
