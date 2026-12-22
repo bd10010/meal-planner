@@ -57,11 +57,21 @@ abstract final class Paths {
   static const receipt = '/receipt';
 
   static const newRecipe = '/recipe/new';
-  static String importRecipe(String url) =>
-      Uri(path: '/recipe/import', queryParameters: {'url': url}).toString();
+
+  /// A new recipe saved as another version of [of]'s dish (D-230).
+  static String newVersion(String of) =>
+      Uri(path: newRecipe, queryParameters: {'versionOf': of}).toString();
+
+  /// [versionOf]: saved as another version of that recipe's dish (D-230).
+  static String importRecipe(String url, {String? versionOf}) => Uri(
+    path: '/recipe/import',
+    queryParameters: {'url': url, 'versionOf': ?versionOf},
+  ).toString();
 
   /// Push with the `ImportedRecipe` as `extra`.
   static const pasteRecipe = '/recipe/paste';
+  static String pasteVersion(String of) =>
+      Uri(path: pasteRecipe, queryParameters: {'versionOf': of}).toString();
   static String recipe(String id) => '/recipe/$id';
   static String editRecipe(String id) => '/recipe/$id/edit';
   static String cook(String id, {String? variantId, int? servings}) => Uri(
@@ -131,17 +141,22 @@ GoRouter buildRouter() => GoRouter(
     // for ids.
     GoRoute(
       path: Paths.newRecipe,
-      builder: (context, state) => const RecipeEditorScreen(),
+      builder: (context, state) =>
+          RecipeEditorScreen(versionOf: state.uri.queryParameters['versionOf']),
     ),
     GoRoute(
       path: '/recipe/import',
-      builder: (context, state) =>
-          ImportScreen(url: state.uri.queryParameters['url'] ?? ''),
+      builder: (context, state) => ImportScreen(
+        url: state.uri.queryParameters['url'] ?? '',
+        versionOf: state.uri.queryParameters['versionOf'],
+      ),
     ),
     GoRoute(
       path: Paths.pasteRecipe,
-      builder: (context, state) =>
-          PastedRecipeScreen(recipe: state.extra as ImportedRecipe?),
+      builder: (context, state) => PastedRecipeScreen(
+        recipe: state.extra as ImportedRecipe?,
+        versionOf: state.uri.queryParameters['versionOf'],
+      ),
     ),
     GoRoute(
       path: '/recipe/:id',

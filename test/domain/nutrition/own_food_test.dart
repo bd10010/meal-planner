@@ -180,6 +180,72 @@ void main() {
       expect(e.notCounted, isEmpty);
       expect(e.kcal, greaterThan(190));
     });
+    test('no calories typed in (D-241): its line counts toward the cost, '
+        'never as 0 toward nutrition', () {
+      final cookies = OwnFood(
+        id: 'c',
+        name: 'Grandma cookies',
+        per: parseFoodAmount('1 cookie')!,
+        priceCents: 600,
+        priceFor: parseFoodAmount('12 cookies'),
+      );
+      expect(cookies.hasNumbers, isFalse);
+      useOwnFoods([cookies.toFood()]);
+      final alone = estimateRecipe(
+        ingredientDraftsFromText('2 Grandma cookies', newId: () => 'x'),
+        1,
+      );
+      // Nothing to count: no numbers at all, not 0 kcal.
+      expect(alone.isEmpty, isTrue);
+      expect(alone.notCounted, ['Grandma cookies']);
+      expect(alone.cents, closeTo(100, 0.01));
+      final withMilk = estimateRecipe(
+        ingredientDraftsFromText(
+          '2 Grandma cookies\n1 cup milk',
+          newId: () => 'x',
+        ),
+        1,
+      );
+      expect(withMilk.isEmpty, isFalse);
+      expect(withMilk.notCounted, ['Grandma cookies']);
+      expect(
+        withMilk.kcal,
+        closeTo(
+          estimateRecipe(
+            ingredientDraftsFromText('1 cup milk', newId: () => 'x'),
+            1,
+          ).kcal,
+          0.01,
+        ),
+      );
+    });
+
+    test("no calories, but the table knows the name: the table's numbers "
+        'count, with its own price (D-241)', () {
+      final banana = OwnFood(
+        id: 'b',
+        name: 'banana',
+        per: parseFoodAmount('1 medium')!,
+        priceCents: 25,
+      );
+      useOwnFoods(const []);
+      final table = estimateRecipe(
+        ingredientDraftsFromText('1 banana', newId: () => 'x'),
+        1,
+      );
+      useOwnFoods([banana.toFood()]);
+      final own = estimateRecipe(
+        ingredientDraftsFromText('1 banana', newId: () => 'x'),
+        1,
+      );
+      expect(own.lines.single.measured!.food.id, 'own:b');
+      expect(own.notCounted, isEmpty);
+      // The table's banana per gram, at the own food's weight of one (none
+      // typed: [ownCountGrams]; its own measures win, D-130).
+      final perGram = table.kcal / table.lines.single.measured!.grams;
+      expect(own.kcal, closeTo(perGram * ownCountGrams, 0.5));
+      expect(own.cents, closeTo(25, 0.01));
+    });
   });
 
   group('suggestIngredients', () {

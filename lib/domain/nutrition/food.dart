@@ -25,6 +25,7 @@ class Food {
     this.cooked,
     this.canned,
     this.priced = true,
+    this.hasNumbers = true,
   });
 
   /// A short name, unique in the table ("chicken thigh").
@@ -70,13 +71,19 @@ class Food {
   /// shopping list.
   final bool priced;
 
+  /// False for one of the owner's own foods with no calories typed in
+  /// (D-241): a line of it counts toward a recipe's cost, never toward its
+  /// nutrition ("Not counted"); its numbers here are 0 and mean nothing.
+  final bool hasNumbers;
+
   /// Cents for [grams] eaten.
   double centsFor(double grams) =>
       priced ? grams / trim * centsPerKg / 1000 : 0;
 
   /// This food with the measures it lacks (a cup, one of it, sizes, count
   /// units) taken from [other]; where both have one, its own wins. The
-  /// numbers, price and links stay its own (D-130).
+  /// numbers, price and canned form stay its own (D-130); its cooked form
+  /// is the table's when it has none (D-210).
   Food withMeasuresFrom(Food other) => Food(
     id,
     match: match,
@@ -93,8 +100,37 @@ class Food {
     priceIsEstimate: priceIsEstimate,
     buyEach: buyEach,
     packageGrams: packageGrams,
+    // Its cooked form too, so an own "White rice" still counts "steamed
+    // white rice" as cooked (D-210).
+    cooked: cooked ?? other.cooked,
+    canned: canned,
+    priced: priced,
+    hasNumbers: hasNumbers,
+  );
+
+  /// This food with [other]'s nutrition, for an own food with none typed
+  /// in whose name is [other]'s (D-241): an own "Banana" with only a price
+  /// counts as the table's banana. Its measures, price and links stay its
+  /// own.
+  Food withNumbersFrom(Food other) => Food(
+    id,
+    match: match,
+    kcal: other.kcal,
+    protein: other.protein,
+    fat: other.fat,
+    carbs: other.carbs,
+    gramsPerCup: gramsPerCup,
+    gramsEach: gramsEach,
+    sizes: sizes,
+    units: units,
+    trim: trim,
+    centsPerKg: centsPerKg,
+    priceIsEstimate: priceIsEstimate,
+    buyEach: buyEach,
+    packageGrams: packageGrams,
     cooked: cooked,
     canned: canned,
     priced: priced,
+    hasNumbers: other.hasNumbers,
   );
 }

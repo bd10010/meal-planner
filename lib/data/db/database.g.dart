@@ -829,6 +829,27 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _dishIdMeta = const VerificationMeta('dishId');
+  @override
+  late final GeneratedColumn<String> dishId = GeneratedColumn<String>(
+    'dish_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _versionOrderMeta = const VerificationMeta(
+    'versionOrder',
+  );
+  @override
+  late final GeneratedColumn<int> versionOrder = GeneratedColumn<int>(
+    'version_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -868,6 +889,8 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
     sideCount,
     onlyListedSides,
     ownFoodId,
+    dishId,
+    versionOrder,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1131,6 +1154,21 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
         ownFoodId.isAcceptableOrUnknown(data['own_food_id']!, _ownFoodIdMeta),
       );
     }
+    if (data.containsKey('dish_id')) {
+      context.handle(
+        _dishIdMeta,
+        dishId.isAcceptableOrUnknown(data['dish_id']!, _dishIdMeta),
+      );
+    }
+    if (data.containsKey('version_order')) {
+      context.handle(
+        _versionOrderMeta,
+        versionOrder.isAcceptableOrUnknown(
+          data['version_order']!,
+          _versionOrderMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1296,6 +1334,14 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
         DriftSqlType.string,
         data['${effectivePrefix}own_food_id'],
       ),
+      dishId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dish_id'],
+      ),
+      versionOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version_order'],
+      )!,
     );
   }
 
@@ -1380,6 +1426,15 @@ class Recipe extends DataClass implements Insertable<Recipe> {
   /// shown in the Library ([OwnFoods.meals]). No foreign key: the own
   /// ingredient keeps it in step (`OwnFoodRepository`).
   final String? ownFoodId;
+
+  /// The versions of one dish (Chili A, B, C) share it: the id of the
+  /// recipe that was A when the dish was made, a plain key with no foreign
+  /// key (it stays valid after A is deleted). Null: no versions.
+  final String? dishId;
+
+  /// The order versions were added: their letters, among those not
+  /// deleted (D-230).
+  final int versionOrder;
   const Recipe({
     required this.id,
     required this.createdAt,
@@ -1418,6 +1473,8 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     required this.sideCount,
     required this.onlyListedSides,
     this.ownFoodId,
+    this.dishId,
+    required this.versionOrder,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1521,6 +1578,10 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     if (!nullToAbsent || ownFoodId != null) {
       map['own_food_id'] = Variable<String>(ownFoodId);
     }
+    if (!nullToAbsent || dishId != null) {
+      map['dish_id'] = Variable<String>(dishId);
+    }
+    map['version_order'] = Variable<int>(versionOrder);
     return map;
   }
 
@@ -1611,6 +1672,10 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       ownFoodId: ownFoodId == null && nullToAbsent
           ? const Value.absent()
           : Value(ownFoodId),
+      dishId: dishId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dishId),
+      versionOrder: Value(versionOrder),
     );
   }
 
@@ -1679,6 +1744,8 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       sideCount: serializer.fromJson<int>(json['sideCount']),
       onlyListedSides: serializer.fromJson<bool>(json['onlyListedSides']),
       ownFoodId: serializer.fromJson<String?>(json['ownFoodId']),
+      dishId: serializer.fromJson<String?>(json['dishId']),
+      versionOrder: serializer.fromJson<int>(json['versionOrder']),
     );
   }
   @override
@@ -1732,6 +1799,8 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       'sideCount': serializer.toJson<int>(sideCount),
       'onlyListedSides': serializer.toJson<bool>(onlyListedSides),
       'ownFoodId': serializer.toJson<String?>(ownFoodId),
+      'dishId': serializer.toJson<String?>(dishId),
+      'versionOrder': serializer.toJson<int>(versionOrder),
     };
   }
 
@@ -1773,6 +1842,8 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     int? sideCount,
     bool? onlyListedSides,
     Value<String?> ownFoodId = const Value.absent(),
+    Value<String?> dishId = const Value.absent(),
+    int? versionOrder,
   }) => Recipe(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -1831,6 +1902,8 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     sideCount: sideCount ?? this.sideCount,
     onlyListedSides: onlyListedSides ?? this.onlyListedSides,
     ownFoodId: ownFoodId.present ? ownFoodId.value : this.ownFoodId,
+    dishId: dishId.present ? dishId.value : this.dishId,
+    versionOrder: versionOrder ?? this.versionOrder,
   );
   Recipe copyWithCompanion(RecipesCompanion data) {
     return Recipe(
@@ -1917,6 +1990,10 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           ? data.onlyListedSides.value
           : this.onlyListedSides,
       ownFoodId: data.ownFoodId.present ? data.ownFoodId.value : this.ownFoodId,
+      dishId: data.dishId.present ? data.dishId.value : this.dishId,
+      versionOrder: data.versionOrder.present
+          ? data.versionOrder.value
+          : this.versionOrder,
     );
   }
 
@@ -1959,7 +2036,9 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           ..write('nutritionSource: $nutritionSource, ')
           ..write('sideCount: $sideCount, ')
           ..write('onlyListedSides: $onlyListedSides, ')
-          ..write('ownFoodId: $ownFoodId')
+          ..write('ownFoodId: $ownFoodId, ')
+          ..write('dishId: $dishId, ')
+          ..write('versionOrder: $versionOrder')
           ..write(')'))
         .toString();
   }
@@ -2003,6 +2082,8 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     sideCount,
     onlyListedSides,
     ownFoodId,
+    dishId,
+    versionOrder,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -2044,7 +2125,9 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           other.nutritionSource == this.nutritionSource &&
           other.sideCount == this.sideCount &&
           other.onlyListedSides == this.onlyListedSides &&
-          other.ownFoodId == this.ownFoodId);
+          other.ownFoodId == this.ownFoodId &&
+          other.dishId == this.dishId &&
+          other.versionOrder == this.versionOrder);
 }
 
 class RecipesCompanion extends UpdateCompanion<Recipe> {
@@ -2085,6 +2168,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
   final Value<int> sideCount;
   final Value<bool> onlyListedSides;
   final Value<String?> ownFoodId;
+  final Value<String?> dishId;
+  final Value<int> versionOrder;
   final Value<int> rowid;
   const RecipesCompanion({
     this.id = const Value.absent(),
@@ -2124,6 +2209,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     this.sideCount = const Value.absent(),
     this.onlyListedSides = const Value.absent(),
     this.ownFoodId = const Value.absent(),
+    this.dishId = const Value.absent(),
+    this.versionOrder = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RecipesCompanion.insert({
@@ -2164,6 +2251,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     this.sideCount = const Value.absent(),
     this.onlyListedSides = const Value.absent(),
     this.ownFoodId = const Value.absent(),
+    this.dishId = const Value.absent(),
+    this.versionOrder = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : ownerId = Value(ownerId),
        title = Value(title);
@@ -2205,6 +2294,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     Expression<int>? sideCount,
     Expression<bool>? onlyListedSides,
     Expression<String>? ownFoodId,
+    Expression<String>? dishId,
+    Expression<int>? versionOrder,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2250,6 +2341,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
       if (sideCount != null) 'side_count': sideCount,
       if (onlyListedSides != null) 'only_listed_sides': onlyListedSides,
       if (ownFoodId != null) 'own_food_id': ownFoodId,
+      if (dishId != null) 'dish_id': dishId,
+      if (versionOrder != null) 'version_order': versionOrder,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2292,6 +2385,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     Value<int>? sideCount,
     Value<bool>? onlyListedSides,
     Value<String?>? ownFoodId,
+    Value<String?>? dishId,
+    Value<int>? versionOrder,
     Value<int>? rowid,
   }) {
     return RecipesCompanion(
@@ -2333,6 +2428,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
       sideCount: sideCount ?? this.sideCount,
       onlyListedSides: onlyListedSides ?? this.onlyListedSides,
       ownFoodId: ownFoodId ?? this.ownFoodId,
+      dishId: dishId ?? this.dishId,
+      versionOrder: versionOrder ?? this.versionOrder,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2463,6 +2560,12 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     if (ownFoodId.present) {
       map['own_food_id'] = Variable<String>(ownFoodId.value);
     }
+    if (dishId.present) {
+      map['dish_id'] = Variable<String>(dishId.value);
+    }
+    if (versionOrder.present) {
+      map['version_order'] = Variable<int>(versionOrder.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2509,6 +2612,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
           ..write('sideCount: $sideCount, ')
           ..write('onlyListedSides: $onlyListedSides, ')
           ..write('ownFoodId: $ownFoodId, ')
+          ..write('dishId: $dishId, ')
+          ..write('versionOrder: $versionOrder, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -15614,10 +15719,9 @@ class $OwnFoodsTable extends OwnFoods
   late final GeneratedColumn<double> kcal = GeneratedColumn<double>(
     'kcal',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
-    defaultValue: const Constant(0.0),
   );
   static const VerificationMeta _proteinMeta = const VerificationMeta(
     'protein',
@@ -15626,30 +15730,27 @@ class $OwnFoodsTable extends OwnFoods
   late final GeneratedColumn<double> protein = GeneratedColumn<double>(
     'protein',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
-    defaultValue: const Constant(0.0),
   );
   static const VerificationMeta _fatMeta = const VerificationMeta('fat');
   @override
   late final GeneratedColumn<double> fat = GeneratedColumn<double>(
     'fat',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
-    defaultValue: const Constant(0.0),
   );
   static const VerificationMeta _carbsMeta = const VerificationMeta('carbs');
   @override
   late final GeneratedColumn<double> carbs = GeneratedColumn<double>(
     'carbs',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
-    defaultValue: const Constant(0.0),
   );
   static const VerificationMeta _priceCentsMeta = const VerificationMeta(
     'priceCents',
@@ -15703,6 +15804,16 @@ class $OwnFoodsTable extends OwnFoods
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _courseMeta = const VerificationMeta('course');
+  @override
+  late final GeneratedColumn<String> course = GeneratedColumn<String>(
+    'course',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -15720,6 +15831,7 @@ class $OwnFoodsTable extends OwnFoods
     meals,
     place,
     bought,
+    course,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -15827,6 +15939,12 @@ class $OwnFoodsTable extends OwnFoods
         bought.isAcceptableOrUnknown(data['bought']!, _boughtMeta),
       );
     }
+    if (data.containsKey('course')) {
+      context.handle(
+        _courseMeta,
+        course.isAcceptableOrUnknown(data['course']!, _courseMeta),
+      );
+    }
     return context;
   }
 
@@ -15863,19 +15981,19 @@ class $OwnFoodsTable extends OwnFoods
       kcal: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}kcal'],
-      )!,
+      ),
       protein: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}protein'],
-      )!,
+      ),
       fat: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}fat'],
-      )!,
+      ),
       carbs: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}carbs'],
-      )!,
+      ),
       priceCents: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}price_cents'],
@@ -15896,6 +16014,10 @@ class $OwnFoodsTable extends OwnFoods
         DriftSqlType.string,
         data['${effectivePrefix}bought'],
       )!,
+      course: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}course'],
+      )!,
     );
   }
 
@@ -15914,10 +16036,14 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
 
   /// The amount the numbers are for, as typed ("1 bar", "2 tbsp (32 g)").
   final String amount;
-  final double kcal;
-  final double protein;
-  final double fat;
-  final double carbs;
+
+  /// Calories, and protein, fat and carbs in grams, for [amount]. Null:
+  /// left blank, not known, so never counted as 0 (nullable since v19,
+  /// D-241).
+  final double? kcal;
+  final double? protein;
+  final double? fat;
+  final double? carbs;
 
   /// The price in cents, for [priceAmount] (as typed; null: for [amount]).
   final int? priceCents;
@@ -15934,6 +16060,10 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
   /// `BoughtFrom` by name ("store", "restaurant"); empty: one of My foods,
   /// not bought ready to eat.
   final String bought;
+
+  /// What a plan uses it as (`ItemCourse` by name): '' a food (a side, or
+  /// part of a meal of single items), 'drink' a meal's drink.
+  final String course;
   const OwnFoodRow({
     required this.id,
     required this.createdAt,
@@ -15941,15 +16071,16 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
     this.deletedAt,
     required this.name,
     required this.amount,
-    required this.kcal,
-    required this.protein,
-    required this.fat,
-    required this.carbs,
+    this.kcal,
+    this.protein,
+    this.fat,
+    this.carbs,
     this.priceCents,
     this.priceAmount,
     required this.meals,
     required this.place,
     required this.bought,
+    required this.course,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -15962,10 +16093,18 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
     }
     map['name'] = Variable<String>(name);
     map['amount'] = Variable<String>(amount);
-    map['kcal'] = Variable<double>(kcal);
-    map['protein'] = Variable<double>(protein);
-    map['fat'] = Variable<double>(fat);
-    map['carbs'] = Variable<double>(carbs);
+    if (!nullToAbsent || kcal != null) {
+      map['kcal'] = Variable<double>(kcal);
+    }
+    if (!nullToAbsent || protein != null) {
+      map['protein'] = Variable<double>(protein);
+    }
+    if (!nullToAbsent || fat != null) {
+      map['fat'] = Variable<double>(fat);
+    }
+    if (!nullToAbsent || carbs != null) {
+      map['carbs'] = Variable<double>(carbs);
+    }
     if (!nullToAbsent || priceCents != null) {
       map['price_cents'] = Variable<int>(priceCents);
     }
@@ -15975,6 +16114,7 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
     map['meals'] = Variable<String>(meals);
     map['place'] = Variable<String>(place);
     map['bought'] = Variable<String>(bought);
+    map['course'] = Variable<String>(course);
     return map;
   }
 
@@ -15988,10 +16128,14 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
           : Value(deletedAt),
       name: Value(name),
       amount: Value(amount),
-      kcal: Value(kcal),
-      protein: Value(protein),
-      fat: Value(fat),
-      carbs: Value(carbs),
+      kcal: kcal == null && nullToAbsent ? const Value.absent() : Value(kcal),
+      protein: protein == null && nullToAbsent
+          ? const Value.absent()
+          : Value(protein),
+      fat: fat == null && nullToAbsent ? const Value.absent() : Value(fat),
+      carbs: carbs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(carbs),
       priceCents: priceCents == null && nullToAbsent
           ? const Value.absent()
           : Value(priceCents),
@@ -16001,6 +16145,7 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
       meals: Value(meals),
       place: Value(place),
       bought: Value(bought),
+      course: Value(course),
     );
   }
 
@@ -16016,15 +16161,16 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       name: serializer.fromJson<String>(json['name']),
       amount: serializer.fromJson<String>(json['amount']),
-      kcal: serializer.fromJson<double>(json['kcal']),
-      protein: serializer.fromJson<double>(json['protein']),
-      fat: serializer.fromJson<double>(json['fat']),
-      carbs: serializer.fromJson<double>(json['carbs']),
+      kcal: serializer.fromJson<double?>(json['kcal']),
+      protein: serializer.fromJson<double?>(json['protein']),
+      fat: serializer.fromJson<double?>(json['fat']),
+      carbs: serializer.fromJson<double?>(json['carbs']),
       priceCents: serializer.fromJson<int?>(json['priceCents']),
       priceAmount: serializer.fromJson<String?>(json['priceAmount']),
       meals: serializer.fromJson<String>(json['meals']),
       place: serializer.fromJson<String>(json['place']),
       bought: serializer.fromJson<String>(json['bought']),
+      course: serializer.fromJson<String>(json['course']),
     );
   }
   @override
@@ -16037,15 +16183,16 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'name': serializer.toJson<String>(name),
       'amount': serializer.toJson<String>(amount),
-      'kcal': serializer.toJson<double>(kcal),
-      'protein': serializer.toJson<double>(protein),
-      'fat': serializer.toJson<double>(fat),
-      'carbs': serializer.toJson<double>(carbs),
+      'kcal': serializer.toJson<double?>(kcal),
+      'protein': serializer.toJson<double?>(protein),
+      'fat': serializer.toJson<double?>(fat),
+      'carbs': serializer.toJson<double?>(carbs),
       'priceCents': serializer.toJson<int?>(priceCents),
       'priceAmount': serializer.toJson<String?>(priceAmount),
       'meals': serializer.toJson<String>(meals),
       'place': serializer.toJson<String>(place),
       'bought': serializer.toJson<String>(bought),
+      'course': serializer.toJson<String>(course),
     };
   }
 
@@ -16056,15 +16203,16 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
     Value<DateTime?> deletedAt = const Value.absent(),
     String? name,
     String? amount,
-    double? kcal,
-    double? protein,
-    double? fat,
-    double? carbs,
+    Value<double?> kcal = const Value.absent(),
+    Value<double?> protein = const Value.absent(),
+    Value<double?> fat = const Value.absent(),
+    Value<double?> carbs = const Value.absent(),
     Value<int?> priceCents = const Value.absent(),
     Value<String?> priceAmount = const Value.absent(),
     String? meals,
     String? place,
     String? bought,
+    String? course,
   }) => OwnFoodRow(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -16072,15 +16220,16 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     name: name ?? this.name,
     amount: amount ?? this.amount,
-    kcal: kcal ?? this.kcal,
-    protein: protein ?? this.protein,
-    fat: fat ?? this.fat,
-    carbs: carbs ?? this.carbs,
+    kcal: kcal.present ? kcal.value : this.kcal,
+    protein: protein.present ? protein.value : this.protein,
+    fat: fat.present ? fat.value : this.fat,
+    carbs: carbs.present ? carbs.value : this.carbs,
     priceCents: priceCents.present ? priceCents.value : this.priceCents,
     priceAmount: priceAmount.present ? priceAmount.value : this.priceAmount,
     meals: meals ?? this.meals,
     place: place ?? this.place,
     bought: bought ?? this.bought,
+    course: course ?? this.course,
   );
   OwnFoodRow copyWithCompanion(OwnFoodsCompanion data) {
     return OwnFoodRow(
@@ -16103,6 +16252,7 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
       meals: data.meals.present ? data.meals.value : this.meals,
       place: data.place.present ? data.place.value : this.place,
       bought: data.bought.present ? data.bought.value : this.bought,
+      course: data.course.present ? data.course.value : this.course,
     );
   }
 
@@ -16123,7 +16273,8 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
           ..write('priceAmount: $priceAmount, ')
           ..write('meals: $meals, ')
           ..write('place: $place, ')
-          ..write('bought: $bought')
+          ..write('bought: $bought, ')
+          ..write('course: $course')
           ..write(')'))
         .toString();
   }
@@ -16145,6 +16296,7 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
     meals,
     place,
     bought,
+    course,
   );
   @override
   bool operator ==(Object other) =>
@@ -16164,7 +16316,8 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
           other.priceAmount == this.priceAmount &&
           other.meals == this.meals &&
           other.place == this.place &&
-          other.bought == this.bought);
+          other.bought == this.bought &&
+          other.course == this.course);
 }
 
 class OwnFoodsCompanion extends UpdateCompanion<OwnFoodRow> {
@@ -16174,15 +16327,16 @@ class OwnFoodsCompanion extends UpdateCompanion<OwnFoodRow> {
   final Value<DateTime?> deletedAt;
   final Value<String> name;
   final Value<String> amount;
-  final Value<double> kcal;
-  final Value<double> protein;
-  final Value<double> fat;
-  final Value<double> carbs;
+  final Value<double?> kcal;
+  final Value<double?> protein;
+  final Value<double?> fat;
+  final Value<double?> carbs;
   final Value<int?> priceCents;
   final Value<String?> priceAmount;
   final Value<String> meals;
   final Value<String> place;
   final Value<String> bought;
+  final Value<String> course;
   final Value<int> rowid;
   const OwnFoodsCompanion({
     this.id = const Value.absent(),
@@ -16200,6 +16354,7 @@ class OwnFoodsCompanion extends UpdateCompanion<OwnFoodRow> {
     this.meals = const Value.absent(),
     this.place = const Value.absent(),
     this.bought = const Value.absent(),
+    this.course = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   OwnFoodsCompanion.insert({
@@ -16218,6 +16373,7 @@ class OwnFoodsCompanion extends UpdateCompanion<OwnFoodRow> {
     this.meals = const Value.absent(),
     this.place = const Value.absent(),
     this.bought = const Value.absent(),
+    this.course = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : name = Value(name),
        amount = Value(amount);
@@ -16237,6 +16393,7 @@ class OwnFoodsCompanion extends UpdateCompanion<OwnFoodRow> {
     Expression<String>? meals,
     Expression<String>? place,
     Expression<String>? bought,
+    Expression<String>? course,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -16255,6 +16412,7 @@ class OwnFoodsCompanion extends UpdateCompanion<OwnFoodRow> {
       if (meals != null) 'meals': meals,
       if (place != null) 'place': place,
       if (bought != null) 'bought': bought,
+      if (course != null) 'course': course,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -16266,15 +16424,16 @@ class OwnFoodsCompanion extends UpdateCompanion<OwnFoodRow> {
     Value<DateTime?>? deletedAt,
     Value<String>? name,
     Value<String>? amount,
-    Value<double>? kcal,
-    Value<double>? protein,
-    Value<double>? fat,
-    Value<double>? carbs,
+    Value<double?>? kcal,
+    Value<double?>? protein,
+    Value<double?>? fat,
+    Value<double?>? carbs,
     Value<int?>? priceCents,
     Value<String?>? priceAmount,
     Value<String>? meals,
     Value<String>? place,
     Value<String>? bought,
+    Value<String>? course,
     Value<int>? rowid,
   }) {
     return OwnFoodsCompanion(
@@ -16293,6 +16452,7 @@ class OwnFoodsCompanion extends UpdateCompanion<OwnFoodRow> {
       meals: meals ?? this.meals,
       place: place ?? this.place,
       bought: bought ?? this.bought,
+      course: course ?? this.course,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -16345,6 +16505,9 @@ class OwnFoodsCompanion extends UpdateCompanion<OwnFoodRow> {
     if (bought.present) {
       map['bought'] = Variable<String>(bought.value);
     }
+    if (course.present) {
+      map['course'] = Variable<String>(course.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -16369,6 +16532,7 @@ class OwnFoodsCompanion extends UpdateCompanion<OwnFoodRow> {
           ..write('meals: $meals, ')
           ..write('place: $place, ')
           ..write('bought: $bought, ')
+          ..write('course: $course, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -17422,6 +17586,8 @@ typedef $$RecipesTableCreateCompanionBuilder =
       Value<int> sideCount,
       Value<bool> onlyListedSides,
       Value<String?> ownFoodId,
+      Value<String?> dishId,
+      Value<int> versionOrder,
       Value<int> rowid,
     });
 typedef $$RecipesTableUpdateCompanionBuilder =
@@ -17463,6 +17629,8 @@ typedef $$RecipesTableUpdateCompanionBuilder =
       Value<int> sideCount,
       Value<bool> onlyListedSides,
       Value<String?> ownFoodId,
+      Value<String?> dishId,
+      Value<int> versionOrder,
       Value<int> rowid,
     });
 
@@ -17849,6 +18017,16 @@ class $$RecipesTableFilterComposer
 
   ColumnFilters<String> get ownFoodId => $composableBuilder(
     column: $table.ownFoodId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dishId => $composableBuilder(
+    column: $table.dishId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get versionOrder => $composableBuilder(
+    column: $table.versionOrder,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -18290,6 +18468,16 @@ class $$RecipesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get dishId => $composableBuilder(
+    column: $table.dishId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get versionOrder => $composableBuilder(
+    column: $table.versionOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ProfilesTableOrderingComposer get ownerId {
     final $$ProfilesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -18479,6 +18667,14 @@ class $$RecipesTableAnnotationComposer
 
   GeneratedColumn<String> get ownFoodId =>
       $composableBuilder(column: $table.ownFoodId, builder: (column) => column);
+
+  GeneratedColumn<String> get dishId =>
+      $composableBuilder(column: $table.dishId, builder: (column) => column);
+
+  GeneratedColumn<int> get versionOrder => $composableBuilder(
+    column: $table.versionOrder,
+    builder: (column) => column,
+  );
 
   $$ProfilesTableAnnotationComposer get ownerId {
     final $$ProfilesTableAnnotationComposer composer = $composerBuilder(
@@ -18806,6 +19002,8 @@ class $$RecipesTableTableManager
                 Value<int> sideCount = const Value.absent(),
                 Value<bool> onlyListedSides = const Value.absent(),
                 Value<String?> ownFoodId = const Value.absent(),
+                Value<String?> dishId = const Value.absent(),
+                Value<int> versionOrder = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecipesCompanion(
                 id: id,
@@ -18845,6 +19043,8 @@ class $$RecipesTableTableManager
                 sideCount: sideCount,
                 onlyListedSides: onlyListedSides,
                 ownFoodId: ownFoodId,
+                dishId: dishId,
+                versionOrder: versionOrder,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -18886,6 +19086,8 @@ class $$RecipesTableTableManager
                 Value<int> sideCount = const Value.absent(),
                 Value<bool> onlyListedSides = const Value.absent(),
                 Value<String?> ownFoodId = const Value.absent(),
+                Value<String?> dishId = const Value.absent(),
+                Value<int> versionOrder = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecipesCompanion.insert(
                 id: id,
@@ -18925,6 +19127,8 @@ class $$RecipesTableTableManager
                 sideCount: sideCount,
                 onlyListedSides: onlyListedSides,
                 ownFoodId: ownFoodId,
+                dishId: dishId,
+                versionOrder: versionOrder,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -29323,15 +29527,16 @@ typedef $$OwnFoodsTableCreateCompanionBuilder =
       Value<DateTime?> deletedAt,
       required String name,
       required String amount,
-      Value<double> kcal,
-      Value<double> protein,
-      Value<double> fat,
-      Value<double> carbs,
+      Value<double?> kcal,
+      Value<double?> protein,
+      Value<double?> fat,
+      Value<double?> carbs,
       Value<int?> priceCents,
       Value<String?> priceAmount,
       Value<String> meals,
       Value<String> place,
       Value<String> bought,
+      Value<String> course,
       Value<int> rowid,
     });
 typedef $$OwnFoodsTableUpdateCompanionBuilder =
@@ -29342,15 +29547,16 @@ typedef $$OwnFoodsTableUpdateCompanionBuilder =
       Value<DateTime?> deletedAt,
       Value<String> name,
       Value<String> amount,
-      Value<double> kcal,
-      Value<double> protein,
-      Value<double> fat,
-      Value<double> carbs,
+      Value<double?> kcal,
+      Value<double?> protein,
+      Value<double?> fat,
+      Value<double?> carbs,
       Value<int?> priceCents,
       Value<String?> priceAmount,
       Value<String> meals,
       Value<String> place,
       Value<String> bought,
+      Value<String> course,
       Value<int> rowid,
     });
 
@@ -29435,6 +29641,11 @@ class $$OwnFoodsTableFilterComposer
 
   ColumnFilters<String> get bought => $composableBuilder(
     column: $table.bought,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get course => $composableBuilder(
+    column: $table.course,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -29522,6 +29733,11 @@ class $$OwnFoodsTableOrderingComposer
     column: $table.bought,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get course => $composableBuilder(
+    column: $table.course,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$OwnFoodsTableAnnotationComposer
@@ -29581,6 +29797,9 @@ class $$OwnFoodsTableAnnotationComposer
 
   GeneratedColumn<String> get bought =>
       $composableBuilder(column: $table.bought, builder: (column) => column);
+
+  GeneratedColumn<String> get course =>
+      $composableBuilder(column: $table.course, builder: (column) => column);
 }
 
 class $$OwnFoodsTableTableManager
@@ -29620,15 +29839,16 @@ class $$OwnFoodsTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String> amount = const Value.absent(),
-                Value<double> kcal = const Value.absent(),
-                Value<double> protein = const Value.absent(),
-                Value<double> fat = const Value.absent(),
-                Value<double> carbs = const Value.absent(),
+                Value<double?> kcal = const Value.absent(),
+                Value<double?> protein = const Value.absent(),
+                Value<double?> fat = const Value.absent(),
+                Value<double?> carbs = const Value.absent(),
                 Value<int?> priceCents = const Value.absent(),
                 Value<String?> priceAmount = const Value.absent(),
                 Value<String> meals = const Value.absent(),
                 Value<String> place = const Value.absent(),
                 Value<String> bought = const Value.absent(),
+                Value<String> course = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OwnFoodsCompanion(
                 id: id,
@@ -29646,6 +29866,7 @@ class $$OwnFoodsTableTableManager
                 meals: meals,
                 place: place,
                 bought: bought,
+                course: course,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -29656,15 +29877,16 @@ class $$OwnFoodsTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 required String name,
                 required String amount,
-                Value<double> kcal = const Value.absent(),
-                Value<double> protein = const Value.absent(),
-                Value<double> fat = const Value.absent(),
-                Value<double> carbs = const Value.absent(),
+                Value<double?> kcal = const Value.absent(),
+                Value<double?> protein = const Value.absent(),
+                Value<double?> fat = const Value.absent(),
+                Value<double?> carbs = const Value.absent(),
                 Value<int?> priceCents = const Value.absent(),
                 Value<String?> priceAmount = const Value.absent(),
                 Value<String> meals = const Value.absent(),
                 Value<String> place = const Value.absent(),
                 Value<String> bought = const Value.absent(),
+                Value<String> course = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OwnFoodsCompanion.insert(
                 id: id,
@@ -29682,6 +29904,7 @@ class $$OwnFoodsTableTableManager
                 meals: meals,
                 place: place,
                 bought: bought,
+                course: course,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

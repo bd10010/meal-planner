@@ -17,6 +17,7 @@ import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/storage/shelf_life.dart';
+import '../calendar/calendar_providers.dart' show rangeLogProvider;
 import '../calendar/calendar_screen.dart';
 import '../common/recipe_photo.dart';
 import '../common/snack.dart';
@@ -26,6 +27,7 @@ import 'meal_sheet.dart';
 import 'period_sheets.dart';
 import 'plan_format.dart';
 import 'plan_providers.dart';
+import 'plan_week.dart' show dayTargetsProvider;
 
 /// The Plan tab: one shopping period at a time (D-040). A bar under the
 /// app bar switches periods; each day shows its dishes by meal, how many
@@ -359,6 +361,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     final earlier = days.sublist(0, split).reversed.toList();
     final later = days.sublist(split);
     final selector = ref.read(planSelectionProvider.notifier);
+    // Each day's food, as the Month view counts it, and the targets it's
+    // shown against (D-240): it follows every dish added or changed.
+    final logs = ref.watch(rangeLogProvider((shown.start, shown.end)));
+    final targets = ref.watch(dayTargetsProvider);
     // What to freeze, what may not keep, for the tiles (D-048, D-050).
     final perishables = ref.watch(perishablesProvider).value ?? const {};
     String? storageNoteOf(MealView view) {
@@ -402,6 +408,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       day: day,
       today: today,
       meals: byDay[day] ?? const [],
+      totals: logs?[day] == null ? null : dayTotalsText(logs![day]!, targets),
       shopping: day == shown.shoppingDay,
       // The list of what that day's shop buys (D-038).
       onShopping: () {
@@ -859,6 +866,7 @@ class _DaySection extends StatelessWidget {
     required this.day,
     required this.today,
     required this.meals,
+    this.totals,
     required this.shopping,
     required this.onShopping,
     required this.onAdd,
@@ -869,6 +877,9 @@ class _DaySection extends StatelessWidget {
   final Day day;
   final Day today;
   final List<MealView> meals;
+
+  /// What the day's food comes to ([dayTotalsText]); null: nothing yet.
+  final String? totals;
   final bool shopping;
   final VoidCallback onShopping;
 
@@ -985,6 +996,16 @@ class _DaySection extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (totals case final line?)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+                    child: Text(
+                      line,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: isToday ? colors.onPrimaryContainer : muted,
+                      ),
+                    ),
+                  ),
                 for (final run in _runs(_bySlot(meals)))
                   if (run case [
                     (final slot, final dishes),

@@ -1,11 +1,15 @@
 import 'package:intl/intl.dart';
 
 import '../../domain/format/durations.dart';
+import '../../domain/log/day_log.dart';
+import '../../domain/nutrition/display.dart';
+import '../../domain/planner/aim.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/plan_settings.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/storage/shelf_life.dart';
+import '../common/money.dart';
 
 /// "Tue 15 Dec".
 String shortDay(Day d) => DateFormat('EEE d MMM').format(d.localMidnight);
@@ -45,6 +49,66 @@ String periodRange(PlanPeriod p) {
 
 String plural(int n, String one, [String? many]) =>
     n == 1 ? '1 $one' : '$n ${many ?? '${one}s'}';
+
+/// The line under a day's heading on the Plan tab (D-240): what the day's
+/// food comes to on the owner's plate, as the Month view counts it (eaten,
+/// or planned on a day to come; portions counted), each number against
+/// [targets] where there's one; then the food that has no calories or no
+/// price, so a missing number never passes for 0. "≈ 1,950 of 2,450 kcal ·
+/// 118 of 130 g protein · 60 g fat · 240 g carbs · ≈ \$7.40 · no calories
+/// for Banana". Null when nothing counts that day.
+String? dayTotalsText(DayLog log, PlanTargets? targets) {
+  final counted = [
+    for (final e in log.entries)
+      if (e.state == (log.future ? EntryState.planned : EntryState.eaten)) e,
+  ];
+  if (counted.isEmpty) return null;
+  final t = log.total;
+  final g = targets;
+  String grams(double v, double? goal, String what) => goal == null
+      ? '${gramsText(v)} $what'
+      : '${roundGrams(v)} of ${gramsText(goal)} $what';
+  final noKcal = _namesOf([
+    for (final e in counted)
+      if (e.perServing.kcal == null) e.title,
+  ]);
+  // A price is said missing only beside a cost: with no prices at all, a
+  // list of every dish would say nothing new.
+  final noPrice = t.cents == null
+      ? null
+      : _namesOf([
+          for (final e in counted)
+            if (e.perServing.cents == null) e.title,
+        ]);
+  return holdUnits(
+    [
+      if (t.kcal case final k?)
+        g?.kcal == null
+            ? '≈ ${_kcal(k)} kcal'
+            : '≈ ${_kcal(k)} of ${_kcal(g!.kcal!)} kcal',
+      if (t.protein case final p?) grams(p, g?.protein, 'protein'),
+      if (t.fat case final f?) grams(f, g?.fat, 'fat'),
+      if (t.carbs case final c?) grams(c, g?.carbs, 'carbs'),
+      if (t.cents case final c? when c > 0) approxMoney(c),
+      if (noKcal != null) 'no calories for $noKcal',
+      if (noPrice != null) 'no price for $noPrice',
+    ].join(' · '),
+  );
+}
+
+/// "Banana", "Banana and Toast", "3 items"; null for none.
+String? _namesOf(List<String> titles) {
+  final names = titles.toSet().toList();
+  return switch (names.length) {
+    0 => null,
+    1 => names.single,
+    2 => '${names.first} and ${names.last}',
+    _ => '${titles.length} items',
+  };
+}
+
+String _kcal(double kcal) =>
+    NumberFormat.decimalPattern().format(roundKcal(kcal));
 
 const _mealPlurals = {
   MealSlot.breakfast: 'breakfasts',
@@ -122,10 +186,12 @@ String effortLimit(Effort e) =>
     e == Effort.easy ? 'Easy only' : 'Easy or ${e.label.toLowerCase()}';
 
 /// A meal's dishes in a few words (D-110): "2 mains, 2 sides, 1 dessert";
-/// null for the usual (one main with its own sides). Sides at random say
-/// so; a main's own number of sides says nothing.
-String? dishesText(Dishes d) {
-  if (d == Dishes.usual) return null;
+/// null for the usual (one main with its own sides, and a drink but at a
+/// snack, D-210: [slot]'s). Sides at random say so; a main's own number of
+/// sides says nothing, nor does the usual number of drinks.
+String? dishesText(Dishes d, [MealSlot? slot]) {
+  final usual = slot == null ? Dishes.usual : Dishes.usualAt(slot);
+  if (d == usual) return null;
   // Single items in place of the main (D-108): "3 single items",
   // "single items to calories", "a recipe or single items".
   final items = d.items == null
@@ -145,7 +211,8 @@ String? dishesText(Dishes d) {
     else if ((d.sides ?? 0) > 0 && !d.sidesFromList)
       'at random',
     if (d.desserts > 0) plural(d.desserts, 'dessert'),
-    if (d.drinks > 0) plural(d.drinks, 'drink'),
+    if (d.drinks != usual.drinks)
+      d.drinks > 0 ? plural(d.drinks, 'drink') : 'no drinks',
   ];
   return parts.join(', ');
 }
@@ -171,7 +238,8 @@ String leftoversText(MealLeftovers l) => switch (l.choice) {
 /// mushrooms, Stew"), else counted ("4 left out").
 List<String> _askWords(
   PlanSettings s,
-  MealAsk ask, {
+  MealAsk ask,
+  MealSlot slot, {
   required Map<String, String> tagNames,
   required Map<String, String> recipeTitles,
 }) {
@@ -190,7 +258,10 @@ List<String> _askWords(
       effortLimit(e).toLowerCase()
     else if (planEffort != null)
       'any effort',
-    ?dishesText(ask.dishes),
+    ?dishesText(ask.dishes, slot),
+    // The meal's own drinks (D-210): "Milk to drink".
+    if (_titles(ask.drinkIds, recipeTitles) case final d when d.isNotEmpty)
+      '${d.join(', ')} to drink',
     if (left.length > _namesShown)
       '${leaveOut.length} left out'
     else if (left.isNotEmpty)
@@ -212,6 +283,7 @@ String describeMeal(
   Map<String, String> recipeTitles = const {},
 }) => _describeMeal(
   s,
+  slot,
   s.askEvery(slot),
   s.mealRules[slot]?.includedRecipeIds ?? const {},
   tagNames: tagNames,
@@ -227,6 +299,7 @@ String describeMealOn(
   Map<String, String> recipeTitles = const {},
 }) => _describeMeal(
   s,
+  slot,
   s.askAt(day, slot),
   s.ruleFor(day).mealRules[slot]?.includedRecipeIds ?? const {},
   tagNames: tagNames,
@@ -235,6 +308,7 @@ String describeMealOn(
 
 String _describeMeal(
   PlanSettings s,
+  MealSlot slot,
   MealAsk ask,
   Set<String> included, {
   required Map<String, String> tagNames,
@@ -243,6 +317,7 @@ String _describeMeal(
   final words = _askWords(
     s,
     ask,
+    slot,
     tagNames: tagNames,
     recipeTitles: recipeTitles,
   );
@@ -287,7 +362,13 @@ String describeDay(
           : m.label.toLowerCase(),
   ].join(', ');
   List<String> wordsOf(MealSlot m) => [
-    ..._askWords(s, asks[m]!, tagNames: tagNames, recipeTitles: recipeTitles),
+    ..._askWords(
+      s,
+      asks[m]!,
+      m,
+      tagNames: tagNames,
+      recipeTitles: recipeTitles,
+    ),
     if (asks[m]!.leftovers case final l?
         when l.choice != LeftoverChoice.eatHere)
       leftoversText(l),
