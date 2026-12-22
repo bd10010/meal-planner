@@ -246,10 +246,9 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final box = _searchKey.currentContext;
       if (box == null || !box.mounted) return;
-      Scrollable.ensureVisible(
-        box,
-        duration: const Duration(milliseconds: 150),
-      );
+      // A jump, not an animation: the text box's own scroll to its caret
+      // after each letter cancelled a 150 ms one (L-230).
+      Scrollable.ensureVisible(box);
     });
   }
 

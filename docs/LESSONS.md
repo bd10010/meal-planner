@@ -853,3 +853,8 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Symptom:** in 1u's mutation check, taking out the reader's "Og" → "0g" fix left every test passing, which looked like a gap in the tests.
 **Root cause:** the mutation never happened. The script replaced `(_) => '0',` but `dart format` had put the call on one line as `(_) => '0');`, so the replace found nothing and the tests ran on unchanged code. Done again with the right text, two tests failed.
 **Rule:** after applying a mutation, check that it's there (`grep -c` the mutated text, or have the script assert the old text was found once) before reading the test result. "0 failing" means nothing until the mutation is known to be in.
+
+## L-230 (2026-12-22) An animated scroll started from a text box's onChanged is cancelled by the box's own scroll to its caret
+**Symptom:** on the emulator, typing in the "Goes with" sheet's search left the box at the bottom of the sheet with its matches under the keyboard, though `onChanged` called `Scrollable.ensureVisible(box, duration: 150 ms)` after the frame. The widget test passed.
+**Root cause:** after each letter, `EditableText` brings its caret into view through the same scroll view. Its `ensureVisible` to the current offset (the caret was already visible) replaced the 150 ms animation as it started, so the sheet didn't move. The test's `enterText` didn't show it.
+**Rule:** to move a scroll view from a text box's `onChanged`, jump (no `duration`). Check anything keyboard-related on the emulator: widget tests don't run the caret scroll as a phone does.
