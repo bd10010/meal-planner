@@ -67,39 +67,58 @@ class OwnFoodRepository {
     ]);
   }
 
+  static OwnFoodsCompanion _row(OwnFood food, String id, DateTime now) =>
+      OwnFoodsCompanion(
+        id: Value(id),
+        name: Value(food.name.trim()),
+        amount: Value(food.per.text),
+        kcal: Value(food.kcal),
+        protein: Value(food.protein),
+        fat: Value(food.fat),
+        carbs: Value(food.carbs),
+        priceCents: Value(food.priceCents),
+        priceAmount: Value(food.priceFor?.text),
+        meals: Value(mealsText(food.meals)),
+        updatedAt: Value(now),
+        deletedAt: const Value(null),
+      );
+
   /// Saves [food] (a new one when its id is empty); returns its id.
   Future<String> save(OwnFood food) async {
     final id = food.id.isEmpty ? newId() : food.id;
-    final now = _now();
-    await _db
-        .into(_db.ownFoods)
-        .insertOnConflictUpdate(
-          OwnFoodsCompanion(
-            id: Value(id),
-            name: Value(food.name.trim()),
-            amount: Value(food.per.text),
-            kcal: Value(food.kcal),
-            protein: Value(food.protein),
-            fat: Value(food.fat),
-            carbs: Value(food.carbs),
-            priceCents: Value(food.priceCents),
-            priceAmount: Value(food.priceFor?.text),
-            meals: Value(mealsText(food.meals)),
-            updatedAt: Value(now),
-            deletedAt: const Value(null),
-          ),
-        );
+    await _db.into(_db.ownFoods).insertOnConflictUpdate(_row(food, id, _now()));
     await publish();
     return id;
   }
 
+  /// Adds each of [foods] whose name isn't a saved one's (any case), all
+  /// at once; returns how many were added (D-130's starter items).
+  Future<int> addMissing(List<OwnFood> foods) async {
+    final have = {for (final f in await all()) f.name.trim().toLowerCase()};
+    final now = _now();
+    final rows = [
+      for (final f in foods)
+        if (have.add(f.name.trim().toLowerCase())) _row(f, newId(), now),
+    ];
+    if (rows.isEmpty) return 0;
+    await _db.batch((b) => b.insertAll(_db.ownFoods, rows));
+    await publish();
+    return rows.length;
+  }
+
   /// Deletes it (soft); [restore] brings it back.
-  Future<void> delete(String id) => _setDeleted(id, _now());
+  Future<void> delete(String id) => _setDeleted([id], _now());
 
-  Future<void> restore(String id) => _setDeleted(id, null);
+  Future<void> restore(String id) => _setDeleted([id], null);
 
-  Future<void> _setDeleted(String id, DateTime? at) async {
-    await (_db.update(_db.ownFoods)..where((f) => f.id.equals(id))).write(
+  /// Deletes them all (soft); [restoreAll] brings them back.
+  Future<void> deleteAll(List<String> ids) => _setDeleted(ids, _now());
+
+  Future<void> restoreAll(List<String> ids) => _setDeleted(ids, null);
+
+  Future<void> _setDeleted(List<String> ids, DateTime? at) async {
+    if (ids.isEmpty) return;
+    await (_db.update(_db.ownFoods)..where((f) => f.id.isIn(ids))).write(
       OwnFoodsCompanion(deletedAt: Value(at), updatedAt: Value(_now())),
     );
     await publish();

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
+import '../../data/seed/starter_items.dart';
 import '../../domain/nutrition/own_food.dart';
 import '../common/snack.dart';
 import 'own_food_sheet.dart';
@@ -16,7 +17,10 @@ class OwnFoodsScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final foods = ref.watch(ownFoodsProvider).value;
     return Scaffold(
-      appBar: AppBar(title: const Text('My ingredients')),
+      appBar: AppBar(
+        title: const Text('My ingredients'),
+        actions: const [_OwnFoodsMenu()],
+      ),
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add an ingredient',
         onPressed: () => showOwnFoodSheet(context),
@@ -30,7 +34,9 @@ class OwnFoodsScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(32),
                 child: Text(
                   'Ingredients you add with their nutrition show here. '
-                  'Add one with +, or from a recipe’s “Add ingredient”.',
+                  'Add one with +, or from a recipe’s “Add ingredient”. '
+                  'The ⋮ menu adds common single items: fruit, nuts, '
+                  'canned goods, chips and breads.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
@@ -87,6 +93,55 @@ class _OwnFoodTile extends ConsumerWidget {
         ),
         onTap: () => showOwnFoodSheet(context, food: food),
       ),
+    );
+  }
+}
+
+enum _MenuAction { addStarters, removeStarters }
+
+String _items(int n) => n == 1 ? 'item' : 'items';
+
+/// The app bar's ⋮ menu: add or remove the common single items (D-130).
+class _OwnFoodsMenu extends ConsumerWidget {
+  const _OwnFoodsMenu();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return PopupMenuButton<_MenuAction>(
+      onSelected: (action) async {
+        final repo = ref.read(ownFoodRepositoryProvider);
+        final messenger = ScaffoldMessenger.of(context);
+        switch (action) {
+          case _MenuAction.addStarters:
+            final added = await addStarterItems(repo);
+            showSnackOn(
+              messenger,
+              added == 0
+                  ? 'The common single items are all here already'
+                  : 'Added $added common single ${_items(added)}',
+            );
+          case _MenuAction.removeStarters:
+            final ids = await removeStarterItems(repo);
+            showSnackOn(
+              messenger,
+              ids.isEmpty
+                  ? 'There are no common single items to remove'
+                  : 'Removed ${ids.length} common single ${_items(ids.length)}',
+              actionLabel: ids.isEmpty ? null : 'Undo',
+              onAction: () => repo.restoreAll(ids),
+            );
+        }
+      },
+      itemBuilder: (context) => const [
+        PopupMenuItem(
+          value: _MenuAction.addStarters,
+          child: Text('Add common single items'),
+        ),
+        PopupMenuItem(
+          value: _MenuAction.removeStarters,
+          child: Text('Remove common single items'),
+        ),
+      ],
     );
   }
 }

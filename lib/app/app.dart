@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../data/providers.dart';
+import '../data/seed/starter_items.dart';
 import '../features/calendar/reminder_providers.dart';
 import '../features/common/snack.dart';
 import '../features/import/import_screen.dart';
@@ -91,6 +92,21 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
     }),
   );
 
+  /// The owner's own ingredients count in every estimate (D-104); the
+  /// first start adds the common single items (D-130), before, so the
+  /// two never write the items' recipes at once.
+  void _startOwnFoods() => unawaited(() async {
+    final foods = ref.read(ownFoodRepositoryProvider);
+    if (ref.read(starterItemsAtStartProvider)) {
+      try {
+        await addStarterItemsOnce(foods, ref.read(settingsRepositoryProvider));
+      } catch (e) {
+        debugPrint('Add starter items: $e');
+      }
+    }
+    await foods.publish();
+  }());
+
   /// A tap on a timer's notification (`main.dart`).
   void _openTimers() => openTimersOn(_router);
 
@@ -109,8 +125,7 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
     _refreshTimers();
     _countPastMeals();
     _rereadReceiptNames();
-    // The owner's own ingredients count in every estimate (D-104).
-    unawaited(ref.read(ownFoodRepositoryProvider).publish());
+    _startOwnFoods();
     // The app was started by a tap on a timer's notification.
     if (ref.read(openTimersRequestProvider) > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openTimers());
