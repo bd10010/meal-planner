@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/domain/planner/day.dart';
+import 'package:meal_planner/domain/planner/plan_editor.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/planner/planner.dart';
@@ -189,15 +190,47 @@ void main() {
       expect(at(r, wed, MealSlot.dinner, DishCourse.main), hasLength(1));
     });
 
-    test('drinks alone never make a meal', () {
+    test('a meal with no main is its drink alone: no leftovers come to '
+        'it, and without a drink it is not planned', () {
       final off = s.withMealRule(
         MealSlot.lunch,
         const MealRule(dishes: Dishes(mains: 0)),
       );
-      expect(off.askAt(wed, MealSlot.lunch).dishes.isNone, isTrue);
-      final r = run(off);
-      expect(r.meals.where((m) => m.slot == MealSlot.lunch), isEmpty);
+      final lunchDrink = item('lemonade', meals: {MealSlot.lunch}, drink: true);
+      final r = run(off, recipes: [...library, lunchDrink]);
+      for (final day in [wed, thu]) {
+        expect(
+          [
+            for (final m in r.meals)
+              if (m.day == day && m.slot == MealSlot.lunch) m.recipeId,
+          ],
+          ['lemonade'],
+        );
+      }
+      // No drink for lunch: nothing at lunch at all.
+      final none = run(off);
+      expect(none.meals.where((m) => m.slot == MealSlot.lunch), isEmpty);
     });
+  });
+
+  test('"Another drink" on a planned drink: another one ticked for that '
+      'meal (the emulator, D-210)', () {
+    final e = PlanEditor(
+      settings: s,
+      period: PlanPeriod(wed, wed),
+      recipes: library,
+      seed: 1,
+    );
+    final drink = e
+        .dishesAt((wed, MealSlot.breakfast))
+        .singleWhere((m) => m.course == DishCourse.drink);
+    expect(e.suggestAnother(drink.dish, 3), isTrue);
+    final now = e.dishAt(drink.dish)!;
+    expect(now.course, DishCourse.drink);
+    expect({now.recipeId, drink.recipeId}, {'milk', 'juice'});
+    // Both offered: the round starts again, back to the first.
+    expect(e.suggestAnother(drink.dish, 4), isTrue);
+    expect(e.dishAt(drink.dish)!.recipeId, drink.recipeId);
   });
 
   group("a meal's own drinks (D-210)", () {
