@@ -61,7 +61,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -221,6 +221,13 @@ class AppDatabase extends _$AppDatabase {
         );
         await customStatement(
           "ALTER TABLE own_foods ADD COLUMN bought TEXT NOT NULL DEFAULT ''",
+        );
+      }
+
+      // v17 (1w, D-210): a single item may be a drink.
+      if (step(17)) {
+        await customStatement(
+          "ALTER TABLE own_foods ADD COLUMN course TEXT NOT NULL DEFAULT ''",
         );
       }
     },

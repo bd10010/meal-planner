@@ -178,6 +178,11 @@ class PlanRepository {
       for (final f in ownRows)
         if (f.bought == BoughtFrom.restaurant.name) f.id,
     };
+    // Drinks (D-210): a meal's drink, never a side or an item of a meal.
+    final drinks = {
+      for (final f in ownRows)
+        if (f.course == ItemCourse.drink.saved) f.id,
+    };
 
     // Nutrition and cost per serving (D-109, D-140): the recipe's own,
     // else the estimate from its ingredients; null when neither knows.
@@ -212,6 +217,7 @@ class PlanRepository {
             },
             itemMeals: itemMeals[r.ownFoodId],
             eatenOut: eatenOut.contains(r.ownFoodId),
+            drink: drinks.contains(r.ownFoodId),
             nutrition: perServing(r),
           ),
     ];
@@ -227,11 +233,14 @@ class PlanRepository {
     required Set<String> goesWithTagIds,
     required Set<MealSlot>? itemMeals,
     required bool eatenOut,
+    required bool drink,
     required _Numbers nutrition,
   }) {
     final courseNames = [
       for (final t in tags)
         if (t.kind == TagKind.course) t.name,
+      // A drink item is a Drink, as a recipe tagged so (D-210).
+      if (drink && r.ownFoodId != null && !eatenOut) 'Drink',
     ];
     // Restaurant food is a main, not an item (D-180).
     final isItem = r.ownFoodId != null && !eatenOut;
@@ -274,7 +283,7 @@ class PlanRepository {
       variants: variants,
       perishables: perishables,
       // A single item is a side at the meals it's ticked for.
-      isSide: isItem || isSideCourse(courseNames),
+      isSide: (isItem && !drink) || isSideCourse(courseNames),
       sideCount: r.sideCount,
       onlyListedSides: r.onlyListedSides,
       goesWithRecipeIds: goesWithRecipeIds,

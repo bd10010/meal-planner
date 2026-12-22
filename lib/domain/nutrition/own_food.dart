@@ -148,6 +148,22 @@ enum BoughtFrom {
       values.where((b) => b.name == name).firstOrNull;
 }
 
+/// What a plan uses a single item as (D-210): a food (a side, or part of
+/// a meal of single items, D-108) or a meal's drink. Saved by name, the
+/// food as ''.
+enum ItemCourse {
+  food(''),
+  drink('drink');
+
+  const ItemCourse(this.saved);
+
+  /// As saved in `own_foods.course`.
+  final String saved;
+
+  static ItemCourse fromSaved(String saved) =>
+      values.where((c) => c.saved == saved).firstOrNull ?? food;
+}
+
 /// One of the owner's own ingredients, as saved. With [bought] set, it's
 /// restaurant or store food (D-180) instead, kept in its own list.
 class OwnFood {
@@ -164,10 +180,16 @@ class OwnFood {
     this.meals = const {},
     this.place = '',
     this.bought,
+    this.course = ItemCourse.food,
   });
 
   final String id;
   final String name;
+
+  /// A food or a drink, as a plan uses it (D-210).
+  final ItemCourse course;
+
+  bool get isDrink => course == ItemCourse.drink;
 
   /// Where it's bought ("McDonald's"); empty: not said (D-180).
   final String place;

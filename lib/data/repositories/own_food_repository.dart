@@ -45,6 +45,7 @@ class OwnFoodRepository {
     meals: mealsFromText(r.meals),
     place: r.place,
     bought: BoughtFrom.fromName(r.bought),
+    course: ItemCourse.fromSaved(r.course),
   );
 
   /// Every own ingredient, by name.
@@ -138,6 +139,7 @@ class OwnFoodRepository {
         meals: Value(mealsText(food.meals)),
         place: Value(food.place.trim()),
         bought: Value(food.bought?.name ?? ''),
+        course: Value(food.course.saved),
         updatedAt: Value(now),
         deletedAt: const Value(null),
       );

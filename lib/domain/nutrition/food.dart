@@ -76,7 +76,8 @@ class Food {
 
   /// This food with the measures it lacks (a cup, one of it, sizes, count
   /// units) taken from [other]; where both have one, its own wins. The
-  /// numbers, price and links stay its own (D-130).
+  /// numbers, price and canned form stay its own (D-130); its cooked form
+  /// is the table's when it has none (D-210).
   Food withMeasuresFrom(Food other) => Food(
     id,
     match: match,
@@ -93,7 +94,9 @@ class Food {
     priceIsEstimate: priceIsEstimate,
     buyEach: buyEach,
     packageGrams: packageGrams,
-    cooked: cooked,
+    // Its cooked form too, so an own "White rice" still counts "steamed
+    // white rice" as cooked (D-210).
+    cooked: cooked ?? other.cooked,
     canned: canned,
     priced: priced,
   );

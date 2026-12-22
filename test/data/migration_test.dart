@@ -5,6 +5,7 @@ import 'package:meal_planner/data/db/database.dart';
 import 'package:meal_planner/domain/body/weight.dart';
 import 'package:meal_planner/domain/pantry/pantry.dart';
 import 'package:meal_planner/domain/planner/day.dart';
+import 'package:meal_planner/domain/nutrition/own_food.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/receipts/receipt_match.dart';
 import 'package:meal_planner/domain/reminders/meal_reminders.dart';
@@ -28,6 +29,7 @@ import '../generated_migrations/schema_v12.dart' as v12;
 import '../generated_migrations/schema_v13.dart' as v13;
 import '../generated_migrations/schema_v14.dart' as v14;
 import '../generated_migrations/schema_v15.dart' as v15;
+import '../generated_migrations/schema_v16.dart' as v16;
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
 /// After a schema change: bump `schemaVersion`, add the step, then
@@ -787,9 +789,46 @@ void main() {
 
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(db, 16);
-    final chips = (await OwnFoodRepository(db).all()).single;
-    expect((chips.name, chips.place, chips.bought), ('Chips', '', null));
-    expect(chips.meals, {MealSlot.lunch});
+    // Plain SQL: today's row class has v17's columns (L-125).
+    final chips = (await db
+        .customSelect('SELECT name, place, bought, meals FROM own_foods')
+        .getSingle());
+    expect(
+      (
+        chips.read<String>('name'),
+        chips.read<String>('place'),
+        chips.read<String>('bought'),
+        chips.read<String>('meals'),
+      ),
+      ('Chips', '', '', 'lunch'),
+    );
+    await db.close();
+  });
+
+  test('v16 → v17: own foods get a course (food): none is a drink, My '
+      'foods as they were (D-210)', () async {
+    final schema = await verifier.schemaAt(16);
+    final old = v16.DatabaseAtV16(schema.newConnection());
+    const at = "'2026-12-22T12:00:00.000'";
+    await old.customStatement(
+      'INSERT INTO own_foods (id, created_at, updated_at, name, amount, '
+      "kcal, protein, meals, place, bought) VALUES ('f1', $at, $at, "
+      "'Milk', '1 cup (244 g)', 122, 8, 'breakfast', '', '')",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 17);
+    final foods = OwnFoodRepository(db);
+    final milk = (await foods.all()).single;
+    expect(
+      (milk.name, milk.course, milk.bought),
+      ('Milk', ItemCourse.food, null),
+    );
+    expect(milk.meals, {MealSlot.breakfast});
+    // Marked a drink, it reads as one.
+    await db.customStatement("UPDATE own_foods SET course = 'drink'");
+    expect((await foods.all()).single.isDrink, isTrue);
     await db.close();
   });
 }
