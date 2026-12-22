@@ -202,7 +202,7 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
       const SizedBox(height: 12),
       SegmentedButton<BoughtFrom>(
         segments: [
-          for (final b in BoughtFrom.values)
+          for (final b in const [BoughtFrom.restaurant, BoughtFrom.store])
             ButtonSegment(value: b, label: Text(b.label)),
         ],
         selected: {_bought!},

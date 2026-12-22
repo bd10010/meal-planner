@@ -491,6 +491,9 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
   /// The restaurant and store food on screen, for a name typed in full.
   List<BoughtItem> _boughtShown = const [];
 
+  /// What's typed is a place's name (its chip was tapped).
+  bool _isPlace = false;
+
   Future<void> _addRecipe(RecipeCard r, {bool close = true}) {
     final log = ref.read(foodLogRepositoryProvider);
     return _add(
@@ -528,7 +531,7 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
   /// What's typed: a recipe of that exact name, else food
   /// weighed with the food table (no numbers when it can't be).
   Future<void> _addTyped({required bool close}) async {
-    if (_query.isEmpty) {
+    if (_query.isEmpty || _isPlace) {
       if (close && _added.items.isNotEmpty) {
         unfocus(); // L-010
         Navigator.pop(context);
@@ -662,6 +665,7 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
     final isPlace = boughtPlaces(
       allBought,
     ).any((p) => p.toLowerCase() == lower);
+    _isPlace = isPlace;
     final shownIds = {
       for (final r in _shown) r.id,
       for (final b in bought) b.recipeId,
@@ -987,18 +991,20 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                 child: Row(
                   children: [
                     const Spacer(),
+                    // A place's name (its chip) isn't food to add: pick one
+                    // of its foods (D-180).
                     OutlinedButton(
-                      onPressed: q.isEmpty
+                      onPressed: q.isEmpty || isPlace
                           ? null
                           : () => _addTyped(close: false),
                       child: const Text('Add another'),
                     ),
                     const SizedBox(width: 8),
                     FilledButton(
-                      onPressed: q.isEmpty && _added.items.isEmpty
+                      onPressed: (q.isEmpty || isPlace) && _added.items.isEmpty
                           ? null
                           : () => _addTyped(close: true),
-                      child: Text(q.isEmpty ? 'Done' : 'Add'),
+                      child: Text(q.isEmpty || isPlace ? 'Done' : 'Add'),
                     ),
                   ],
                 ),

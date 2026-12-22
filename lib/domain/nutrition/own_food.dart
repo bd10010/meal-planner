@@ -367,3 +367,17 @@ class BoughtItem {
   final OwnFood food;
   final String recipeId;
 }
+
+/// [a] before [b] by name, any case, numbers by their value: "8 Nuggets"
+/// before "12 Nuggets".
+int compareNames(String a, String b) {
+  final digits = RegExp(r'\d+|\D+');
+  final x = digits.allMatches(a.toLowerCase()).map((m) => m[0]!).toList();
+  final y = digits.allMatches(b.toLowerCase()).map((m) => m[0]!).toList();
+  for (var i = 0; i < x.length && i < y.length; i++) {
+    final n = int.tryParse(x[i]), m = int.tryParse(y[i]);
+    final c = n != null && m != null ? n.compareTo(m) : x[i].compareTo(y[i]);
+    if (c != 0) return c;
+  }
+  return x.length - y.length;
+}

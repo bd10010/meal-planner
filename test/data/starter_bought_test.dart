@@ -46,6 +46,12 @@ void main() {
     });
   });
 
+  test('names sort by their numbers: 8 Nuggets before 12 Nuggets', () {
+    final names = ['12 Nuggets', 'Chicken Sandwich', '8 Nuggets', '8 grilled'];
+    names.sort(compareNames);
+    expect(names, ['8 grilled', '8 Nuggets', '12 Nuggets', 'Chicken Sandwich']);
+  });
+
   group('adding and removing', () {
     late AppDatabase db;
     late OwnFoodRepository foods;

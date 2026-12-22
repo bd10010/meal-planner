@@ -20,7 +20,8 @@ String boughtSummary(OwnFood f) {
     '${n(f.carbs)}\u00a0g carbs',
     if (f.isRestaurant ? f.servingCents : f.priceCents case final c?)
       formatCents(c),
-  ].join(' · ');
+    // The dot stays with what's before it, so a line never starts with one.
+  ].join('\u00a0· ');
 }
 
 /// The heading a bought food is listed under: its place, else "Any
@@ -71,7 +72,7 @@ class _BoughtFoodsScreenState extends ConsumerState<BoughtFoodsScreen> {
       final p = boughtPlace(
         a,
       ).toLowerCase().compareTo(boughtPlace(b).toLowerCase());
-      return p != 0 ? p : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      return p != 0 ? p : compareNames(a.name, b.name);
     });
     for (final f in foods) {
       groups.putIfAbsent(boughtPlace(f), () => []).add(f);
@@ -203,7 +204,7 @@ class _BoughtTile extends ConsumerWidget {
         title: Text(food.name),
         subtitle: Text(
           [
-            '${food.per.text}: ${boughtSummary(food)}',
+            '${food.per.text}:\u00a0${boughtSummary(food)}',
             ?ownFoodMealsText(food),
           ].join('\n'),
         ),

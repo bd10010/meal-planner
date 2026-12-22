@@ -60,7 +60,7 @@ void main() {
 
     expect(find.text("McDonald's"), findsOneWidget);
     expect(find.text('Cheeseburger'), findsOneWidget);
-    expect(find.textContaining('1 burger: 300\u00a0kcal'), findsOneWidget);
+    expect(find.textContaining('1 burger:\u00a0300\u00a0kcal'), findsOneWidget);
     expect(find.textContaining(r'$2.79'), findsOneWidget);
     final saved = (await OwnFoodRepository(db).all()).single;
     expect(
@@ -121,6 +121,14 @@ void main() {
     await tester.pumpAndSettle();
     // The place's name isn't offered as food of its own.
     expect(find.text('Type its numbers'), findsNothing);
+    // Nor added as food: only Done, off until something is added.
+    expect(find.widgetWithText(FilledButton, 'Add'), findsNothing);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Done'))
+          .onPressed,
+      isNull,
+    );
     expect(find.widgetWithText(ListTile, 'Cheeseburger'), findsOneWidget);
 
     await tester.enterText(

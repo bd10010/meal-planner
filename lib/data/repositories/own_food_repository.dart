@@ -69,10 +69,16 @@ class OwnFoodRepository {
             OrderingTerm.asc(f.name.lower()),
           ]);
     return q.watch().map(
-      (rows) => [
-        for (final row in rows)
-          BoughtItem(_of(row.readTable(f)), row.readTable(r).id),
-      ],
+      (rows) =>
+          [
+            for (final row in rows)
+              BoughtItem(_of(row.readTable(f)), row.readTable(r).id),
+          ]..sort((a, b) {
+            final p = a.food.place.toLowerCase().compareTo(
+              b.food.place.toLowerCase(),
+            );
+            return p != 0 ? p : compareNames(a.food.name, b.food.name);
+          }),
     );
   }
 
