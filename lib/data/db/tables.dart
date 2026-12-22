@@ -568,4 +568,10 @@ class OwnFoods extends Table with SyncedRow {
   /// `BoughtFrom` by name ("store", "restaurant"); empty: one of My foods,
   /// not bought ready to eat.
   TextColumn get bought => text().withDefault(const Constant(''))();
+
+  // Added in schema v17 (1w, D-210).
+
+  /// What a plan uses it as (`ItemCourse` by name): '' a food (a side, or
+  /// part of a meal of single items), 'drink' a meal's drink.
+  TextColumn get course => text().withDefault(const Constant(''))();
 }

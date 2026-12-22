@@ -3236,6 +3236,15 @@ class OwnFoods extends Table with TableInfo {
     $customConstraints: 'NOT NULL DEFAULT \'\'',
     defaultValue: const CustomExpression('\'\''),
   );
+  late final GeneratedColumn<String> course = GeneratedColumn<String>(
+    'course',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'\'',
+    defaultValue: const CustomExpression('\'\''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3253,6 +3262,7 @@ class OwnFoods extends Table with TableInfo {
     meals,
     place,
     bought,
+    course,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;

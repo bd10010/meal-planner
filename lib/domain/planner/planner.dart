@@ -143,6 +143,10 @@ class PlannerRecipe {
   /// of the items a meal of single items is made of.
   final bool isItem;
 
+  /// A single item that's a drink (D-210): a meal's drink at the meals
+  /// it's ticked for, never a side or an item of a meal.
+  bool get isDrinkItem => isItem && courses.contains('drink');
+
   /// Restaurant food (D-180): a main at the meals it's ticked for
   /// ([mealSlots]), bought as it is: no sides added to it, never cooked
   /// for leftovers, and eaten whole (its portion stays 1).
@@ -1092,8 +1096,9 @@ PlanResult generatePlan({
             // A single item at the meals it's ticked for, or where the
             // main lists it (D-108).
             if (!r.isItem ||
-                itemFits(r, key.$2) ||
-                main.goesWithRecipeIds.contains(r.id))
+                (!r.isDrinkItem &&
+                    (itemFits(r, key.$2) ||
+                        main.goesWithRecipeIds.contains(r.id))))
               r.id: (r, variantId),
         };
         final sides = pickSides(
@@ -1474,9 +1479,21 @@ PlanResult generatePlan({
       };
     }
 
+    // A meal's usual drink (D-210) only when one could be had: none in
+    // the library for this meal leaves the rest of it as without one.
+    final usualDrink =
+        dishes.drinks == Dishes.usualAt(slot).drinks && ask.drinkIds.isEmpty;
+    final drinks =
+        usualDrink &&
+            !recipes.any(
+              (r) =>
+                  r.canBe(DishCourse.drink) && (!r.isItem || itemFits(r, slot)),
+            )
+        ? 0
+        : dishes.drinks;
     final extrasUnits =
         dishes.desserts * dishShare(DishCourse.dessert) +
-        dishes.drinks * dishShare(DishCourse.drink);
+        max(drinks, ask.drinkIds.length) * dishShare(DishCourse.drink);
 
     // A meal of single items (D-108), in place of its mains; "Either"
     // tosses a coin. A Must include there makes it a recipe meal.
@@ -1612,11 +1629,22 @@ PlanResult generatePlan({
         warnings.add(fewer(sides.length, count, DishCourse.side, key));
       }
     }
-    for (final (course, count) in [
+    for (final (course, asked) in [
       (DishCourse.dessert, dishes.desserts),
-      (DishCourse.drink, dishes.drinks),
+      (DishCourse.drink, drinks),
     ]) {
-      if (count == 0) continue;
+      // The meal's own drinks first, all of them even past its number of
+      // drinks (D-210), as Must include's mains (D-120).
+      if (course == DishCourse.drink) {
+        for (final id in [...ask.drinkIds]..sort()) {
+          final r = byId[id];
+          if (r == null || inMeal.contains(id)) continue;
+          add((recipe: r, variantId: null, storageRelaxed: false), course);
+        }
+      }
+      final had = chosen.where((c) => c.$2 == course).length;
+      final count = asked - had;
+      if (count <= 0) continue;
       final extras = pickExtras(
         key,
         course,
@@ -1633,8 +1661,11 @@ PlanResult generatePlan({
         warnStorage(key, c, mustInclude: false, course: course);
         add(c, course);
       }
-      if (extras.length < count) {
-        warnings.add(fewer(extras.length, count, course, key));
+      // A meal's usual drink (D-210) goes without saying when none fits:
+      // the owner didn't ask for it.
+      final usual = course == DishCourse.drink && usualDrink;
+      if (extras.length < count && !usual) {
+        warnings.add(fewer(extras.length + had, asked, course, key));
       }
     }
     if (chosen.isEmpty) continue;
@@ -1948,8 +1979,9 @@ List<(PlannerRecipe, String?)> _candidates(
     if (switch (course) {
       DishCourse.main => r.isItem || !fitsMeal(r, slot),
       DishCourse.side => false,
-      DishCourse.item => !itemFits(r, slot),
-      _ => !r.canBe(course),
+      DishCourse.item => !itemFits(r, slot) || r.isDrinkItem,
+      // A drink item by its ticks (D-210), as any single item.
+      _ => !r.canBe(course) || (r.isItem && !itemFits(r, slot)),
     }) {
       continue;
     }

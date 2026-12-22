@@ -3719,6 +3719,16 @@
             "default_dart": "const CustomExpression('\\'\\'')",
             "default_client_dart": null,
             "dsl_features": []
+          },
+          {
+            "name": "course",
+            "getter_name": "course",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('\\'\\'')",
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -4244,7 +4254,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"own_foods\" (\"id\" TEXT NOT NULL, \"created_at\" TEXT NOT NULL, \"updated_at\" TEXT NOT NULL, \"deleted_at\" TEXT NULL, \"name\" TEXT NOT NULL, \"amount\" TEXT NOT NULL, \"kcal\" REAL NOT NULL DEFAULT 0.0, \"protein\" REAL NOT NULL DEFAULT 0.0, \"fat\" REAL NOT NULL DEFAULT 0.0, \"carbs\" REAL NOT NULL DEFAULT 0.0, \"price_cents\" INTEGER NULL, \"price_amount\" TEXT NULL, \"meals\" TEXT NOT NULL DEFAULT '', \"place\" TEXT NOT NULL DEFAULT '', \"bought\" TEXT NOT NULL DEFAULT '', PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"own_foods\" (\"id\" TEXT NOT NULL, \"created_at\" TEXT NOT NULL, \"updated_at\" TEXT NOT NULL, \"deleted_at\" TEXT NULL, \"name\" TEXT NOT NULL, \"amount\" TEXT NOT NULL, \"kcal\" REAL NOT NULL DEFAULT 0.0, \"protein\" REAL NOT NULL DEFAULT 0.0, \"fat\" REAL NOT NULL DEFAULT 0.0, \"carbs\" REAL NOT NULL DEFAULT 0.0, \"price_cents\" INTEGER NULL, \"price_amount\" TEXT NULL, \"meals\" TEXT NOT NULL DEFAULT '', \"place\" TEXT NOT NULL DEFAULT '', \"bought\" TEXT NOT NULL DEFAULT '', \"course\" TEXT NOT NULL DEFAULT '', PRIMARY KEY (\"id\"));"
         }
       ]
     },

@@ -223,8 +223,13 @@ class AppDatabase extends _$AppDatabase {
           "ALTER TABLE own_foods ADD COLUMN bought TEXT NOT NULL DEFAULT ''",
         );
       }
-      // v17 is "Single-item drinks and sides"' (own_foods.course, D-210),
-      // built on another branch at the same time.
+
+      // v17 (1w, D-210): a single item may be a drink.
+      if (step(17)) {
+        await customStatement(
+          "ALTER TABLE own_foods ADD COLUMN course TEXT NOT NULL DEFAULT ''",
+        );
+      }
       // v18 (1y): versions of a recipe (D-230): the dish they share and
       // the order they were added. Plain SQL (L-087).
       if (step(18)) {

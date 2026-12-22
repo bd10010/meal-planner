@@ -49,9 +49,10 @@ String ownFoodSummary(OwnFood f) {
       'per ${f.per.text}$price';
 }
 
-/// "Planned for lunch and snack" (D-108); null when it isn't planned.
+/// "Planned for lunch and snack" (D-108), "A drink for breakfast"
+/// (D-210); null when it isn't planned ("A drink" for a drink).
 String? ownFoodMealsText(OwnFood f) {
-  if (f.meals.isEmpty) return null;
+  if (f.meals.isEmpty) return f.isDrink ? 'A drink' : null;
   final names = [
     for (final s in [
       ...MealSlot.values,
@@ -61,7 +62,7 @@ String? ownFoodMealsText(OwnFood f) {
   final list = names.length == 1
       ? names.single
       : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
-  return 'Planned for $list';
+  return f.isDrink ? 'A drink for $list' : 'Planned for $list';
 }
 
 class OwnFoodSheet extends ConsumerStatefulWidget {
@@ -124,6 +125,9 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
     text: widget.food?.priceFor?.text ?? '',
   );
   late final Set<MealSlot> _meals = {...?widget.food?.meals};
+
+  /// A drink, not a food (D-210).
+  late bool _drink = widget.food?.isDrink ?? false;
   bool _tried = false;
   bool _saving = false;
 
@@ -354,6 +358,7 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
       meals: _meals,
       place: _bought == null ? '' : _place.text.trim(),
       bought: _bought,
+      course: _drink && !_restaurant ? ItemCourse.drink : ItemCourse.food,
     );
   }
 
@@ -571,6 +576,18 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
                     ),
                 ],
               ),
+              // A drink goes in a meal's Drinks, not its sides (D-210).
+              if (!_restaurant)
+                SwitchListTile(
+                  key: const Key('own-drink'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text("It's a drink"),
+                  subtitle: const Text(
+                    "Plans add it as a meal's drink, not as a side.",
+                  ),
+                  value: _drink,
+                  onChanged: (v) => setState(() => _drink = v),
+                ),
               SectionHeading(
                 'Price',
                 info: _restaurant

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -76,7 +77,10 @@ String _dishesInfo(String meal) =>
     "the meal reaches its share of the day's calories "
     '(${Dishes.defaultItems} items with no calorie target).\n'
     'Sides: Per recipe takes the number each main suggests. Matching sides '
-    'come from its Goes with list.';
+    'come from its Goes with list.\n'
+    'Drinks: every meal but a snack gets one, from the foods in More → My '
+    'foods marked as a drink for $meal, or recipes tagged Drink. Drinks '
+    'you add here come every time.';
 
 Set<T> _toggled<T>(Set<T> set, T value) =>
     set.contains(value) ? ({...set}..remove(value)) : {...set, value};
@@ -211,7 +215,7 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
       slot: slot,
       title: 'Every ${slot.label.toLowerCase()}',
       rule: () => _s.mealRules[slot] ?? const MealRule(),
-      above: () => _s.planAsk,
+      above: () => _s.planAskAt(slot),
       includeHelp: 'Recipes that go on every ${slot.label.toLowerCase()}.',
       usualLeftovers: "As the plan's Leftovers setting says.",
       onChanged: (r) => _set(_s.withMealRule(slot, r)),
@@ -260,6 +264,8 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
     final recipeTitles = <String, String>{
       for (final c in ref.watch(recipeSearchProvider('')).value ?? const [])
         c.id: c.title,
+      for (final d in ref.watch(drinkChoicesProvider).value ?? const [])
+        d.id: d.title,
     };
     final s = _s;
     final eachDay = s.perDay;
@@ -632,6 +638,8 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
     final recipeTitles = <String, String>{
       for (final c in ref.watch(recipeSearchProvider('')).value ?? const [])
         c.id: c.title,
+      for (final d in ref.watch(drinkChoicesProvider).value ?? const [])
+        d.id: d.title,
     };
     Widget label(String text, {String? info, bool first = false}) => Padding(
       padding: const EdgeInsets.only(bottom: 4),
@@ -829,6 +837,13 @@ class _MealSheetState extends State<_MealSheet> {
   void _setDishes(Dishes d) =>
       _change(_rule.copyWith(dishes: () => d == _above.dishes ? null : d));
 
+  /// The drinks it must have (D-210); the level up's again is null.
+  void _setDrinks(Set<String> ids) => _change(
+    _rule.copyWith(
+      drinkIds: () => setEquals(ids, _above.drinkIds) ? null : ids,
+    ),
+  );
+
   void _setLeftovers(MealLeftovers? l) => _change(
     _rule.copyWith(leftovers: () => l == _above.leftovers ? null : l),
   );
@@ -984,6 +999,12 @@ class _MealSheetState extends State<_MealSheet> {
             label: 'Drinks',
             value: dishes.drinks,
             onChanged: (n) => _setDishes(dishes.copyWith(drinks: n)),
+          ),
+          // Drinks it always has (D-210), as Must include for recipes.
+          _DrinkChips(
+            ids: ask.drinkIds,
+            onAdded: (id) => _setDrinks({..._ask.drinkIds, id}),
+            onRemoved: (id) => _setDrinks({..._ask.drinkIds}..remove(id)),
           ),
           if (dishes.isNone) help("No dishes: this $meal isn't planned."),
           SectionHeading(
@@ -1370,6 +1391,89 @@ class _RecipeChips extends ConsumerWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+/// A meal's own drinks (D-210) as chips with an ×, and "Drink…" to add
+/// one: a drink single item or a recipe tagged Drink.
+class _DrinkChips extends ConsumerWidget {
+  const _DrinkChips({
+    required this.ids,
+    required this.onAdded,
+    required this.onRemoved,
+  });
+
+  final Set<String> ids;
+  final ValueChanged<String> onAdded;
+  final ValueChanged<String> onRemoved;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final choices = ref.watch(drinkChoicesProvider).value ?? const [];
+    final titles = {for (final c in choices) c.id: c.title};
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final id in ids)
+            if (titles[id] case final title?)
+              InputChip(label: Text(title), onDeleted: () => onRemoved(id)),
+          ActionChip(
+            avatar: const Icon(Icons.add),
+            label: const Text('Drink…'),
+            tooltip: 'A drink it always has',
+            onPressed: () async {
+              final id = await showAppSheet<String>(
+                context,
+                scrollControlled: true,
+                builder: (_) => _DrinkPicker(taken: ids),
+              );
+              if (id != null) onAdded(id);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The drinks to pick from (D-210), those not [taken] yet; pops with the
+/// id of the one tapped.
+class _DrinkPicker extends ConsumerWidget {
+  const _DrinkPicker({required this.taken});
+
+  final Set<String> taken;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final choices = [
+      for (final c in ref.watch(drinkChoicesProvider).value ?? const [])
+        if (!taken.contains(c.id)) c,
+    ];
+    return SheetScaffold(
+      title: 'A drink it always has',
+      child: choices.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text(
+                'No drinks yet. Mark a food as a drink in More → My foods, '
+                'or tag a recipe Drink.',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+            )
+          : Column(
+              children: [
+                for (final c in choices)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(c.title),
+                    onTap: () => Navigator.pop(context, c.id),
+                  ),
+              ],
+            ),
     );
   }
 }

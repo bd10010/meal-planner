@@ -206,6 +206,13 @@ final sideChoicesProvider = StreamProvider.autoDispose<SideChoices>(
   (ref) => ref.watch(recipeRepositoryProvider).watchSideChoices(),
 );
 
+/// What a meal's "Drinks" can name (D-210): drink single items and
+/// recipes tagged Drink.
+final drinkChoicesProvider =
+    StreamProvider.autoDispose<List<({String id, String title})>>(
+      (ref) => ref.watch(recipeRepositoryProvider).watchDrinkChoices(),
+    );
+
 /// A recipe's nutrition and cost per serving, estimated from its
 /// ingredients (1h, D-080, D-082): worked out when shown, never stored
 /// (D-083). Null while the recipe loads, or when it's gone.

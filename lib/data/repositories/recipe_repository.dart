@@ -538,7 +538,7 @@ class RecipeRepository {
   /// course tag Side, by name, and the course and own tags those have
   /// (not Side itself), by kind and name; and the single items, the own
   /// ingredients' one-line recipes, by name (D-108), but not restaurant
-  /// food's (D-180: never a side). Updates live.
+  /// food's (D-180: never a side) or drinks' (D-210). Updates live.
   Stream<SideChoices> watchSideChoices() => _db
       .customSelect(
         'SELECT 1',
@@ -581,10 +581,15 @@ class RecipeRepository {
             for (final t in tagsOf[r.id]!)
               if (_sideKinds.contains(t.kind) && !isSideTag(t)) t.id: t,
         };
-        final restaurant = {
-          for (final f in await (_db.select(
-            _db.ownFoods,
-          )..where((f) => f.bought.equals(BoughtFrom.restaurant.name))).get())
+        // Restaurant food is never a side (D-180), nor is a drink (D-210).
+        final notSides = {
+          for (final f
+              in await (_db.select(_db.ownFoods)..where(
+                    (f) =>
+                        f.bought.equals(BoughtFrom.restaurant.name) |
+                        f.course.equals(ItemCourse.drink.saved),
+                  ))
+                  .get())
             f.id,
         };
         final items = [
@@ -595,7 +600,7 @@ class RecipeRepository {
                     )
                     ..orderBy([(r) => OrderingTerm.asc(r.title.lower())]))
                   .get())
-            if (!restaurant.contains(r.ownFoodId)) r,
+            if (!notSides.contains(r.ownFoodId)) r,
         ];
         return SideChoices(
           recipes: [for (final r in sides) (id: r.id, title: r.title)],
@@ -608,6 +613,35 @@ class RecipeRepository {
             ),
         );
       });
+
+  /// What a meal's "Drinks" can name (D-210): the drink single items
+  /// (their one-line recipes) and the recipes with the course tag Drink,
+  /// by name. Updates live.
+  Stream<List<({String id, String title})>> watchDrinkChoices() => _db
+      .customSelect(
+        'SELECT r.id, r.title FROM recipes r '
+        'JOIN own_foods f ON f.id = r.own_food_id '
+        "WHERE r.deleted_at IS NULL AND f.deleted_at IS NULL "
+        "AND f.course = 'drink' AND f.bought != 'restaurant' "
+        'UNION '
+        'SELECT r.id, r.title FROM recipes r '
+        'JOIN recipe_tags rt ON rt.recipe_id = r.id '
+        'JOIN tags t ON t.id = rt.tag_id '
+        'WHERE r.deleted_at IS NULL AND r.own_food_id IS NULL '
+        "AND t.deleted_at IS NULL AND t.kind = 'course' "
+        "AND lower(trim(t.name)) = 'drink'",
+        readsFrom: {_db.recipes, _db.recipeTags, _db.tags, _db.ownFoods},
+      )
+      .watch()
+      .map(
+        (rows) =>
+            [
+              for (final row in rows)
+                (id: row.read<String>('id'), title: row.read<String>('title')),
+            ]..sort(
+              (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+            ),
+      );
 
   /// Changes a recipe's sides (the page's "Goes with", D-115). Goes
   /// through [saveRecipe] like every other change to a recipe's parts.
