@@ -970,6 +970,62 @@ void main() {
     );
   });
 
+  testWidgets('drinks (D-210): Milk marked a drink in My foods; Adjust → '
+      'Dinner → Drink… names it: every dinner has it as its drink', (
+    tester,
+  ) async {
+    final db = await pumpWithRecipes(tester, from: dec(21), to: dec(21));
+    await tester.tap(navTab('More'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'My foods');
+    await tester.tap(find.byTooltip('Add an ingredient'));
+    await tester.pumpAndSettle();
+    Finder field(String label) => find.descendant(
+      of: find.byType(OwnFoodSheet),
+      matching: fieldLabelled(label),
+    );
+    await tester.enterText(field('Name'), 'Milk');
+    await tester.enterText(field('Serving size'), '1 cup (244 g)');
+    await tester.enterText(field('Calories'), '122');
+    // Ticked for breakfast only: named on dinner, it still goes there.
+    await tapVisible(tester, find.widgetWithText(FilterChip, 'Breakfast'));
+    await tapVisible(tester, find.byKey(const Key('own-drink')));
+    await tapVisible(tester, find.widgetWithText(FilledButton, 'Save').last);
+    expect(find.textContaining('A drink for breakfast'), findsOneWidget);
+    expect((await OwnFoodRepository(db).all()).single.isDrink, isTrue);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(navTab('Plan'));
+    await tester.pumpAndSettle();
+
+    await openPlanSheet(tester);
+    await tapText(tester, 'Settings');
+    await openMeal(tester, 'Dinner');
+    await tapVisible(tester, inSheet('Drink…'));
+    await tapVisible(tester, find.widgetWithText(ListTile, 'Milk'));
+    expect(find.widgetWithText(InputChip, 'Milk'), findsOneWidget);
+    await closeSheet(tester);
+    expect(
+      find.descendant(
+        of: mealRow('Dinner'),
+        matching: find.textContaining('Milk to drink'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    expect(find.text('Milk'), findsOneWidget);
+    expect(find.textContaining('Dinner · Drink'), findsOneWidget);
+    await tapText(tester, 'Save plan');
+    final dinner = await (db.select(db.plannedMeals).join([
+      innerJoin(db.recipes, db.recipes.id.equalsExp(db.plannedMeals.recipeId)),
+    ])..where(db.plannedMeals.slot.equalsValue(MealSlot.dinner))).get();
+    expect([
+      for (final r in dinner) r.readTable(db.recipes).title,
+    ], contains('Milk'));
+  });
+
   testWidgets('with targets set, each day of a proposed plan says how close '
       'it comes (D-109)', (tester) async {
     final db = await pumpApp(tester, overrides: [clock]);

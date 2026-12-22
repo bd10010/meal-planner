@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -17,10 +18,12 @@ import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/planner/planner.dart';
 import '../../domain/recipes/recipe_names.dart';
+import '../../domain/recipes/versions.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../common/tag_picker.dart';
 import '../ingredients/ingredient_list.dart';
+import '../plan/plan_pickers.dart';
 import '../recipe/recipe_parts.dart';
 import '../recipe/sides_parts.dart';
 import 'editor_parts.dart';
@@ -29,7 +32,13 @@ import 'editor_parts.dart';
 /// `RecipeRepository.saveRecipe`, which replaces all the recipe's parts
 /// (D-018). Back with unsaved changes asks first.
 class RecipeEditorScreen extends ConsumerStatefulWidget {
-  const RecipeEditorScreen({super.key, this.recipeId, this.draft, this.notice});
+  const RecipeEditorScreen({
+    super.key,
+    this.recipeId,
+    this.draft,
+    this.notice,
+    this.versionOf,
+  });
 
   final String? recipeId;
 
@@ -40,6 +49,10 @@ class RecipeEditorScreen extends ConsumerStatefulWidget {
 
   /// Shown in a card at the top, e.g. where an import came from.
   final String? notice;
+
+  /// A new recipe saved as another version of this recipe's dish (the
+  /// recipe page's "Add version", D-230).
+  final String? versionOf;
 
   @override
   ConsumerState<RecipeEditorScreen> createState() => _RecipeEditorState();
@@ -130,6 +143,20 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
 
   String? _titleError;
 
+  /// A new recipe is saved as a version of this recipe's dish (D-230):
+  /// from "Add version", "Add as version D" or "Save as a version of…".
+  String? _versionOf;
+  String _versionOfTitle = '';
+  String _versionLetter = '';
+
+  /// A recipe whose name says it's the same dish: "Add as version D, or
+  /// keep separate?" (D-230). Null when there's none.
+  SameDish? _sameDish;
+
+  /// The recipe the owner chose to keep this one apart from.
+  String? _keptApartFrom;
+  Timer? _nameTimer;
+
   /// To scroll back up to the name box when its name can't be used. (A
   /// key on the box wouldn't do: far down the page, the list has dropped
   /// it.)
@@ -148,6 +175,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     if (id == null) {
       final draft = widget.draft;
       _fill(draft ?? const RecipeDraft(title: ''));
+      if (widget.versionOf case final of?) _setVersionOf(of);
       if (_prefilled) {
         _savedSnapshot = '';
         if (draft!.coverPhoto case final photo?) _newPhotos.add(photo);
@@ -184,6 +212,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
 
   @override
   void dispose() {
+    _nameTimer?.cancel();
     _scroll.dispose();
     for (final c in _controllers) {
       c.dispose();
@@ -424,12 +453,138 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
   // Save and leave
 
   /// An import may already be in the library: say so before the owner
-  /// checks the rest (D-027).
+  /// checks the rest (D-027). A new recipe that names a dish the owner
+  /// has offers to be its next version (D-230); the name is only an error
+  /// once they keep it apart.
   Future<void> _checkName() async {
-    final taken = await ref
-        .read(recipeRepositoryProvider)
-        .sameNameAs(_title.text);
-    if (taken != null && mounted) setState(() => _titleError = _nameTaken);
+    final repo = ref.read(recipeRepositoryProvider);
+    final title = _title.text;
+    final same = _versionOf == null && widget.recipeId == null
+        ? await repo.sameDishAs(title)
+        : null;
+    final taken = await repo.sameNameAs(title, versionOf: _versionOf);
+    if (!mounted || _title.text != title) return;
+    setState(() {
+      _sameDish = same?.id == _keptApartFrom ? null : same;
+      if (taken != null && _sameDish == null) _titleError = _nameTaken;
+    });
+  }
+
+  /// [_checkName] once typing stops, for a new recipe.
+  void _nameChanged() {
+    if (widget.recipeId != null) return;
+    _nameTimer?.cancel();
+    _nameTimer = Timer(const Duration(milliseconds: 400), _checkName);
+  }
+
+  /// The new recipe becomes the next version of [id]'s dish (D-230). A
+  /// blank name takes the dish's.
+  Future<void> _setVersionOf(String id) async {
+    final repo = ref.read(recipeRepositoryProvider);
+    final d = await repo.loadRecipe(id);
+    final versions = await repo.versionsOf(id);
+    if (!mounted || d == null) return;
+    setState(() {
+      _versionOf = id;
+      _versionOfTitle = d.recipe.title;
+      _versionLetter = versionLetter(versions.isEmpty ? 1 : versions.length);
+      _sameDish = null;
+      if (_titleError == _nameTaken) _titleError = null;
+      if (_title.text.trim().isEmpty) {
+        _title.text = d.recipe.title;
+        if (!_prefilled) _savedSnapshot = _snapshot();
+      }
+    });
+  }
+
+  Future<void> _pickVersionOf() async {
+    unfocus();
+    final card = await pickRecipe(context, title: 'A version of…');
+    if (card != null && mounted) await _setVersionOf(card.id);
+  }
+
+  /// For a new recipe, under its name: which dish it's a version of, the
+  /// offer to make it one, or "Save as a version of…" (D-230).
+  List<Widget> _versionParts(ThemeData theme) {
+    final on = theme.colorScheme.onSecondaryContainer;
+    Widget card(Widget child) => Card(
+      margin: const EdgeInsets.only(top: 8),
+      color: theme.colorScheme.secondaryContainer,
+      child: Padding(padding: const EdgeInsets.all(12), child: child),
+    );
+    if (_versionOf != null) {
+      return [
+        card(
+          Row(
+            children: [
+              Icon(Icons.layers_outlined, color: on),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Version $_versionLetter of $_versionOfTitle',
+                  style: TextStyle(color: on),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Not a version',
+                icon: Icon(Icons.close, color: on),
+                onPressed: () {
+                  setState(() => _versionOf = null);
+                  _checkName();
+                },
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
+    if (_sameDish case final same?) {
+      return [
+        card(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'You already have ${same.title}. Add this as its version '
+                '${same.nextLetter}?',
+                style: TextStyle(color: on),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  FilledButton(
+                    onPressed: () => _setVersionOf(same.id),
+                    child: Text('Add as version ${same.nextLetter}'),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _keptApartFrom = same.id;
+                        _sameDish = null;
+                      });
+                      if (same.exactName) _showTitleError(_nameTaken);
+                    },
+                    child: const Text('Keep separate'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
+    return [
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          icon: const Icon(Icons.layers_outlined),
+          label: const Text('Save as a version of…'),
+          onPressed: _pickVersionOf,
+        ),
+      ),
+    ];
   }
 
   static const _nameTaken = 'You already have a recipe with this name';
@@ -460,11 +615,14 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     final photos = ref.read(photoStoreProvider);
     final String id;
     try {
-      id = await repo.saveRecipe(draft);
+      id = await repo.saveRecipe(draft, versionOf: _versionOf);
     } on DuplicateRecipeName {
       if (mounted) {
         setState(() => _saving = false);
         _showTitleError(_nameTaken);
+        // Kept apart, or not seen yet: the offer shows again (D-230).
+        _keptApartFrom = null;
+        await _checkName();
       }
       return;
     } catch (e) {
@@ -486,7 +644,12 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     _newPhotos.clear();
     _savedSnapshot = _snapshot();
     if (!mounted) return;
-    if (_original!.id == null) {
+    if (widget.versionOf case final from? when from == _versionOf) {
+      // From a recipe page's "Add a version": back to that page, which
+      // switches to the new version (D-230), rather than a page on top.
+      ref.read(addedVersionProvider.notifier).added(from, id);
+      context.pop();
+    } else if (_original!.id == null) {
       context.pushReplacement(Paths.recipe(id));
     } else {
       context.pop();
@@ -939,6 +1102,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
               style: theme.textTheme.titleLarge,
               onChanged: (_) {
                 if (_titleError != null) setState(() => _titleError = null);
+                _nameChanged();
               },
               decoration: InputDecoration(
                 labelText: 'Recipe name',
@@ -948,6 +1112,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
           ),
         ],
       ),
+      if (widget.recipeId == null) ..._versionParts(theme),
       const SizedBox(height: 12),
       Row(
         children: [

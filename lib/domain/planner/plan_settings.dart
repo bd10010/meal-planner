@@ -1,4 +1,5 @@
 import '../recipes/recipe_enums.dart';
+import '../recipes/versions.dart';
 import 'aim.dart';
 import 'day.dart';
 import 'plan_enums.dart';
@@ -187,13 +188,21 @@ class Dishes {
     this.sides,
     this.sidesFromList = true,
     this.desserts = 0,
-    this.drinks = 0,
+    this.drinks = 1,
     this.mainFrom = MainFrom.recipe,
     this.items,
   });
 
-  /// One main, its own sides, nothing else.
+  /// One main, its own sides and a drink (D-210).
   static const usual = Dishes();
+
+  /// A snack's: one main, no drink (D-210).
+  static const usualSnack = Dishes(drinks: 0);
+
+  /// What a [slot] meal has when nothing says otherwise: a drink with
+  /// every meal but a snack (the owner, D-210).
+  static Dishes usualAt(MealSlot slot) =>
+      slot == MealSlot.snack ? usualSnack : usual;
 
   /// The most of one kind a meal can ask for.
   static const most = 3;
@@ -219,9 +228,9 @@ class Dishes {
   /// Single items in a meal of them when neither a number nor targets say.
   static const defaultItems = 2;
 
-  /// No dish at all: the meal isn't planned.
-  bool get isNone =>
-      mains == 0 && (sides ?? 0) == 0 && desserts == 0 && drinks == 0;
+  /// No dish at all: the meal isn't planned. Drinks alone don't make a
+  /// meal (D-210): a drink goes with one, and every meal has one.
+  bool get isNone => mains == 0 && (sides ?? 0) == 0 && desserts == 0;
 
   Dishes copyWith({
     int? mains,
@@ -246,23 +255,38 @@ class Dishes {
     'sides': ?sides,
     'sidesFromList': sidesFromList,
     'desserts': desserts,
-    'drinks': drinks,
+    // Not "drinks": that key's 0 was written before drinks had a default
+    // ([fromJson]).
+    'drinkCount': drinks,
     if (mainFrom != MainFrom.recipe) 'mainFrom': mainFrom.name,
     'items': ?items,
   };
 
-  static Dishes? fromJson(Object? json) {
+  /// [usual]: the meal's own ([usualAt]), whose drinks a meal saved
+  /// before D-210 gets: its "drinks" was 0 whether asked for or not. A
+  /// number above 0 was asked for, and a meal with no other dish (one not
+  /// planned) stays without a drink.
+  static Dishes? fromJson(Object? json, {Dishes usual = Dishes.usual}) {
     if (json is! Map) return null;
     int count(Object? v, int fallback) =>
         v is num ? v.toInt().clamp(0, most) : fallback;
+    final mains = count(json['mains'], 1);
+    final sides = json['sides'] is num ? count(json['sides'], 0) : null;
+    final desserts = count(json['desserts'], 0);
+    final drinks = switch ((json['drinkCount'], json['drinks'])) {
+      (final num n, _) => count(n, usual.drinks),
+      (_, final num n) when n > 0 => count(n, 0),
+      _ when mains == 0 && (sides ?? 0) == 0 && desserts == 0 => 0,
+      _ => usual.drinks,
+    };
     return Dishes(
-      mains: count(json['mains'], 1),
-      sides: json['sides'] is num ? count(json['sides'], 0) : null,
+      mains: mains,
+      sides: sides,
       sidesFromList: json['sidesFromList'] is bool
           ? json['sidesFromList']! as bool
           : true,
-      desserts: count(json['desserts'], 0),
-      drinks: count(json['drinks'], 0),
+      desserts: desserts,
+      drinks: drinks,
       mainFrom:
           _enumByName(MainFrom.values, json['mainFrom']) ?? MainFrom.recipe,
       items: switch (json['items']) {
@@ -315,6 +339,7 @@ class MealRule {
     this.leaveOut,
     this.dishes,
     this.leftovers,
+    this.drinkIds,
   });
 
   /// A time limit meaning "no limit for this meal", whatever is above.
@@ -343,6 +368,11 @@ class MealRule {
   /// Its own leftover choice; null: the plan's Leftovers rule.
   final MealLeftovers? leftovers;
 
+  /// The drinks it must have (D-210): single items or recipes tagged
+  /// Drink, each on every such meal, past its number of drinks if need
+  /// be. Null: as above (a day's meal takes every day's); empty: none.
+  final Set<String>? drinkIds;
+
   /// Nothing set: everything as above.
   bool get isPlain =>
       people == null &&
@@ -353,7 +383,8 @@ class MealRule {
       includedRecipeIds.isEmpty &&
       leaveOut == null &&
       dishes == null &&
-      leftovers == null;
+      leftovers == null &&
+      drinkIds == null;
 
   /// What a meal asks for with this rule over [above] (what applies a
   /// level up): each field set here wins; [anyTime] and [Effort.hard] lift
@@ -379,6 +410,7 @@ class MealRule {
       leaveOut: leaveOut ?? above.leaveOut,
       dishes: dishes ?? above.dishes,
       leftovers: leftovers ?? above.leftovers,
+      drinkIds: drinkIds ?? above.drinkIds,
     );
   }
 
@@ -392,6 +424,7 @@ class MealRule {
     LeaveOut? Function()? leaveOut,
     Dishes? Function()? dishes,
     MealLeftovers? Function()? leftovers,
+    Set<String>? Function()? drinkIds,
   }) => MealRule(
     people: people == null ? this.people : people(),
     maxMinutes: maxMinutes == null ? this.maxMinutes : maxMinutes(),
@@ -406,6 +439,7 @@ class MealRule {
     leaveOut: leaveOut == null ? this.leaveOut : leaveOut(),
     dishes: dishes == null ? this.dishes : dishes(),
     leftovers: leftovers == null ? this.leftovers : leftovers(),
+    drinkIds: drinkIds == null ? this.drinkIds : drinkIds(),
   );
 
   Map<String, Object?> toJson() => {
@@ -419,29 +453,40 @@ class MealRule {
     'leaveOut': ?leaveOut?.toJson(),
     'dishes': ?dishes?.toJson(),
     'leftovers': ?leftovers?.toJson(),
+    if (drinkIds case final d?) 'drinkIds': [...d]..sort(),
   };
 
-  factory MealRule.fromJson(Map<String, Object?> json) => MealRule(
-    people: switch (json['people']) {
-      final num p when p >= 1 => p.toInt(),
-      _ => null,
-    },
-    maxMinutes: _dayMinutes(json['maxMinutes']),
-    maxPrepMinutes: _dayMinutes(json['maxPrepMinutes']),
-    maxCookMinutes: _dayMinutes(json['maxCookMinutes']),
-    maxEffort: _enumByName(Effort.values, json['maxEffort']),
-    includedRecipeIds: {
-      ..._list(json['includedRecipeIds']).whereType<String>(),
-    },
-    leaveOut: switch (json['leaveOut']) {
-      final Map<Object?, Object?> m => LeaveOut.fromJson(
-        m.cast<String, Object?>(),
-      ),
-      _ => null,
-    },
-    dishes: Dishes.fromJson(json['dishes']),
-    leftovers: MealLeftovers.fromJson(json['leftovers']),
-  );
+  /// [slot]: the meal it's for, whose usual dishes an old save gets
+  /// ([Dishes.fromJson]).
+  factory MealRule.fromJson(Map<String, Object?> json, {MealSlot? slot}) =>
+      MealRule(
+        people: switch (json['people']) {
+          final num p when p >= 1 => p.toInt(),
+          _ => null,
+        },
+        maxMinutes: _dayMinutes(json['maxMinutes']),
+        maxPrepMinutes: _dayMinutes(json['maxPrepMinutes']),
+        maxCookMinutes: _dayMinutes(json['maxCookMinutes']),
+        maxEffort: _enumByName(Effort.values, json['maxEffort']),
+        includedRecipeIds: {
+          ..._list(json['includedRecipeIds']).whereType<String>(),
+        },
+        leaveOut: switch (json['leaveOut']) {
+          final Map<Object?, Object?> m => LeaveOut.fromJson(
+            m.cast<String, Object?>(),
+          ),
+          _ => null,
+        },
+        dishes: Dishes.fromJson(
+          json['dishes'],
+          usual: slot == null ? Dishes.usual : Dishes.usualAt(slot),
+        ),
+        leftovers: MealLeftovers.fromJson(json['leftovers']),
+        drinkIds: switch (json['drinkIds']) {
+          final List<Object?> l => {...l.whereType<String>()},
+          _ => null,
+        },
+      );
 
   @override
   bool operator ==(Object other) =>
@@ -454,7 +499,8 @@ class MealRule {
       _sameSet(other.includedRecipeIds, includedRecipeIds) &&
       other.leaveOut == leaveOut &&
       other.dishes == dishes &&
-      other.leftovers == leftovers;
+      other.leftovers == leftovers &&
+      _sameSet(other.drinkIds, drinkIds);
 
   @override
   int get hashCode => Object.hash(
@@ -467,6 +513,7 @@ class MealRule {
     leaveOut,
     dishes,
     leftovers,
+    drinkIds == null ? null : Object.hashAllUnordered(drinkIds!),
   );
 
   @override
@@ -483,6 +530,7 @@ class MealAsk {
     this.leaveOut = LeaveOut.none,
     this.dishes = Dishes.usual,
     this.leftovers,
+    this.drinkIds = const {},
   });
 
   final int people;
@@ -497,6 +545,9 @@ class MealAsk {
 
   /// The meal's own leftover choice; null: the plan's rule.
   final MealLeftovers? leftovers;
+
+  /// The drinks it must have ([MealRule.drinkIds], D-210).
+  final Set<String> drinkIds;
 }
 
 /// What one day of a plan asks for (D-040, D-046, D-062, D-110): the meals
@@ -685,7 +736,7 @@ Map<MealSlot, MealRule> _mealRulesFromJson(Object? json) => {
         final s?,
         final Map<Object?, Object?> m,
       ))
-        s: MealRule.fromJson(m.cast<String, Object?>()),
+        s: MealRule.fromJson(m.cast<String, Object?>(), slot: s),
 };
 
 /// A meal's time limit from JSON: minutes, or [MealRule.anyTime] (0).
@@ -784,6 +835,7 @@ class PlanSettings {
     this.noRepeatDays = 7,
     this.favoritesFirst = true,
     this.allowAdvancePrep = true,
+    this.versionChoice = VersionChoice.bestTasting,
     this.aim = const Aim(),
   });
 
@@ -860,6 +912,10 @@ class PlanSettings {
   /// Recipes that need prep ahead (marinating, thawing) may be picked.
   final bool allowAdvancePrep;
 
+  /// Which version of a dish with several (Chili A, B, C) is planned
+  /// (D-230): the best tasting, the quickest, or any.
+  final VersionChoice versionChoice;
+
   /// Adjust → Targets (D-140): aiming at targets, which numbers, how a
   /// day splits, a weekly budget. Presets keep it.
   final Aim aim;
@@ -903,17 +959,19 @@ class PlanSettings {
   MealAsk askEvery(MealSlot slot) => _ask(slot, null);
 
   MealAsk _ask(MealSlot slot, MealRule? own) {
-    final every = mealRules[slot]?.applyTo(planAsk) ?? planAsk;
+    final plan = planAskAt(slot);
+    final every = mealRules[slot]?.applyTo(plan) ?? plan;
     return own?.applyTo(every) ?? every;
   }
 
-  /// What every meal asks for from the plan's own settings alone, before
-  /// any meal's ("Every meal").
-  MealAsk get planAsk => MealAsk(
+  /// What a [slot] meal asks for from the plan's own settings alone,
+  /// before any meal's: its usual dishes ([Dishes.usualAt]).
+  MealAsk planAskAt(MealSlot slot) => MealAsk(
     people: people,
     limits: limits,
     effort: maxEffort == Effort.hard ? null : maxEffort,
     leaveOut: leaveOut,
+    dishes: Dishes.usualAt(slot),
   );
 
   /// These settings with every day's [slot] asking for [rule].
@@ -1002,6 +1060,7 @@ class PlanSettings {
     int? noRepeatDays,
     bool? favoritesFirst,
     bool? allowAdvancePrep,
+    VersionChoice? versionChoice,
     Aim? aim,
   }) => PlanSettings(
     shoppingDay: shoppingDay ?? this.shoppingDay,
@@ -1028,6 +1087,7 @@ class PlanSettings {
     noRepeatDays: noRepeatDays ?? this.noRepeatDays,
     favoritesFirst: favoritesFirst ?? this.favoritesFirst,
     allowAdvancePrep: allowAdvancePrep ?? this.allowAdvancePrep,
+    versionChoice: versionChoice ?? this.versionChoice,
     aim: aim ?? this.aim,
   );
 
@@ -1059,6 +1119,7 @@ class PlanSettings {
     'noRepeatDays': noRepeatDays,
     'favoritesFirst': favoritesFirst,
     'allowAdvancePrep': allowAdvancePrep,
+    'versionChoice': versionChoice.name,
     if (!aim.isPlain) 'aim': aim.toJson(),
   };
 
@@ -1171,6 +1232,9 @@ class PlanSettings {
       allowAdvancePrep: json['allowAdvancePrep'] is bool
           ? json['allowAdvancePrep']! as bool
           : d.allowAdvancePrep,
+      versionChoice:
+          enumByName(VersionChoice.values, json['versionChoice']) ??
+          d.versionChoice,
       aim: Aim.fromJson(json['aim']),
     );
   }

@@ -853,3 +853,29 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Symptom:** in 1u's mutation check, taking out the reader's "Og" → "0g" fix left every test passing, which looked like a gap in the tests.
 **Root cause:** the mutation never happened. The script replaced `(_) => '0',` but `dart format` had put the call on one line as `(_) => '0');`, so the replace found nothing and the tests ran on unchanged code. Done again with the right text, two tests failed.
 **Rule:** after applying a mutation, check that it's there (`grep -c` the mutated text, or have the script assert the old text was found once) before reading the test result. "0 failing" means nothing until the mutation is known to be in.
+
+## L-220 (2026-12-22) "Another drink" said nothing fits: a rule about what makes a meal broke the editor's one-dish replans
+**Symptom:** on the emulator, the shuffle on a planned drink said "No other drink fits today's breakfast" with four drinks ticked for breakfast. Every test passed.
+**Root cause:** to make "Mains 0" lunches stop taking dinner leftovers, `Dishes.isNone` had been changed to ignore drinks ("drinks alone never make a meal"). `PlanEditor.suggestAnother` replans one dish by asking the planner for a meal of just that dish (`Dishes(mains: 0, drinks: 1)`), which now counted as no meal, so nothing came back. No test swapped a drink.
+**Fix:** `isNone` counts drinks again; the leftovers rule itself now asks for `mains > 0`. Tests: "Another drink" on a planned drink, and a "Mains 0" lunch that gets only its drink.
+**Rule:** a change to what makes a meal (`Dishes`, `isNone`, the dish counts) must be tried through `PlanEditor.suggestAnother` for each course too: it builds one-dish meals from the same settings. Test the swap of every course a change touches.
+
+## L-240 (2026-12-22) A schema number taken while the one before it is on another branch: never install until the two are merged
+**Symptom:** 1y (recipe versions) needed a schema change while "Single-item drinks and sides" held v17 (`own_foods.course`) on its own branch, not yet pushed. 1y took v18 and was built on `combined-1u-1v` (v16).
+**Root cause:** `onUpgrade` runs each step whose number lies between the old and new version. A v16 database opened by 1y's build alone goes to 18 without v17's step (it isn't on this branch). Once it says 18, a later build with both never runs step 17, so `own_foods.course` would be missing for good on that phone or emulator.
+**Rule:** when a branch takes schema N+1 while N is unmerged elsewhere, build and test it as usual (its migration test goes N-1 → N+1), but **never install it on the emulator or the phone** until N's branch is merged into it: then regenerate `database.g.dart`, dump the N+1 schema again (`drift_schemas/drift_schema_v18.json` now has N's columns too), regenerate `test/generated_migrations/`, and change the migration test to start at N. Write "don't install before the merge" in PROGRESS.
+
+## L-241 (2026-12-22) A Library tile's time row overflowed at "1 h 30 min"
+**Symptom:** a 1y widget test failed on "A RenderFlex overflowed by 14 pixels" in the Library tile (`_RecipeTile`'s clock-and-time row) for a 90-minute recipe. No test had a recipe over an hour in the Library before.
+**Root cause:** the time was a bare `Text` in a `Row` inside the tile's `Expanded` column, beside the heart; "1 h 30 min" is wider than half the screen's tile at 384 dp (in tests at least; the test font is wider than Roboto).
+**Rule:** text in a `Row` in a grid tile is `Flexible` with `maxLines: 1` and an ellipsis. Widget tests with Library tiles include a recipe of an hour or more.
+
+## L-242 (2026-12-22) A selected chip looked disabled, and switching pages by replace stacked them
+**Symptom:** on the emulator (1y), the recipe page's selected version chip ("B ★4") was grey, as if it couldn't be used. After **Add a version** → Save, the page showed B, and back went to A's page, not the Library; switching A → B → A by `pushReplacement` also left a page too many.
+**Root cause:** (1) a `ChoiceChip` with `onSelected: null` is drawn **disabled** (grey), selected or not; it was null to make the selected one do nothing. (2) The editor was pushed on top of A's page and then replaced by B's page, so A stayed under it; widget tests that only checked the title on screen didn't see the stack.
+**Rule:** give a chip that should look normal a no-op `onSelected` (`(_) {}`), never `null`. To show another item of the same kind on a page (a version, a day), change the page's own state in place rather than pushing or replacing routes; when a pushed screen creates the item, `pop` it and tell the page (a provider) which one to show. A widget test of such a flow presses back at the end and checks where it lands.
+
+## L-250 (2026-12-22) A number box that saves blank as 0 and shows 0 as blank loses "not known"
+**Symptom:** the owner asked whether single items without macros count as zero. They did: My foods' Calories, Protein, Fat and Carbs were `NOT NULL DEFAULT 0` columns, the sheet's `_value` turned a blank box into 0, and `_num` showed a stored 0 as blank. A food left blank looked blank in the sheet, but every total counted it as 0 kcal, and nothing said so. Recipes had nullable numbers from the start (D-083), so the gap was only in own foods (D-104), and later single items (D-108) and restaurant food (D-180) were built on top of it.
+**Root cause:** "not known" was given no value of its own. The UI hid the 0, which made the data look right.
+**Rule:** a number the owner may not know (nutrition, prices, times) is nullable from the column to the screen: blank saves as null, a typed 0 as 0, and a total names what it couldn't count instead of adding 0. When a screen shows a stored value as blank, check what it saves when it's left blank.

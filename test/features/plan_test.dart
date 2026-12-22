@@ -767,6 +767,39 @@ void main() {
     expect(find.byType(RecipeScreen), findsOneWidget);
   });
 
+  testWidgets("a single item whose numbers were left blank is named on its "
+      'day, not counted as 0 (D-241)', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
+    final foods = OwnFoodRepository(db);
+    await foods.save(
+      OwnFood(
+        id: '',
+        name: 'Grandma cookies',
+        per: parseFoodAmount('1 cookie')!,
+        meals: const {MealSlot.lunch},
+      ),
+    );
+    final food = (await foods.all()).firstWhere(
+      (f) => f.name == 'Grandma cookies',
+    );
+    final recipe = await (db.select(
+      db.recipes,
+    )..where((r) => r.ownFoodId.equals(food.id))).getSingle();
+    await PlanRepository(db).addMeal(
+      day: today.add(1),
+      slot: MealSlot.lunch,
+      recipeId: recipe.id,
+      servings: 1,
+      people: 1,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      inDay('Tomorrow · Wed 16 Dec', 'no calories for Grandma cookies'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets("the dish picker's search finds single items; an empty meal's "
       'list has no Sides heading (D-121)', (tester) async {
     final db = await pumpPlan(tester);

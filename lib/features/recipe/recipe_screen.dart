@@ -21,6 +21,7 @@ import '../timers/timer_widgets.dart';
 import 'nutrition_parts.dart';
 import 'recipe_parts.dart';
 import 'sides_parts.dart';
+import 'versions_parts.dart';
 
 /// One recipe: photo, times, variants, ingredients scaled to the chosen
 /// servings, steps, and everything else about it. It's also the page to
@@ -39,6 +40,11 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
   static const _photoHeight = 280.0;
 
   final _scroll = ScrollController();
+
+  /// The recipe shown: [RecipeScreen.id], or another version of it picked
+  /// in the Versions row (D-230), switched in place so back still goes
+  /// where the page came from.
+  late String _id = widget.id;
 
   /// Servings chosen with the stepper; null = the recipe's own.
   int? _servings;
@@ -67,7 +73,11 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final async = ref.watch(recipeProvider(widget.id));
+    // A version added from this page's "Add a version" (D-230).
+    ref.listen(addedVersionProvider, (_, added) {
+      if (added != null && added.from == _id) _showVersion(added.id);
+    });
+    final async = ref.watch(recipeProvider(_id));
     return switch (async) {
       // A single item's one-line recipe (D-108): its own short page.
       AsyncData(value: final d?) when d.recipe.ownFoodId != null => ItemPage(
@@ -81,6 +91,17 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
         body: const Center(child: CircularProgressIndicator()),
       ),
     };
+  }
+
+  /// Shows the version [id] in place of this one, from its top.
+  void _showVersion(String id) {
+    if (id == _id) return;
+    setState(() {
+      _id = id;
+      _servings = null;
+      _variantId = null;
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   Widget _message(String text) => Scaffold(
@@ -115,7 +136,9 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
     final steps = d.stepsFor(variant?.id);
     final repo = ref.read(recipeRepositoryProvider);
     final anyTimers = ref.watch(timersProvider.select((t) => t.isNotEmpty));
-    final estimate = ref.watch(recipeEstimateProvider(widget.id));
+    final estimate = ref.watch(recipeEstimateProvider(_id));
+    final hasVersions =
+        (ref.watch(recipeVersionsProvider(_id)).value ?? const []).isNotEmpty;
 
     return Scaffold(
       // Only while there are timers: any bottom bar takes the phone's
@@ -161,8 +184,12 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                 onPressed: () => repo.setFavorite(r.id, !r.isFavorite),
               ),
               _RecipeMenu(
+                hasVersions: hasVersions,
                 onEdit: () => context.push(Paths.editRecipe(r.id)),
                 onCook: () => _cook(d, variant?.id, servings),
+                onAddVersion: () => showAddVersionSheet(context, ref, r.id),
+                onVersionOf: () => makeVersionOf(context, ref, r.id),
+                onOwnRecipe: () => leaveVersions(context, ref, r.id),
                 onDelete: () => _delete(r.id),
               ),
             ],
@@ -181,6 +208,8 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     ),
                   ),
                 ],
+                // Chili A, B, C (D-230).
+                VersionsRow(recipeId: r.id, onSelected: _showVersion),
                 const SizedBox(height: 4),
                 RatingStars(
                   rating: r.rating,
@@ -431,17 +460,27 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
   }
 }
 
-enum _MenuAction { edit, cook, delete }
+enum _MenuAction { edit, cook, addVersion, versionOf, ownRecipe, delete }
 
 class _RecipeMenu extends StatelessWidget {
   const _RecipeMenu({
+    required this.hasVersions,
     required this.onEdit,
     required this.onCook,
+    required this.onAddVersion,
+    required this.onVersionOf,
+    required this.onOwnRecipe,
     required this.onDelete,
   });
 
+  /// Versions of its dish (D-230): "Make it its own recipe" rather than
+  /// "Make a version of…".
+  final bool hasVersions;
   final VoidCallback onEdit;
   final VoidCallback onCook;
+  final VoidCallback onAddVersion;
+  final VoidCallback onVersionOf;
+  final VoidCallback onOwnRecipe;
   final VoidCallback onDelete;
 
   @override
@@ -450,21 +489,47 @@ class _RecipeMenu extends StatelessWidget {
       onSelected: (a) => switch (a) {
         _MenuAction.edit => onEdit(),
         _MenuAction.cook => onCook(),
+        _MenuAction.addVersion => onAddVersion(),
+        _MenuAction.versionOf => onVersionOf(),
+        _MenuAction.ownRecipe => onOwnRecipe(),
         _MenuAction.delete => onDelete(),
       },
-      itemBuilder: (context) => const [
-        PopupMenuItem(
+      itemBuilder: (context) => [
+        const PopupMenuItem(
           value: _MenuAction.edit,
           child: ListTile(leading: Icon(Icons.edit), title: Text('Edit')),
         ),
-        PopupMenuItem(
+        const PopupMenuItem(
           value: _MenuAction.cook,
           child: ListTile(
             leading: Icon(Icons.play_arrow),
             title: Text('Cook mode'),
           ),
         ),
-        PopupMenuItem(
+        const PopupMenuItem(
+          value: _MenuAction.addVersion,
+          child: ListTile(
+            leading: Icon(Icons.layers_outlined),
+            title: Text('Add a version'),
+          ),
+        ),
+        if (hasVersions)
+          const PopupMenuItem(
+            value: _MenuAction.ownRecipe,
+            child: ListTile(
+              leading: Icon(Icons.call_split),
+              title: Text('Make it its own recipe'),
+            ),
+          )
+        else
+          const PopupMenuItem(
+            value: _MenuAction.versionOf,
+            child: ListTile(
+              leading: Icon(Icons.merge),
+              title: Text('Make a version of…'),
+            ),
+          ),
+        const PopupMenuItem(
           value: _MenuAction.delete,
           child: ListTile(
             leading: Icon(Icons.delete_outline),

@@ -4,6 +4,14 @@
 /// breakfast, nuts (lunch), raisins (lunch or breakfast), canned goods
 /// ... (dinner), chips (dinner), breads (dinner)").
 ///
+/// The second batch (D-210, the owner: "add drinks as single items as
+/// well ... white rice, quinoa, toast"): white rice, quinoa and toast, and
+/// drinks (2% milk, chocolate milk, orange and apple juice, soda, a sports
+/// drink, a protein shake), each a meal's drink at the meals ticked. Rice
+/// and quinoa are dry amounts (⅓ cup dry is about 1 cup cooked), so the
+/// shopping list and the pantry count what's bought, and recipes' "white
+/// rice" counts as before.
+///
 /// Numbers: foods the table has (fruit, nuts, beans, corn, breads) take
 /// its USDA numbers and price for the amount; the rest are typical US
 /// labels and shelf prices (late 2026). Every amount gives its weight, so
@@ -28,9 +36,19 @@ class StarterItem {
     required this.cents,
     this.priceFor,
     required this.meals,
+    this.course = ItemCourse.food,
+    this.batch = 1,
   });
 
   final String name;
+
+  /// A food or a drink (D-210).
+  final ItemCourse course;
+
+  /// Which list it came with: 1 D-130's, 2 D-210's. Each batch is added
+  /// once ([addStarterItemsOnce]), so a phone that had the first gets the
+  /// second too.
+  final int batch;
 
   /// The amount the numbers are for, as the owner would type it.
   final String amount;
@@ -52,14 +70,19 @@ class StarterItem {
     priceCents: cents,
     priceFor: priceFor == null ? null : parseFoodAmount(priceFor!),
     meals: meals,
+    course: course,
   );
 }
+
+/// The last batch of [starterItems].
+const starterBatches = 2;
 
 const _bl = {MealSlot.breakfast, MealSlot.lunch};
 const _b = {MealSlot.breakfast};
 const _l = {MealSlot.lunch};
 const _ld = {MealSlot.lunch, MealSlot.dinner};
 const _d = {MealSlot.dinner};
+const _bld = {MealSlot.breakfast, MealSlot.lunch, MealSlot.dinner};
 
 const starterItems = <StarterItem>[
   // Fruit: breakfast or lunch.
@@ -552,23 +575,166 @@ const starterItems = <StarterItem>[
     priceFor: '4 naan (360 g)',
     meals: _d,
   ),
+
+  // Batch 2 (D-210). Rice and quinoa: dry, as the table's (⅓ cup dry is
+  // about 1 cup cooked); lunch and dinner. Toast: the table's white bread.
+  StarterItem(
+    'White rice',
+    '⅓ cup (62 g)',
+    kcal: 226,
+    protein: 4.4,
+    fat: 0.4,
+    carbs: 49.6,
+    cents: 217,
+    priceFor: '1 bag (907 g)',
+    meals: _ld,
+    batch: 2,
+  ),
+  StarterItem(
+    'Quinoa',
+    '⅓ cup (57 g)',
+    kcal: 210,
+    protein: 8,
+    fat: 3.5,
+    carbs: 36.6,
+    cents: 509,
+    priceFor: '1 bag (454 g)',
+    meals: _ld,
+    batch: 2,
+  ),
+  StarterItem(
+    'Toast',
+    '2 slices (58 g)',
+    kcal: 154,
+    protein: 5.1,
+    fat: 1.9,
+    carbs: 28.7,
+    cents: 230,
+    priceFor: '1 loaf (567 g)',
+    meals: _b,
+    batch: 2,
+  ),
+  // Drinks: a meal's drink at the meals ticked. 2% milk and orange juice
+  // are the table's; the rest typical US labels.
+  StarterItem(
+    '2% milk',
+    '1 cup (244 g)',
+    kcal: 122,
+    protein: 8.1,
+    fat: 4.8,
+    carbs: 11.7,
+    cents: 357,
+    priceFor: '1 gallon (3903 g)',
+    meals: _bld,
+    course: ItemCourse.drink,
+    batch: 2,
+  ),
+  StarterItem(
+    'Chocolate milk',
+    '1 cup (250 g)',
+    kcal: 160,
+    protein: 8,
+    fat: 2.5,
+    carbs: 26,
+    cents: 298,
+    priceFor: '½ gallon (1950 g)',
+    meals: _bl,
+    course: ItemCourse.drink,
+    batch: 2,
+  ),
+  StarterItem(
+    'Orange juice',
+    '1 cup (249 g)',
+    kcal: 122,
+    protein: 1.7,
+    fat: 0.3,
+    carbs: 28.7,
+    cents: 426,
+    priceFor: '1 bottle (1750 g)',
+    meals: _b,
+    course: ItemCourse.drink,
+    batch: 2,
+  ),
+  StarterItem(
+    'Apple juice',
+    '1 cup (248 g)',
+    kcal: 114,
+    protein: 0.2,
+    fat: 0.3,
+    carbs: 28,
+    cents: 298,
+    priceFor: '1 bottle (1950 g)',
+    meals: _bl,
+    course: ItemCourse.drink,
+    batch: 2,
+  ),
+  StarterItem(
+    'Soda',
+    '1 can (368 g)',
+    kcal: 140,
+    protein: 0,
+    fat: 0,
+    carbs: 39,
+    cents: 698,
+    priceFor: '12 cans (4416 g)',
+    meals: _ld,
+    course: ItemCourse.drink,
+    batch: 2,
+  ),
+  StarterItem(
+    'Sports drink',
+    '1 bottle (591 g)',
+    kcal: 140,
+    protein: 0,
+    fat: 0,
+    carbs: 36,
+    cents: 698,
+    priceFor: '8 bottles (4728 g)',
+    meals: _l,
+    course: ItemCourse.drink,
+    batch: 2,
+  ),
+  StarterItem(
+    'Protein shake',
+    '1 bottle (325 g)',
+    kcal: 160,
+    protein: 30,
+    fat: 3,
+    carbs: 5,
+    cents: 748,
+    priceFor: '4 bottles (1300 g)',
+    meals: _b,
+    course: ItemCourse.drink,
+    batch: 2,
+  ),
 ];
 
-/// Adds the starter items whose names aren't among the own ingredients
-/// (any case); returns how many were added. Ones the owner deleted come
-/// back: this is the menu's "Add common single items".
-Future<int> addStarterItems(OwnFoodRepository foods) =>
-    foods.addMissing([for (final s in starterItems) s.toOwnFood()]);
+/// Adds the starter items (of [batches], else all) whose names aren't
+/// among the own ingredients (any case); returns how many were added. Ones
+/// the owner deleted come back: this is the menu's "Add common single
+/// items".
+Future<int> addStarterItems(OwnFoodRepository foods, {Set<int>? batches}) =>
+    foods.addMissing([
+      for (final s in starterItems)
+        if (batches == null || batches.contains(s.batch)) s.toOwnFood(),
+    ]);
 
-/// [addStarterItems] once, the first time the app starts with it (D-130);
-/// later starts change nothing, so deleting one keeps it deleted.
+/// Each batch of [addStarterItems] once, the first time the app starts
+/// with it (D-130, D-210); later starts change nothing, so deleting one
+/// keeps it deleted.
 Future<int> addStarterItemsOnce(
   OwnFoodRepository foods,
   SettingsRepository settings,
 ) async {
-  if (await settings.starterItemsAdded()) return 0;
-  final added = await addStarterItems(foods);
-  await settings.setStarterItemsAdded();
+  final batches = {
+    for (var b = 1; b <= starterBatches; b++)
+      if (!await settings.starterItemsAdded(b)) b,
+  };
+  if (batches.isEmpty) return 0;
+  final added = await addStarterItems(foods, batches: batches);
+  for (final b in batches) {
+    await settings.setStarterItemsAdded(b);
+  }
   return added;
 }
 

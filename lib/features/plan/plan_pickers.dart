@@ -177,18 +177,24 @@ class _MealTimeSheetState extends ConsumerState<_MealTimeSheet> {
 }
 
 /// A recipe from the library, found by searching its title or
-/// ingredients. Null when closed.
-Future<RecipeCard?> pickRecipe(BuildContext context, {String? title}) =>
-    showAppSheet<RecipeCard>(
-      context,
-      scrollControlled: true,
-      builder: (ctx) => _RecipePickerSheet(title: title ?? 'Pick a recipe'),
-    );
+/// ingredients. Null when closed. [except]: recipes not to offer (a dish's
+/// own versions, D-230).
+Future<RecipeCard?> pickRecipe(
+  BuildContext context, {
+  String? title,
+  Set<String> except = const {},
+}) => showAppSheet<RecipeCard>(
+  context,
+  scrollControlled: true,
+  builder: (ctx) =>
+      _RecipePickerSheet(title: title ?? 'Pick a recipe', except: except),
+);
 
 class _RecipePickerSheet extends ConsumerStatefulWidget {
-  const _RecipePickerSheet({required this.title});
+  const _RecipePickerSheet({required this.title, this.except = const {}});
 
   final String title;
+  final Set<String> except;
 
   @override
   ConsumerState<_RecipePickerSheet> createState() => _RecipePickerSheetState();
@@ -206,7 +212,11 @@ class _RecipePickerSheetState extends ConsumerState<_RecipePickerSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cards = ref.watch(recipeSearchProvider(_search.text.trim())).value;
+    final cards = ref
+        .watch(recipeSearchProvider(_search.text.trim()))
+        .value
+        ?.where((c) => !widget.except.contains(c.id))
+        .toList();
     final media = MediaQuery.of(context);
     return Padding(
       // Above the keyboard while searching.
@@ -272,9 +282,13 @@ class _RecipePickerSheetState extends ConsumerState<_RecipePickerSheet> {
                         ),
                       ),
                       title: Text(c.title),
-                      subtitle: c.totalMinutes == null
-                          ? null
-                          : Text(formatMinutes(c.totalMinutes!)),
+                      subtitle: switch ([
+                        if (c.totalMinutes case final m?) formatMinutes(m),
+                        if (c.versions > 1) '${c.versions} versions',
+                      ]) {
+                        [] => null,
+                        final parts => Text(parts.join(' · ')),
+                      },
                       onTap: () => Navigator.pop(context, c),
                     );
                   },

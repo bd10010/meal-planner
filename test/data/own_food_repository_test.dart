@@ -202,6 +202,70 @@ void main() {
     });
   });
 
+  group('drinks (D-210)', () {
+    OwnFood drink(String name, {Set<MealSlot> meals = const {}}) => OwnFood(
+      id: '',
+      name: name,
+      per: parseFoodAmount('1 cup (244 g)')!,
+      kcal: 122,
+      meals: meals,
+      course: ItemCourse.drink,
+    );
+
+    test('a drink item: course "drink" to the planner, never a side; in '
+        "the meals' drinks with recipes tagged Drink", () async {
+      await repo.save(drink('Milk', meals: {MealSlot.breakfast}));
+      await repo.save(
+        OwnFood(
+          id: '',
+          name: 'Chips',
+          per: parseFoodAmount('1 bag (28 g)')!,
+          meals: const {MealSlot.lunch},
+        ),
+      );
+      final drinkTag = await (db.select(
+        db.tags,
+      )..where((t) => t.name.equals('Drink'))).getSingle();
+      final recipes = RecipeRepository(db);
+      await recipes.saveRecipe(
+        RecipeDraft(title: 'Lemonade', tagIds: {drinkTag.id}),
+      );
+      await recipes.saveRecipe(const RecipeDraft(title: 'Chili'));
+
+      final planned = {
+        for (final r in await PlanRepository(db).plannerRecipes()) r.title: r,
+      };
+      final milk = planned['Milk']!;
+      expect((milk.isItem, milk.isDrinkItem, milk.isSide), (true, true, false));
+      expect(milk.mealSlots, {MealSlot.breakfast});
+      expect(milk.canBe(DishCourse.drink), isTrue);
+      expect(planned['Chips']!.isDrinkItem, isFalse);
+      expect(planned['Lemonade']!.isDrinkItem, isFalse);
+
+      // "Pick sides" leaves the drink out (D-210).
+      final sides = await recipes.watchSideChoices().first;
+      expect([for (final i in sides.items) i.title], ['Chips']);
+      // A meal's "Drink…" offers both drinks, nothing else.
+      expect(
+        [for (final d in await recipes.watchDrinkChoices().first) d.title],
+        ['Lemonade', 'Milk'],
+      );
+    });
+
+    test('marked a food again, it is a side again', () async {
+      final id = await repo.save(drink('Milk'));
+      final milk = (await repo.all()).single;
+      expect(milk.isDrink, isTrue);
+      await repo.save(
+        OwnFood(id: id, name: milk.name, per: milk.per, kcal: milk.kcal),
+      );
+      expect((await repo.all()).single.isDrink, isFalse);
+      final recipes = RecipeRepository(db);
+      expect(await recipes.watchDrinkChoices().first, isEmpty);
+      expect((await recipes.watchSideChoices().first).items, hasLength(1));
+    });
+  });
+
   group('restaurant and store food (D-180)', () {
     OwnFood burger({String id = '', Set<MealSlot> meals = const {}}) => OwnFood(
       id: id,

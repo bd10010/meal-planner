@@ -144,6 +144,10 @@ void useOwnFoods(List<Food> foods) {
   foods = [
     for (final f in foods)
       switch (_phrases[matchWords(f.match.firstOrNull ?? '').join(' ')]) {
+        // No calories of its own: the table's food of that name counts
+        // for it (D-241).
+        final i? when !f.hasNumbers =>
+          f.withMeasuresFrom(foodTable[i]).withNumbersFrom(foodTable[i]),
         final i? => f.withMeasuresFrom(foodTable[i]),
         null => f,
       },

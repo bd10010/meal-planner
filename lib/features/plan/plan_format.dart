@@ -186,10 +186,12 @@ String effortLimit(Effort e) =>
     e == Effort.easy ? 'Easy only' : 'Easy or ${e.label.toLowerCase()}';
 
 /// A meal's dishes in a few words (D-110): "2 mains, 2 sides, 1 dessert";
-/// null for the usual (one main with its own sides). Sides at random say
-/// so; a main's own number of sides says nothing.
-String? dishesText(Dishes d) {
-  if (d == Dishes.usual) return null;
+/// null for the usual (one main with its own sides, and a drink but at a
+/// snack, D-210: [slot]'s). Sides at random say so; a main's own number of
+/// sides says nothing, nor does the usual number of drinks.
+String? dishesText(Dishes d, [MealSlot? slot]) {
+  final usual = slot == null ? Dishes.usual : Dishes.usualAt(slot);
+  if (d == usual) return null;
   // Single items in place of the main (D-108): "3 single items",
   // "single items to calories", "a recipe or single items".
   final items = d.items == null
@@ -209,7 +211,8 @@ String? dishesText(Dishes d) {
     else if ((d.sides ?? 0) > 0 && !d.sidesFromList)
       'at random',
     if (d.desserts > 0) plural(d.desserts, 'dessert'),
-    if (d.drinks > 0) plural(d.drinks, 'drink'),
+    if (d.drinks != usual.drinks)
+      d.drinks > 0 ? plural(d.drinks, 'drink') : 'no drinks',
   ];
   return parts.join(', ');
 }
@@ -235,7 +238,8 @@ String leftoversText(MealLeftovers l) => switch (l.choice) {
 /// mushrooms, Stew"), else counted ("4 left out").
 List<String> _askWords(
   PlanSettings s,
-  MealAsk ask, {
+  MealAsk ask,
+  MealSlot slot, {
   required Map<String, String> tagNames,
   required Map<String, String> recipeTitles,
 }) {
@@ -254,7 +258,10 @@ List<String> _askWords(
       effortLimit(e).toLowerCase()
     else if (planEffort != null)
       'any effort',
-    ?dishesText(ask.dishes),
+    ?dishesText(ask.dishes, slot),
+    // The meal's own drinks (D-210): "Milk to drink".
+    if (_titles(ask.drinkIds, recipeTitles) case final d when d.isNotEmpty)
+      '${d.join(', ')} to drink',
     if (left.length > _namesShown)
       '${leaveOut.length} left out'
     else if (left.isNotEmpty)
@@ -276,6 +283,7 @@ String describeMeal(
   Map<String, String> recipeTitles = const {},
 }) => _describeMeal(
   s,
+  slot,
   s.askEvery(slot),
   s.mealRules[slot]?.includedRecipeIds ?? const {},
   tagNames: tagNames,
@@ -291,6 +299,7 @@ String describeMealOn(
   Map<String, String> recipeTitles = const {},
 }) => _describeMeal(
   s,
+  slot,
   s.askAt(day, slot),
   s.ruleFor(day).mealRules[slot]?.includedRecipeIds ?? const {},
   tagNames: tagNames,
@@ -299,6 +308,7 @@ String describeMealOn(
 
 String _describeMeal(
   PlanSettings s,
+  MealSlot slot,
   MealAsk ask,
   Set<String> included, {
   required Map<String, String> tagNames,
@@ -307,6 +317,7 @@ String _describeMeal(
   final words = _askWords(
     s,
     ask,
+    slot,
     tagNames: tagNames,
     recipeTitles: recipeTitles,
   );
@@ -351,7 +362,13 @@ String describeDay(
           : m.label.toLowerCase(),
   ].join(', ');
   List<String> wordsOf(MealSlot m) => [
-    ..._askWords(s, asks[m]!, tagNames: tagNames, recipeTitles: recipeTitles),
+    ..._askWords(
+      s,
+      asks[m]!,
+      m,
+      tagNames: tagNames,
+      recipeTitles: recipeTitles,
+    ),
     if (asks[m]!.leftovers case final l?
         when l.choice != LeftoverChoice.eatHere)
       leftoversText(l),
