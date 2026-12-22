@@ -9,6 +9,7 @@ import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../common/settings_parts.dart';
 import '../common/sheets.dart';
+import '../common/snack.dart';
 import '../ingredients/own_food_sheet.dart';
 import '../plan/plan_providers.dart';
 import 'recipe_parts.dart';
@@ -78,26 +79,64 @@ class GoesWithSection extends StatelessWidget {
             runSpacing: 6,
             children: [
               for (final item in detail.goesWith)
-                if (item.recipeId case final id?)
-                  ActionChip(
-                    avatar: const Icon(Icons.restaurant_outlined),
-                    label: Text(item.name),
-                    tooltip: 'Open ${item.name}',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => context.push(Paths.recipe(id)),
-                  )
-                else
-                  Chip(
-                    avatar: const Icon(Icons.sell_outlined),
-                    label: Text(anyTagLabel(item.name)),
-                    visualDensity: VisualDensity.compact,
+                InputChip(
+                  avatar: Icon(
+                    item.recipeId != null
+                        ? Icons.restaurant_outlined
+                        : Icons.sell_outlined,
                   ),
+                  label: Text(
+                    item.recipeId != null ? item.name : anyTagLabel(item.name),
+                  ),
+                  tooltip: item.recipeId != null ? 'Open ${item.name}' : null,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: switch (item.recipeId) {
+                    final id? => () => context.push(Paths.recipe(id)),
+                    null => null,
+                  },
+                  deleteButtonTooltipMessage: 'Take off the list',
+                  onDeleted: () => takeOffSide(context, detail, item),
+                ),
             ],
           ),
         ],
       ],
     );
   }
+}
+
+/// The × on a side on the recipe page (D-220): off the list at once,
+/// with Undo. The number of sides stays; with the list empty, "Only these
+/// sides" goes, as in the sheet.
+Future<void> takeOffSide(
+  BuildContext context,
+  RecipeDetail d,
+  GoesWithItem item,
+) async {
+  final repo = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(recipeRepositoryProvider);
+  final messenger = ScaffoldMessenger.of(context);
+  final before = d.toDraft().goesWith;
+  final after = [
+    for (final s in before)
+      if (s != item.draft) s,
+  ];
+  Future<void> save(List<SideDraft> list) => repo.setSides(
+    d.recipe.id,
+    sideCount: d.recipe.sideCount,
+    onlyListedSides: d.recipe.onlyListedSides && list.isNotEmpty,
+    goesWith: list,
+  );
+  await save(after);
+  final name = item.recipeId != null ? item.name : anyTagLabel(item.name);
+  showSnackOn(
+    messenger,
+    'Took $name off the list',
+    actionLabel: 'Undo',
+    onAction: () => save(before),
+  );
 }
 
 /// A tag on the "Goes with" list stands for every recipe with it.
@@ -189,25 +228,27 @@ class _SidesSheet extends ConsumerStatefulWidget {
   ConsumerState<_SidesSheet> createState() => _SidesSheetState();
 }
 
+/// Whether a side named [name] shows for the "Goes with" sheet's search
+/// [query]: any part of the name, upper or lower case; an empty search
+/// shows everything (D-220).
+bool sideMatches(String name, String query) {
+  final q = query.trim().toLowerCase();
+  return q.isEmpty || name.toLowerCase().contains(q);
+}
+
 class _SidesSheetState extends ConsumerState<_SidesSheet> {
   final _search = TextEditingController();
+  final _searchKey = GlobalKey();
 
-  /// The search results, to scroll them above the keyboard once they
-  /// come (they arrive after the typing, from the database).
-  final _results = GlobalKey();
-  String? _scrolledFor;
-
-  void _showResults(String query) {
-    if (query == _scrolledFor) return;
-    _scrolledFor = query;
+  /// Typing in the search: it goes to the top of the sheet, so the
+  /// matches under it have the room above the keyboard (D-220).
+  void _scrollSearchUp() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final results = _results.currentContext;
-      if (results == null || !results.mounted) return;
-      Scrollable.ensureVisible(
-        results,
-        duration: const Duration(milliseconds: 150),
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      );
+      final box = _searchKey.currentContext;
+      if (box == null || !box.mounted) return;
+      // A jump, not an animation: the text box's own scroll to its caret
+      // after each letter cancelled a 150 ms one (L-230).
+      Scrollable.ensureVisible(box);
     });
   }
 
@@ -239,14 +280,38 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
     });
   }
 
+  /// A side's name on its chip, a tag's with "Any"; null for a side the
+  /// caller has no name for (one deleted, kept for Undo, D-115).
+  String? _label(SideDraft s, Map<String, Tag> tagsById) {
+    if (s.tagId case final id?) {
+      final name = tagsById[id]?.name ?? edit.names[s];
+      return name == null ? null : anyTagLabel(name);
+    }
+    final name = edit.names[s];
+    return name == null || name.isEmpty ? null : name;
+  }
+
+  Widget _chips(Iterable<Widget> chips) =>
+      Wrap(spacing: 8, runSpacing: 8, children: chips.toList());
+
+  FilterChip _pick(SideDraft s, String label, String name) => FilterChip(
+    label: Text(label),
+    selected: edit.has(s),
+    onSelected: (_) => setState(() => edit.toggle(s, name)),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final choices = ref.watch(sideChoicesProvider).value ?? const SideChoices();
+    final allTags = ref.watch(tagsProvider).value ?? const <Tag>[];
+    final tagsById = {for (final t in allTags) t.id: t};
     final sideIds = {
       for (final r in choices.recipes) r.id,
       for (final r in choices.items) r.id,
     };
+    final query = _search.text.trim();
+    bool matches(String name) => sideMatches(name, query);
     // Listed recipes that aren't sides (found by name) come first.
     final recipes = [
       for (final s in edit.list)
@@ -254,20 +319,19 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
           (id: id, title: edit.names[SideDraft.recipe(id)] ?? ''),
       for (final r in choices.recipes)
         if (r.id != selfId) r,
-    ];
+    ].where((r) => matches(r.title)).toList();
     final items = [
       for (final id in _madeHere) ...choices.items.where((r) => r.id == id),
       for (final r in choices.items)
         if (!_madeHere.contains(r.id)) r,
-    ];
+    ].where((r) => matches(r.title)).toList();
     final tagIds = {for (final t in choices.tags) t.id};
-    final listedTags = [
-      for (final t in ref.watch(tagsProvider).value ?? const <Tag>[])
+    final tags = [
+      for (final t in allTags)
         if (edit.has(SideDraft.tag(t.id)) && !tagIds.contains(t.id)) t,
-    ];
-    final tags = [...listedTags, ...choices.tags];
-    final query = _search.text.trim();
-    final shown = {for (final r in recipes) r.id};
+      ...choices.tags,
+    ].where((t) => matches(t.name) || matches(anyTagLabel(t.name))).toList();
+    final shown = {...sideIds, for (final s in edit.list) ?s.recipeId};
     final found = query.isEmpty
         ? const <RecipeCard>[]
         : [
@@ -276,7 +340,17 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
                     const <RecipeCard>[])
               if (c.id != selfId && !shown.contains(c.id)) c,
           ].take(5).toList();
-    if (found.isNotEmpty) _showResults(query);
+    final searching = query.isNotEmpty;
+    final picked = [
+      for (final s in edit.list)
+        if (_label(s, tagsById) case final label?) (s: s, label: label),
+    ];
+    final nothingFound =
+        searching &&
+        recipes.isEmpty &&
+        items.isEmpty &&
+        tags.isEmpty &&
+        found.isEmpty;
 
     return SheetScaffold(
       title: 'Goes with',
@@ -324,112 +398,134 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
               ],
             ),
           ),
+          // What's on the list, each with an × to take it off (D-220):
+          // the ticks below are far apart and scrolled out of sight.
           const SectionHeading(
-            'Side recipes',
-            info: 'Recipes tagged Side. Tick the ones that go with this one.',
+            'Picked',
+            info: 'The sides on this recipe\'s list. Tap × to take one off.',
           ),
           const SizedBox(height: 8),
-          if (recipes.isEmpty)
-            const MutedText(
-              'No recipes tagged Side yet. Find one by name below.',
-            )
+          if (picked.isEmpty)
+            const MutedText('Nothing yet. Tick sides below.')
           else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final r in recipes)
-                  FilterChip(
-                    label: Text(r.title),
-                    selected: edit.has(SideDraft.recipe(r.id)),
-                    onSelected: (_) => setState(
-                      () => edit.toggle(SideDraft.recipe(r.id), r.title),
-                    ),
+            _chips([
+              for (final (:s, :label) in picked)
+                InputChip(
+                  avatar: Icon(
+                    s.tagId != null
+                        ? Icons.sell_outlined
+                        : Icons.restaurant_outlined,
                   ),
-              ],
+                  label: Text(label),
+                  deleteButtonTooltipMessage: 'Take off the list',
+                  onDeleted: () => setState(() => edit.list.remove(s)),
+                ),
+            ]),
+          const Divider(height: 32),
+          // One search for every kind of side (D-220), at the top so the
+          // keyboard never hides it.
+          TextField(
+            key: _searchKey,
+            controller: _search,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: 'Search sides',
+              hintText: 'Recipes, single items, kinds',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: searching
+                  ? IconButton(
+                      tooltip: 'Clear the search',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(_search.clear),
+                    )
+                  : null,
             ),
-          // Chips, a banana: own ingredients as single items (D-108).
-          const SectionHeading(
-            'Single items',
-            info: 'Foods from More → My foods, like chips or a banana.',
+            onChanged: (text) {
+              if (text.trim().isNotEmpty) _scrollSearchUp();
+              setState(() {});
+            },
           ),
-          const SizedBox(height: 8),
-          // "New" first: with the starter list there are some 50 items.
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
+          if (nothingFound) ...[
+            const SizedBox(height: 12),
+            MutedText('Nothing called "$query".'),
+            const SizedBox(height: 8),
+            ActionChip(
+              avatar: const Icon(Icons.add),
+              label: const Text('New single item'),
+              onPressed: _newItem,
+            ),
+          ],
+          if (!searching || recipes.isNotEmpty) ...[
+            const SectionHeading(
+              'Side recipes',
+              info: 'Recipes tagged Side. Tick the ones that go with this one.',
+            ),
+            const SizedBox(height: 8),
+            if (recipes.isEmpty)
+              const MutedText(
+                'No recipes tagged Side yet. Search for any recipe above.',
+              )
+            else
+              _chips([
+                for (final r in recipes)
+                  _pick(SideDraft.recipe(r.id), r.title, r.title),
+              ]),
+          ],
+          if (!searching || items.isNotEmpty) ...[
+            // Chips, a banana: own ingredients as single items (D-108).
+            const SectionHeading(
+              'Single items',
+              info: 'Foods from More → My foods, like chips or a banana.',
+            ),
+            const SizedBox(height: 8),
+            // "New" first: with the starter list there are some 50 items.
+            _chips([
               ActionChip(
                 avatar: const Icon(Icons.add),
                 label: const Text('New single item'),
                 onPressed: _newItem,
               ),
               for (final r in items)
-                FilterChip(
-                  label: Text(r.title),
-                  selected: edit.has(SideDraft.recipe(r.id)),
-                  onSelected: (_) => setState(
-                    () => edit.toggle(SideDraft.recipe(r.id), r.title),
-                  ),
-                ),
-            ],
-          ),
-          const SectionHeading(
-            'Kinds of side',
-            info:
-                'Tick a tag (like Veggie) and any side with it can be '
-                'picked.',
-          ),
-          const SizedBox(height: 8),
-          if (tags.isEmpty)
-            const MutedText(
-              'Tag your sides (like Veggie or Salad) to pick a whole kind '
-              'here.',
-            )
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
+                _pick(SideDraft.recipe(r.id), r.title, r.title),
+            ]),
+          ],
+          if (!searching || tags.isNotEmpty) ...[
+            const SectionHeading(
+              'Kinds of side',
+              info:
+                  'Tick a tag (like Veggie) and any side with it can be '
+                  'picked.',
+            ),
+            const SizedBox(height: 8),
+            if (tags.isEmpty)
+              const MutedText(
+                'Tag your sides (like Veggie or Salad) to pick a whole kind '
+                'here.',
+              )
+            else
+              _chips([
                 for (final t in tags)
-                  FilterChip(
-                    label: Text(anyTagLabel(t.name)),
-                    selected: edit.has(SideDraft.tag(t.id)),
-                    onSelected: (_) => setState(
-                      () => edit.toggle(SideDraft.tag(t.id), t.name),
-                    ),
-                  ),
-              ],
+                  _pick(SideDraft.tag(t.id), anyTagLabel(t.name), t.name),
+              ]),
+          ],
+          if (found.isNotEmpty) ...[
+            const SectionHeading(
+              'Other recipes',
+              info: 'Recipes not tagged Side. Tap one to add it.',
             ),
+            for (final c in found)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(c.title),
+                trailing: const Icon(Icons.add),
+                onTap: () => setState(() {
+                  edit.toggle(SideDraft.recipe(c.id), c.title);
+                  _search.clear();
+                  unfocus();
+                }),
+              ),
+          ],
           const Divider(height: 32),
-          TextField(
-            controller: _search,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Another recipe',
-              hintText: 'Find it by name',
-              prefixIcon: Icon(Icons.search),
-            ),
-            onChanged: (_) => setState(() {}),
-          ),
-          if (found.isNotEmpty)
-            Column(
-              key: _results,
-              children: [
-                for (final c in found)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(c.title),
-                    trailing: const Icon(Icons.add),
-                    onTap: () => setState(() {
-                      edit.toggle(SideDraft.recipe(c.id), c.title);
-                      _search.clear();
-                      unfocus();
-                    }),
-                  ),
-              ],
-            ),
-          const SizedBox(height: 8),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,

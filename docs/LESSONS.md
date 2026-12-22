@@ -879,3 +879,8 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Root cause:** to make "Mains 0" lunches stop taking dinner leftovers, `Dishes.isNone` had been changed to ignore drinks ("drinks alone never make a meal"). `PlanEditor.suggestAnother` replans one dish by asking the planner for a meal of just that dish (`Dishes(mains: 0, drinks: 1)`), which now counted as no meal, so nothing came back. No test swapped a drink.
 **Fix:** `isNone` counts drinks again; the leftovers rule itself now asks for `mains > 0`. Tests: "Another drink" on a planned drink, and a "Mains 0" lunch that gets only its drink.
 **Rule:** a change to what makes a meal (`Dishes`, `isNone`, the dish counts) must be tried through `PlanEditor.suggestAnother` for each course too: it builds one-dish meals from the same settings. Test the swap of every course a change touches.
+
+## L-230 (2026-12-22) An animated scroll started from a text box's onChanged is cancelled by the box's own scroll to its caret
+**Symptom:** on the emulator, typing in the "Goes with" sheet's search left the box at the bottom of the sheet with its matches under the keyboard, though `onChanged` called `Scrollable.ensureVisible(box, duration: 150 ms)` after the frame. The widget test passed.
+**Root cause:** after each letter, `EditableText` brings its caret into view through the same scroll view. Its `ensureVisible` to the current offset (the caret was already visible) replaced the 150 ms animation as it started, so the sheet didn't move. The test's `enterText` didn't show it.
+**Rule:** to move a scroll view from a text box's `onChanged`, jump (no `duration`). Check anything keyboard-related on the emulator: widget tests don't run the caret scroll as a phone does.
