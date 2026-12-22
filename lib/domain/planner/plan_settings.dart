@@ -228,9 +228,9 @@ class Dishes {
   /// Single items in a meal of them when neither a number nor targets say.
   static const defaultItems = 2;
 
-  /// No dish at all: the meal isn't planned. Drinks alone don't make a
-  /// meal (D-210): a drink goes with one, and every meal has one.
-  bool get isNone => mains == 0 && (sides ?? 0) == 0 && desserts == 0;
+  /// No dish at all: the meal isn't planned.
+  bool get isNone =>
+      mains == 0 && (sides ?? 0) == 0 && desserts == 0 && drinks == 0;
 
   Dishes copyWith({
     int? mains,

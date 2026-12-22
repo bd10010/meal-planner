@@ -1686,6 +1686,8 @@ PlanResult generatePlan({
       final k = nextSlot == null ? null : (next, nextSlot);
       if (k != null &&
           isOpen(k) &&
+          // Not on a meal asking for no main: only a drink, say (D-210).
+          asks[k]!.dishes.mains > 0 &&
           choiceAt(k) != LeftoverChoice.never &&
           choiceAt(k) != LeftoverChoice.cookExtra &&
           // Not on a meal that leaves a main out (D-062).
