@@ -194,6 +194,13 @@ final recipeProvider = StreamProvider.autoDispose.family<RecipeDetail?, String>(
   (ref, id) => ref.watch(recipeRepositoryProvider).watchRecipe(id),
 );
 
+/// The versions of a recipe's dish, A first (D-230); empty when it has no
+/// other version.
+final recipeVersionsProvider = StreamProvider.autoDispose
+    .family<List<RecipeVersion>, String>(
+      (ref, id) => ref.watch(recipeRepositoryProvider).watchVersions(id),
+    );
+
 /// What the "Goes with" sheet offers (D-115).
 final sideChoicesProvider = StreamProvider.autoDispose<SideChoices>(
   (ref) => ref.watch(recipeRepositoryProvider).watchSideChoices(),

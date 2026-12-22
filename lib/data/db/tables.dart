@@ -108,6 +108,17 @@ class Recipes extends Table with SyncedRow {
   /// shown in the Library ([OwnFoods.meals]). No foreign key: the own
   /// ingredient keeps it in step (`OwnFoodRepository`).
   TextColumn get ownFoodId => text().nullable()();
+
+  // Added in schema v18 (1y, D-230).
+
+  /// The versions of one dish (Chili A, B, C) share it: the id of the
+  /// recipe that was A when the dish was made, a plain key with no foreign
+  /// key (it stays valid after A is deleted). Null: no versions.
+  TextColumn get dishId => text().nullable()();
+
+  /// The order versions were added: their letters, among those not
+  /// deleted (D-230).
+  IntColumn get versionOrder => integer().withDefault(const Constant(0))();
 }
 
 class Tags extends Table with SyncedRow {

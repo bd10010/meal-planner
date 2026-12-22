@@ -89,16 +89,24 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   /// Deletes the selected recipes at once, with Undo (no "are you sure?",
-  /// D-022).
+  /// D-022). A tile with versions stands for all of them (D-230).
   Future<void> _deleteSelected(Set<String> selection) async {
-    final ids = selection.toList();
     final repo = ref.read(recipeRepositoryProvider);
     final messenger = ScaffoldMessenger.of(context);
+    final tiles = selection.length;
     ref.read(librarySelectionProvider.notifier).clear();
+    final ids = [
+      ...{
+        for (final id in selection) ...[
+          id,
+          for (final v in await repo.versionsOf(id)) v.id,
+        ],
+      },
+    ];
     await repo.deleteAll(ids);
     showSnackOn(
       messenger,
-      ids.length == 1 ? 'Deleted 1 recipe' : 'Deleted ${ids.length} recipes',
+      tiles == 1 ? 'Deleted 1 recipe' : 'Deleted $tiles recipes',
       actionLabel: 'Undo',
       onAction: () => repo.restoreAll(ids),
     );
@@ -509,6 +517,13 @@ class _RecipeTile extends ConsumerWidget {
                     left: 4,
                     child: _SelectMark(selected: selected),
                   ),
+                // Chili A, B, C in one tile (D-230).
+                if (card.versions > 1)
+                  Positioned(
+                    right: 6,
+                    bottom: 6,
+                    child: _VersionsPill(count: card.versions),
+                  ),
               ],
             ),
           ),
@@ -534,7 +549,15 @@ class _RecipeTile extends ConsumerWidget {
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                           const SizedBox(width: 4),
-                          Text(formatMinutes(minutes), style: facts),
+                          // "1 h 30 min" beside the heart overflowed.
+                          Flexible(
+                            child: Text(
+                              formatMinutes(minutes),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: facts,
+                            ),
+                          ),
                         ],
                       ),
                     if (nutrition.isNotEmpty)
@@ -579,6 +602,40 @@ String libraryNutritionText(RecipeCard card) => [
   if (card.cents case final c?)
     card.costIsEstimate ? approxMoney(c) : formatCents(c.round()),
 ].join(' · ');
+
+/// "3 versions" on a tile's photo (D-230).
+class _VersionsPill extends StatelessWidget {
+  const _VersionsPill({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.layers_outlined, size: 14, color: scheme.onSurface),
+            const SizedBox(width: 4),
+            Text(
+              '$count versions',
+              style: Theme.of(
+                context,
+              ).textTheme.labelSmall?.copyWith(color: scheme.onSurface),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// The round tick in a tile's corner while selecting.
 class _SelectMark extends StatelessWidget {

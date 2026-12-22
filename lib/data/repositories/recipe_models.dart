@@ -67,6 +67,7 @@ class RecipeCard {
     this.protein,
     this.cents,
     this.costIsEstimate = false,
+    this.versions = 1,
   });
 
   final String id;
@@ -90,6 +91,52 @@ class RecipeCard {
   /// estimate's ([costIsEstimate]); null when nothing could be priced.
   final double? cents;
   final bool costIsEstimate;
+
+  /// How many versions its dish has (D-230): the tile stands for all of
+  /// them and shows the best tasting one ([id]). 1: no versions.
+  final int versions;
+}
+
+/// One version of a dish (Chili A, B, C; D-230), for the recipe page's
+/// switcher and the Plan tab's.
+class RecipeVersion {
+  const RecipeVersion({
+    required this.id,
+    required this.title,
+    required this.letter,
+    this.rating,
+    this.totalMinutes,
+  });
+
+  final String id;
+  final String title;
+
+  /// A, B, C…: its place in the order added.
+  final String letter;
+  final int? rating;
+  final int? totalMinutes;
+}
+
+/// A recipe whose name says it's the same dish as the one being saved
+/// (D-230, `dishNameKey`): "Save as Chili D?" asks the editor.
+class SameDish {
+  const SameDish({
+    required this.id,
+    required this.title,
+    required this.nextLetter,
+    required this.exactName,
+  });
+
+  /// One of the dish's versions (the best tasting), to join.
+  final String id;
+  final String title;
+
+  /// The letter the new recipe would get.
+  final String nextLetter;
+
+  /// Its name is the same as the other's ([recipeNameKey]): kept apart, it
+  /// needs another name (D-027).
+  final bool exactName;
 }
 
 /// A whole recipe with everything that belongs to it.

@@ -9,6 +9,7 @@ import '../../domain/planner/plan_enums.dart';
 import '../../domain/storage/shelf_life.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
+import '../recipe/versions_parts.dart';
 import 'plan_format.dart';
 import 'plan_pickers.dart';
 import 'plan_providers.dart';
@@ -131,6 +132,12 @@ class _MealSheet extends ConsumerWidget {
         ? null
         : foodBoughtOn(shop, Day.of(meal.createdAt.toLocal()));
     final recipeId = meal.recipeId;
+    // Chili A, B, C: switch which one is cooked (D-230). Not from
+    // leftovers: they're the cooked meal's.
+    final versions = recipeId == null || meal.mode != MealMode.cook
+        ? const <RecipeVersion>[]
+        : ref.watch(recipeVersionsProvider(recipeId)).value ?? const [];
+    final versionsHint = versionHint(versions);
     final storage =
         bought == null ||
             recipeId == null ||
@@ -163,6 +170,35 @@ class _MealSheet extends ConsumerWidget {
               padding: const EdgeInsets.only(top: 8),
               child: Text(line, style: theme.textTheme.bodyMedium),
             ),
+          if (versions.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text('Version', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final v in versions)
+                  ChoiceChip(
+                    label: Text(versionChipText(v)),
+                    tooltip: v.title,
+                    selected: v.id == recipeId,
+                    onSelected: v.id == recipeId
+                        ? null
+                        : (_) => repo.changeRecipe(meal.id, v.id),
+                  ),
+              ],
+            ),
+            if (versionsHint != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                versionsHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
           const SizedBox(height: 16),
           SegmentedButton<MealStatus>(
             showSelectedIcon: false,

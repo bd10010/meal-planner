@@ -1,4 +1,5 @@
 import '../recipes/recipe_enums.dart';
+import '../recipes/versions.dart';
 import 'aim.dart';
 import 'day.dart';
 import 'plan_enums.dart';
@@ -784,6 +785,7 @@ class PlanSettings {
     this.noRepeatDays = 7,
     this.favoritesFirst = true,
     this.allowAdvancePrep = true,
+    this.versionChoice = VersionChoice.bestTasting,
     this.aim = const Aim(),
   });
 
@@ -859,6 +861,10 @@ class PlanSettings {
 
   /// Recipes that need prep ahead (marinating, thawing) may be picked.
   final bool allowAdvancePrep;
+
+  /// Which version of a dish with several (Chili A, B, C) is planned
+  /// (D-230): the best tasting, the quickest, or any.
+  final VersionChoice versionChoice;
 
   /// Adjust → Targets (D-140): aiming at targets, which numbers, how a
   /// day splits, a weekly budget. Presets keep it.
@@ -1002,6 +1008,7 @@ class PlanSettings {
     int? noRepeatDays,
     bool? favoritesFirst,
     bool? allowAdvancePrep,
+    VersionChoice? versionChoice,
     Aim? aim,
   }) => PlanSettings(
     shoppingDay: shoppingDay ?? this.shoppingDay,
@@ -1028,6 +1035,7 @@ class PlanSettings {
     noRepeatDays: noRepeatDays ?? this.noRepeatDays,
     favoritesFirst: favoritesFirst ?? this.favoritesFirst,
     allowAdvancePrep: allowAdvancePrep ?? this.allowAdvancePrep,
+    versionChoice: versionChoice ?? this.versionChoice,
     aim: aim ?? this.aim,
   );
 
@@ -1059,6 +1067,7 @@ class PlanSettings {
     'noRepeatDays': noRepeatDays,
     'favoritesFirst': favoritesFirst,
     'allowAdvancePrep': allowAdvancePrep,
+    'versionChoice': versionChoice.name,
     if (!aim.isPlain) 'aim': aim.toJson(),
   };
 
@@ -1171,6 +1180,9 @@ class PlanSettings {
       allowAdvancePrep: json['allowAdvancePrep'] is bool
           ? json['allowAdvancePrep']! as bool
           : d.allowAdvancePrep,
+      versionChoice:
+          enumByName(VersionChoice.values, json['versionChoice']) ??
+          d.versionChoice,
       aim: Aim.fromJson(json['aim']),
     );
   }

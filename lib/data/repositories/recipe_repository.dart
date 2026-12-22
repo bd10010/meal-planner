@@ -5,10 +5,42 @@ import '../../domain/nutrition/estimate.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/recipes/recipe_names.dart';
+import '../../domain/recipes/versions.dart';
 import '../db/database.dart';
 import 'recipe_models.dart';
 
 export 'recipe_models.dart';
+
+/// The letter of each version of [dishes] that has more than one (D-230):
+/// recipe id → "A", "B"… in the order added, deleted ones left out.
+Future<Map<String, String>> versionLetters(
+  AppDatabase db,
+  Set<String> dishes,
+) async {
+  if (dishes.isEmpty) return const {};
+  final rows =
+      await (db.select(db.recipes)
+            ..where(
+              (r) =>
+                  r.dishId.isIn(dishes) &
+                  r.deletedAt.isNull() &
+                  r.ownFoodId.isNull(),
+            )
+            ..orderBy([
+              (r) => OrderingTerm.asc(r.versionOrder),
+              (r) => OrderingTerm.asc(r.createdAt),
+            ]))
+          .get();
+  final byDish = <String, List<String>>{};
+  for (final r in rows) {
+    byDish.putIfAbsent(r.dishId!, () => []).add(r.id);
+  }
+  return {
+    for (final ids in byDish.values)
+      if (ids.length > 1)
+        for (final (i, id) in ids.indexed) id: versionLetter(i),
+  };
+}
 
 class RecipeRepository {
   RecipeRepository(this._db);
@@ -75,10 +107,67 @@ class RecipeRepository {
       );
     }
 
-    return q.watch().asyncMap(_toCards);
+    return q.watch().asyncMap((rows) async {
+      final (tiles, versions) = await _onePerDish(rows);
+      return _toCards(tiles, versions);
+    });
   }
 
-  Future<List<RecipeCard>> _toCards(List<Recipe> rows) async {
+  /// One row per dish (D-230): of a dish's versions that match, the best
+  /// tasting, where the dish's newest match was; with how many versions
+  /// each such dish has (by the row shown).
+  Future<(List<Recipe>, Map<String, int>)> _onePerDish(
+    List<Recipe> rows,
+  ) async {
+    final dishes = {for (final r in rows) ?r.dishId};
+    if (dishes.isEmpty) return (rows, const <String, int>{});
+    final members = <String, List<Recipe>>{};
+    for (final r in await _membersOf(dishes)) {
+      members.putIfAbsent(r.dishId!, () => []).add(r);
+    }
+    final order = {
+      for (final list in members.values)
+        for (final (i, r) in list.indexed) r.id: i,
+    };
+    final matching = <String, List<Recipe>>{};
+    for (final r in rows) {
+      if (r.dishId case final d? when (members[d]?.length ?? 0) > 1) {
+        matching.putIfAbsent(d, () => []).add(r);
+      }
+    }
+    final tiles = <Recipe>[];
+    final versions = <String, int>{};
+    for (final r in rows) {
+      final list = matching[r.dishId];
+      if (list == null) {
+        tiles.add(r);
+      } else if (identical(list.first, r)) {
+        final best = pickVersion(
+          list,
+          VersionChoice.bestTasting,
+          (v) => _facts(v, order[v.id] ?? 0),
+        );
+        tiles.add(best);
+        versions[best.id] = members[r.dishId]!.length;
+      }
+    }
+    return (tiles, versions);
+  }
+
+  static VersionFacts _facts(Recipe r, int order) => (
+    rating: r.rating,
+    minutes: effectiveTotalMinutes(
+      r.totalMinutes,
+      r.prepMinutes,
+      r.cookMinutes,
+    ),
+    order: order,
+  );
+
+  Future<List<RecipeCard>> _toCards(
+    List<Recipe> rows, [
+    Map<String, int> versions = const {},
+  ]) async {
     final ids = [for (final r in rows) r.id];
     final cuisine = <String, String>{};
     if (ids.isNotEmpty) {
@@ -108,13 +197,21 @@ class RecipeRepository {
         lines.putIfAbsent(i.recipeId, () => []).add(ingredientDraftOf(i));
       }
     }
-    return [for (final r in rows) _card(r, cuisine[r.id], lines[r.id])];
+    return [
+      for (final r in rows)
+        _card(r, cuisine[r.id], lines[r.id], versions[r.id] ?? 1),
+    ];
   }
 
   /// A library tile, with protein and cost per serving (1h, D-086): the
   /// recipe's own numbers where it has them, else the estimate, worked out
   /// here from its ingredients, never stored (D-083).
-  RecipeCard _card(Recipe r, String? cuisine, List<IngredientDraft>? lines) {
+  RecipeCard _card(
+    Recipe r,
+    String? cuisine,
+    List<IngredientDraft>? lines,
+    int versions,
+  ) {
     final estimate = estimateRecipe(lines ?? const [], r.servings);
     final own = r.costPerServingCents;
     final cents =
@@ -137,16 +234,187 @@ class RecipeRepository {
           (estimate.isEmpty ? null : estimate.protein),
       cents: cents,
       costIsEstimate: own == null && cents != null,
+      versions: versions,
     );
   }
 
-  /// How many recipes exist (not deleted, not single items). Updates live.
-  Stream<int> watchCount() {
-    final count = _db.recipes.id.count();
-    final q = _db.selectOnly(_db.recipes)
-      ..addColumns([count])
-      ..where(_db.recipes.deletedAt.isNull() & _db.recipes.ownFoodId.isNull());
-    return q.watchSingle().map((row) => row.read(count) ?? 0);
+  /// How many recipes exist (not deleted, not single items), a dish with
+  /// versions counting once (D-230), as the Library's tiles. Updates live.
+  Stream<int> watchCount() => _db
+      .customSelect(
+        'SELECT COUNT(DISTINCT COALESCE(dish_id, id)) AS n FROM recipes '
+        'WHERE deleted_at IS NULL AND own_food_id IS NULL',
+        readsFrom: {_db.recipes},
+      )
+      .watchSingle()
+      .map((row) => row.read<int>('n'));
+
+  // ---------------------------------------------------------------------------
+  // Versions (D-230)
+
+  /// The versions of the dishes [dishes], not deleted, each dish's in the
+  /// order added (their letters).
+  Future<List<Recipe>> _membersOf(Set<String> dishes) =>
+      (_db.select(_db.recipes)
+            ..where(
+              (r) =>
+                  r.dishId.isIn(dishes) &
+                  r.deletedAt.isNull() &
+                  r.ownFoodId.isNull(),
+            )
+            ..orderBy([
+              (r) => OrderingTerm.asc(r.versionOrder),
+              (r) => OrderingTerm.asc(r.createdAt),
+            ]))
+          .get();
+
+  Future<Recipe?> _row(String id) => (_db.select(
+    _db.recipes,
+  )..where((r) => r.id.equals(id))).getSingleOrNull();
+
+  /// The versions of [id]'s dish, its own among them, in the order added
+  /// with their letters; empty when it has no other version.
+  Future<List<RecipeVersion>> versionsOf(String id) async {
+    final dish = (await _row(id))?.dishId;
+    if (dish == null) return const [];
+    final rows = await _membersOf({dish});
+    if (rows.length < 2) return const [];
+    return [
+      for (final (i, r) in rows.indexed)
+        RecipeVersion(
+          id: r.id,
+          title: r.title,
+          letter: versionLetter(i),
+          rating: r.rating,
+          totalMinutes: effectiveTotalMinutes(
+            r.totalMinutes,
+            r.prepMinutes,
+            r.cookMinutes,
+          ),
+        ),
+    ];
+  }
+
+  /// [versionsOf], updating live.
+  Stream<List<RecipeVersion>> watchVersions(String id) => _db
+      .customSelect('SELECT 1', readsFrom: {_db.recipes})
+      .watch()
+      .asyncMap((_) => versionsOf(id));
+
+  /// [id] and the other versions of its dish (deleted ones too, so a name
+  /// check never trips over them).
+  Future<Set<String>> _dishMates(String id) async {
+    final dish = (await _row(id))?.dishId;
+    if (dish == null) return {id};
+    final rows =
+        await (_db.selectOnly(_db.recipes)
+              ..addColumns([_db.recipes.id])
+              ..where(_db.recipes.dishId.equals(dish)))
+            .get();
+    return {id, for (final row in rows) row.read(_db.recipes.id)!};
+  }
+
+  /// Makes [id] a version of [into]'s dish, the last letter (D-230). With
+  /// versions of its own, they all join, in their order. [into] without
+  /// versions becomes A.
+  Future<void> joinDish(String id, {required String into}) =>
+      _db.transaction(() => _join(id, into));
+
+  Future<void> _join(String id, String into) async {
+    if (id == into) return;
+    final target = await _row(into);
+    final joining = await _row(id);
+    if (target == null || joining == null) return;
+    final dish = target.dishId ?? target.id;
+    if (joining.dishId == dish) return;
+    if (target.dishId == null) {
+      await _update(
+        into,
+        RecipesCompanion(dishId: Value(dish), versionOrder: const Value(0)),
+      );
+    }
+    final movers = joining.dishId == null
+        ? [joining]
+        : await _membersOf({joining.dishId!});
+    final last = _db.recipes.versionOrder.max();
+    var next =
+        ((await (_db.selectOnly(_db.recipes)
+                      ..addColumns([last])
+                      ..where(_db.recipes.dishId.equals(dish)))
+                    .getSingle())
+                .read(last) ??
+            0) +
+        1;
+    for (final r in movers) {
+      await _update(
+        r.id,
+        RecipesCompanion(dishId: Value(dish), versionOrder: Value(next++)),
+      );
+    }
+  }
+
+  /// Takes [id] out of its dish: a recipe of its own again (D-230). Returns
+  /// what [undoLeaveDish] needs, or null when it had no dish.
+  Future<({String dishId, int order})?> leaveDish(String id) async {
+    final r = await _row(id);
+    final dish = r?.dishId;
+    if (r == null || dish == null) return null;
+    await _update(
+      id,
+      const RecipesCompanion(dishId: Value(null), versionOrder: Value(0)),
+    );
+    return (dishId: dish, order: r.versionOrder);
+  }
+
+  Future<void> undoLeaveDish(String id, ({String dishId, int order}) was) =>
+      _update(
+        id,
+        RecipesCompanion(
+          dishId: Value(was.dishId),
+          versionOrder: Value(was.order),
+        ),
+      );
+
+  /// The owner's recipe whose name says it's the same dish as [title]
+  /// (`sameDish`: "The Best Easy Chili Recipe" and "Chili"), for "Save as
+  /// Chili D?" (D-230); null when there's none. One with the very same
+  /// name comes first. [exceptId] (the recipe being edited) and its
+  /// versions don't count.
+  Future<SameDish?> sameDishAs(String title, {String? exceptId}) async {
+    if (title.trim().isEmpty) return null;
+    final skip = exceptId == null
+        ? const <String>{}
+        : await _dishMates(exceptId);
+    final me = await meId();
+    final rows =
+        await (_db.select(_db.recipes)
+              ..where(
+                (r) =>
+                    r.deletedAt.isNull() &
+                    r.ownFoodId.isNull() &
+                    r.ownerId.equals(me),
+              )
+              ..orderBy([(r) => OrderingTerm.asc(r.createdAt)]))
+            .get();
+    final key = recipeNameKey(title);
+    final matches = [
+      for (final r in rows)
+        if (!skip.contains(r.id) && sameDish(r.title, title)) r,
+    ];
+    if (matches.isEmpty) return null;
+    final match = matches.firstWhere(
+      (r) => recipeNameKey(r.title) == key,
+      orElse: () => matches.first,
+    );
+    final versions = match.dishId == null
+        ? 1
+        : (await _membersOf({match.dishId!})).length;
+    return SameDish(
+      id: match.id,
+      title: match.title,
+      nextLetter: versionLetter(versions < 1 ? 1 : versions),
+      exactName: recipeNameKey(match.title) == key,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -362,9 +630,19 @@ class RecipeRepository {
 
   /// The name of the owner's other recipe that has the same name as
   /// [title] (by [recipeNameKey]), or null when it's free (D-027). Deleted
-  /// recipes don't count; [exceptId] is the recipe being edited.
-  Future<String?> sameNameAs(String title, {String? exceptId}) async {
+  /// recipes don't count; [exceptId] is the recipe being edited. Versions
+  /// of one dish may share a name (D-230): [exceptId]'s and [versionOf]'s
+  /// don't count.
+  Future<String?> sameNameAs(
+    String title, {
+    String? exceptId,
+    String? versionOf,
+  }) async {
     final key = recipeNameKey(title);
+    final mates = {
+      if (exceptId != null) ...await _dishMates(exceptId),
+      if (versionOf != null) ...await _dishMates(versionOf),
+    };
     final r = _db.recipes;
     final rows =
         await (_db.selectOnly(r)
@@ -377,7 +655,7 @@ class RecipeRepository {
             .get();
     for (final row in rows) {
       final name = row.read(r.title)!;
-      if (row.read(r.id) != exceptId && recipeNameKey(name) == key) {
+      if (!mates.contains(row.read(r.id)) && recipeNameKey(name) == key) {
         return name;
       }
     }
@@ -392,12 +670,17 @@ class RecipeRepository {
   /// [ownFoodId]: the recipe is the one-line recipe of that own ingredient
   /// (a single item, D-108; `OwnFoodRepository` makes them): no name check,
   /// as it's never in the Library. Without it, an edit keeps the column.
+  ///
+  /// [versionOf]: the recipe joins that recipe's dish as its last version
+  /// (D-230), and may have its name.
   Future<String> saveRecipe(
     RecipeDraft d, {
     String? ownFoodId,
+    String? versionOf,
   }) => _db.transaction(() async {
     if (ownFoodId == null) {
-      if (await sameNameAs(d.title, exceptId: d.id) case final taken?) {
+      if (await sameNameAs(d.title, exceptId: d.id, versionOf: versionOf)
+          case final taken?) {
         throw DuplicateRecipeName(taken);
       }
     }
@@ -531,6 +814,7 @@ class RecipeRepository {
           ),
       ]);
     });
+    if (versionOf != null) await _join(id, versionOf);
     return id;
   });
 

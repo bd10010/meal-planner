@@ -7,6 +7,7 @@ import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/plan_settings.dart';
 import '../../domain/recipes/recipe_enums.dart';
+import '../../domain/recipes/versions.dart';
 import '../common/settings_parts.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
@@ -53,6 +54,14 @@ const _varietyInfo =
     'often.\n'
     'Prep-ahead recipes need marinating, thawing or soaking before the '
     'meal.';
+const _versionsInfo =
+    'For a recipe you have more than one version of, like Chili A, B and '
+    'C.\n'
+    'Best tasting: the one with the most stars.\n'
+    'Quickest: the one that takes the least time.\n'
+    'Mix: any of them.\n'
+    'Each must fit the meal\'s time limits. You can switch the version on '
+    'the Plan tab afterwards.';
 const _mealLeftoversInfo =
     "Default: as the plan's Leftovers setting says.\n"
     'Cook extra: cook more, and eat the rest at a later meal.\n'
@@ -461,6 +470,15 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
             value: s.allowAdvancePrep,
             onChanged: (v) => _set(s.copyWith(allowAdvancePrep: v)),
           ),
+          subheading('Recipes with versions', info: _versionsInfo),
+          chips([
+            for (final c in VersionChoice.values)
+              ChoiceChip(
+                label: Text(c.label),
+                selected: s.versionChoice == c,
+                onSelected: (_) => _set(s.copyWith(versionChoice: c)),
+              ),
+          ]),
         ],
       ),
       bottomNavigationBar: SafeArea(

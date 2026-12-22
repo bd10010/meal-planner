@@ -16,11 +16,18 @@ import '../../domain/storage/shelf_life.dart';
 import '../db/database.dart';
 import 'pantry_repository.dart';
 import 'recipe_models.dart';
+import 'recipe_repository.dart' show versionLetters;
 import 'settings_repository.dart';
 
 /// A meal on the calendar with what's needed to show it.
 class MealView {
-  const MealView(this.meal, {this.recipe, this.variantName, this.cuisine});
+  const MealView(
+    this.meal, {
+    this.recipe,
+    this.variantName,
+    this.cuisine,
+    this.versionLetter,
+  });
 
   final PlannedMeal meal;
 
@@ -33,7 +40,16 @@ class MealView {
   /// The recipe's cuisine, for its placeholder's colour.
   final String? cuisine;
 
-  String get title => recipe?.title ?? meal.title ?? meal.mode.label;
+  /// Its recipe's letter among its dish's versions ("B"; D-230); null when
+  /// it has none.
+  final String? versionLetter;
+
+  /// "Chili (B)" for a version (D-230), so two of the same name differ.
+  String get title => switch (recipe?.title) {
+    final t? when versionLetter != null => '$t ($versionLetter)',
+    final t? => t,
+    null => meal.title ?? meal.mode.label,
+  };
 }
 
 /// Where a meal was before [PlanRepository.moveMeal] moved it, so Undo
@@ -287,6 +303,9 @@ class PlanRepository {
       fat: nutrition.fat,
       carbs: nutrition.carbs,
       cents: nutrition.cents,
+      // Versions of one dish (D-230); not for single items.
+      dishId: r.ownFoodId == null ? r.dishId : null,
+      versionOrder: r.versionOrder,
     );
   }
 
@@ -512,17 +531,21 @@ class PlanRepository {
                 (_db.plannedMeals.recipeId.isNull() |
                     _db.recipes.deletedAt.isNull()),
           );
-    return q.watch().map(
-      (rows) => [
+    return q.watch().asyncMap((rows) async {
+      final letters = await versionLetters(_db, {
+        for (final row in rows) ?row.readTableOrNull(_db.recipes)?.dishId,
+      });
+      return [
         for (final row in rows)
           MealView(
             row.readTable(_db.plannedMeals),
             recipe: row.readTableOrNull(_db.recipes),
             variantName: row.readTableOrNull(_db.recipeVariants)?.name,
             cuisine: row.read(cuisine),
+            versionLetter: letters[row.readTableOrNull(_db.recipes)?.id],
           ),
-      ],
-    );
+      ];
+    });
   }
 
   static int _byTime(MealView a, MealView b) {

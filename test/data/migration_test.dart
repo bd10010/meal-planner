@@ -28,6 +28,7 @@ import '../generated_migrations/schema_v12.dart' as v12;
 import '../generated_migrations/schema_v13.dart' as v13;
 import '../generated_migrations/schema_v14.dart' as v14;
 import '../generated_migrations/schema_v15.dart' as v15;
+import '../generated_migrations/schema_v16.dart' as v16;
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
 /// After a schema change: bump `schemaVersion`, add the step, then
@@ -790,6 +791,31 @@ void main() {
     final chips = (await OwnFoodRepository(db).all()).single;
     expect((chips.name, chips.place, chips.bought), ('Chips', '', null));
     expect(chips.meals, {MealSlot.lunch});
+    await db.close();
+  });
+
+  // v17 is "Single-item drinks and sides"' (D-210), on another branch:
+  // this branch goes from v16 to v18 until the two are merged.
+  test('v16 → v18: recipes get no dish and version order 0: no versions '
+      '(D-230)', () async {
+    final schema = await verifier.schemaAt(16);
+    final old = v16.DatabaseAtV16(schema.newConnection());
+    const at = "'2026-12-22T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
+      "VALUES ('me', $at, $at, 'Me', 1)",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, owner_id, title) '
+      "VALUES ('r1', $at, $at, 'me', 'Chili')",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 18);
+    final chili = await db.select(db.recipes).getSingle();
+    expect((chili.title, chili.dishId, chili.versionOrder), ('Chili', null, 0));
     await db.close();
   });
 }

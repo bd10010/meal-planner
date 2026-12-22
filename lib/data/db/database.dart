@@ -61,7 +61,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 18;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -221,6 +221,19 @@ class AppDatabase extends _$AppDatabase {
         );
         await customStatement(
           "ALTER TABLE own_foods ADD COLUMN bought TEXT NOT NULL DEFAULT ''",
+        );
+      }
+      // v17 is "Single-item drinks and sides"' (own_foods.course, D-210),
+      // built on another branch at the same time.
+      // v18 (1y): versions of a recipe (D-230): the dish they share and
+      // the order they were added. Plain SQL (L-087).
+      if (step(18)) {
+        await customStatement(
+          'ALTER TABLE recipes ADD COLUMN dish_id TEXT NULL',
+        );
+        await customStatement(
+          'ALTER TABLE recipes ADD COLUMN version_order INTEGER NOT NULL '
+          'DEFAULT 0',
         );
       }
     },

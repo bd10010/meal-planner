@@ -853,3 +853,13 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Symptom:** in 1u's mutation check, taking out the reader's "Og" → "0g" fix left every test passing, which looked like a gap in the tests.
 **Root cause:** the mutation never happened. The script replaced `(_) => '0',` but `dart format` had put the call on one line as `(_) => '0');`, so the replace found nothing and the tests ran on unchanged code. Done again with the right text, two tests failed.
 **Rule:** after applying a mutation, check that it's there (`grep -c` the mutated text, or have the script assert the old text was found once) before reading the test result. "0 failing" means nothing until the mutation is known to be in.
+
+## L-240 (2026-12-22) A schema number taken while the one before it is on another branch: never install until the two are merged
+**Symptom:** 1y (recipe versions) needed a schema change while "Single-item drinks and sides" held v17 (`own_foods.course`) on its own branch, not yet pushed. 1y took v18 and was built on `combined-1u-1v` (v16).
+**Root cause:** `onUpgrade` runs each step whose number lies between the old and new version. A v16 database opened by 1y's build alone goes to 18 without v17's step (it isn't on this branch). Once it says 18, a later build with both never runs step 17, so `own_foods.course` would be missing for good on that phone or emulator.
+**Rule:** when a branch takes schema N+1 while N is unmerged elsewhere, build and test it as usual (its migration test goes N-1 → N+1), but **never install it on the emulator or the phone** until N's branch is merged into it: then regenerate `database.g.dart`, dump the N+1 schema again (`drift_schemas/drift_schema_v18.json` now has N's columns too), regenerate `test/generated_migrations/`, and change the migration test to start at N. Write "don't install before the merge" in PROGRESS.
+
+## L-241 (2026-12-22) A Library tile's time row overflowed at "1 h 30 min"
+**Symptom:** a 1y widget test failed on "A RenderFlex overflowed by 14 pixels" in the Library tile (`_RecipeTile`'s clock-and-time row) for a 90-minute recipe. No test had a recipe over an hour in the Library before.
+**Root cause:** the time was a bare `Text` in a `Row` inside the tile's `Expanded` column, beside the heart; "1 h 30 min" is wider than half the screen's tile at 384 dp (in tests at least; the test font is wider than Roboto).
+**Rule:** text in a `Row` in a grid tile is `Flexible` with `maxLines: 1` and an ellipsis. Widget tests with Library tiles include a recipe of an hour or more.
