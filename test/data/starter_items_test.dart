@@ -135,6 +135,86 @@ void main() {
     });
   });
 
+  group('batch 2: rice, quinoa, toast and drinks (D-210)', () {
+    tearDown(() => useOwnFoods(const []));
+    StarterItem of(String name) =>
+        starterItems.firstWhere((s) => s.name == name);
+
+    test('the drinks are drinks, the rest foods', () {
+      final drinks = {
+        for (final s in starterItems)
+          if (s.course == ItemCourse.drink) s.name,
+      };
+      expect(drinks, {
+        '2% milk',
+        'Chocolate milk',
+        'Orange juice',
+        'Apple juice',
+        'Soda',
+        'Sports drink',
+        'Protein shake',
+      });
+      for (final s in starterItems) {
+        if (drinks.contains(s.name)) {
+          expect((s.batch, s.toOwnFood().isDrink), (2, true), reason: s.name);
+        }
+      }
+      for (final name in ['White rice', 'Quinoa', 'Toast']) {
+        expect((of(name).batch, of(name).course), (2, ItemCourse.food));
+      }
+      expect(of('Toast').meals, {MealSlot.breakfast});
+      expect(of('White rice').meals, {MealSlot.lunch, MealSlot.dinner});
+    });
+
+    test("rice, quinoa, toast, 2% milk and orange juice: the table's numbers "
+        'for the amount', () {
+      for (final (name, id) in [
+        ('White rice', 'rice'),
+        ('Quinoa', 'quinoa'),
+        ('Toast', 'bread'),
+        ('2% milk', 'low-fat milk'),
+        ('Orange juice', 'orange juice'),
+      ]) {
+        final own = of(name).toOwnFood();
+        final table = foodById(id)!;
+        final g = own.per.grams!;
+        expect(own.kcal, closeTo(table.kcal * g / 100, 1), reason: name);
+        expect(own.protein, closeTo(table.protein * g / 100, 0.1));
+        expect(own.carbs, closeTo(table.carbs * g / 100, 0.1));
+        expect(
+          own.priceCents! / own.priceGrams! * 1000,
+          closeTo(table.centsPerKg, table.centsPerKg * 0.01),
+          reason: '$name: price',
+        );
+      }
+    });
+
+    test("an own White rice is dry rice in recipes, and still knows "
+        'cooked rice', () {
+      useOwnFoods([of('White rice').toOwnFood().toFood()]);
+      final cup = measure(name: 'white rice', quantity: 1, unit: 'cup')!;
+      expect(cup.food.id, startsWith('own:'));
+      expect(cup.grams, closeTo(185, 2));
+      expect(cup.kcal, closeTo(675, 10));
+      // "Steamed" is cooked: the table's cooked rice, not 3 times the
+      // calories.
+      final steamed = measure(
+        name: 'steamed white rice',
+        quantity: 1,
+        unit: 'cup',
+      )!;
+      expect(steamed.food.id, 'cooked rice');
+      expect(steamed.kcal, closeTo(205, 5));
+    });
+
+    test('toast by the slice, as bread', () {
+      useOwnFoods([of('Toast').toOwnFood().toFood()]);
+      final two = measure(name: 'toast', quantity: 2, unit: 'slice')!;
+      expect(two.food.id, startsWith('own:'));
+      expect(two.grams, 58);
+    });
+  });
+
   group('adding them', () {
     late AppDatabase db;
     late OwnFoodRepository foods;
@@ -189,6 +269,21 @@ void main() {
       expect((await foods.all()).map((f) => f.name), isNot(contains('Apple')));
       // The menu's "Add common single items" brings it back.
       expect(await addStarterItems(foods), 1);
+    });
+
+    test('a phone that had the first batch gets the second, once', () async {
+      // As the phone was: batch 1 added (D-130), one deleted since.
+      await addStarterItems(foods, batches: {1});
+      await settings.setStarterItemsAdded();
+      final first = starterItems.where((s) => s.batch == 1).length;
+      final second = starterItems.length - first;
+      expect(second, 10);
+      expect(await addStarterItemsOnce(foods, settings), second);
+      expect(await addStarterItemsOnce(foods, settings), 0);
+      final milk = (await foods.all()).firstWhere((f) => f.name == '2% milk');
+      expect(milk.isDrink, isTrue);
+      expect(milk.meals, {MealSlot.breakfast, MealSlot.lunch, MealSlot.dinner});
+      expect(await itemRecipes(), starterItems.length);
     });
 
     test('remove: only those still as the list made them, with Undo', () async {

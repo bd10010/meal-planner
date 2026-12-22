@@ -5,11 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/data/repositories/own_food_repository.dart';
 import 'package:meal_planner/domain/nutrition/own_food.dart';
+import 'package:meal_planner/domain/nutrition/serving_nutrition.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/periods.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/planner/planner.dart';
+import 'package:meal_planner/domain/recipes/recipe_draft.dart';
 import 'package:meal_planner/features/plan/plan_format.dart';
 import 'package:meal_planner/features/plan/plan_screen.dart';
 import 'package:meal_planner/features/recipe/recipe_screen.dart';
@@ -552,6 +554,106 @@ void main() {
     await tester.pumpAndSettle();
     expect((await liveMeals(db)).keys, [first]);
     expect(breakfast(), ['Scrambled eggs']);
+  });
+
+  testWidgets("each day shows what its food comes to, and it follows every "
+      'dish added; a dish with no calories is named (D-240)', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
+    final recipes = RecipeRepository(db);
+    final stew = await recipes.saveRecipe(
+      const RecipeDraft(
+        title: 'Beef stew',
+        servings: 1,
+        nutrition: ServingNutrition(kcal: 600, protein: 40, fat: 20, carbs: 50),
+        costPerServingCents: 350,
+      ),
+    );
+    final toast = await recipes.saveRecipe(
+      const RecipeDraft(
+        title: 'Toast',
+        servings: 1,
+        nutrition: ServingNutrition(kcal: 200, protein: 6, fat: 4, carbs: 30),
+        costPerServingCents: 40,
+      ),
+    );
+    final mystery = await addRecipe(db, 'Mystery soup');
+    final plans = PlanRepository(db);
+    Future<void> add(String id, Day day) async {
+      await plans.addMeal(
+        day: day,
+        slot: MealSlot.dinner,
+        recipeId: id,
+        servings: 1,
+        people: 1,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    String? line(String heading) => tester
+        .widgetList<Text>(
+          find.descendant(of: dayColumn(heading), matching: find.byType(Text)),
+        )
+        .map((t) => t.data?.replaceAll('\u00a0', ' '))
+        .where((t) => t != null && t.contains(' · ') && t.contains('kcal'))
+        .firstOrNull;
+
+    const tomorrow = 'Tomorrow · Wed 16 Dec';
+    await tester.pumpAndSettle();
+    expect(line(tomorrow), isNull);
+    await add(stew, today.add(1));
+    expect(
+      line(tomorrow),
+      '≈ 600 kcal · 40 g protein · 20 g fat · 50 g carbs · ≈ \$3.50',
+    );
+    // Another dish: the line follows at once.
+    await add(toast, today.add(1));
+    expect(
+      line(tomorrow),
+      '≈ 800 kcal · 46 g protein · 24 g fat · 80 g carbs · ≈ \$3.90',
+    );
+    // A dish with no numbers isn't 0: it's named.
+    await add(mystery, today.add(1));
+    expect(
+      line(tomorrow),
+      '≈ 800 kcal · 46 g protein · 24 g fat · 80 g carbs · ≈ \$3.90 · '
+      'no calories for Mystery soup · no price for Mystery soup',
+    );
+    // Other days keep their own.
+    expect(line('Today · Tue 15 Dec'), isNull);
+  });
+
+  testWidgets("a single item whose numbers were left blank is named on its "
+      'day, not counted as 0 (D-241)', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
+    final foods = OwnFoodRepository(db);
+    await foods.save(
+      OwnFood(
+        id: '',
+        name: 'Grandma cookies',
+        per: parseFoodAmount('1 cookie')!,
+        meals: const {MealSlot.lunch},
+      ),
+    );
+    final food = (await foods.all()).firstWhere(
+      (f) => f.name == 'Grandma cookies',
+    );
+    final recipe = await (db.select(
+      db.recipes,
+    )..where((r) => r.ownFoodId.equals(food.id))).getSingle();
+    await PlanRepository(db).addMeal(
+      day: today.add(1),
+      slot: MealSlot.lunch,
+      recipeId: recipe.id,
+      servings: 1,
+      people: 1,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      inDay('Tomorrow · Wed 16 Dec', 'no calories for Grandma cookies'),
+      findsOneWidget,
+    );
   });
 
   testWidgets("the dish picker's search finds single items; an empty meal's "

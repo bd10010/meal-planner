@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../recipes/recipe_enums.dart';
+import '../recipes/versions.dart';
 import '../storage/shelf_life.dart';
 import 'aim.dart';
 import 'day.dart';
@@ -47,11 +48,24 @@ class PlannerRecipe {
     this.fat,
     this.carbs,
     this.cents,
+    this.dishId,
+    this.versionOrder = 0,
   });
 
   final String id;
   final String title;
   final int servings;
+
+  /// The dish its versions share (Chili A, B, C; D-230); null: it has
+  /// none. See [dishKey].
+  final String? dishId;
+
+  /// Its place among its dish's versions, in the order added.
+  final int versionOrder;
+
+  /// What counts as the same dish for repeats and for one meal: its
+  /// [dishId], else its own id.
+  String get dishKey => dishId ?? id;
 
   /// The whole time it takes, when known.
   final int? totalMinutes;
@@ -128,6 +142,10 @@ class PlannerRecipe {
   /// from a "Goes with" list). Never a main; a side at those meals, or one
   /// of the items a meal of single items is made of.
   final bool isItem;
+
+  /// A single item that's a drink (D-210): a meal's drink at the meals
+  /// it's ticked for, never a side or an item of a meal.
+  bool get isDrinkItem => isItem && courses.contains('drink');
 
   /// Restaurant food (D-180): a main at the meals it's ticked for
   /// ([mealSlots]), bought as it is: no sides added to it, never cooked
@@ -614,8 +632,11 @@ PlanResult generatePlan({
   final claimed = <MealKey, List<PlannedMealDraft>>{};
 
   // When each recipe was last planned, for repeats.
+  // By dish (D-230): another version of it is a repeat too.
   final used = <String, List<Day>>{};
-  void use(String id, Day day) => used.putIfAbsent(id, () => []).add(day);
+  final dishOf = {for (final r in recipes) r.id: r.dishKey};
+  void use(String id, Day day) =>
+      used.putIfAbsent(dishOf[id] ?? id, () => []).add(day);
   for (final (day, id) in recentMeals) {
     use(id, day);
   }
@@ -880,12 +901,20 @@ PlanResult generatePlan({
       storageRelaxed: storageRelaxed,
     ), onThisMeal: false);
   }
+  // Nor another version of an included dish (D-230).
+  final includedDishes = {for (final id in included) byId[id]?.dishKey ?? id};
   final others = included.isEmpty
       ? recipes
       : [
           for (final r in recipes)
-            if (!included.contains(r.id)) r,
+            if (!includedDishes.contains(r.dishKey)) r,
         ];
+
+  /// Whether a dish in [ids] is [r]'s: one meal never gets two versions of
+  /// a dish (D-230).
+  bool hasDish(Set<String> ids, PlannerRecipe r) =>
+      ids.contains(r.id) ||
+      (r.dishId != null && ids.any((id) => dishOf[id] == r.dishId));
 
   var warnedRepeats = false;
 
@@ -905,7 +934,7 @@ PlanResult generatePlan({
     final keepFor = asked?.$1.difference(day);
     final pool = [
       for (final r in others)
-        if (!inMeal.contains(r.id)) r,
+        if (!hasDish(inMeal, r)) r,
     ];
     var options = const <(PlannerRecipe, String?)>[];
     var relaxed = _tiers.first;
@@ -933,9 +962,10 @@ PlanResult generatePlan({
       }
       // Repeat what was planned longest ago, not any recipe at random
       // (D-049): late in a long period, food storage leaves few recipes.
-      int gap((PlannerRecipe, String?) o) => (used[o.$1.id] ?? const <Day>[])
-          .map((d) => d.difference(day).abs())
-          .fold(1 << 30, min);
+      int gap((PlannerRecipe, String?) o) =>
+          (used[o.$1.dishKey] ?? const <Day>[])
+              .map((d) => d.difference(day).abs())
+              .fold(1 << 30, min);
       final longest = options.map(gap).reduce(max);
       options = [
         for (final o in options)
@@ -985,7 +1015,7 @@ PlanResult generatePlan({
     for (var n = 0; n < count; n++) {
       final pool = [
         for (final r in others)
-          if (!taken.contains(r.id)) r,
+          if (!hasDish(taken, r)) r,
       ];
       var options = const <(PlannerRecipe, String?)>[];
       var storageRelaxed = false;
@@ -1054,7 +1084,7 @@ PlanResult generatePlan({
           for (final (r, variantId) in candidates(
             [
               for (final r in others)
-                if (!taken.contains(r.id)) r,
+                if (!hasDish(taken, r)) r,
             ],
             key,
             course: DishCourse.side,
@@ -1066,8 +1096,9 @@ PlanResult generatePlan({
             // A single item at the meals it's ticked for, or where the
             // main lists it (D-108).
             if (!r.isItem ||
-                itemFits(r, key.$2) ||
-                main.goesWithRecipeIds.contains(r.id))
+                (!r.isDrinkItem &&
+                    (itemFits(r, key.$2) ||
+                        main.goesWithRecipeIds.contains(r.id))))
               r.id: (r, variantId),
         };
         final sides = pickSides(
@@ -1112,7 +1143,7 @@ PlanResult generatePlan({
       options = candidates(
         [
           for (final r in others)
-            if (!inMeal.contains(r.id)) r,
+            if (!hasDish(inMeal, r)) r,
         ],
         key,
         course: DishCourse.item,
@@ -1448,9 +1479,21 @@ PlanResult generatePlan({
       };
     }
 
+    // A meal's usual drink (D-210) only when one could be had: none in
+    // the library for this meal leaves the rest of it as without one.
+    final usualDrink =
+        dishes.drinks == Dishes.usualAt(slot).drinks && ask.drinkIds.isEmpty;
+    final drinks =
+        usualDrink &&
+            !recipes.any(
+              (r) =>
+                  r.canBe(DishCourse.drink) && (!r.isItem || itemFits(r, slot)),
+            )
+        ? 0
+        : dishes.drinks;
     final extrasUnits =
         dishes.desserts * dishShare(DishCourse.dessert) +
-        dishes.drinks * dishShare(DishCourse.drink);
+        max(drinks, ask.drinkIds.length) * dishShare(DishCourse.drink);
 
     // A meal of single items (D-108), in place of its mains; "Either"
     // tosses a coin. A Must include there makes it a recipe meal.
@@ -1586,11 +1629,22 @@ PlanResult generatePlan({
         warnings.add(fewer(sides.length, count, DishCourse.side, key));
       }
     }
-    for (final (course, count) in [
+    for (final (course, asked) in [
       (DishCourse.dessert, dishes.desserts),
-      (DishCourse.drink, dishes.drinks),
+      (DishCourse.drink, drinks),
     ]) {
-      if (count == 0) continue;
+      // The meal's own drinks first, all of them even past its number of
+      // drinks (D-210), as Must include's mains (D-120).
+      if (course == DishCourse.drink) {
+        for (final id in [...ask.drinkIds]..sort()) {
+          final r = byId[id];
+          if (r == null || inMeal.contains(id)) continue;
+          add((recipe: r, variantId: null, storageRelaxed: false), course);
+        }
+      }
+      final had = chosen.where((c) => c.$2 == course).length;
+      final count = asked - had;
+      if (count <= 0) continue;
       final extras = pickExtras(
         key,
         course,
@@ -1607,8 +1661,11 @@ PlanResult generatePlan({
         warnStorage(key, c, mustInclude: false, course: course);
         add(c, course);
       }
-      if (extras.length < count) {
-        warnings.add(fewer(extras.length, count, course, key));
+      // A meal's usual drink (D-210) goes without saying when none fits:
+      // the owner didn't ask for it.
+      final usual = course == DishCourse.drink && usualDrink;
+      if (extras.length < count && !usual) {
+        warnings.add(fewer(extras.length + had, asked, course, key));
       }
     }
     if (chosen.isEmpty) continue;
@@ -1922,8 +1979,9 @@ List<(PlannerRecipe, String?)> _candidates(
     if (switch (course) {
       DishCourse.main => r.isItem || !fitsMeal(r, slot),
       DishCourse.side => false,
-      DishCourse.item => !itemFits(r, slot),
-      _ => !r.canBe(course),
+      DishCourse.item => !itemFits(r, slot) || r.isDrinkItem,
+      // A drink item by its ticks (D-210), as any single item.
+      _ => !r.canBe(course) || (r.isItem && !itemFits(r, slot)),
     }) {
       continue;
     }
@@ -1937,7 +1995,7 @@ List<(PlannerRecipe, String?)> _candidates(
       continue;
     }
     if (!repeatsOk &&
-        (used[r.id] ?? const []).any(
+        (used[r.dishKey] ?? const []).any(
           (d) => d.difference(day).abs() < settings.noRepeatDays,
         )) {
       continue;
@@ -1956,7 +2014,50 @@ List<(PlannerRecipe, String?)> _candidates(
   }
   // A fixed order, so the same seed always gives the same pick.
   out.sort((a, b) => a.$1.id.compareTo(b.$1.id));
-  return out;
+  return _oneVersionEach(out, settings.versionChoice);
+}
+
+/// Of the versions of a dish in [options] (all fit the meal), the one
+/// [choice] takes (D-230): the most stars or the quickest way. With
+/// [VersionChoice.mix] all stay, and [_pick] makes the dish as likely as
+/// a recipe without versions.
+List<(PlannerRecipe, String?)> _oneVersionEach(
+  List<(PlannerRecipe, String?)> options,
+  VersionChoice choice,
+) {
+  if (choice == VersionChoice.mix || !options.any((o) => o.$1.dishId != null)) {
+    return options;
+  }
+  final byDish = <String, List<(PlannerRecipe, String?)>>{};
+  for (final o in options) {
+    if (o.$1.dishId case final d?) byDish.putIfAbsent(d, () => []).add(o);
+  }
+  final chosen = {
+    for (final MapEntry(key: dish, value: list) in byDish.entries)
+      dish: pickVersion(
+        list,
+        choice,
+        (o) => (
+          rating: o.$1.rating,
+          minutes: wayMinutes(o.$1, o.$2),
+          order: o.$1.versionOrder,
+        ),
+      ),
+  };
+  return [
+    for (final o in options)
+      if (o.$1.dishId == null || identical(chosen[o.$1.dishId], o)) o,
+  ];
+}
+
+/// The whole time of cooking [r] the way [variantId] says (null: its
+/// own), when known.
+int? wayMinutes(PlannerRecipe r, String? variantId) {
+  if (variantId == null) return r.totalMinutes;
+  for (final v in r.variants) {
+    if (v.id == variantId) return v.totalMinutes ?? r.totalMinutes;
+  }
+  return r.totalMinutes;
 }
 
 /// Whether [l] leaves out [r]: by name, by a tag, or by an ingredient
@@ -1984,10 +2085,16 @@ String _mealOn(MealKey key) =>
   Random random, {
   double Function(PlannerRecipe)? fit,
 }) {
+  // With "Mix" a dish's versions share one recipe's weight (D-230).
+  final versions = <String, int>{};
+  for (final (r, _) in options) {
+    if (r.dishId case final d?) versions[d] = (versions[d] ?? 0) + 1;
+  }
   final weights = [
     for (final (r, _) in options)
       recipeWeight(r, settings, period, planned, daysAfterShop: daysAfterShop) *
-          (fit?.call(r) ?? 1),
+          (fit?.call(r) ?? 1) /
+          (versions[r.dishId] ?? 1),
   ];
   final total = weights.fold(0.0, (a, b) => a + b);
   var at = random.nextDouble() * total;

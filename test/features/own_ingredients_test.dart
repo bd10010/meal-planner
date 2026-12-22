@@ -160,8 +160,8 @@ void main() {
     expect(find.text('Oat milk'), findsOneWidget);
     expect(
       find.text(
-        '120\u00a0kcal · 3\u00a0g protein · 0\u00a0g fat · 0\u00a0g carbs '
-        'per 1 cup',
+        // Fat and carbs were never given: not shown as 0 (D-241).
+        '120\u00a0kcal · 3\u00a0g protein per 1 cup',
       ),
       findsOneWidget,
     );
@@ -181,6 +181,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Oat milk'), findsOneWidget);
     expect(await OwnFoodRepository(db).all(), hasLength(1));
+  });
+
+  testWidgets('a box left blank is not known, never 0; a typed 0 is 0 '
+      '(D-241)', (tester) async {
+    final db = await pumpApp(tester);
+    await tester.tap(navTab('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My foods'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add an ingredient'));
+    await tester.pumpAndSettle();
+    await tester.enterText(ownField('Name'), 'Grandma cookies');
+    await tester.enterText(ownField('Serving size'), '1 cookie');
+    final saveButton = find.widgetWithText(FilledButton, 'Save').last;
+    await tester.ensureVisible(saveButton);
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+    expect(find.text('No calories yet per 1 cookie'), findsOneWidget);
+    final saved = (await OwnFoodRepository(
+      db,
+    ).all()).firstWhere((f) => f.name == 'Grandma cookies');
+    expect(
+      (saved.kcal, saved.protein, saved.fat, saved.carbs),
+      (null, null, null, null),
+    );
+    // Its item recipe has no numbers either: a plan counts it as unknown.
+    final recipe = await (db.select(
+      db.recipes,
+    )..where((r) => r.ownFoodId.equals(saved.id))).getSingle();
+    expect(recipe.caloriesPerServing, isNull);
+
+    // Open again: still blank. A typed 0 is a real 0.
+    await tester.tap(find.text('Grandma cookies'));
+    await tester.pumpAndSettle();
+    expect(fieldText(tester, ownField('Calories')), '');
+    await tester.enterText(ownField('Calories'), '0');
+    await tester.ensureVisible(saveButton);
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+    final zero = (await OwnFoodRepository(
+      db,
+    ).all()).firstWhere((f) => f.name == 'Grandma cookies');
+    expect((zero.kcal, zero.protein), (0.0, null));
+    expect(find.text('0\u00a0kcal per 1 cookie'), findsOneWidget);
   });
 
   testWidgets('the first start adds the common single items; ⋮ removes '

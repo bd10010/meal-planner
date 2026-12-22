@@ -108,6 +108,17 @@ class Recipes extends Table with SyncedRow {
   /// shown in the Library ([OwnFoods.meals]). No foreign key: the own
   /// ingredient keeps it in step (`OwnFoodRepository`).
   TextColumn get ownFoodId => text().nullable()();
+
+  // Added in schema v18 (1y, D-230).
+
+  /// The versions of one dish (Chili A, B, C) share it: the id of the
+  /// recipe that was A when the dish was made, a plain key with no foreign
+  /// key (it stays valid after A is deleted). Null: no versions.
+  TextColumn get dishId => text().nullable()();
+
+  /// The order versions were added: their letters, among those not
+  /// deleted (D-230).
+  IntColumn get versionOrder => integer().withDefault(const Constant(0))();
 }
 
 class Tags extends Table with SyncedRow {
@@ -533,10 +544,14 @@ class OwnFoods extends Table with SyncedRow {
 
   /// The amount the numbers are for, as typed ("1 bar", "2 tbsp (32 g)").
   TextColumn get amount => text()();
-  RealColumn get kcal => real().withDefault(const Constant(0.0))();
-  RealColumn get protein => real().withDefault(const Constant(0.0))();
-  RealColumn get fat => real().withDefault(const Constant(0.0))();
-  RealColumn get carbs => real().withDefault(const Constant(0.0))();
+
+  /// Calories, and protein, fat and carbs in grams, for [amount]. Null:
+  /// left blank, not known, so never counted as 0 (nullable since v19,
+  /// D-241).
+  RealColumn get kcal => real().nullable()();
+  RealColumn get protein => real().nullable()();
+  RealColumn get fat => real().nullable()();
+  RealColumn get carbs => real().nullable()();
 
   /// The price in cents, for [priceAmount] (as typed; null: for [amount]).
   IntColumn get priceCents => integer().nullable()();
@@ -557,4 +572,10 @@ class OwnFoods extends Table with SyncedRow {
   /// `BoughtFrom` by name ("store", "restaurant"); empty: one of My foods,
   /// not bought ready to eat.
   TextColumn get bought => text().withDefault(const Constant(''))();
+
+  // Added in schema v17 (1w, D-210).
+
+  /// What a plan uses it as (`ItemCourse` by name): '' a food (a side, or
+  /// part of a meal of single items), 'drink' a meal's drink.
+  TextColumn get course => text().withDefault(const Constant(''))();
 }

@@ -194,10 +194,40 @@ final recipeProvider = StreamProvider.autoDispose.family<RecipeDetail?, String>(
   (ref, id) => ref.watch(recipeRepositoryProvider).watchRecipe(id),
 );
 
+/// The versions of a recipe's dish, A first (D-230); empty when it has no
+/// other version.
+final recipeVersionsProvider = StreamProvider.autoDispose
+    .family<List<RecipeVersion>, String>(
+      (ref, id) => ref.watch(recipeRepositoryProvider).watchVersions(id),
+    );
+
+/// A version just saved from a recipe page's "Add a version" (D-230):
+/// that page ([AddedVersion.from]) switches to it once the editor closes.
+final addedVersionProvider =
+    NotifierProvider<AddedVersionNotifier, AddedVersion?>(
+      AddedVersionNotifier.new,
+    );
+
+typedef AddedVersion = ({String from, String id});
+
+class AddedVersionNotifier extends Notifier<AddedVersion?> {
+  @override
+  AddedVersion? build() => null;
+
+  void added(String from, String id) => state = (from: from, id: id);
+}
+
 /// What the "Goes with" sheet offers (D-115).
 final sideChoicesProvider = StreamProvider.autoDispose<SideChoices>(
   (ref) => ref.watch(recipeRepositoryProvider).watchSideChoices(),
 );
+
+/// What a meal's "Drinks" can name (D-210): drink single items and
+/// recipes tagged Drink.
+final drinkChoicesProvider =
+    StreamProvider.autoDispose<List<({String id, String title})>>(
+      (ref) => ref.watch(recipeRepositoryProvider).watchDrinkChoices(),
+    );
 
 /// A recipe's nutrition and cost per serving, estimated from its
 /// ingredients (1h, D-080, D-082): worked out when shown, never stored

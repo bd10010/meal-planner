@@ -27,27 +27,32 @@ class RecipeEstimate {
 
   Iterable<Measured> get _measured => lines.map((l) => l.measured).nonNulls;
 
-  double _perServing(double Function(Measured m) of) =>
-      _measured.fold(0.0, (sum, m) => sum + of(m)) / servings;
+  /// The lines whose food has nutrition: an own food with no calories
+  /// typed in counts for cost only (D-241).
+  Iterable<Measured> get _withNumbers =>
+      _measured.where((m) => m.food.hasNumbers);
+
+  double _perServing(Iterable<Measured> of, double Function(Measured m) n) =>
+      of.fold(0.0, (sum, m) => sum + n(m)) / servings;
 
   /// Per serving.
-  late final double kcal = _perServing((m) => m.kcal);
-  late final double protein = _perServing((m) => m.protein);
-  late final double fat = _perServing((m) => m.fat);
-  late final double carbs = _perServing((m) => m.carbs);
+  late final double kcal = _perServing(_withNumbers, (m) => m.kcal);
+  late final double protein = _perServing(_withNumbers, (m) => m.protein);
+  late final double fat = _perServing(_withNumbers, (m) => m.fat);
+  late final double carbs = _perServing(_withNumbers, (m) => m.carbs);
 
   /// Per serving: only the share of each ingredient used (D-080).
-  late final double cents = _perServing((m) => m.cents);
+  late final double cents = _perServing(_measured, (m) => m.cents);
 
-  /// True when nothing could be counted: show no numbers.
-  bool get isEmpty => _measured.isEmpty;
+  /// True when no line's nutrition could be counted: show no numbers.
+  bool get isEmpty => _withNumbers.isEmpty;
 
-  /// The names of the lines that weren't counted, once each, in order:
-  /// "Not counted: fenugreek".
+  /// The names of the lines whose nutrition wasn't counted, once each, in
+  /// order: "Not counted: fenugreek".
   late final List<String> notCounted = [
     ...{
       for (final l in lines)
-        if (!l.counted) l.line.name,
+        if (!l.counted || !l.measured!.food.hasNumbers) l.line.name,
     },
   ];
 

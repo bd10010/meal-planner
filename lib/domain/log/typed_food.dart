@@ -33,13 +33,15 @@ TypedFood? readTypedFood(String text) {
     note: parsed.note,
   );
   if (m == null) return null;
+  // An own food with no calories typed in has no numbers to log (D-241).
+  final known = m.food.hasNumbers;
   return TypedFood(
     foodId: m.food.id,
     numbers: FoodNumbers(
-      kcal: m.kcal,
-      protein: m.protein,
-      fat: m.fat,
-      carbs: m.carbs,
+      kcal: known ? m.kcal : null,
+      protein: known ? m.protein : null,
+      fat: known ? m.fat : null,
+      carbs: known ? m.carbs : null,
       cents: m.cents,
     ),
   );

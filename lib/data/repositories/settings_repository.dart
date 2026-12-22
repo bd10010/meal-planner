@@ -49,13 +49,18 @@ class SettingsRepository {
         );
   }
 
-  /// Set once the starter single items were added at start (D-130).
+  /// Set once the starter single items were added at start (D-130); a
+  /// later batch's key ends in its number (D-210, [starterItemsKey]).
   static const starterItems = 'starter_items_added';
 
-  Future<bool> starterItemsAdded() async => await _get(starterItems) != null;
+  static String starterItemsKey(int batch) =>
+      batch == 1 ? starterItems : '${starterItems}_$batch';
 
-  Future<void> setStarterItemsAdded() =>
-      _set(starterItems, DateTime.now().toIso8601String());
+  Future<bool> starterItemsAdded([int batch = 1]) async =>
+      await _get(starterItemsKey(batch)) != null;
+
+  Future<void> setStarterItemsAdded([int batch = 1]) =>
+      _set(starterItemsKey(batch), DateTime.now().toIso8601String());
 
   /// Set once the starter restaurant and store food was added (D-180).
   static const starterBought = 'starter_bought_added';
