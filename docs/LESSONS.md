@@ -838,3 +838,8 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 ## L-161 (2026-12-21) A branch merged into a rename branch brought tests with the old labels
 **Symptom:** after merging `phase-1s-day-split` into `phase-1r-clear-labels` (clean merge), its new test failed: it tapped "Adjust", renamed to "Settings" here. Another test failed because the taller "Goes with" sheet (D-151's lines and headings) put the search box below the 832 dp test screen, so its tap missed (only a warning) and focus never came.
 **Rule:** after merging another branch into one that renames labels, grep the merged branch's new tests for every old label (`git diff <base>..<branch> -- test | grep "^+" | grep -E "'Adjust'|…"`) before running the suite. When a sheet gets taller, tests that tap something low in it need `ensureVisible` first; a "would not hit test" warning in the output is the sign.
+
+## L-190 (2026-12-21) A planner test of "cook extra" needs the leftovers on another day
+**Symptom:** a test with Lunch → "Cook extra for dinner" on one day expected the restaurant food never at that lunch, and it was there for some seeds.
+**Root cause:** the planner sets up leftovers only from a meal to a later day's meal (`feeds` is built that way); on one day, lunch doesn't feed dinner at all, so nothing kept the burger out. The test, not the code, was wrong. Seen by printing `r.meals` (`leftoverOf` shows what eats leftovers).
+**Rule:** test leftovers with two days or more (Monday's dinner feeding Tuesday's lunch), and check `leftoverOf` is set in the result before testing what's around it.
