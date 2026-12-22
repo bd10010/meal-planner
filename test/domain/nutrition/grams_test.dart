@@ -208,7 +208,7 @@ void main() {
 
     test('nothing to go by: not counted', () {
       expect(line('1 pork shoulder'), isNull);
-      expect(line('2 saffron threads'), isNull);
+      expect(line('2 fenugreek threads'), isNull);
     });
   });
 

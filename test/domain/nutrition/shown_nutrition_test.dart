@@ -42,7 +42,7 @@ void main() {
     final s = ShownNutrition(
       own: const ServingNutrition(kcal: 380),
       source: null,
-      estimate: estimate('1 pinch saffron'),
+      estimate: estimate('1 pinch fenugreek'),
     );
     expect(s.source, NutritionSource.manual);
     expect(s.kcal, 380);

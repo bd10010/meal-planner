@@ -43,7 +43,7 @@ class RecipeEstimate {
   bool get isEmpty => _measured.isEmpty;
 
   /// The names of the lines that weren't counted, once each, in order:
-  /// "Not counted: saffron".
+  /// "Not counted: fenugreek".
   late final List<String> notCounted = [
     ...{
       for (final l in lines)

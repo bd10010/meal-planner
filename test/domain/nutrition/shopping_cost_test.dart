@@ -96,7 +96,7 @@ void main() {
 
   test("lines it can't price are counted", () {
     final c = cost([
-      src('saffron', q: 1, unit: 'pinch'),
+      src('fenugreek', q: 1, unit: 'pinch'),
       // Sold by weight, and no amount.
       src('ground beef'),
       src('onion', q: 1),

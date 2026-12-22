@@ -114,7 +114,13 @@ def main():
     a = ap.parse_args()
 
     m = load_spec(a.spec)
-    foods = m.FOODS
+    # G("Poultry") starts a group (D-250); its foods follow it.
+    foods, groups = [], []
+    for f in m.FOODS:
+        if "group" in f:
+            groups.append((f["group"], len(foods)))
+        else:
+            foods.append(f)
     ids = [f["id"] for f in foods]
     problems = [i for i in ids if ids.count(i) > 1]
     for f in foods:
@@ -229,6 +235,13 @@ def main():
         if f["canned"]:
             args.append("canned: %s" % dart_str(f["canned"]))
         w("  Food(%s)," % ", ".join(args))
+    w("];\n")
+    w("/// The groups of [foodTable], as My foods lists them (D-250): each")
+    w("/// group's heading and the index of its first food; it runs to the")
+    w("/// next one's.")
+    w("const foodTableGroups = <(String, int)>[")
+    for name, start in groups:
+        w("  (%s, %d)," % (dart_str(name), start))
     w("];")
     with open(a.out, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(out) + "\n")

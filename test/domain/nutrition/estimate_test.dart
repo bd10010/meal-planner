@@ -63,15 +63,15 @@ void main() {
 
   test('lines it can\'t use are listed once each, the rest still count', () {
     final e = estimate(
-      '1 lb ground beef\n1 pinch saffron\n2 tsp saffron\n1 pork shoulder',
+      '1 lb ground beef\n1 pinch fenugreek\n2 tsp fenugreek\n1 pork shoulder',
       servings: 1,
     );
-    expect(e.notCounted, ['saffron', 'pork shoulder']);
+    expect(e.notCounted, ['fenugreek', 'pork shoulder']);
     expect(e.kcal, closeTo(beef.kcal * lb / 100, 0.01));
   });
 
   test('nothing counted: empty', () {
-    final e = estimate('1 pinch saffron\nsalt');
+    final e = estimate('1 pinch fenugreek\nsalt');
     expect(e.isEmpty, isTrue);
     expect(e.kcal, 0);
     expect(e.cents, 0);

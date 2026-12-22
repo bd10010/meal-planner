@@ -14,7 +14,7 @@ import '../helpers.dart';
 /// The recipe page's estimate (1h step 3, D-080, D-082).
 void main() {
   const lines =
-      '1 lb chicken breast\n1 cup rice\n1 pinch saffron\nsalt to taste';
+      '1 lb chicken breast\n1 cup rice\n1 pinch fenugreek\nsalt to taste';
 
   RecipeEstimate expected() =>
       estimateRecipe(ingredientDraftsFromText(lines, newId: newId), 4);
@@ -36,7 +36,7 @@ void main() {
     await open(tester, 'Chicken and rice');
 
     final e = expected();
-    expect(e.notCounted, ['saffron']);
+    expect(e.notCounted, ['fenugreek']);
     expect(find.text('Calories'), findsOneWidget);
     expect(find.text(kcalNumber(e.kcal)), findsOneWidget);
     expect(gramsText(e.protein), isNot(gramsText(e.fat)));
@@ -45,7 +45,7 @@ void main() {
     expect(find.text('Per serving'), findsOneWidget);
     expect(find.text(approxMoney(e.cents)), findsOneWidget);
     expect(
-      find.text('Estimated per serving · Not counted: saffron'),
+      find.text('Estimated per serving · Not counted: fenugreek'),
       findsOneWidget,
     );
   });
@@ -67,7 +67,7 @@ void main() {
       expect(inSheet('chicken breast, 454 g in all'), findsOneWidget);
       expect(inSheet('rice, 185 g in all'), findsOneWidget);
       expect(inSheet('Not counted'), findsOneWidget);
-      expect(inSheet('1 pinch saffron'), findsOneWidget);
+      expect(inSheet('1 pinch fenugreek'), findsOneWidget);
       // No amount: counts as nothing, and isn't listed.
       expect(inSheet('salt to taste'), findsNothing);
 
@@ -104,7 +104,7 @@ void main() {
   ) async {
     final db = await pumpApp(tester);
     await addRecipe(db, 'Empty');
-    await addRecipe(db, 'Odd', ingredients: '2 pinches saffron');
+    await addRecipe(db, 'Odd', ingredients: '2 pinches fenugreek');
     await open(tester, 'Empty');
     expect(find.text('Calories'), findsNothing);
     expect(find.textContaining('Estimated'), findsNothing);
@@ -127,7 +127,7 @@ void main() {
     final before = expected();
     expect(find.text(kcalNumber(before.kcal)), findsOneWidget);
 
-    const more = '2 lb chicken breast\n1 cup rice\n1 pinch saffron';
+    const more = '2 lb chicken breast\n1 cup rice\n1 pinch fenugreek';
     await RecipeRepository(db).saveRecipe(
       RecipeDraft(
         id: id,
@@ -210,7 +210,7 @@ void main() {
     // The estimate stays there to compare.
     expect(inSheet("The app's estimate"), findsOneWidget);
     expect(inSheet('chicken breast, 454 g in all'), findsOneWidget);
-    expect(inSheet('1 pinch saffron'), findsOneWidget);
+    expect(inSheet('1 pinch fenugreek'), findsOneWidget);
   });
 
   testWidgets('numbers of its own show with no ingredients at all', (
@@ -277,7 +277,7 @@ void main() {
     expect(r.caloriesPerServing, isNull);
     expect(r.nutritionSource, isNull);
     expect(
-      find.text('Estimated per serving · Not counted: saffron'),
+      find.text('Estimated per serving · Not counted: fenugreek'),
       findsOneWidget,
     );
   });

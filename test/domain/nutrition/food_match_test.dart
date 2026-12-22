@@ -38,6 +38,60 @@ void main() {
     });
   });
 
+  group('phrases that used to catch another food (D-250)', () {
+    const cases = {
+      'cream of mushroom soup': 'cream of mushroom soup',
+      'condensed cream of chicken soup': 'cream of chicken soup',
+      'cream of tartar': 'cream of tartar',
+      'taco shells': 'taco shells',
+      'bread and butter pickles': 'sweet pickles',
+      'spaghetti squash': 'spaghetti squash',
+      'corn syrup': 'corn syrup',
+      'steak sauce': 'steak sauce',
+      'root beer': 'root beer',
+      'ginger ale': 'ginger ale',
+      'coconut water': 'coconut water',
+      'water chestnuts': 'water chestnuts',
+      'egg rolls': 'egg rolls',
+      'raspberry jam': 'jam',
+      'orange marmalade': 'jam',
+      'blue cheese crumbles': 'blue cheese',
+      'white chocolate chips': 'white chocolate',
+      'skim milk': 'skim milk',
+      'pickle relish': 'sweet relish',
+      'chicken livers': 'chicken liver',
+      'chicken nuggets': 'chicken nuggets',
+      'potato chips': 'potato chips',
+      'tortilla chips': 'tortilla chips',
+      'graham cracker crumbs': 'graham crackers',
+      'mac and cheese': 'mac and cheese',
+      'red wine vinaigrette': 'italian dressing',
+      'cream soda': 'cola',
+      'celery seed': 'celery seed',
+      'collard greens': 'collard greens',
+    };
+    for (final MapEntry(key: name, value: id) in cases.entries) {
+      test(name, () => expect(idOf(name), id));
+    }
+
+    test('the longer phrase still wins where it should', () {
+      expect(idOf('sliced turkey breast'), 'turkey deli meat');
+      expect(idOf('turkey breast'), 'turkey breast');
+      expect(idOf('dark chocolate chips'), 'chocolate chips');
+      expect(idOf('cherry tomatoes'), 'cherry tomatoes');
+      expect(idOf('vanilla extract'), 'vanilla extract');
+      expect(idOf('apple cider vinegar'), 'apple cider vinegar');
+      expect(idOf('baking soda'), 'baking soda');
+    });
+
+    test('a can of a fresh food is its canned one', () {
+      expect(idOf('green beans', unit: 'can'), 'canned green beans');
+      expect(idOf('potatoes', unit: 'can'), 'canned potatoes');
+      expect(idOf('peaches', unit: 'can'), 'canned peaches');
+      expect(idOf('canned mushrooms'), 'canned mushrooms');
+    });
+  });
+
   group('matchWords', () {
     test('lower case, singular, punctuation and hyphens as spaces', () {
       expect(matchWords('Boneless, Skinless Chicken Thighs'), [
@@ -177,7 +231,7 @@ void main() {
     });
 
     test('no phrase: null', () {
-      expect(idOf('saffron threads'), isNull);
+      expect(idOf('fenugreek threads'), isNull);
       expect(idOf(''), isNull);
     });
   });

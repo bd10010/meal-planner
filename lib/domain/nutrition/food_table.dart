@@ -8,7 +8,7 @@
 
 import 'food.dart';
 
-/// Every food the app can estimate, 272 of them.
+/// Every food the app can estimate, 625 of them.
 const foodTable = <Food>[
   // FDC 171077 Chicken, broiler or fryers, breast, skinless, boneless, meat on
   // BLS APU0000FF1101, 12 months to 2026-11: $4.150 for 453.6 g
@@ -203,6 +203,92 @@ const foodTable = <Food>[
     priceIsEstimate: true,
     packageGrams: 255.15,
   ),
+  // FDC 171098 Turkey, whole, breast, meat only, raw
+  // estimate: $4.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'turkey breast',
+    match: [
+      'turkey breast',
+      'turkey breast cutlet',
+      'turkey cutlet',
+      'turkey tenderloin',
+      'boneless turkey breast',
+    ],
+    kcal: 114,
+    protein: 23.66,
+    fat: 1.48,
+    carbs: 0.14,
+    gramsPerCup: 140,
+    centsPerKg: 1123.15,
+    priceIsEstimate: true,
+  ),
+  // FDC 171081 Turkey, whole, meat and skin, raw
+  // estimate: $1.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'whole turkey',
+    match: ['whole turkey', 'turkey leg'],
+    kcal: 144,
+    protein: 21.64,
+    fat: 5.64,
+    carbs: 0.14,
+    trim: 0.7,
+    centsPerKg: 333.79,
+    priceIsEstimate: true,
+  ),
+  // FDC 172410 Duck, domesticated, meat only, raw
+  // estimate: $8.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'duck',
+    match: ['duck', 'duck breast'],
+    kcal: 135,
+    protein: 18.28,
+    fat: 5.95,
+    carbs: 0.94,
+    centsPerKg: 2025.28,
+    priceIsEstimate: true,
+  ),
+  // FDC 171060 Chicken, liver, all classes, raw
+  // estimate: $2.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'chicken liver',
+    match: ['chicken liver'],
+    kcal: 119,
+    protein: 16.92,
+    fat: 4.83,
+    carbs: 0.73,
+    gramsEach: 44,
+    centsPerKg: 559.32,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 172112 Chicken, nuggets, white meat, precooked, frozen, not reheated
+  // estimate: $6.98 for 907.184 g in 2025 x CPI 1.0230
+  Food(
+    'chicken nuggets',
+    match: ['chicken nugget', 'nugget', 'frozen chicken nugget'],
+    kcal: 261,
+    protein: 14.36,
+    fat: 15.42,
+    carbs: 16.24,
+    gramsEach: 20,
+    centsPerKg: 787.11,
+    priceIsEstimate: true,
+    packageGrams: 907.18,
+  ),
+  // FDC 171512 Chicken patty, frozen, uncooked
+  // estimate: $6.48 for 737.087 g in 2025 x CPI 1.0230
+  Food(
+    'chicken patty',
+    match: ['chicken patty', 'breaded chicken patty', 'frozen chicken patty'],
+    kcal: 292,
+    protein: 14.33,
+    fat: 20.04,
+    carbs: 13.61,
+    gramsEach: 75,
+    centsPerKg: 899.35,
+    priceIsEstimate: true,
+    packageGrams: 737.09,
+  ),
   // FDC 174036 Beef, ground, 80% lean meat / 20% fat, raw
   // BLS APU0000703112, 12 months to 2026-11: $6.789 for 453.6 g
   Food(
@@ -321,11 +407,165 @@ const foodTable = <Food>[
     centsPerKg: 2250.81,
     priceIsEstimate: true,
   ),
+  // FDC 170199 Beef, cured, corned beef, brisket, raw
+  // estimate: $4.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'corned beef',
+    match: ['corned beef', 'corned beef brisket'],
+    kcal: 198,
+    protein: 14.68,
+    fat: 14.9,
+    carbs: 0.14,
+    gramsPerCup: 140,
+    centsPerKg: 1123.15,
+    priceIsEstimate: true,
+    canned: 'canned corned beef',
+  ),
+  // FDC 170602 Beef, cured, corned beef, canned
+  // estimate: $4.48 for 340.194 g in 2025 x CPI 1.0230
+  Food(
+    'canned corned beef',
+    match: ['canned corned beef'],
+    kcal: 250,
+    protein: 27.1,
+    fat: 14.93,
+    carbs: 0,
+    gramsPerCup: 140,
+    units: {'can': 340},
+    centsPerKg: 1347.18,
+    priceIsEstimate: true,
+    packageGrams: 340.19,
+  ),
+  // set by hand
+  // estimate: $4.98 for 255.145 g in 2025 x CPI 1.0230
+  Food(
+    'roast beef',
+    match: [
+      'roast beef',
+      'deli roast beef',
+      'sliced roast beef',
+      'roast beef lunch meat',
+    ],
+    kcal: 107,
+    protein: 17.9,
+    fat: 3.6,
+    carbs: 1.8,
+    units: {'slice': 28},
+    centsPerKg: 1996.71,
+    priceIsEstimate: true,
+    packageGrams: 255.15,
+  ),
+  // FDC 170204 Beef, cured, pastrami
+  // estimate: $5.48 for 255.145 g in 2025 x CPI 1.0230
+  Food(
+    'pastrami',
+    match: ['pastrami', 'beef pastrami'],
+    kcal: 147,
+    protein: 21.8,
+    fat: 5.82,
+    carbs: 0.36,
+    units: {'slice': 28},
+    centsPerKg: 2197.18,
+    priceIsEstimate: true,
+    packageGrams: 255.15,
+  ),
+  // FDC 167536 Snacks, beef jerky, chopped and formed
+  // estimate: $8.98 for 283.495 g in 2025 x CPI 1.0230
+  Food(
+    'beef jerky',
+    match: ['beef jerky', 'jerky'],
+    kcal: 410,
+    protein: 33.2,
+    fat: 25.6,
+    carbs: 11,
+    centsPerKg: 3240.44,
+    priceIsEstimate: true,
+    packageGrams: 283.5,
+  ),
+  // FDC 169451 Beef, variety meats and by-products, liver, raw
+  // estimate: $3.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'beef liver',
+    match: ['beef liver', 'liver'],
+    kcal: 135,
+    protein: 20.36,
+    fat: 3.63,
+    carbs: 3.89,
+    centsPerKg: 897.62,
+    priceIsEstimate: true,
+  ),
+  // FDC 171638 Meatballs, frozen, Italian style
+  // estimate: $7.48 for 907.184 g in 2025 x CPI 1.0230
+  Food(
+    'meatballs',
+    match: ['meatball', 'frozen meatball', 'italian meatball'],
+    kcal: 286,
+    protein: 14.4,
+    fat: 22.21,
+    carbs: 8.06,
+    gramsEach: 19,
+    centsPerKg: 843.49,
+    priceIsEstimate: true,
+    packageGrams: 907.18,
+  ),
+  // FDC 172551 Lamb, loin, separable lean and fat, trimmed to 1/8" fat, choice
+  // estimate: $12.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'lamb chop',
+    match: ['lamb chop', 'lamb loin chop', 'lamb loin'],
+    kcal: 279,
+    protein: 17.18,
+    fat: 22.75,
+    carbs: 0,
+    gramsEach: 79,
+    trim: 0.77,
+    centsPerKg: 2927.4,
+    priceIsEstimate: true,
+  ),
+  // FDC 174311 Lamb, leg, whole (shank and sirloin), separable lean and fat, t
+  // estimate: $7.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'leg of lamb',
+    match: ['leg of lamb', 'lamb leg', 'boneless leg of lamb'],
+    kcal: 230,
+    protein: 17.91,
+    fat: 17.07,
+    carbs: 0,
+    gramsPerCup: 140,
+    centsPerKg: 1799.74,
+    priceIsEstimate: true,
+  ),
+  // FDC 175290 Veal, ground, raw
+  // estimate: $8.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'veal',
+    match: ['veal', 'ground veal'],
+    kcal: 197,
+    protein: 18.58,
+    fat: 13.06,
+    carbs: 0,
+    gramsPerCup: 225,
+    centsPerKg: 2025.28,
+    priceIsEstimate: true,
+  ),
+  // FDC 173855 Game meat, deer, raw
+  // estimate: $9.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'venison',
+    match: ['venison', 'deer meat'],
+    kcal: 120,
+    protein: 22.96,
+    fat: 2.42,
+    carbs: 0,
+    gramsPerCup: 225,
+    centsPerKg: 2250.81,
+    priceIsEstimate: true,
+  ),
   // FDC 168277 Pork, cured, bacon, unprepared
   // BLS APU0000704111, 12 months to 2026-11: $6.711 for 453.6 g
   Food(
     'bacon',
-    match: ['bacon', 'bacon slice', 'bacon strip', 'turkey bacon'],
+    match: ['pancetta', 'bacon', 'bacon slice', 'bacon strip', 'turkey bacon'],
     kcal: 393,
     protein: 13.66,
     fat: 37.13,
@@ -512,6 +752,122 @@ const foodTable = <Food>[
     priceIsEstimate: true,
     packageGrams: 170.1,
   ),
+  // FDC 167812 Pork, fresh, belly, raw
+  // estimate: $4.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'pork belly',
+    match: ['pork belly'],
+    kcal: 518,
+    protein: 9.34,
+    fat: 53.01,
+    carbs: 0,
+    centsPerKg: 1123.15,
+    priceIsEstimate: true,
+  ),
+  // FDC 173879 Kielbasa, fully cooked, unheated
+  // estimate: $3.98 for 396.893 g in 2025 x CPI 1.0230
+  Food(
+    'kielbasa',
+    match: [
+      'kielbasa',
+      'polish sausage',
+      'smoked sausage',
+      'andouille',
+      'andouille sausage',
+    ],
+    kcal: 325,
+    protein: 10.84,
+    fat: 29.63,
+    carbs: 3.72,
+    gramsEach: 396,
+    units: {'link': 396},
+    centsPerKg: 1025.85,
+    priceIsEstimate: true,
+    packageGrams: 396.89,
+  ),
+  // FDC 167869 Canadian bacon, unprepared
+  // estimate: $3.98 for 170.097 g in 2025 x CPI 1.0230
+  Food(
+    'canadian bacon',
+    match: ['canadian bacon', 'back bacon'],
+    kcal: 110,
+    protein: 20.31,
+    fat: 2.62,
+    carbs: 1.34,
+    units: {'slice': 28},
+    centsPerKg: 2393.65,
+    priceIsEstimate: true,
+    packageGrams: 170.1,
+  ),
+  // FDC 172012 Bologna, beef
+  // estimate: $2.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'bologna',
+    match: ['bologna', 'baloney'],
+    kcal: 299,
+    protein: 10.91,
+    fat: 26.13,
+    carbs: 4.29,
+    units: {'slice': 28},
+    centsPerKg: 559.32,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 172951 Luncheon meat, pork with ham, minced, canned, includes Spam (Ho
+  // estimate: $3.98 for 340.194 g in 2025 x CPI 1.0230
+  Food(
+    'luncheon meat',
+    match: ['luncheon meat', 'spam'],
+    kcal: 315,
+    protein: 13.4,
+    fat: 26.6,
+    carbs: 4.6,
+    units: {'can': 340, 'slice': 56},
+    centsPerKg: 1196.82,
+    priceIsEstimate: true,
+    packageGrams: 340.19,
+  ),
+  // FDC 173344 Pulled pork in barbecue sauce
+  // estimate: $5.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'pulled pork',
+    match: ['pulled pork', 'bbq pulled pork'],
+    kcal: 168,
+    protein: 13.19,
+    fat: 4.42,
+    carbs: 18.74,
+    gramsPerCup: 249,
+    centsPerKg: 1348.68,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 172940 Thuringer, cervelat, summer sausage, beef, pork
+  // estimate: $4.98 for 340.194 g in 2025 x CPI 1.0230
+  Food(
+    'summer sausage',
+    match: ['summer sausage'],
+    kcal: 362,
+    protein: 17.45,
+    fat: 30.43,
+    carbs: 3.33,
+    centsPerKg: 1497.53,
+    priceIsEstimate: true,
+    packageGrams: 340.19,
+  ),
+  // set by hand
+  // estimate: $4.98 for 85.0485 g in 2025 x CPI 1.0230
+  Food(
+    'prosciutto',
+    match: ['prosciutto', 'parma ham'],
+    kcal: 250,
+    protein: 26,
+    fat: 16,
+    carbs: 0.3,
+    units: {'slice': 14},
+    centsPerKg: 5990.13,
+    priceIsEstimate: true,
+    packageGrams: 85.05,
+  ),
   // FDC 175167 Fish, salmon, Atlantic, farmed, raw
   // estimate: $9.98 for 453.592 g in 2025 x CPI 1.0230
   Food(
@@ -537,7 +893,6 @@ const foodTable = <Food>[
       'fish fillet',
       'fish',
       'swai',
-      'catfish',
       'haddock',
       'flounder',
       'sole',
@@ -657,6 +1012,267 @@ const foodTable = <Food>[
     centsPerKg: 4506.13,
     priceIsEstimate: true,
   ),
+  // FDC 175165 Fish, catfish, channel, farmed, raw
+  // estimate: $5.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'catfish',
+    match: ['catfish', 'catfish fillet'],
+    kcal: 119,
+    protein: 15.23,
+    fat: 5.94,
+    carbs: 0,
+    gramsEach: 159,
+    units: {'fillet': 159},
+    centsPerKg: 1348.68,
+    priceIsEstimate: true,
+  ),
+  // FDC 173717 Fish, trout, rainbow, farmed, raw
+  // estimate: $9.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'trout',
+    match: ['trout', 'rainbow trout', 'trout fillet'],
+    kcal: 141,
+    protein: 19.94,
+    fat: 6.18,
+    carbs: 0,
+    gramsEach: 79,
+    units: {'fillet': 79},
+    centsPerKg: 2250.81,
+    priceIsEstimate: true,
+  ),
+  // FDC 171959 Fish, mahimahi, raw
+  // estimate: $9.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'mahi mahi',
+    match: ['mahi mahi', 'mahi', 'mahimahi'],
+    kcal: 85,
+    protein: 18.5,
+    fat: 0.7,
+    carbs: 0,
+    gramsEach: 204,
+    units: {'fillet': 204},
+    centsPerKg: 2250.81,
+    priceIsEstimate: true,
+  ),
+  // FDC 175142 Fish, sea bass, mixed species, raw
+  // estimate: $11.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'sea bass',
+    match: [
+      'sea bass',
+      'bass',
+      'striped bass',
+      'branzino',
+      'snapper',
+      'red snapper',
+      'grouper',
+      'perch',
+      'walleye',
+    ],
+    kcal: 97,
+    protein: 18.43,
+    fat: 2,
+    carbs: 0,
+    gramsEach: 129,
+    units: {'fillet': 129},
+    centsPerKg: 2701.87,
+    priceIsEstimate: true,
+  ),
+  // FDC 175119 Fish, mackerel, Atlantic, raw
+  // estimate: $5.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'mackerel',
+    match: ['mackerel'],
+    kcal: 205,
+    protein: 18.6,
+    fat: 13.89,
+    carbs: 0,
+    gramsEach: 112,
+    units: {'fillet': 112},
+    centsPerKg: 1348.68,
+    priceIsEstimate: true,
+  ),
+  // FDC 173703 Fish, swordfish, raw
+  // estimate: $13.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'swordfish',
+    match: ['swordfish', 'swordfish steak'],
+    kcal: 144,
+    protein: 19.66,
+    fat: 6.65,
+    carbs: 0,
+    centsPerKg: 3152.94,
+    priceIsEstimate: true,
+  ),
+  // FDC 175139 Fish, sardine, Atlantic, canned in oil, drained solids with bon
+  // estimate: $1.48 for 106.311 g in 2025 x CPI 1.0230
+  Food(
+    'sardines',
+    match: ['sardine', 'canned sardine'],
+    kcal: 208,
+    protein: 24.62,
+    fat: 11.45,
+    carbs: 0,
+    gramsPerCup: 149,
+    units: {'can': 92},
+    centsPerKg: 1424.16,
+    priceIsEstimate: true,
+    packageGrams: 106.31,
+  ),
+  // FDC 174183 Fish, anchovy, european, canned in oil, drained solids
+  // estimate: $2.98 for 56.699 g in 2025 x CPI 1.0230
+  Food(
+    'anchovies',
+    match: ['anchovy', 'anchovy fillet', 'anchovy paste'],
+    kcal: 210,
+    protein: 28.89,
+    fat: 9.71,
+    carbs: 0,
+    gramsEach: 4,
+    units: {'can': 45, 'fillet': 4},
+    centsPerKg: 5376.68,
+    priceIsEstimate: true,
+    packageGrams: 56.7,
+  ),
+  // FDC 171985 Fish, salmon, chinook, smoked, (lox), regular
+  // estimate: $6.48 for 113.398 g in 2025 x CPI 1.0230
+  Food(
+    'smoked salmon',
+    match: ['smoked salmon', 'lox', 'nova lox'],
+    kcal: 117,
+    protein: 18.28,
+    fat: 4.32,
+    carbs: 0,
+    centsPerKg: 5845.79,
+    priceIsEstimate: true,
+    packageGrams: 113.4,
+  ),
+  // FDC 173708 Fish, tuna, light, canned in oil, drained solids
+  // estimate: $1.48 for 141.748 g in 2025 x CPI 1.0230
+  Food(
+    'tuna in oil',
+    match: ['tuna in oil', 'oil-packed tuna'],
+    kcal: 198,
+    protein: 29.13,
+    fat: 8.21,
+    carbs: 0,
+    gramsPerCup: 146,
+    units: {'can': 113},
+    trim: 0.8,
+    centsPerKg: 1068.12,
+    priceIsEstimate: true,
+    packageGrams: 141.75,
+  ),
+  // FDC 174208 Crustaceans, lobster, northern, raw
+  // estimate: $29.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'lobster',
+    match: ['lobster', 'lobster tail', 'lobster meat'],
+    kcal: 77,
+    protein: 16.52,
+    fat: 0.75,
+    carbs: 0,
+    gramsEach: 150,
+    centsPerKg: 6761.45,
+    priceIsEstimate: true,
+  ),
+  // FDC 171976 Mollusks, clam, mixed species, canned, drained solids
+  // estimate: $1.98 for 184.272 g in 2025 x CPI 1.0230
+  Food(
+    'clams',
+    match: ['clam', 'canned clam', 'chopped clam', 'minced clam'],
+    kcal: 142,
+    protein: 24.25,
+    fat: 1.59,
+    carbs: 5.9,
+    gramsPerCup: 160,
+    units: {'can': 113},
+    trim: 0.6,
+    centsPerKg: 1099.21,
+    priceIsEstimate: true,
+    packageGrams: 184.27,
+  ),
+  // FDC 174216 Mollusks, mussel, blue, raw
+  // estimate: $4.98 for 907.184 g in 2025 x CPI 1.0230
+  Food(
+    'mussels',
+    match: ['mussel'],
+    kcal: 86,
+    protein: 11.9,
+    fat: 2.24,
+    carbs: 3.69,
+    gramsPerCup: 150,
+    trim: 0.4,
+    centsPerKg: 561.57,
+    priceIsEstimate: true,
+    packageGrams: 907.18,
+  ),
+  // FDC 171978 Mollusks, oyster, eastern, wild, raw
+  // estimate: $14.98 for 168 g in 2025 x CPI 1.0230
+  Food(
+    'oysters',
+    match: ['oyster', 'shucked oyster'],
+    kcal: 51,
+    protein: 5.71,
+    fat: 1.71,
+    carbs: 2.72,
+    gramsPerCup: 248,
+    gramsEach: 14,
+    centsPerKg: 9121.7,
+    priceIsEstimate: true,
+  ),
+  // FDC 174223 Mollusks, squid, mixed species, raw
+  // estimate: $5.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'squid',
+    match: ['squid', 'calamari', 'octopus'],
+    kcal: 92,
+    protein: 15.58,
+    fat: 1.38,
+    carbs: 3.08,
+    centsPerKg: 1348.68,
+    priceIsEstimate: true,
+  ),
+  // FDC 175169 Crustaceans, crayfish, mixed species, farmed, raw
+  // estimate: $7.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'crawfish',
+    match: ['crawfish', 'crayfish', 'crawfish tail'],
+    kcal: 72,
+    protein: 14.85,
+    fat: 0.97,
+    carbs: 0,
+    centsPerKg: 1799.74,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 173702 Fish, surimi
+  // estimate: $3.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'imitation crab',
+    match: ['imitation crab', 'imitation crab meat', 'surimi', 'crab stick'],
+    kcal: 99,
+    protein: 15.18,
+    fat: 0.9,
+    carbs: 6.85,
+    centsPerKg: 897.62,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 174195 Fish, fish sticks, frozen, prepared
+  // estimate: $5.48 for 680.388 g in 2025 x CPI 1.0230
+  Food(
+    'fish sticks',
+    match: ['fish stick', 'fish finger', 'frozen fish stick'],
+    kcal: 277,
+    protein: 11.01,
+    fat: 16.23,
+    carbs: 21.66,
+    gramsEach: 28,
+    centsPerKg: 823.94,
+    priceIsEstimate: true,
+    packageGrams: 680.39,
+  ),
   // FDC 171287 Egg, whole, raw, fresh
   // BLS APU0000708111, 12 months to 2026-11: $2.339 for 600 g
   Food(
@@ -715,16 +1331,7 @@ const foodTable = <Food>[
   // BLS APU0000FJ1101, 12 months to 2026-11: $3.569 for 3902.76 g
   Food(
     'low-fat milk',
-    match: [
-      '2% milk',
-      'low-fat milk',
-      'lowfat milk',
-      'reduced fat milk',
-      'skim milk',
-      '1% milk',
-      'nonfat milk',
-      'fat-free milk',
-    ],
+    match: ['2% milk', 'low-fat milk', 'lowfat milk', 'reduced fat milk'],
     kcal: 50,
     protein: 3.3,
     fat: 1.98,
@@ -1084,6 +1691,616 @@ const foodTable = <Food>[
     gramsPerCup: 132,
     centsPerKg: 573.87,
     packageGrams: 1056.13,
+  ),
+  // FDC 171269 Milk, nonfat, fluid, with added vitamin A and vitamin D (fat fr
+  // BLS APU0000FJ1101, 12 months to 2026-11: $3.569 for 3902.76 g
+  Food(
+    'skim milk',
+    match: ['skim milk', 'nonfat milk', 'fat-free milk', 'fat free milk'],
+    kcal: 34,
+    protein: 3.37,
+    fat: 0.08,
+    carbs: 4.96,
+    gramsPerCup: 245,
+    centsPerKg: 91.46,
+    packageGrams: 1951.37,
+  ),
+  // FDC 170872 Milk, lowfat, fluid, 1% milkfat, with added vitamin A and vitam
+  // BLS APU0000FJ1101, 12 months to 2026-11: $3.569 for 3902.76 g
+  Food(
+    '1% milk',
+    match: ['1% milk', '1% lowfat milk'],
+    kcal: 42,
+    protein: 3.37,
+    fat: 0.97,
+    carbs: 4.99,
+    gramsPerCup: 244,
+    centsPerKg: 91.46,
+    packageGrams: 1951.37,
+  ),
+  // FDC 170880 Milk, chocolate, fluid, commercial, reduced fat, with added vit
+  // estimate: $3.48 for 1949.48 g in 2025 x CPI 1.0230
+  Food(
+    'chocolate milk',
+    match: ['chocolate milk'],
+    kcal: 76,
+    protein: 2.99,
+    fat: 1.9,
+    carbs: 12.13,
+    gramsPerCup: 250,
+    centsPerKg: 182.61,
+    priceIsEstimate: true,
+  ),
+  // FDC 171276 Milk, canned, evaporated, with added vitamin D and without adde
+  // estimate: $1.48 for 369 g in 2025 x CPI 1.0230
+  Food(
+    'evaporated milk',
+    match: ['evaporated milk'],
+    kcal: 134,
+    protein: 6.81,
+    fat: 7.56,
+    carbs: 10.04,
+    gramsPerCup: 252,
+    units: {'can': 369},
+    centsPerKg: 410.31,
+    priceIsEstimate: true,
+    packageGrams: 369,
+  ),
+  // FDC 171275 Milk, canned, condensed, sweetened
+  // estimate: $2.28 for 397 g in 2025 x CPI 1.0230
+  Food(
+    'sweetened condensed milk',
+    match: ['sweetened condensed milk', 'condensed milk'],
+    kcal: 321,
+    protein: 7.91,
+    fat: 8.7,
+    carbs: 54.4,
+    gramsPerCup: 306,
+    units: {'can': 397},
+    centsPerKg: 587.51,
+    priceIsEstimate: true,
+    packageGrams: 397,
+  ),
+  // FDC 172195 Milk, dry, nonfat, regular, with added vitamin A and vitamin D
+  // estimate: $6.98 for 725.747 g in 2025 x CPI 1.0230
+  Food(
+    'powdered milk',
+    match: [
+      'powdered milk',
+      'dry milk',
+      'nonfat dry milk',
+      'milk powder',
+      'dry milk powder',
+    ],
+    kcal: 362,
+    protein: 36.16,
+    fat: 0.77,
+    carbs: 51.98,
+    gramsPerCup: 120,
+    centsPerKg: 983.88,
+    priceIsEstimate: true,
+    packageGrams: 725.75,
+  ),
+  // FDC 170904 Kefir, lowfat, plain, LIFEWAY
+  // estimate: $4.28 for 971 g in 2025 x CPI 1.0230
+  Food(
+    'kefir',
+    match: ['kefir', 'plain kefir'],
+    kcal: 43,
+    protein: 3.79,
+    fat: 1.02,
+    carbs: 4.77,
+    gramsPerCup: 243,
+    centsPerKg: 450.92,
+    priceIsEstimate: true,
+  ),
+  // FDC 171278 Milk, goat, fluid, with added vitamin D
+  // estimate: $4.98 for 976 g in 2025 x CPI 1.0230
+  Food(
+    'goat milk',
+    match: ['goat milk', 'goats milk'],
+    kcal: 69,
+    protein: 3.56,
+    fat: 4.14,
+    carbs: 4.45,
+    gramsPerCup: 244,
+    centsPerKg: 521.98,
+    priceIsEstimate: true,
+  ),
+  // FDC 171942 Beverages, rice milk, unsweetened
+  // estimate: $3.48 for 1893 g in 2025 x CPI 1.0230
+  Food(
+    'rice milk',
+    match: ['rice milk'],
+    kcal: 47,
+    protein: 0.28,
+    fat: 0.97,
+    carbs: 9.17,
+    gramsPerCup: 240,
+    centsPerKg: 188.06,
+    priceIsEstimate: true,
+  ),
+  // set by hand
+  // estimate: $3.98 for 1893 g in 2025 x CPI 1.0230
+  Food(
+    'oat milk',
+    match: ['oat milk', 'oatmilk'],
+    kcal: 50,
+    protein: 1.25,
+    fat: 2.1,
+    carbs: 6.7,
+    gramsPerCup: 240,
+    centsPerKg: 215.08,
+    priceIsEstimate: true,
+  ),
+  // FDC 168751 Beverages, almond milk, sweetened, vanilla flavor, ready-to-dri
+  // estimate: $3.48 for 1893 g in 2025 x CPI 1.0230
+  Food(
+    'sweetened almond milk',
+    match: ['sweetened almond milk', 'vanilla almond milk'],
+    kcal: 38,
+    protein: 0.42,
+    fat: 1.04,
+    carbs: 6.59,
+    gramsPerCup: 240,
+    centsPerKg: 188.06,
+    priceIsEstimate: true,
+  ),
+  // FDC 170860 Cream, whipped, cream topping, pressurized
+  // estimate: $3.48 for 184.272 g in 2025 x CPI 1.0230
+  Food(
+    'whipped cream',
+    match: ['whipped cream', 'aerosol whipped cream', 'canned whipped cream'],
+    kcal: 257,
+    protein: 3.2,
+    fat: 22.22,
+    carbs: 12.49,
+    gramsPerCup: 60,
+    centsPerKg: 1931.94,
+    priceIsEstimate: true,
+    packageGrams: 184.27,
+  ),
+  // FDC 170868 Dessert topping, semi solid, frozen
+  // estimate: $1.98 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'whipped topping',
+    match: ['whipped topping', 'cool whip', 'frozen whipped topping'],
+    kcal: 318,
+    protein: 1.25,
+    fat: 25.31,
+    carbs: 23.05,
+    gramsPerCup: 75,
+    centsPerKg: 893.11,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 171261 Cream substitute, liquid, with hydrogenated vegetable oil and s
+  // estimate: $3.48 for 974.743 g in 2025 x CPI 1.0230
+  Food(
+    'coffee creamer',
+    match: [
+      'coffee creamer',
+      'creamer',
+      'liquid creamer',
+      'non-dairy creamer',
+      'flavored creamer',
+    ],
+    kcal: 136,
+    protein: 1,
+    fat: 9.97,
+    carbs: 11.38,
+    gramsPerCup: 240,
+    centsPerKg: 365.23,
+    priceIsEstimate: true,
+  ),
+  // FDC 171263 Cream substitute, powdered
+  // estimate: $3.98 for 623.689 g in 2025 x CPI 1.0230
+  Food(
+    'powdered creamer',
+    match: ['powdered creamer', 'powdered coffee creamer', 'creamer powder'],
+    kcal: 529,
+    protein: 2.48,
+    fat: 32.92,
+    carbs: 59.29,
+    gramsPerCup: 94,
+    centsPerKg: 652.81,
+    priceIsEstimate: true,
+    packageGrams: 623.69,
+  ),
+  // FDC 169079 Cheese, cream, low fat
+  // estimate: $2.28 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'light cream cheese',
+    match: [
+      'light cream cheese',
+      'low-fat cream cheese',
+      'reduced fat cream cheese',
+      'neufchatel',
+      'neufchatel cheese',
+    ],
+    kcal: 208,
+    protein: 7.85,
+    fat: 16.67,
+    carbs: 6.73,
+    gramsPerCup: 240,
+    centsPerKg: 1028.43,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 173443 Sour cream, light
+  // estimate: $2.18 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'light sour cream',
+    match: ['light sour cream', 'reduced fat sour cream', 'low-fat sour cream'],
+    kcal: 136,
+    protein: 3.5,
+    fat: 10.6,
+    carbs: 7.1,
+    gramsPerCup: 230,
+    centsPerKg: 491.66,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // set by hand
+  // estimate: $4.48 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'mascarpone',
+    match: ['mascarpone', 'mascarpone cheese'],
+    kcal: 429,
+    protein: 7,
+    fat: 44,
+    carbs: 4,
+    gramsPerCup: 240,
+    centsPerKg: 2020.77,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 171244 Cheese, mozzarella, low moisture, part-skim
+  // estimate: $4.98 for 336 g in 2025 x CPI 1.0230
+  Food(
+    'string cheese',
+    match: ['string cheese', 'mozzarella stick'],
+    kcal: 295,
+    protein: 23.75,
+    fat: 19.78,
+    carbs: 5.58,
+    gramsEach: 28,
+    centsPerKg: 1516.22,
+    priceIsEstimate: true,
+    packageGrams: 336,
+  ),
+  // FDC 172177 Cheese, brie
+  // estimate: $5.98 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'brie',
+    match: ['brie', 'brie cheese'],
+    kcal: 334,
+    protein: 20.75,
+    fat: 27.68,
+    carbs: 0.45,
+    centsPerKg: 2697.36,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 172178 Cheese, camembert
+  // estimate: $5.98 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'camembert',
+    match: ['camembert', 'camembert cheese'],
+    kcal: 300,
+    protein: 19.8,
+    fat: 24.26,
+    carbs: 0.46,
+    centsPerKg: 2697.36,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 172175 Cheese, blue
+  // estimate: $3.98 for 113.398 g in 2025 x CPI 1.0230
+  Food(
+    'blue cheese',
+    match: [
+      'blue cheese',
+      'bleu cheese',
+      'gorgonzola',
+      'gorgonzola cheese',
+      'roquefort',
+      'crumbled blue cheese',
+    ],
+    kcal: 353,
+    protein: 21.4,
+    fat: 28.74,
+    carbs: 2.34,
+    gramsPerCup: 135,
+    centsPerKg: 3590.47,
+    priceIsEstimate: true,
+    packageGrams: 113.4,
+  ),
+  // FDC 171241 Cheese, gouda
+  // estimate: $5.98 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'gouda',
+    match: ['gouda', 'gouda cheese', 'smoked gouda'],
+    kcal: 356,
+    protein: 24.94,
+    fat: 27.44,
+    carbs: 2.22,
+    gramsPerCup: 113,
+    units: {'slice': 21},
+    centsPerKg: 2697.36,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 171245 Cheese, muenster
+  // estimate: $3.48 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'muenster',
+    match: ['muenster', 'muenster cheese', 'havarti', 'havarti cheese'],
+    kcal: 368,
+    protein: 23.41,
+    fat: 30.04,
+    carbs: 1.12,
+    gramsPerCup: 113,
+    units: {'slice': 21},
+    centsPerKg: 1569.7,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 172223 Cheese, fresh, queso fresco
+  // estimate: $3.98 for 283.495 g in 2025 x CPI 1.0230
+  Food(
+    'queso fresco',
+    match: [
+      'queso fresco',
+      'queso fresco cheese',
+      'queso blanco',
+      'cotija',
+      'cotija cheese',
+    ],
+    kcal: 299,
+    protein: 18.09,
+    fat: 23.82,
+    carbs: 2.98,
+    gramsPerCup: 122,
+    centsPerKg: 1436.19,
+    priceIsEstimate: true,
+    packageGrams: 283.5,
+  ),
+  // FDC 171254 Cheese spread, pasteurized process, American
+  // estimate: $6.98 for 907.184 g in 2025 x CPI 1.0230
+  Food(
+    'processed cheese',
+    match: [
+      'processed cheese',
+      'velveeta',
+      'cheese spread',
+      'pasteurized process cheese',
+    ],
+    kcal: 290,
+    protein: 16.41,
+    fat: 21.23,
+    carbs: 8.73,
+    gramsPerCup: 140,
+    centsPerKg: 787.11,
+    priceIsEstimate: true,
+    packageGrams: 907.18,
+  ),
+  // FDC 172209 KRAFT CHEEZ WHIZ Pasteurized Process Cheese Sauce
+  // estimate: $3.98 for 425.243 g in 2025 x CPI 1.0230
+  Food(
+    'cheese sauce',
+    match: ['cheese sauce', 'nacho cheese', 'nacho cheese sauce', 'cheez whiz'],
+    kcal: 276,
+    protein: 12,
+    fat: 21,
+    carbs: 9.2,
+    gramsPerCup: 264,
+    centsPerKg: 957.46,
+    priceIsEstimate: true,
+    packageGrams: 425.24,
+  ),
+  // FDC 174068 Dip, salsa con queso, cheese and salsa- medium
+  // estimate: $3.48 for 425.243 g in 2025 x CPI 1.0230
+  Food(
+    'queso dip',
+    match: ['queso', 'queso dip', 'salsa con queso', 'cheese dip'],
+    kcal: 143,
+    protein: 3.14,
+    fat: 9.51,
+    carbs: 11.14,
+    gramsPerCup: 250,
+    centsPerKg: 837.17,
+    priceIsEstimate: true,
+    packageGrams: 425.24,
+  ),
+  // FDC 170889 Yogurt, fruit, low fat,9 g protein/8 oz
+  // estimate: $0.58 for 170 g in 2025 x CPI 1.0230
+  Food(
+    'fruit yogurt',
+    match: [
+      'fruit yogurt',
+      'strawberry yogurt',
+      'blueberry yogurt',
+      'peach yogurt',
+      'flavored yogurt',
+      'low-fat fruit yogurt',
+    ],
+    kcal: 99,
+    protein: 3.98,
+    fat: 1.15,
+    carbs: 18.64,
+    gramsPerCup: 245,
+    gramsEach: 170,
+    centsPerKg: 349.02,
+    priceIsEstimate: true,
+    buyEach: true,
+  ),
+  // FDC 170888 Yogurt, vanilla, low fat.
+  // estimate: $3.48 for 907.184 g in 2025 x CPI 1.0230
+  Food(
+    'vanilla yogurt',
+    match: ['vanilla yogurt', 'low-fat vanilla yogurt'],
+    kcal: 85,
+    protein: 4.93,
+    fat: 1.25,
+    carbs: 13.8,
+    gramsPerCup: 245,
+    gramsEach: 170,
+    centsPerKg: 392.43,
+    priceIsEstimate: true,
+    packageGrams: 907.18,
+  ),
+  // FDC 170905 Yogurt, Greek, fruit, whole milk
+  // estimate: $1.18 for 150 g in 2025 x CPI 1.0230
+  Food(
+    'flavored greek yogurt',
+    match: [
+      'flavored greek yogurt',
+      'fruit greek yogurt',
+      'vanilla greek yogurt',
+      'strawberry greek yogurt',
+      'blueberry greek yogurt',
+    ],
+    kcal: 106,
+    protein: 7.33,
+    fat: 3,
+    carbs: 12.29,
+    gramsPerCup: 227,
+    gramsEach: 150,
+    centsPerKg: 804.76,
+    priceIsEstimate: true,
+    buyEach: true,
+  ),
+  // FDC 168815 Frozen yogurts, vanilla, soft-serve
+  // estimate: $4.48 for 750 g in 2025 x CPI 1.0230
+  Food(
+    'frozen yogurt',
+    match: ['frozen yogurt', 'froyo'],
+    kcal: 159,
+    protein: 4,
+    fat: 5.6,
+    carbs: 24.2,
+    gramsPerCup: 144,
+    centsPerKg: 611.07,
+    priceIsEstimate: true,
+  ),
+  // FDC 168809 Ice creams, chocolate
+  // BLS APU0000710411, 12 months to 2026-11: $6.061 for 1056.13 g
+  Food(
+    'chocolate ice cream',
+    match: ['chocolate ice cream'],
+    kcal: 216,
+    protein: 3.8,
+    fat: 11,
+    carbs: 28.2,
+    gramsPerCup: 132,
+    centsPerKg: 573.87,
+    packageGrams: 1056.13,
+  ),
+  // FDC 167577 Sherbet, orange
+  // estimate: $3.48 for 800 g in 2025 x CPI 1.0230
+  Food(
+    'sherbet',
+    match: ['sherbet', 'sherbert', 'rainbow sherbet', 'orange sherbet'],
+    kcal: 144,
+    protein: 1.1,
+    fat: 2,
+    carbs: 30.4,
+    gramsPerCup: 148,
+    centsPerKg: 445,
+    priceIsEstimate: true,
+  ),
+  // FDC 169608 Puddings, vanilla, ready-to-eat
+  // estimate: $2.48 for 396 g in 2025 x CPI 1.0230
+  Food(
+    'vanilla pudding',
+    match: ['vanilla pudding', 'pudding'],
+    kcal: 130,
+    protein: 1.45,
+    fat: 3.78,
+    carbs: 22.6,
+    gramsEach: 99,
+    centsPerKg: 640.66,
+    priceIsEstimate: true,
+  ),
+  // FDC 168778 Puddings, chocolate, ready-to-eat
+  // estimate: $2.48 for 392 g in 2025 x CPI 1.0230
+  Food(
+    'chocolate pudding',
+    match: ['chocolate pudding'],
+    kcal: 142,
+    protein: 2.09,
+    fat: 4.6,
+    carbs: 23.01,
+    gramsEach: 98,
+    centsPerKg: 647.2,
+    priceIsEstimate: true,
+  ),
+  // FDC 173462 Egg substitute, liquid or frozen, fat free
+  // estimate: $3.98 for 907 g in 2025 x CPI 1.0230
+  Food(
+    'egg substitute',
+    match: ['egg substitute', 'egg beater', 'liquid egg substitute'],
+    kcal: 48,
+    protein: 10,
+    fat: 0,
+    carbs: 2,
+    gramsPerCup: 240,
+    centsPerKg: 448.9,
+    priceIsEstimate: true,
+  ),
+  // FDC 173424 Egg, whole, cooked, hard-boiled
+  // BLS APU0000708111, 12 months to 2026-11: $2.339 for 600 g
+  Food(
+    'hard-boiled egg',
+    match: ['hard-boiled egg', 'hardboiled egg', 'boiled egg'],
+    kcal: 155,
+    protein: 12.58,
+    fat: 10.61,
+    carbs: 1.12,
+    gramsPerCup: 136,
+    gramsEach: 50,
+    centsPerKg: 389.9,
+  ),
+  // FDC 173423 Egg, whole, cooked, fried
+  // BLS APU0000708111, 12 months to 2026-11: $2.339 for 600 g
+  Food(
+    'fried egg',
+    match: ['fried egg'],
+    kcal: 196,
+    protein: 13.61,
+    fat: 14.84,
+    carbs: 0.83,
+    gramsEach: 46,
+    centsPerKg: 389.9,
+  ),
+  // FDC 172187 Egg, whole, cooked, scrambled
+  // BLS APU0000708111, 12 months to 2026-11: $2.339 for 600 g
+  Food(
+    'scrambled egg',
+    match: ['scrambled egg'],
+    kcal: 149,
+    protein: 9.99,
+    fat: 10.98,
+    carbs: 1.61,
+    gramsPerCup: 220,
+    gramsEach: 61,
+    centsPerKg: 389.9,
+  ),
+  // FDC 172346 Margarine, regular, 80% fat, composite, stick, with salt
+  // estimate: $1.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'margarine',
+    match: ['margarine', 'buttery spread', 'vegetable spread'],
+    kcal: 717,
+    protein: 0.16,
+    fat: 80.71,
+    carbs: 0.7,
+    gramsPerCup: 227,
+    units: {'stick': 113},
+    centsPerKg: 446.55,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
   ),
   // FDC 168877 Rice, white, long-grain, regular, raw, enriched
   // BLS APU0000701312, 12 months to 2026-11: $1.088 for 453.6 g
@@ -1559,7 +2776,7 @@ const foodTable = <Food>[
   // estimate: $1.98 for 720 g in 2025 x CPI 1.0230
   Food(
     'corn tortilla',
-    match: ['corn tortilla', 'taco shell', 'tostada'],
+    match: ['corn tortilla'],
     kcal: 218,
     protein: 5.7,
     fat: 2.85,
@@ -1660,6 +2877,677 @@ const foodTable = <Food>[
     priceIsEstimate: true,
     packageGrams: 426,
   ),
+  // FDC 169726 Wild rice, raw
+  // estimate: $4.98 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'wild rice',
+    match: ['wild rice'],
+    kcal: 357,
+    protein: 14.73,
+    fat: 1.08,
+    carbs: 74.9,
+    gramsPerCup: 160,
+    centsPerKg: 2246.3,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 169745 Spelt, uncooked
+  // estimate: $3.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'farro',
+    match: ['farro', 'spelt'],
+    kcal: 338,
+    protein: 14.57,
+    fat: 2.43,
+    carbs: 70.19,
+    gramsPerCup: 174,
+    centsPerKg: 897.62,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 169702 Millet, raw
+  // estimate: $3.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'millet',
+    match: ['millet'],
+    kcal: 378,
+    protein: 11.02,
+    fat: 4.22,
+    carbs: 72.85,
+    gramsPerCup: 200,
+    centsPerKg: 784.85,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 170685 Buckwheat groats, roasted, dry
+  // estimate: $4.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'buckwheat',
+    match: ['buckwheat', 'buckwheat groats', 'kasha'],
+    kcal: 346,
+    protein: 11.73,
+    fat: 2.71,
+    carbs: 74.95,
+    gramsPerCup: 164,
+    centsPerKg: 1123.15,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 169701 Hominy, canned, white
+  // estimate: $1.28 for 425.243 g in 2025 x CPI 1.0230
+  Food(
+    'hominy',
+    match: ['hominy', 'canned hominy'],
+    kcal: 72,
+    protein: 1.48,
+    fat: 0.88,
+    carbs: 14.26,
+    gramsPerCup: 165,
+    units: {'can': 425},
+    centsPerKg: 307.93,
+    priceIsEstimate: true,
+    packageGrams: 425.24,
+  ),
+  // FDC 174655 Cereals, CREAM OF WHEAT, 2 1/2 minute cook time, dry
+  // estimate: $3.48 for 793.786 g in 2025 x CPI 1.0230
+  Food(
+    'cream of wheat',
+    match: ['cream of wheat', 'farina'],
+    kcal: 355,
+    protein: 11.61,
+    fat: 1.41,
+    carbs: 71.79,
+    gramsPerCup: 174,
+    centsPerKg: 448.49,
+    priceIsEstimate: true,
+    packageGrams: 793.79,
+  ),
+  // FDC 173900 Cereals, CREAM OF RICE, dry
+  // estimate: $4.48 for 396.893 g in 2025 x CPI 1.0230
+  Food(
+    'cream of rice',
+    match: ['cream of rice'],
+    kcal: 370,
+    protein: 6.3,
+    fat: 0.5,
+    carbs: 82.4,
+    gramsPerCup: 180,
+    centsPerKg: 1154.72,
+    priceIsEstimate: true,
+    packageGrams: 396.89,
+  ),
+  // FDC 171664 Cereals, oats, instant, fortified, with cinnamon and spice, dry
+  // estimate: $2.98 for 430 g in 2025 x CPI 1.0230
+  Food(
+    'flavored instant oatmeal',
+    match: [
+      'flavored instant oatmeal',
+      'instant oatmeal packet',
+      'oatmeal packet',
+      'maple brown sugar oatmeal',
+    ],
+    kcal: 369,
+    protein: 9.53,
+    fat: 4.84,
+    carbs: 76.08,
+    gramsEach: 43,
+    units: {'packet': 43},
+    centsPerKg: 708.96,
+    priceIsEstimate: true,
+    packageGrams: 430,
+  ),
+  // FDC 169714 Rice flour, white, unenriched
+  // estimate: $2.98 for 680.388 g in 2025 x CPI 1.0230
+  Food(
+    'rice flour',
+    match: ['rice flour', 'white rice flour'],
+    kcal: 366,
+    protein: 5.95,
+    fat: 1.42,
+    carbs: 80.13,
+    gramsPerCup: 158,
+    centsPerKg: 448.06,
+    priceIsEstimate: true,
+    packageGrams: 680.39,
+  ),
+  // FDC 169741 Oat flour, partially debranned
+  // estimate: $3.98 for 510.291 g in 2025 x CPI 1.0230
+  Food(
+    'oat flour',
+    match: ['oat flour'],
+    kcal: 404,
+    protein: 14.66,
+    fat: 9.12,
+    carbs: 65.7,
+    gramsPerCup: 104,
+    centsPerKg: 797.88,
+    priceIsEstimate: true,
+    packageGrams: 510.29,
+  ),
+  // FDC 169738 Pasta, whole-wheat, dry (Includes foods for USDA's Food Distrib
+  // estimate: $1.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'whole wheat pasta',
+    match: [
+      'whole wheat pasta',
+      'whole wheat spaghetti',
+      'whole wheat penne',
+      'whole grain pasta',
+    ],
+    kcal: 352,
+    protein: 13.87,
+    fat: 2.93,
+    carbs: 73.37,
+    gramsPerCup: 100,
+    centsPerKg: 333.79,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+    cooked: 'cooked pasta',
+  ),
+  // set by hand
+  // estimate: $3.98 for 255.145 g in 2025 x CPI 1.0230
+  Food(
+    'ravioli',
+    match: ['ravioli', 'cheese ravioli', 'tortellini', 'cheese tortellini'],
+    kcal: 298,
+    protein: 13,
+    fat: 10.7,
+    carbs: 37,
+    gramsPerCup: 84,
+    centsPerKg: 1595.76,
+    priceIsEstimate: true,
+    packageGrams: 255.15,
+  ),
+  // set by hand
+  // estimate: $2.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'gnocchi',
+    match: ['gnocchi', 'potato gnocchi'],
+    kcal: 150,
+    protein: 3.5,
+    fat: 0.5,
+    carbs: 33,
+    gramsPerCup: 150,
+    centsPerKg: 559.32,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 174899 Bagels, plain, enriched, with calcium propionate (includes onio
+  // estimate: $2.48 for 594 g in 2025 x CPI 1.0230
+  Food(
+    'bagel',
+    match: ['bagel', 'plain bagel', 'everything bagel', 'sesame bagel'],
+    kcal: 264,
+    protein: 10.56,
+    fat: 1.32,
+    carbs: 52.38,
+    gramsEach: 99,
+    sizes: {'small': 69, 'large': 131, 'mini': 26},
+    centsPerKg: 427.11,
+    priceIsEstimate: true,
+    packageGrams: 594,
+  ),
+  // FDC 175063 English muffins, plain, enriched, without calcium propionate(in
+  // estimate: $1.98 for 342 g in 2025 x CPI 1.0230
+  Food(
+    'english muffin',
+    match: ['english muffin'],
+    kcal: 235,
+    protein: 7.7,
+    fat: 1.8,
+    carbs: 46,
+    gramsEach: 57,
+    centsPerKg: 592.26,
+    priceIsEstimate: true,
+    packageGrams: 342,
+  ),
+  // FDC 174987 Croissants, butter
+  // estimate: $4.98 for 342 g in 2025 x CPI 1.0230
+  Food(
+    'croissant',
+    match: ['croissant', 'butter croissant'],
+    kcal: 406,
+    protein: 8.2,
+    fat: 21,
+    carbs: 45.8,
+    gramsEach: 57,
+    sizes: {'small': 42, 'mini': 28},
+    centsPerKg: 1489.62,
+    priceIsEstimate: true,
+    packageGrams: 342,
+  ),
+  // FDC 172669 Biscuits, plain or buttermilk, refrigerated dough, higher fat,
+  // estimate: $1.48 for 408 g in 2025 x CPI 1.0230
+  Food(
+    'biscuit',
+    match: [
+      'biscuit',
+      'buttermilk biscuit',
+      'refrigerated biscuit',
+      'biscuit dough',
+      'canned biscuit',
+    ],
+    kcal: 324,
+    protein: 6.79,
+    fat: 11.22,
+    carbs: 49.05,
+    gramsEach: 51,
+    units: {'can': 408},
+    centsPerKg: 371.09,
+    priceIsEstimate: true,
+  ),
+  // FDC 172684 Bread, rye
+  // estimate: $3.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'rye bread',
+    match: ['rye bread', 'pumpernickel', 'pumpernickel bread', 'marble rye'],
+    kcal: 259,
+    protein: 8.5,
+    fat: 3.3,
+    carbs: 48.3,
+    gramsEach: 32,
+    units: {'slice': 32},
+    centsPerKg: 784.85,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 172680 Bread, raisin, enriched
+  // estimate: $3.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'raisin bread',
+    match: ['raisin bread', 'cinnamon raisin bread'],
+    kcal: 274,
+    protein: 7.9,
+    fat: 4.4,
+    carbs: 52.3,
+    gramsEach: 26,
+    units: {'slice': 26},
+    centsPerKg: 784.85,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 174081 Tortillas, ready-to-bake or -fry, whole wheat
+  // estimate: $2.98 for 328 g in 2025 x CPI 1.0230
+  Food(
+    'whole wheat tortilla',
+    match: ['whole wheat tortilla', 'wheat tortilla'],
+    kcal: 310,
+    protein: 9.76,
+    fat: 9.76,
+    carbs: 45.89,
+    gramsEach: 41,
+    centsPerKg: 929.43,
+    priceIsEstimate: true,
+    packageGrams: 328,
+  ),
+  // FDC 174910 Bread, cornbread, prepared from recipe, made with low fat (2%)
+  // estimate: $1.20 for 520 g in 2025 x CPI 1.0230
+  Food(
+    'cornbread',
+    match: ['cornbread', 'corn bread'],
+    kcal: 266,
+    protein: 6.7,
+    fat: 7.1,
+    carbs: 43.5,
+    gramsEach: 65,
+    centsPerKg: 236.08,
+    priceIsEstimate: true,
+  ),
+  // FDC 174908 Bread, cornbread, dry mix, enriched (includes corn muffin mix)
+  // estimate: $0.68 for 241 g in 2025 x CPI 1.0230
+  Food(
+    'cornbread mix',
+    match: ['cornbread mix', 'corn muffin mix'],
+    kcal: 418,
+    protein: 7,
+    fat: 12.2,
+    carbs: 69.5,
+    units: {'box': 241, 'package': 241},
+    centsPerKg: 288.65,
+    priceIsEstimate: true,
+    packageGrams: 241,
+  ),
+  // FDC 172765 Muffins, blueberry, commercially prepared (Includes mini-muffin
+  // estimate: $4.98 for 452 g in 2025 x CPI 1.0230
+  Food(
+    'muffin',
+    match: ['muffin', 'blueberry muffin', 'bakery muffin'],
+    kcal: 375,
+    protein: 4.49,
+    fat: 16.07,
+    carbs: 53,
+    gramsEach: 113,
+    sizes: {'small': 66, 'mini': 17},
+    centsPerKg: 1127.1,
+    priceIsEstimate: true,
+  ),
+  // FDC 172798 Sweet rolls, cinnamon, refrigerated dough with frosting
+  // estimate: $2.48 for 352 g in 2025 x CPI 1.0230
+  Food(
+    'cinnamon roll',
+    match: ['cinnamon roll', 'refrigerated cinnamon roll'],
+    kcal: 333,
+    protein: 5,
+    fat: 12.2,
+    carbs: 51.6,
+    gramsEach: 44,
+    units: {'can': 352},
+    centsPerKg: 720.75,
+    priceIsEstimate: true,
+  ),
+  // FDC 172771 Pancakes plain, frozen, ready-to-heat (includes buttermilk)
+  // estimate: $2.98 for 464.932 g in 2025 x CPI 1.0230
+  Food(
+    'pancakes',
+    match: ['pancake', 'frozen pancake'],
+    kcal: 233,
+    protein: 5.23,
+    fat: 6.83,
+    carbs: 37.75,
+    gramsEach: 41,
+    sizes: {'large': 73},
+    centsPerKg: 655.69,
+    priceIsEstimate: true,
+  ),
+  // FDC 172772 Pancakes, plain, dry mix, complete (includes buttermilk)
+  // estimate: $2.98 for 907.184 g in 2025 x CPI 1.0230
+  Food(
+    'pancake mix',
+    match: [
+      'pancake mix',
+      'pancake and waffle mix',
+      'baking mix',
+      'biscuit mix',
+      'bisquick',
+    ],
+    kcal: 368,
+    protein: 9.77,
+    fat: 3.1,
+    carbs: 73.65,
+    gramsPerCup: 130,
+    centsPerKg: 336.04,
+    priceIsEstimate: true,
+    packageGrams: 907.18,
+  ),
+  // FDC 175038 Waffles, plain, frozen, ready-to-heat
+  // estimate: $2.48 for 350 g in 2025 x CPI 1.0230
+  Food(
+    'waffles',
+    match: ['waffle', 'frozen waffle', 'eggo'],
+    kcal: 285,
+    protein: 6.47,
+    fat: 9.7,
+    carbs: 42.98,
+    gramsEach: 35,
+    centsPerKg: 724.86,
+    priceIsEstimate: true,
+    packageGrams: 350,
+  ),
+  // FDC 172763 French toast, frozen, ready-to-heat
+  // estimate: $3.48 for 708 g in 2025 x CPI 1.0230
+  Food(
+    'french toast',
+    match: ['french toast', 'frozen french toast'],
+    kcal: 213,
+    protein: 7.4,
+    fat: 6.1,
+    carbs: 32.1,
+    gramsEach: 59,
+    centsPerKg: 502.83,
+    priceIsEstimate: true,
+  ),
+  // FDC 175035 Toaster pastries, fruit (includes apple, blueberry, cherry, str
+  // estimate: $2.98 for 416 g in 2025 x CPI 1.0230
+  Food(
+    'toaster pastry',
+    match: ['toaster pastry', 'poptart'],
+    kcal: 388,
+    protein: 4.2,
+    fat: 9.95,
+    carbs: 70.32,
+    gramsEach: 52,
+    centsPerKg: 732.82,
+    priceIsEstimate: true,
+    packageGrams: 416,
+  ),
+  // FDC 174930 Bread, stuffing, dry mix
+  // estimate: $1.48 for 170.097 g in 2025 x CPI 1.0230
+  Food(
+    'stuffing mix',
+    match: ['stuffing', 'stuffing mix'],
+    kcal: 386,
+    protein: 11,
+    fat: 3.4,
+    carbs: 76.2,
+    units: {'box': 170, 'package': 170},
+    centsPerKg: 890.1,
+    priceIsEstimate: true,
+    packageGrams: 170.1,
+  ),
+  // FDC 172791 Phyllo dough
+  // estimate: $4.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'phyllo dough',
+    match: ['phyllo', 'phyllo dough', 'filo', 'filo pastry', 'fillo'],
+    kcal: 299,
+    protein: 7.1,
+    fat: 6,
+    carbs: 52.6,
+    units: {'sheet': 19},
+    centsPerKg: 1010.38,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 172802 Wonton wrappers (includes egg roll wrappers)
+  // estimate: $2.98 for 340.194 g in 2025 x CPI 1.0230
+  Food(
+    'wonton wrapper',
+    match: [
+      'wonton wrapper',
+      'wonton skin',
+      'dumpling wrapper',
+      'gyoza wrapper',
+    ],
+    kcal: 291,
+    protein: 9.8,
+    fat: 1.5,
+    carbs: 57.9,
+    gramsEach: 8,
+    units: {'sheet': 8},
+    centsPerKg: 896.11,
+    priceIsEstimate: true,
+    packageGrams: 340.19,
+  ),
+  // FDC 172802 Wonton wrappers (includes egg roll wrappers)
+  // estimate: $2.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'egg roll wrapper',
+    match: ['egg roll wrapper', 'spring roll wrapper'],
+    kcal: 291,
+    protein: 9.8,
+    fat: 1.5,
+    carbs: 57.9,
+    gramsEach: 32,
+    units: {'sheet': 32},
+    centsPerKg: 672.09,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 174948 Cookies, brownies, dry mix, regular
+  // estimate: $1.48 for 518.796 g in 2025 x CPI 1.0230
+  Food(
+    'brownie mix',
+    match: ['brownie mix', 'boxed brownie mix'],
+    kcal: 434,
+    protein: 4,
+    fat: 14.9,
+    carbs: 76.6,
+    units: {'box': 518.8, 'package': 518.8},
+    centsPerKg: 291.84,
+    priceIsEstimate: true,
+    packageGrams: 518.8,
+  ),
+  // FDC 174947 Cake, yellow, enriched, dry mix
+  // estimate: $1.28 for 432.33 g in 2025 x CPI 1.0230
+  Food(
+    'cake mix',
+    match: ['cake mix', 'yellow cake mix', 'white cake mix', 'boxed cake mix'],
+    kcal: 374,
+    protein: 3.7,
+    fat: 3.5,
+    carbs: 81.92,
+    units: {'box': 432.33, 'package': 432.33},
+    centsPerKg: 302.88,
+    priceIsEstimate: true,
+    packageGrams: 432.33,
+  ),
+  // FDC 172800 Taco shells, baked
+  // estimate: $1.48 for 156 g in 2025 x CPI 1.0230
+  Food(
+    'taco shells',
+    match: ['taco shell', 'hard taco shell', 'tostada', 'tostada shell'],
+    kcal: 476,
+    protein: 6.41,
+    fat: 21.79,
+    carbs: 63.49,
+    gramsEach: 13,
+    sizes: {'large': 21},
+    centsPerKg: 970.53,
+    priceIsEstimate: true,
+    packageGrams: 156,
+  ),
+  // FDC 172752 Croutons, seasoned
+  // estimate: $1.98 for 141.748 g in 2025 x CPI 1.0230
+  Food(
+    'croutons',
+    match: ['crouton'],
+    kcal: 465,
+    protein: 10.8,
+    fat: 18.3,
+    carbs: 63.5,
+    gramsPerCup: 40,
+    centsPerKg: 1428.97,
+    priceIsEstimate: true,
+    packageGrams: 141.75,
+  ),
+  // FDC 174977 Crackers, melba toast, plain
+  // estimate: $2.48 for 141.748 g in 2025 x CPI 1.0230
+  Food(
+    'melba toast',
+    match: ['melba toast'],
+    kcal: 390,
+    protein: 12.1,
+    fat: 3.2,
+    carbs: 76.6,
+    gramsEach: 5,
+    centsPerKg: 1789.82,
+    priceIsEstimate: true,
+    packageGrams: 141.75,
+  ),
+  // FDC 174975 Crackers, cheese, regular
+  // estimate: $3.48 for 351.534 g in 2025 x CPI 1.0230
+  Food(
+    'cheese crackers',
+    match: ['cheese cracker', 'goldfish cracker', 'goldfish'],
+    kcal: 489,
+    protein: 10.93,
+    fat: 22.74,
+    carbs: 59.42,
+    gramsPerCup: 62,
+    centsPerKg: 1012.71,
+    priceIsEstimate: true,
+    packageGrams: 351.53,
+  ),
+  // FDC 174957 Cookies, graham crackers, plain or honey (includes cinnamon)
+  // estimate: $2.98 for 408.233 g in 2025 x CPI 1.0230
+  Food(
+    'graham crackers',
+    match: ['graham cracker', 'graham cracker crumb'],
+    kcal: 430,
+    protein: 6.69,
+    fat: 10.6,
+    carbs: 77.66,
+    gramsPerCup: 84,
+    gramsEach: 15,
+    centsPerKg: 746.76,
+    priceIsEstimate: true,
+    packageGrams: 408.23,
+  ),
+  // FDC 174648 Cereals ready-to-eat, RALSTON Corn Flakes
+  // estimate: $2.98 for 510.291 g in 2025 x CPI 1.0230
+  Food(
+    'corn flakes',
+    match: ['corn flake', 'cornflake'],
+    kcal: 384,
+    protein: 5.9,
+    fat: 0.91,
+    carbs: 88.01,
+    gramsPerCup: 28,
+    centsPerKg: 597.41,
+    priceIsEstimate: true,
+    packageGrams: 510.29,
+  ),
+  // FDC 173884 Cereals ready-to-eat, GENERAL MILLS, CHEERIOS
+  // estimate: $3.48 for 340.194 g in 2025 x CPI 1.0230
+  Food(
+    'oat cereal',
+    match: ['oat cereal', 'toasted oat cereal', 'cheerio', 'cereal'],
+    kcal: 372,
+    protein: 12.4,
+    fat: 6.6,
+    carbs: 73.2,
+    gramsPerCup: 28,
+    centsPerKg: 1046.47,
+    priceIsEstimate: true,
+    packageGrams: 340.19,
+  ),
+  // FDC 173887 Cereals ready-to-eat, RALSTON CRISP RICE
+  // estimate: $3.48 for 340.194 g in 2025 x CPI 1.0230
+  Food(
+    'crisp rice cereal',
+    match: [
+      'crisp rice cereal',
+      'crispy rice cereal',
+      'rice krispie',
+      'puffed rice cereal',
+    ],
+    kcal: 383,
+    protein: 6.69,
+    fat: 1.26,
+    carbs: 86.22,
+    gramsPerCup: 28,
+    centsPerKg: 1046.47,
+    priceIsEstimate: true,
+    packageGrams: 340.19,
+  ),
+  // FDC 173888 Cereals ready-to-eat, POST Bran Flakes
+  // estimate: $2.98 for 481.941 g in 2025 x CPI 1.0230
+  Food(
+    'bran flakes',
+    match: ['bran flake', 'raisin bran', 'bran cereal'],
+    kcal: 328,
+    protein: 9.9,
+    fat: 2.1,
+    carbs: 80.5,
+    gramsPerCup: 40,
+    centsPerKg: 632.55,
+    priceIsEstimate: true,
+    packageGrams: 481.94,
+  ),
+  // FDC 172990 Cereals ready-to-eat, MALT-O-MEAL, Frosted Flakes
+  // estimate: $3.28 for 680.388 g in 2025 x CPI 1.0230
+  Food(
+    'frosted flakes',
+    match: ['frosted flake', 'frosted corn flake'],
+    kcal: 389,
+    protein: 4.25,
+    fat: 0.87,
+    carbs: 90.2,
+    gramsPerCup: 41,
+    centsPerKg: 493.16,
+    priceIsEstimate: true,
+    packageGrams: 680.39,
+  ),
   // FDC 175188 Beans, black turtle, mature seeds, canned
   // ERS 2023 Black beans/Canned: $1.31 per pound x CPI 1.0507
   Food(
@@ -1694,7 +3582,7 @@ const foodTable = <Food>[
   // ERS 2023 Pinto beans/Canned: $1.21 per pound x CPI 1.0507
   Food(
     'pinto beans',
-    match: ['pinto bean', 'refried bean', 'canned pinto bean'],
+    match: ['pinto bean', 'canned pinto bean'],
     kcal: 117,
     protein: 7.04,
     fat: 0.97,
@@ -1714,8 +3602,6 @@ const foodTable = <Food>[
       'cannellini bean',
       'great northern bean',
       'navy bean',
-      'butter bean',
-      'lima bean',
     ],
     kcal: 114,
     protein: 7.26,
@@ -1773,7 +3659,6 @@ const foodTable = <Food>[
       'red lentil',
       'green lentil',
       'brown lentil',
-      'split pea',
       'french lentil',
       'dried lentil',
     ],
@@ -1818,6 +3703,161 @@ const foodTable = <Food>[
     centsPerKg: 639.22,
     priceIsEstimate: true,
     packageGrams: 396.89,
+  ),
+  // FDC 172438 Refried beans, canned, traditional style
+  // estimate: $1.08 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'refried beans',
+    match: ['refried bean', 'canned refried bean'],
+    kcal: 90,
+    protein: 4.98,
+    fat: 2.01,
+    carbs: 13.55,
+    gramsPerCup: 238,
+    units: {'can': 454},
+    centsPerKg: 243.57,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 175182 Beans, baked, canned, plain or vegetarian
+  // estimate: $1.28 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'baked beans',
+    match: ['baked bean', 'pork and bean', 'canned baked bean'],
+    kcal: 94,
+    protein: 4.75,
+    fat: 0.37,
+    carbs: 21.14,
+    gramsPerCup: 254,
+    units: {'can': 454},
+    centsPerKg: 288.68,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 173760 Cowpeas, common (blackeyes, crowder, southern), mature seeds, c
+  // ERS 2023 Blackeye peas/Canned: $1.42 per pound x CPI 1.0507
+  Food(
+    'black-eyed peas',
+    match: [
+      'black-eyed pea',
+      'blackeye pea',
+      'canned black-eyed pea',
+      'cowpea',
+    ],
+    kcal: 77,
+    protein: 4.74,
+    fat: 0.55,
+    carbs: 13.63,
+    gramsPerCup: 172,
+    units: {'can': 260},
+    trim: 0.65,
+    centsPerKg: 329.14,
+    packageGrams: 425.24,
+  ),
+  // FDC 174254 Lima beans, large, mature seeds, canned
+  // ERS 2023 Lima beans/Canned: $1.63 per pound x CPI 1.0507
+  Food(
+    'lima beans',
+    match: ['lima bean', 'butter bean', 'baby lima bean', 'canned lima bean'],
+    kcal: 79,
+    protein: 4.93,
+    fat: 0.17,
+    carbs: 14.91,
+    gramsPerCup: 172,
+    units: {'can': 260},
+    trim: 0.65,
+    centsPerKg: 376.9,
+    packageGrams: 425.24,
+  ),
+  // FDC 173754 Broadbeans (fava beans), mature seeds, canned
+  // estimate: $1.98 for 425.243 g in 2025 x CPI 1.0230
+  Food(
+    'fava beans',
+    match: ['fava bean', 'broad bean'],
+    kcal: 71,
+    protein: 5.47,
+    fat: 0.22,
+    carbs: 12.41,
+    gramsPerCup: 172,
+    units: {'can': 260},
+    trim: 0.65,
+    centsPerKg: 476.32,
+    priceIsEstimate: true,
+    packageGrams: 425.24,
+  ),
+  // FDC 172428 Peas, green, split, mature seeds, raw
+  // estimate: $1.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'split peas',
+    match: [
+      'split pea',
+      'dried split pea',
+      'green split pea',
+      'yellow split pea',
+    ],
+    kcal: 364,
+    protein: 23.12,
+    fat: 3.89,
+    carbs: 61.63,
+    gramsPerCup: 196,
+    centsPerKg: 333.79,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 168410 Edamame, frozen, unprepared
+  // estimate: $2.48 for 340.194 g in 2025 x CPI 1.0230
+  Food(
+    'edamame',
+    match: ['edamame', 'shelled edamame'],
+    kcal: 109,
+    protein: 11.22,
+    fat: 4.73,
+    carbs: 7.61,
+    gramsPerCup: 118,
+    centsPerKg: 745.76,
+    priceIsEstimate: true,
+    packageGrams: 340.19,
+  ),
+  // FDC 174272 Tempeh
+  // estimate: $2.98 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'tempeh',
+    match: ['tempeh'],
+    kcal: 192,
+    protein: 20.29,
+    fat: 10.8,
+    carbs: 7.64,
+    gramsPerCup: 166,
+    centsPerKg: 1344.17,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 174287 Veggie burgers or soyburgers, unprepared
+  // estimate: $4.98 for 280 g in 2025 x CPI 1.0230
+  Food(
+    'veggie burger',
+    match: ['veggie burger', 'veggie patty', 'black bean burger', 'soy burger'],
+    kcal: 177,
+    protein: 15.7,
+    fat: 6.3,
+    carbs: 14.27,
+    gramsEach: 70,
+    centsPerKg: 1819.47,
+    priceIsEstimate: true,
+    packageGrams: 280,
+  ),
+  // FDC 172455 Falafel, home-prepared
+  // estimate: $4.98 for 204 g in 2025 x CPI 1.0230
+  Food(
+    'falafel',
+    match: ['falafel'],
+    kcal: 333,
+    protein: 13.31,
+    fat: 17.8,
+    carbs: 31.84,
+    gramsEach: 17,
+    centsPerKg: 2497.31,
+    priceIsEstimate: true,
   ),
   // FDC 170000 Onions, raw
   // ERS 2023 Onions/Fresh: $1.06 per pound x CPI 1.0507
@@ -1926,6 +3966,7 @@ const foodTable = <Food>[
     trim: 0.89,
     centsPerKg: 232.93,
     packageGrams: 453.59,
+    canned: 'canned carrots',
   ),
   // FDC 169988 Celery, raw
   // ERS 2023 Celery, trimmed bunches/Fresh: $1.33 per pound x CPI 1.0507
@@ -2146,6 +4187,7 @@ const foodTable = <Food>[
     trim: 0.95,
     centsPerKg: 201.39,
     buyEach: true,
+    canned: 'canned potatoes',
   ),
   // FDC 170027 Potatoes, russet, flesh and skin, raw (Includes foods for USDA'
   // BLS APU0000712112, 12 months to 2026-11: $0.913 for 453.6 g
@@ -2243,20 +4285,13 @@ const foodTable = <Food>[
     units: {'bunch': 340, 'bag': 142, 'package': 284},
     centsPerKg: 1042.5,
     packageGrams: 142,
+    canned: 'canned spinach',
   ),
   // FDC 168421 Kale, raw
   // ERS 2023 Kale/Fresh: $3.57 per pound x CPI 1.0507
   Food(
     'kale',
-    match: [
-      'kale',
-      'lacinato kale',
-      'tuscan kale',
-      'curly kale',
-      'collard green',
-      'swiss chard',
-      'chard',
-    ],
+    match: ['kale', 'lacinato kale', 'tuscan kale', 'curly kale'],
     kcal: 35,
     protein: 2.92,
     fat: 1.49,
@@ -2441,6 +4476,7 @@ const foodTable = <Food>[
     trim: 0.97,
     centsPerKg: 962.38,
     packageGrams: 226.8,
+    canned: 'canned mushrooms',
   ),
   // FDC 169998 Corn, sweet, yellow, raw
   // ERS 2023 Corn/Fresh: $2.10 per pound x CPI 1.0507
@@ -2506,6 +4542,7 @@ const foodTable = <Food>[
     gramsPerCup: 134,
     centsPerKg: 507.54,
     packageGrams: 453.59,
+    canned: 'canned peas',
   ),
   // FDC 170010 Peas, edible-podded, raw
   // estimate: $2.98 for 226.796 g in 2025 x CPI 1.0230
@@ -2533,14 +4570,7 @@ const foodTable = <Food>[
   // ERS 2023 Mixed vegetables, peas and carrots/Frozen: $2.06 per pound x CPI
   Food(
     'peas and carrots',
-    match: [
-      'pea and carrot',
-      'frozen pea and carrot',
-      'mixed vegetable',
-      'frozen mixed vegetable',
-      'stir-fry vegetable',
-      'frozen vegetable',
-    ],
+    match: ['pea and carrot', 'frozen pea and carrot', 'stir-fry vegetable'],
     kcal: 53,
     protein: 3.4,
     fat: 0.47,
@@ -2562,6 +4592,7 @@ const foodTable = <Food>[
     trim: 0.88,
     centsPerKg: 615.99,
     packageGrams: 453.59,
+    canned: 'canned green beans',
   ),
   // FDC 168389 Asparagus, raw
   // ERS 2023 Asparagus/Fresh: $3.21 per pound x CPI 1.0507
@@ -2583,7 +4614,7 @@ const foodTable = <Food>[
   // ERS 2023 Avocados/Fresh: $2.26 per pound x CPI 1.0507
   Food(
     'avocado',
-    match: ['avocado', 'ripe avocado', 'hass avocado'],
+    match: ['guacamole', 'avocado', 'ripe avocado', 'hass avocado'],
     kcal: 167,
     protein: 1.96,
     fat: 15.41,
@@ -2653,7 +4684,6 @@ const foodTable = <Food>[
     match: [
       'butternut squash',
       'squash',
-      'acorn squash',
       'winter squash',
       'kabocha squash',
       'pumpkin',
@@ -2713,6 +4743,7 @@ const foodTable = <Food>[
     centsPerKg: 446.55,
     priceIsEstimate: true,
     packageGrams: 453.59,
+    canned: 'canned beets',
   ),
   // FDC 169276 Radishes, raw
   // ERS 2023 Radish/Fresh: $1.85 per pound x CPI 1.0507
@@ -2762,6 +4793,664 @@ const foodTable = <Food>[
     centsPerKg: 1009.35,
     priceIsEstimate: true,
     buyEach: true,
+  ),
+  // FDC 169205 Artichokes, (globe or french), raw
+  // ERS 2023 Artichoke/Fresh: $2.51 per pound x CPI 1.0507
+  Food(
+    'artichoke',
+    match: ['artichoke', 'globe artichoke'],
+    kcal: 47,
+    protein: 3.27,
+    fat: 0.15,
+    carbs: 10.51,
+    gramsEach: 128,
+    trim: 0.4,
+    centsPerKg: 580.7,
+    buyEach: true,
+  ),
+  // FDC 168387 Artichokes, (globe or french), frozen, unprepared
+  // ERS 2023 Artichoke/Canned: $3.51 per pound x CPI 1.0507
+  Food(
+    'artichoke hearts',
+    match: [
+      'artichoke heart',
+      'canned artichoke heart',
+      'marinated artichoke heart',
+    ],
+    kcal: 38,
+    protein: 2.63,
+    fat: 0.43,
+    carbs: 7.75,
+    gramsPerCup: 168,
+    units: {'can': 240, 'jar': 170},
+    trim: 0.6,
+    centsPerKg: 811.94,
+    packageGrams: 396.89,
+  ),
+  // FDC 169260 Okra, raw
+  // ERS 2023 Okra/Fresh: $5.68 per pound x CPI 1.0507
+  Food(
+    'okra',
+    match: ['okra', 'frozen okra'],
+    kcal: 33,
+    protein: 1.93,
+    fat: 0.19,
+    carbs: 7.45,
+    gramsPerCup: 100,
+    gramsEach: 12,
+    centsPerKg: 1315.82,
+  ),
+  // FDC 170417 Parsnips, raw
+  // estimate: $2.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'parsnip',
+    match: ['parsnip'],
+    kcal: 75,
+    protein: 1.2,
+    fat: 0.3,
+    carbs: 17.99,
+    gramsPerCup: 133,
+    gramsEach: 130,
+    trim: 0.85,
+    centsPerKg: 672.09,
+    priceIsEstimate: true,
+  ),
+  // FDC 170465 Turnips, raw
+  // estimate: $1.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'turnip',
+    match: ['turnip'],
+    kcal: 28,
+    protein: 0.9,
+    fat: 0.1,
+    carbs: 6.43,
+    gramsPerCup: 130,
+    gramsEach: 122,
+    sizes: {'large': 183},
+    trim: 0.85,
+    centsPerKg: 333.79,
+    priceIsEstimate: true,
+  ),
+  // FDC 168454 Rutabagas, raw
+  // estimate: $1.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'rutabaga',
+    match: ['rutabaga', 'swede'],
+    kcal: 37,
+    protein: 1.08,
+    fat: 0.16,
+    carbs: 8.62,
+    gramsPerCup: 140,
+    gramsEach: 386,
+    trim: 0.85,
+    centsPerKg: 333.79,
+    priceIsEstimate: true,
+  ),
+  // FDC 170400 Celeriac, raw
+  // estimate: $2.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'celeriac',
+    match: ['celeriac', 'celery root'],
+    kcal: 42,
+    protein: 1.5,
+    fat: 0.3,
+    carbs: 9.2,
+    gramsPerCup: 156,
+    gramsEach: 640,
+    trim: 0.75,
+    centsPerKg: 672.09,
+    priceIsEstimate: true,
+  ),
+  // FDC 168451 Radishes, oriental, raw
+  // estimate: $1.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'daikon',
+    match: ['daikon', 'daikon radish', 'white radish', 'chinese radish'],
+    kcal: 18,
+    protein: 0.6,
+    fat: 0.1,
+    carbs: 4.1,
+    gramsPerCup: 116,
+    gramsEach: 338,
+    trim: 0.9,
+    centsPerKg: 333.79,
+    priceIsEstimate: true,
+  ),
+  // FDC 168424 Kohlrabi, raw
+  // estimate: $2.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'kohlrabi',
+    match: ['kohlrabi'],
+    kcal: 27,
+    protein: 1.7,
+    fat: 0.1,
+    carbs: 6.2,
+    gramsPerCup: 135,
+    trim: 0.75,
+    centsPerKg: 559.32,
+    priceIsEstimate: true,
+  ),
+  // FDC 170073 Yambean (jicama), raw
+  // estimate: $1.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'jicama',
+    match: ['jicama'],
+    kcal: 38,
+    protein: 0.72,
+    fat: 0.09,
+    carbs: 8.82,
+    gramsPerCup: 130,
+    gramsEach: 659,
+    trim: 0.9,
+    centsPerKg: 333.79,
+    priceIsEstimate: true,
+  ),
+  // FDC 169298 Squash, winter, spaghetti, raw
+  // estimate: $1.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'spaghetti squash',
+    match: ['spaghetti squash'],
+    kcal: 31,
+    protein: 0.64,
+    fat: 0.57,
+    carbs: 6.91,
+    gramsPerCup: 101,
+    gramsEach: 900,
+    trim: 0.8,
+    centsPerKg: 333.79,
+    priceIsEstimate: true,
+    buyEach: true,
+  ),
+  // FDC 168472 Squash, winter, acorn, raw
+  // ERS 2023 Acorn squash/Fresh: $1.24 per pound x CPI 1.0507
+  Food(
+    'acorn squash',
+    match: ['acorn squash'],
+    kcal: 40,
+    protein: 0.8,
+    fat: 0.1,
+    carbs: 10.42,
+    gramsPerCup: 140,
+    gramsEach: 431,
+    trim: 0.7,
+    centsPerKg: 287.57,
+    buyEach: true,
+  ),
+  // FDC 170406 Collards, raw
+  // ERS 2023 Collard greens/Fresh: $2.48 per pound x CPI 1.0507
+  Food(
+    'collard greens',
+    match: ['collard green', 'collard'],
+    kcal: 32,
+    protein: 3.02,
+    fat: 0.61,
+    carbs: 5.42,
+    gramsPerCup: 36,
+    trim: 0.7,
+    centsPerKg: 575.26,
+  ),
+  // FDC 169256 Mustard greens, raw
+  // ERS 2023 Turnip greens/Fresh: $2.97 per pound x CPI 1.0507
+  Food(
+    'mustard greens',
+    match: ['mustard green', 'turnip green'],
+    kcal: 27,
+    protein: 2.86,
+    fat: 0.42,
+    carbs: 4.67,
+    gramsPerCup: 56,
+    trim: 0.75,
+    centsPerKg: 688.48,
+  ),
+  // FDC 169991 Chard, swiss, raw
+  // estimate: $2.48 for 340 g in 2025 x CPI 1.0230
+  Food(
+    'swiss chard',
+    match: ['swiss chard', 'chard', 'rainbow chard', 'red chard'],
+    kcal: 19,
+    protein: 1.8,
+    fat: 0.2,
+    carbs: 3.74,
+    gramsPerCup: 36,
+    gramsEach: 48,
+    units: {'bunch': 340},
+    trim: 0.85,
+    centsPerKg: 746.18,
+    priceIsEstimate: true,
+  ),
+  // FDC 168412 Endive, raw
+  // estimate: $3.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'endive',
+    match: ['endive', 'belgian endive', 'frisee'],
+    kcal: 17,
+    protein: 1.25,
+    fat: 0.2,
+    carbs: 3.35,
+    gramsPerCup: 50,
+    centsPerKg: 897.62,
+    priceIsEstimate: true,
+  ),
+  // FDC 168564 Radicchio, raw
+  // estimate: $3.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'radicchio',
+    match: ['radicchio'],
+    kcal: 23,
+    protein: 1.43,
+    fat: 0.25,
+    carbs: 4.48,
+    gramsPerCup: 40,
+    centsPerKg: 897.62,
+    priceIsEstimate: true,
+  ),
+  // FDC 168566 Tomatillos, raw
+  // estimate: $2.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'tomatillo',
+    match: ['tomatillo'],
+    kcal: 32,
+    protein: 0.96,
+    fat: 1.02,
+    carbs: 5.84,
+    gramsPerCup: 132,
+    gramsEach: 34,
+    trim: 0.95,
+    centsPerKg: 559.32,
+    priceIsEstimate: true,
+  ),
+  // FDC 170497 Peppers, hot chili, green, raw
+  // estimate: $2.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'poblano',
+    match: [
+      'poblano',
+      'poblano pepper',
+      'anaheim pepper',
+      'anaheim chile',
+      'hatch chile',
+    ],
+    kcal: 40,
+    protein: 2,
+    fat: 0.2,
+    carbs: 9.46,
+    gramsEach: 120,
+    trim: 0.85,
+    centsPerKg: 559.32,
+    priceIsEstimate: true,
+  ),
+  // FDC 168571 Nopales, raw
+  // estimate: $2.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'nopales',
+    match: ['nopales', 'nopal', 'cactus paddle'],
+    kcal: 16,
+    protein: 1.32,
+    fat: 0.09,
+    carbs: 3.33,
+    gramsPerCup: 86,
+    centsPerKg: 672.09,
+    priceIsEstimate: true,
+  ),
+  // FDC 169130 Plantains, yellow, raw
+  // estimate: $0.68 for 280 g in 2025 x CPI 1.0230
+  Food(
+    'plantain',
+    match: ['plantain', 'ripe plantain'],
+    kcal: 122,
+    protein: 1.3,
+    fat: 0.35,
+    carbs: 31.89,
+    gramsPerCup: 148,
+    gramsEach: 180,
+    trim: 0.65,
+    centsPerKg: 248.44,
+    priceIsEstimate: true,
+    buyEach: true,
+  ),
+  // FDC 168215 Plantains, green, raw
+  // estimate: $0.68 for 280 g in 2025 x CPI 1.0230
+  Food(
+    'green plantain',
+    match: ['green plantain'],
+    kcal: 152,
+    protein: 1.25,
+    fat: 0.07,
+    carbs: 36.66,
+    gramsEach: 180,
+    trim: 0.65,
+    centsPerKg: 248.44,
+    priceIsEstimate: true,
+    buyEach: true,
+  ),
+  // FDC 168458 Seaweed, laver, raw
+  // estimate: $3.98 for 26 g in 2025 x CPI 1.0230
+  Food(
+    'seaweed',
+    match: [
+      'nori',
+      'seaweed',
+      'nori sheet',
+      'seaweed snack',
+      'roasted seaweed',
+    ],
+    kcal: 35,
+    protein: 5.81,
+    fat: 0.28,
+    carbs: 5.11,
+    gramsEach: 2.6,
+    units: {'sheet': 2.6},
+    centsPerKg: 15659.69,
+    priceIsEstimate: true,
+  ),
+  // FDC 170067 Waterchestnuts, chinese, canned, solids and liquids
+  // estimate: $1.28 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'water chestnuts',
+    match: ['water chestnut', 'sliced water chestnut'],
+    kcal: 50,
+    protein: 0.88,
+    fat: 0.06,
+    carbs: 12.3,
+    gramsPerCup: 140,
+    units: {'can': 140},
+    trim: 0.62,
+    centsPerKg: 577.36,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 169212 Bamboo shoots, canned, drained solids
+  // estimate: $1.28 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'bamboo shoots',
+    match: ['bamboo shoot'],
+    kcal: 19,
+    protein: 1.72,
+    fat: 0.4,
+    carbs: 3.22,
+    gramsPerCup: 131,
+    units: {'can': 140},
+    trim: 0.62,
+    centsPerKg: 577.36,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 169384 Tomatoes, sun-dried, packed in oil, drained
+  // estimate: $3.98 for 240.971 g in 2025 x CPI 1.0230
+  Food(
+    'sun-dried tomatoes',
+    match: ['sun-dried tomato', 'sundried tomato'],
+    kcal: 213,
+    protein: 5.06,
+    fat: 14.08,
+    carbs: 23.33,
+    gramsPerCup: 110,
+    centsPerKg: 1689.63,
+    priceIsEstimate: true,
+    packageGrams: 240.97,
+  ),
+  // FDC 168559 Pimento, canned
+  // estimate: $2.98 for 340.194 g in 2025 x CPI 1.0230
+  Food(
+    'roasted red peppers',
+    match: [
+      'roasted red pepper',
+      'jarred roasted red pepper',
+      'pimento',
+      'pimiento',
+    ],
+    kcal: 23,
+    protein: 1.1,
+    fat: 0.3,
+    carbs: 5.1,
+    gramsPerCup: 192,
+    units: {'jar': 340},
+    centsPerKg: 896.11,
+    priceIsEstimate: true,
+    packageGrams: 340.19,
+  ),
+  // FDC 169143 Beans, snap, green, canned, regular pack, drained solids
+  // ERS 2023 Green beans/Canned: $1.18 per pound x CPI 1.0507
+  Food(
+    'canned green beans',
+    match: ['canned green bean', 'canned cut green bean'],
+    kcal: 21,
+    protein: 1.05,
+    fat: 0.41,
+    carbs: 4.19,
+    gramsPerCup: 135,
+    units: {'can': 240},
+    trim: 0.6,
+    centsPerKg: 274.02,
+    packageGrams: 411.07,
+  ),
+  // FDC 170104 Peas, green, canned, no salt added, drained solids
+  // ERS 2023 Green peas/Canned: $1.42 per pound x CPI 1.0507
+  Food(
+    'canned peas',
+    match: ['canned pea', 'canned green pea'],
+    kcal: 69,
+    protein: 4.42,
+    fat: 0.35,
+    carbs: 12.58,
+    gramsPerCup: 170,
+    units: {'can': 250},
+    trim: 0.65,
+    centsPerKg: 329.38,
+    packageGrams: 425.24,
+  ),
+  // FDC 170396 Carrots, canned, regular pack, drained solids
+  // ERS 2023 Carrots/Canned: $1.32 per pound x CPI 1.0507
+  Food(
+    'canned carrots',
+    match: ['canned carrot', 'canned sliced carrot'],
+    kcal: 25,
+    protein: 0.64,
+    fat: 0.19,
+    carbs: 5.54,
+    gramsPerCup: 146,
+    units: {'can': 250},
+    trim: 0.6,
+    centsPerKg: 305.91,
+    packageGrams: 411.07,
+  ),
+  // FDC 170444 Potatoes, canned, drained solids
+  // ERS 2023 Potatoes/Canned: $1.10 per pound x CPI 1.0507
+  Food(
+    'canned potatoes',
+    match: [
+      'canned potato',
+      'canned new potato',
+      'canned sliced potato',
+      'canned whole potato',
+    ],
+    kcal: 60,
+    protein: 1.41,
+    fat: 0.21,
+    carbs: 13.61,
+    gramsPerCup: 180,
+    gramsEach: 35,
+    units: {'can': 255},
+    trim: 0.6,
+    centsPerKg: 255.68,
+    packageGrams: 425.24,
+  ),
+  // FDC 169286 Spinach, canned, regular pack, drained solids
+  // ERS 2023 Spinach/Canned: $1.67 per pound x CPI 1.0507
+  Food(
+    'canned spinach',
+    match: ['canned spinach'],
+    kcal: 23,
+    protein: 2.81,
+    fat: 0.5,
+    carbs: 3.4,
+    gramsPerCup: 214,
+    units: {'can': 214},
+    trim: 0.55,
+    centsPerKg: 387.05,
+    packageGrams: 382.72,
+  ),
+  // FDC 169966 Beets, canned, drained solids
+  // ERS 2023 Beets/Canned: $1.26 per pound x CPI 1.0507
+  Food(
+    'canned beets',
+    match: ['canned beet'],
+    kcal: 31,
+    protein: 0.91,
+    fat: 0.14,
+    carbs: 7.21,
+    gramsPerCup: 170,
+    units: {'can': 250},
+    trim: 0.6,
+    centsPerKg: 291.39,
+    packageGrams: 425.24,
+  ),
+  // FDC 169254 Mushrooms, canned, drained solids
+  // estimate: $1.28 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'canned mushrooms',
+    match: ['canned mushroom', 'mushroom stem and piece'],
+    kcal: 25,
+    protein: 1.87,
+    fat: 0.29,
+    carbs: 5.09,
+    gramsPerCup: 156,
+    units: {'can': 132},
+    trim: 0.6,
+    centsPerKg: 577.36,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 170065 Vegetables, mixed, canned, drained solids
+  // estimate: $1.08 for 425.243 g in 2025 x CPI 1.0230
+  Food(
+    'canned mixed vegetables',
+    match: ['canned mixed vegetable'],
+    kcal: 49,
+    protein: 2.59,
+    fat: 0.25,
+    carbs: 9.26,
+    gramsPerCup: 163,
+    units: {'can': 250},
+    trim: 0.65,
+    centsPerKg: 259.81,
+    priceIsEstimate: true,
+    packageGrams: 425.24,
+  ),
+  // FDC 170471 Vegetables, mixed, frozen, unprepared
+  // ERS 2023 Mixed vegetables, carrots, peas, corn, and green beans/Frozen: $1
+  Food(
+    'mixed vegetables',
+    match: ['mixed vegetable', 'frozen mixed vegetable', 'frozen vegetable'],
+    kcal: 72,
+    protein: 3.33,
+    fat: 0.52,
+    carbs: 13.47,
+    gramsPerCup: 135,
+    centsPerKg: 444.59,
+    packageGrams: 453.59,
+    canned: 'canned mixed vegetables',
+  ),
+  // FDC 170080 Peppers, jalapeno, canned, solids and liquids
+  // estimate: $1.98 for 340.194 g in 2025 x CPI 1.0230
+  Food(
+    'pickled jalapenos',
+    match: ['pickled jalapeno', 'jarred jalapeno', 'canned jalapeno'],
+    kcal: 27,
+    protein: 0.92,
+    fat: 0.94,
+    carbs: 4.74,
+    gramsPerCup: 104,
+    centsPerKg: 595.4,
+    priceIsEstimate: true,
+    packageGrams: 340.19,
+  ),
+  // FDC 170043 Potatoes, hash brown, frozen, plain, unprepared
+  // estimate: $2.98 for 850.485 g in 2025 x CPI 1.0230
+  Food(
+    'hash browns',
+    match: [
+      'hash brown',
+      'frozen hash brown',
+      'shredded hash brown',
+      'hash brown patty',
+    ],
+    kcal: 82,
+    protein: 2.06,
+    fat: 0.62,
+    carbs: 17.72,
+    gramsEach: 64,
+    centsPerKg: 358.45,
+    priceIsEstimate: true,
+    packageGrams: 850.49,
+  ),
+  // FDC 168948 Potatoes, french fried, cross cut, frozen, unprepared
+  // ERS 2023 Potatoes, french fries/Frozen: $2.52 per pound x CPI 1.0507
+  Food(
+    'french fries',
+    match: [
+      'french fry',
+      'frozen french fry',
+      'fry',
+      'steak fry',
+      'waffle fry',
+      'crinkle cut fry',
+      'shoestring fry',
+    ],
+    kcal: 187,
+    protein: 2.7,
+    fat: 10,
+    carbs: 22.95,
+    centsPerKg: 583.96,
+    packageGrams: 907.18,
+  ),
+  // FDC 170047 Potato puffs, frozen, unprepared
+  // estimate: $2.98 for 907.184 g in 2025 x CPI 1.0230
+  Food(
+    'tater tots',
+    match: ['tater tot', 'potato puff'],
+    kcal: 178,
+    protein: 1.93,
+    fat: 8.71,
+    carbs: 24.8,
+    gramsPerCup: 120,
+    gramsEach: 9,
+    centsPerKg: 336.04,
+    priceIsEstimate: true,
+    packageGrams: 907.18,
+  ),
+  // FDC 170445 Potatoes, mashed, dehydrated, flakes without milk, dry form
+  // estimate: $2.48 for 389.806 g in 2025 x CPI 1.0230
+  Food(
+    'instant mashed potatoes',
+    match: [
+      'instant mashed potato',
+      'instant potato',
+      'potato flake',
+      'dehydrated potato flake',
+    ],
+    kcal: 354,
+    protein: 8.34,
+    fat: 0.41,
+    carbs: 81.17,
+    gramsPerCup: 60,
+    centsPerKg: 650.84,
+    priceIsEstimate: true,
+    packageGrams: 389.81,
+  ),
+  // FDC 168555 Potatoes, mashed, home-prepared, whole milk and butter added
+  // estimate: $3.48 for 680.388 g in 2025 x CPI 1.0230
+  Food(
+    'mashed potatoes',
+    match: ['mashed potato', 'prepared mashed potato'],
+    kcal: 113,
+    protein: 1.86,
+    fat: 4.22,
+    carbs: 16.81,
+    gramsPerCup: 210,
+    centsPerKg: 523.23,
+    priceIsEstimate: true,
+    packageGrams: 680.39,
   ),
   // FDC 167746 Lemons, raw, without peel
   // BLS APU0000711412, 12 months to 2026-11: $2.065 for 453.6 g
@@ -2905,12 +5594,13 @@ const foodTable = <Food>[
     trim: 0.9,
     centsPerKg: 444.01,
     buyEach: true,
+    canned: 'canned pears',
   ),
   // FDC 169917 Oranges, raw, navels (Includes foods for USDA's Food Distributi
   // BLS APU0000711311, 12 months to 2026-09: $1.612 for 453.6 g
   Food(
     'orange',
-    match: ['orange', 'navel orange', 'clementine', 'mandarin', 'tangerine'],
+    match: ['orange', 'navel orange'],
     kcal: 49,
     protein: 0.91,
     fat: 0.15,
@@ -2965,7 +5655,7 @@ const foodTable = <Food>[
   // ERS 2023 Raspberries/Fresh: $7.97 per pound x CPI 1.0507
   Food(
     'raspberries',
-    match: ['raspberry', 'blackberry'],
+    match: ['raspberry'],
     kcal: 52,
     protein: 1.2,
     fat: 0.65,
@@ -3016,6 +5706,7 @@ const foodTable = <Food>[
     trim: 0.51,
     centsPerKg: 154.84,
     buyEach: true,
+    canned: 'canned pineapple',
   ),
   // FDC 174683 Grapes, red or green (European type, such as Thompson seedless)
   // ERS 2023 Grapes/Fresh: $2.25 per pound x CPI 1.0507
@@ -3035,7 +5726,7 @@ const foodTable = <Food>[
   // ERS 2023 Peaches/Fresh: $2.46 per pound x CPI 1.0507
   Food(
     'peach',
-    match: ['peach', 'nectarine'],
+    match: ['peach'],
     kcal: 39,
     protein: 0.91,
     fat: 0.25,
@@ -3045,12 +5736,13 @@ const foodTable = <Food>[
     trim: 0.96,
     centsPerKg: 569.18,
     buyEach: true,
+    canned: 'canned peaches',
   ),
   // FDC 167765 Watermelon, raw
   // ERS 2023 Watermelon/Fresh: $0.41 per pound x CPI 1.0507
   Food(
     'melon',
-    match: ['watermelon', 'melon', 'cantaloupe', 'honeydew'],
+    match: ['watermelon', 'melon'],
     kcal: 30,
     protein: 0.61,
     fat: 0.15,
@@ -3086,6 +5778,509 @@ const foodTable = <Food>[
     gramsPerCup: 160,
     centsPerKg: 1219.36,
     packageGrams: 170.1,
+  ),
+  // FDC 169092 Melons, cantaloupe, raw
+  // ERS 2023 Cantaloupe/Fresh: $0.79 per pound x CPI 1.0507
+  Food(
+    'cantaloupe',
+    match: ['cantaloupe', 'muskmelon', 'rockmelon'],
+    kcal: 34,
+    protein: 0.84,
+    fat: 0.19,
+    carbs: 8.16,
+    gramsPerCup: 160,
+    gramsEach: 552,
+    trim: 0.51,
+    centsPerKg: 183.45,
+    buyEach: true,
+  ),
+  // FDC 169911 Melons, honeydew, raw
+  // ERS 2023 Honeydew/Fresh: $1.25 per pound x CPI 1.0507
+  Food(
+    'honeydew',
+    match: ['honeydew', 'honeydew melon'],
+    kcal: 36,
+    protein: 0.54,
+    fat: 0.14,
+    carbs: 9.09,
+    gramsPerCup: 170,
+    gramsEach: 1000,
+    trim: 0.46,
+    centsPerKg: 289.57,
+    buyEach: true,
+  ),
+  // FDC 169105 Tangerines, (mandarin oranges), raw
+  // ERS 2023 Clementines/Fresh: $1.59 per pound x CPI 1.0507
+  Food(
+    'tangerine',
+    match: [
+      'tangerine',
+      'clementine',
+      'mandarin',
+      'mandarin orange',
+      'satsuma',
+    ],
+    kcal: 53,
+    protein: 0.81,
+    fat: 0.31,
+    carbs: 13.34,
+    gramsPerCup: 195,
+    gramsEach: 76,
+    sizes: {'large': 120},
+    trim: 0.77,
+    centsPerKg: 367.29,
+    buyEach: true,
+    canned: 'canned mandarin oranges',
+  ),
+  // FDC 174673 Grapefruit, raw, pink and red, all areas
+  // ERS 2023 Grapefruit/Fresh: $1.40 per pound x CPI 1.0507
+  Food(
+    'grapefruit',
+    match: ['grapefruit', 'pink grapefruit', 'ruby red grapefruit'],
+    kcal: 42,
+    protein: 0.77,
+    fat: 0.14,
+    carbs: 10.66,
+    gramsPerCup: 230,
+    gramsEach: 246,
+    trim: 0.55,
+    centsPerKg: 323.33,
+    buyEach: true,
+  ),
+  // FDC 171719 Cherries, sweet, raw
+  // ERS 2023 Cherries/Fresh: $3.66 per pound x CPI 1.0507
+  Food(
+    'cherries',
+    match: ['cherry', 'sweet cherry', 'bing cherry', 'fresh cherry'],
+    kcal: 63,
+    protein: 1.06,
+    fat: 0.2,
+    carbs: 16.01,
+    gramsPerCup: 154,
+    gramsEach: 8.2,
+    trim: 0.92,
+    centsPerKg: 847.8,
+    packageGrams: 453.59,
+  ),
+  // FDC 173946 Blackberries, raw
+  // ERS 2023 Blackberries/Fresh: $6.83 per pound x CPI 1.0507
+  Food(
+    'blackberries',
+    match: ['blackberry'],
+    kcal: 43,
+    protein: 1.39,
+    fat: 0.49,
+    carbs: 9.61,
+    gramsPerCup: 144,
+    gramsEach: 5,
+    centsPerKg: 1583.18,
+    packageGrams: 170.1,
+  ),
+  // FDC 171722 Cranberries, raw
+  // estimate: $2.48 for 340.194 g in 2025 x CPI 1.0230
+  Food(
+    'cranberries',
+    match: ['cranberry', 'fresh cranberry', 'frozen cranberry'],
+    kcal: 46,
+    protein: 0.46,
+    fat: 0.13,
+    carbs: 11.97,
+    gramsPerCup: 100,
+    centsPerKg: 745.76,
+    priceIsEstimate: true,
+    packageGrams: 340.19,
+  ),
+  // FDC 168153 Kiwifruit, green, raw
+  // ERS 2023 Kiwi/Fresh: $2.83 per pound x CPI 1.0507
+  Food(
+    'kiwi',
+    match: ['kiwi', 'kiwifruit', 'kiwi fruit'],
+    kcal: 61,
+    protein: 1.14,
+    fat: 0.52,
+    carbs: 14.66,
+    gramsPerCup: 180,
+    gramsEach: 69,
+    trim: 0.86,
+    centsPerKg: 656.65,
+    buyEach: true,
+  ),
+  // FDC 169949 Plums, raw
+  // ERS 2023 Plum/Fresh: $2.66 per pound x CPI 1.0507
+  Food(
+    'plum',
+    match: ['plum', 'black plum', 'red plum'],
+    kcal: 46,
+    protein: 0.7,
+    fat: 0.28,
+    carbs: 11.42,
+    gramsPerCup: 165,
+    gramsEach: 66,
+    trim: 0.94,
+    centsPerKg: 615.77,
+    buyEach: true,
+  ),
+  // FDC 171697 Apricots, raw
+  // ERS 2023 Apricots/Fresh: $3.80 per pound x CPI 1.0507
+  Food(
+    'apricot',
+    match: ['apricot', 'fresh apricot'],
+    kcal: 48,
+    protein: 1.4,
+    fat: 0.39,
+    carbs: 11.12,
+    gramsPerCup: 155,
+    gramsEach: 35,
+    trim: 0.93,
+    centsPerKg: 881.12,
+    buyEach: true,
+  ),
+  // FDC 169914 Nectarines, raw
+  // ERS 2023 Nectarines/Fresh: $2.48 per pound x CPI 1.0507
+  Food(
+    'nectarine',
+    match: ['nectarine'],
+    kcal: 44,
+    protein: 1.06,
+    fat: 0.32,
+    carbs: 10.55,
+    gramsPerCup: 143,
+    gramsEach: 142,
+    trim: 0.91,
+    centsPerKg: 573.39,
+    buyEach: true,
+  ),
+  // FDC 169134 Pomegranates, raw
+  // ERS 2023 Pomegranate/Fresh: $2.48 per pound x CPI 1.0507
+  Food(
+    'pomegranate',
+    match: ['pomegranate', 'pomegranate seed', 'pomegranate aril'],
+    kcal: 83,
+    protein: 1.67,
+    fat: 1.17,
+    carbs: 18.7,
+    gramsPerCup: 174,
+    gramsEach: 282,
+    trim: 0.56,
+    centsPerKg: 573.46,
+    buyEach: true,
+  ),
+  // FDC 169926 Papayas, raw
+  // ERS 2023 Papaya/Fresh: $1.31 per pound x CPI 1.0507
+  Food(
+    'papaya',
+    match: ['papaya'],
+    kcal: 43,
+    protein: 0.47,
+    fat: 0.26,
+    carbs: 10.82,
+    gramsPerCup: 145,
+    gramsEach: 500,
+    trim: 0.62,
+    centsPerKg: 302.42,
+    buyEach: true,
+  ),
+  // FDC 173021 Figs, raw
+  // estimate: $4.98 for 400 g in 2025 x CPI 1.0230
+  Food(
+    'fig',
+    match: ['fig', 'fresh fig'],
+    kcal: 74,
+    protein: 0.75,
+    fat: 0.3,
+    carbs: 19.18,
+    gramsEach: 50,
+    trim: 0.95,
+    centsPerKg: 1273.63,
+    priceIsEstimate: true,
+  ),
+  // FDC 173044 Guavas, common, raw
+  // estimate: $3.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'guava',
+    match: ['guava'],
+    kcal: 68,
+    protein: 2.55,
+    fat: 0.95,
+    carbs: 14.32,
+    gramsPerCup: 165,
+    gramsEach: 55,
+    centsPerKg: 897.62,
+    priceIsEstimate: true,
+  ),
+  // FDC 169108 Passion-fruit, (granadilla), purple, raw
+  // estimate: $0.98 for 36 g in 2025 x CPI 1.0230
+  Food(
+    'passion fruit',
+    match: ['passion fruit', 'passionfruit'],
+    kcal: 97,
+    protein: 2.2,
+    fat: 0.7,
+    carbs: 23.38,
+    gramsEach: 18,
+    trim: 0.5,
+    centsPerKg: 2784.82,
+    priceIsEstimate: true,
+    buyEach: true,
+  ),
+  // FDC 169086 Litchis, raw
+  // estimate: $5.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'lychee',
+    match: ['lychee', 'litchi'],
+    kcal: 66,
+    protein: 0.83,
+    fat: 0.44,
+    carbs: 16.53,
+    gramsPerCup: 190,
+    gramsEach: 9.6,
+    trim: 0.6,
+    centsPerKg: 1348.68,
+    priceIsEstimate: true,
+  ),
+  // FDC 169941 Persimmons, japanese, raw
+  // estimate: $1.48 for 168 g in 2025 x CPI 1.0230
+  Food(
+    'persimmon',
+    match: ['persimmon'],
+    kcal: 70,
+    protein: 0.58,
+    fat: 0.19,
+    carbs: 18.59,
+    gramsEach: 168,
+    trim: 0.85,
+    centsPerKg: 901.21,
+    priceIsEstimate: true,
+    buyEach: true,
+  ),
+  // FDC 171726 Dates, deglet noor
+  // ERS 2023 Dates/Dried: $5.89 per pound x CPI 1.0507
+  Food(
+    'dates',
+    match: ['date', 'pitted date', 'deglet noor date', 'chopped date'],
+    kcal: 282,
+    protein: 2.45,
+    fat: 0.39,
+    carbs: 75.03,
+    gramsPerCup: 147,
+    gramsEach: 7,
+    centsPerKg: 1363.9,
+    packageGrams: 226.8,
+  ),
+  // FDC 168191 Dates, medjool
+  // ERS 2023 Dates/Dried: $5.89 per pound x CPI 1.0507
+  Food(
+    'medjool dates',
+    match: ['medjool date'],
+    kcal: 277,
+    protein: 1.81,
+    fat: 0.15,
+    carbs: 74.97,
+    gramsEach: 24,
+    centsPerKg: 1363.9,
+    packageGrams: 453.59,
+  ),
+  // FDC 168162 Plums, dried (prunes), uncooked
+  // ERS 2023 Plum (prunes)/Dried: $6.91 per pound x CPI 1.0507
+  Food(
+    'prunes',
+    match: ['prune', 'dried plum'],
+    kcal: 240,
+    protein: 2.18,
+    fat: 0.38,
+    carbs: 63.88,
+    gramsPerCup: 174,
+    gramsEach: 9.5,
+    centsPerKg: 1599.84,
+    packageGrams: 453.59,
+  ),
+  // FDC 173941 Apricots, dried, sulfured, uncooked
+  // ERS 2023 Apricots/Dried: $8.63 per pound x CPI 1.0507
+  Food(
+    'dried apricots',
+    match: ['dried apricot'],
+    kcal: 241,
+    protein: 3.39,
+    fat: 0.51,
+    carbs: 62.64,
+    gramsPerCup: 130,
+    gramsEach: 7,
+    centsPerKg: 2000.1,
+    packageGrams: 170.1,
+  ),
+  // FDC 174665 Figs, dried, uncooked
+  // ERS 2023 Figs/Dried: $8.05 per pound x CPI 1.0507
+  Food(
+    'dried figs',
+    match: ['dried fig'],
+    kcal: 249,
+    protein: 3.3,
+    fat: 0.93,
+    carbs: 63.87,
+    gramsPerCup: 149,
+    gramsEach: 8.4,
+    centsPerKg: 1864.53,
+    packageGrams: 226.8,
+  ),
+  // FDC 169091 Mango, dried, sweetened
+  // ERS 2023 Mangoes/Dried: $10.11 per pound x CPI 1.0507
+  Food(
+    'dried mango',
+    match: ['dried mango'],
+    kcal: 319,
+    protein: 2.45,
+    fat: 1.18,
+    carbs: 78.58,
+    gramsPerCup: 160,
+    centsPerKg: 2341.87,
+    packageGrams: 170.1,
+  ),
+  // FDC 171708 Cherries, tart, dried, sweetened (Includes foods for USDA's Foo
+  // estimate: $4.48 for 141.748 g in 2025 x CPI 1.0230
+  Food(
+    'dried cherries',
+    match: ['dried cherry', 'dried tart cherry'],
+    kcal: 333,
+    protein: 1.25,
+    fat: 0.73,
+    carbs: 80.45,
+    gramsPerCup: 160,
+    centsPerKg: 3233.23,
+    priceIsEstimate: true,
+    packageGrams: 141.75,
+  ),
+  // FDC 168849 Snacks, banana chips
+  // estimate: $2.98 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'banana chips',
+    match: ['banana chip'],
+    kcal: 519,
+    protein: 2.3,
+    fat: 33.6,
+    carbs: 58.4,
+    gramsPerCup: 72,
+    centsPerKg: 1344.17,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 171695 Applesauce, canned, unsweetened, without added ascorbic acid (I
+  // ERS 2023 Apples, applesauce/Canned: $1.21 per pound x CPI 1.0507
+  Food(
+    'applesauce',
+    match: ['applesauce', 'apple sauce', 'unsweetened applesauce'],
+    kcal: 42,
+    protein: 0.17,
+    fat: 0.1,
+    carbs: 11.27,
+    gramsPerCup: 244,
+    centsPerKg: 279.85,
+    packageGrams: 680.39,
+  ),
+  // FDC 169930 Peaches, canned, juice pack, solids and liquids
+  // ERS 2023 Peaches, in juice/Canned: $2.49 per pound x CPI 1.0507
+  Food(
+    'canned peaches',
+    match: ['canned peach', 'peach in juice', 'canned sliced peach'],
+    kcal: 44,
+    protein: 0.63,
+    fat: 0.03,
+    carbs: 11.57,
+    gramsPerCup: 248,
+    units: {'can': 425},
+    centsPerKg: 576.05,
+    packageGrams: 425.24,
+  ),
+  // FDC 169936 Pears, canned, juice pack, solids and liquids
+  // ERS 2023 Pears, in juice/Canned: $2.33 per pound x CPI 1.0507
+  Food(
+    'canned pears',
+    match: ['canned pear', 'pear in juice'],
+    kcal: 50,
+    protein: 0.34,
+    fat: 0.07,
+    carbs: 12.94,
+    gramsPerCup: 248,
+    units: {'can': 425},
+    centsPerKg: 539.51,
+    packageGrams: 425.24,
+  ),
+  // FDC 169126 Pineapple, canned, juice pack, solids and liquids
+  // ERS 2023 Pineapple, in juice/Canned: $1.72 per pound x CPI 1.0507
+  Food(
+    'canned pineapple',
+    match: [
+      'canned pineapple',
+      'crushed pineapple',
+      'pineapple tidbit',
+      'pineapple ring',
+      'canned pineapple chunk',
+    ],
+    kcal: 60,
+    protein: 0.42,
+    fat: 0.08,
+    carbs: 15.7,
+    gramsPerCup: 249,
+    units: {'can': 567},
+    centsPerKg: 398.77,
+    packageGrams: 566.99,
+  ),
+  // FDC 169106 Tangerines, (mandarin oranges), canned, juice pack
+  // estimate: $1.28 for 311.844 g in 2025 x CPI 1.0230
+  Food(
+    'canned mandarin oranges',
+    match: ['canned mandarin orange', 'canned mandarin'],
+    kcal: 37,
+    protein: 0.62,
+    fat: 0.03,
+    carbs: 9.57,
+    gramsPerCup: 249,
+    units: {'can': 312},
+    centsPerKg: 419.9,
+    priceIsEstimate: true,
+    packageGrams: 311.84,
+  ),
+  // FDC 174668 Fruit cocktail, (peach and pineapple and pear and grape and che
+  // ERS 2023 Fruit cocktail, in juice/Canned: $2.65 per pound x CPI 1.0507
+  Food(
+    'fruit cocktail',
+    match: ['fruit cocktail', 'canned fruit cocktail'],
+    kcal: 46,
+    protein: 0.46,
+    fat: 0.01,
+    carbs: 11.86,
+    gramsPerCup: 237,
+    units: {'can': 425},
+    centsPerKg: 613.98,
+    packageGrams: 425.24,
+  ),
+  // FDC 167766 Maraschino cherries, canned, drained
+  // estimate: $2.98 for 283.495 g in 2025 x CPI 1.0230
+  Food(
+    'maraschino cherries',
+    match: ['maraschino cherry'],
+    kcal: 165,
+    protein: 0.22,
+    fat: 0.21,
+    carbs: 41.97,
+    gramsEach: 5,
+    centsPerKg: 1075.34,
+    priceIsEstimate: true,
+    packageGrams: 283.5,
+  ),
+  // FDC 173961 Cranberry sauce, canned, sweetened
+  // estimate: $1.48 for 396.893 g in 2025 x CPI 1.0230
+  Food(
+    'cranberry sauce',
+    match: ['cranberry sauce', 'jellied cranberry sauce'],
+    kcal: 159,
+    protein: 0.9,
+    fat: 0.15,
+    carbs: 40.4,
+    gramsPerCup: 277,
+    units: {'can': 397},
+    centsPerKg: 381.47,
+    priceIsEstimate: true,
+    packageGrams: 396.89,
   ),
   // FDC 170416 Parsley, fresh
   // estimate: $0.98 for 60 g in 2025 x CPI 1.0230
@@ -3577,6 +6772,7 @@ const foodTable = <Food>[
   Food(
     'salt',
     match: [
+      'celery salt',
       'salt',
       'kosher salt',
       'sea salt',
@@ -3673,6 +6869,140 @@ const foodTable = <Food>[
     centsPerKg: 9060.81,
     priceIsEstimate: true,
     packageGrams: 28,
+  ),
+  // FDC 170929 Spices, mustard seed, ground
+  // estimate: $2.98 for 56.699 g in 2025 x CPI 1.0230
+  Food(
+    'dry mustard',
+    match: ['dry mustard', 'mustard powder', 'ground mustard'],
+    kcal: 508,
+    protein: 26.08,
+    fat: 36.24,
+    carbs: 28.09,
+    gramsPerCup: 101,
+    centsPerKg: 5376.68,
+    priceIsEstimate: true,
+    packageGrams: 56.7,
+  ),
+  // FDC 170920 Spices, celery seed
+  // estimate: $2.48 for 42.5242 g in 2025 x CPI 1.0230
+  Food(
+    'celery seed',
+    match: ['celery seed'],
+    kcal: 392,
+    protein: 18.07,
+    fat: 25.27,
+    carbs: 41.35,
+    gramsPerCup: 104,
+    centsPerKg: 5966.07,
+    priceIsEstimate: true,
+    packageGrams: 42.52,
+  ),
+  // FDC 170918 Spices, caraway seed
+  // estimate: $2.98 for 42.5242 g in 2025 x CPI 1.0230
+  Food(
+    'caraway seed',
+    match: ['caraway seed', 'caraway'],
+    kcal: 333,
+    protein: 19.77,
+    fat: 14.59,
+    carbs: 49.9,
+    gramsPerCup: 107,
+    centsPerKg: 7168.91,
+    priceIsEstimate: true,
+    packageGrams: 42.52,
+  ),
+  // FDC 171331 Spices, poultry seasoning
+  // estimate: $1.98 for 28.3495 g in 2025 x CPI 1.0230
+  Food(
+    'poultry seasoning',
+    match: ['poultry seasoning'],
+    kcal: 307,
+    protein: 9.59,
+    fat: 7.53,
+    carbs: 65.59,
+    gramsPerCup: 70,
+    centsPerKg: 7144.85,
+    priceIsEstimate: true,
+    packageGrams: 28.35,
+  ),
+  // FDC 170934 Spices, saffron
+  // estimate: $6.98 for 0.5 g in 2025 x CPI 1.0230
+  Food(
+    'saffron',
+    match: ['saffron', 'saffron thread'],
+    kcal: 310,
+    protein: 11.43,
+    fat: 5.85,
+    carbs: 65.37,
+    gramsPerCup: 34,
+    centsPerKg: 1428100.46,
+    priceIsEstimate: true,
+    packageGrams: 0.5,
+  ),
+  // FDC 175041 Leavening agents, cream of tartar
+  // estimate: $3.98 for 42.5242 g in 2025 x CPI 1.0230
+  Food(
+    'cream of tartar',
+    match: ['cream of tartar'],
+    kcal: 258,
+    protein: 0,
+    fat: 0,
+    carbs: 61.5,
+    gramsPerCup: 144,
+    centsPerKg: 9574.58,
+    priceIsEstimate: true,
+    packageGrams: 42.52,
+  ),
+  // FDC 171165 Soup, onion, dry, mix
+  // estimate: $1.48 for 78 g in 2025 x CPI 1.0230
+  Food(
+    'onion soup mix',
+    match: ['onion soup mix', 'dry onion soup mix'],
+    kcal: 293,
+    protein: 7.48,
+    fat: 0.34,
+    carbs: 65.07,
+    units: {'packet': 39, 'envelope': 39},
+    centsPerKg: 1941.07,
+    priceIsEstimate: true,
+    packageGrams: 78,
+  ),
+  // FDC 171565 Gravy, brown, dry
+  // estimate: $0.98 for 25 g in 2025 x CPI 1.0230
+  Food(
+    'gravy mix',
+    match: ['gravy mix', 'brown gravy mix', 'gravy packet'],
+    kcal: 367,
+    protein: 10.74,
+    fat: 9.61,
+    carbs: 59.38,
+    units: {'packet': 25, 'envelope': 25},
+    centsPerKg: 4010.14,
+    priceIsEstimate: true,
+    packageGrams: 25,
+  ),
+  // FDC 170257 Sweeteners, tabletop, sucralose, SPLENDA packets
+  // estimate: $4.98 for 100 g in 2025 x CPI 1.0230
+  Food(
+    'sweetener',
+    match: [
+      'sweetener',
+      'sugar substitute',
+      'splenda',
+      'sucralose',
+      'stevia',
+      'monk fruit sweetener',
+    ],
+    kcal: 336,
+    protein: 0,
+    fat: 0,
+    carbs: 91.17,
+    gramsPerCup: 24,
+    units: {'packet': 1},
+    centsPerKg: 5094.51,
+    priceIsEstimate: true,
+    packageGrams: 100,
   ),
   // FDC 169655 Sugars, granulated
   // BLS APU0000715211, 12 months to 2026-11: $1.006 for 453.6 g
@@ -3772,6 +7102,16 @@ const foodTable = <Food>[
   Food(
     'jam',
     match: [
+      'apricot jam',
+      'apricot preserve',
+      'cherry jam',
+      'plum jam',
+      'fig jam',
+      'peach jam',
+      'raspberry jam',
+      'blueberry jam',
+      'blackberry jam',
+      'orange marmalade',
       'jam',
       'jelly',
       'preserves',
@@ -3797,11 +7137,8 @@ const foodTable = <Food>[
       'chocolate chip',
       'semisweet chocolate chip',
       'chocolate',
-      'dark chocolate',
       'semi-sweet chocolate chip',
-      'milk chocolate chip',
       'chocolate chunk',
-      'bittersweet chocolate',
     ],
     kcal: 480,
     protein: 4.2,
@@ -3825,6 +7162,447 @@ const foodTable = <Food>[
     centsPerKg: 1569.7,
     priceIsEstimate: true,
     packageGrams: 226.8,
+  ),
+  // FDC 168837 Syrups, corn, light
+  // estimate: $3.48 for 454 g in 2025 x CPI 1.0230
+  Food(
+    'corn syrup',
+    match: ['corn syrup', 'light corn syrup', 'karo syrup'],
+    kcal: 283,
+    protein: 0,
+    fat: 0.2,
+    carbs: 76.79,
+    gramsPerCup: 341,
+    centsPerKg: 784.15,
+    priceIsEstimate: true,
+    packageGrams: 454,
+  ),
+  // FDC 167995 Candies, marshmallows
+  // estimate: $1.48 for 283.495 g in 2025 x CPI 1.0230
+  Food(
+    'marshmallows',
+    match: ['marshmallow', 'mini marshmallow', 'miniature marshmallow'],
+    kcal: 318,
+    protein: 1.8,
+    fat: 0.2,
+    carbs: 81.3,
+    gramsPerCup: 50,
+    gramsEach: 7,
+    centsPerKg: 534.06,
+    priceIsEstimate: true,
+    packageGrams: 283.5,
+  ),
+  // FDC 170273 Chocolate, dark, 70-85% cacao solids
+  // estimate: $2.98 for 99.2232 g in 2025 x CPI 1.0230
+  Food(
+    'dark chocolate',
+    match: ['dark chocolate', 'bittersweet chocolate', 'dark chocolate bar'],
+    kcal: 598,
+    protein: 7.79,
+    fat: 42.63,
+    carbs: 45.9,
+    gramsPerCup: 170,
+    units: {'bar': 101},
+    centsPerKg: 3072.39,
+    priceIsEstimate: true,
+    packageGrams: 99.22,
+  ),
+  // FDC 167587 Candies, milk chocolate
+  // estimate: $1.98 for 113.398 g in 2025 x CPI 1.0230
+  Food(
+    'milk chocolate',
+    match: ['milk chocolate', 'milk chocolate chip', 'chocolate bar'],
+    kcal: 535,
+    protein: 7.65,
+    fat: 29.66,
+    carbs: 59.4,
+    gramsPerCup: 168,
+    units: {'bar': 44},
+    centsPerKg: 1786.21,
+    priceIsEstimate: true,
+    packageGrams: 113.4,
+  ),
+  // FDC 167571 Candies, white chocolate
+  // estimate: $2.48 for 311.844 g in 2025 x CPI 1.0230
+  Food(
+    'white chocolate',
+    match: ['white chocolate', 'white chocolate chip', 'white baking chip'],
+    kcal: 539,
+    protein: 5.87,
+    fat: 32.09,
+    carbs: 59.24,
+    gramsPerCup: 170,
+    centsPerKg: 813.56,
+    priceIsEstimate: true,
+    packageGrams: 311.84,
+  ),
+  // FDC 174117 Beverages, chocolate syrup
+  // estimate: $2.48 for 680.388 g in 2025 x CPI 1.0230
+  Food(
+    'chocolate syrup',
+    match: ['chocolate syrup', 'chocolate sauce'],
+    kcal: 279,
+    protein: 2.1,
+    fat: 1.13,
+    carbs: 65.1,
+    gramsPerCup: 300,
+    centsPerKg: 372.88,
+    priceIsEstimate: true,
+    packageGrams: 680.39,
+  ),
+  // FDC 168835 Syrups, chocolate, fudge-type
+  // estimate: $2.98 for 333.107 g in 2025 x CPI 1.0230
+  Food(
+    'hot fudge',
+    match: ['hot fudge', 'fudge sauce', 'hot fudge sauce'],
+    kcal: 350,
+    protein: 4.6,
+    fat: 8.9,
+    carbs: 62.9,
+    gramsPerCup: 304,
+    centsPerKg: 915.18,
+    priceIsEstimate: true,
+    packageGrams: 333.11,
+  ),
+  // FDC 168841 Toppings, butterscotch or caramel
+  // estimate: $2.98 for 340.194 g in 2025 x CPI 1.0230
+  Food(
+    'caramel sauce',
+    match: ['caramel sauce', 'caramel', 'caramel topping', 'butterscotch'],
+    kcal: 216,
+    protein: 1.21,
+    fat: 0,
+    carbs: 57.01,
+    gramsPerCup: 328,
+    centsPerKg: 896.11,
+    priceIsEstimate: true,
+    packageGrams: 340.19,
+  ),
+  // FDC 168000 Chocolate-flavored hazelnut spread
+  // estimate: $3.98 for 368.543 g in 2025 x CPI 1.0230
+  Food(
+    'hazelnut spread',
+    match: ['hazelnut spread', 'chocolate hazelnut spread', 'nutella'],
+    kcal: 539,
+    protein: 5.41,
+    fat: 29.73,
+    carbs: 62.36,
+    gramsPerCup: 296,
+    centsPerKg: 1104.76,
+    priceIsEstimate: true,
+    packageGrams: 368.54,
+  ),
+  // FDC 169620 Frostings, vanilla, creamy, ready-to-eat
+  // estimate: $1.68 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'frosting',
+    match: ['frosting', 'vanilla frosting', 'icing', 'buttercream'],
+    kcal: 418,
+    protein: 0,
+    fat: 16.23,
+    carbs: 67.89,
+    gramsPerCup: 264,
+    centsPerKg: 378.89,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 168795 Frostings, chocolate, creamy, ready-to-eat
+  // estimate: $1.68 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'chocolate frosting',
+    match: ['chocolate frosting', 'chocolate icing'],
+    kcal: 397,
+    protein: 1.1,
+    fat: 17.6,
+    carbs: 63.2,
+    gramsPerCup: 328,
+    centsPerKg: 378.89,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 172716 Cookies, chocolate chip, commercially prepared, regular, higher
+  // estimate: $3.48 for 368.543 g in 2025 x CPI 1.0230
+  Food(
+    'chocolate chip cookies',
+    match: ['chocolate chip cookie', 'cookie'],
+    kcal: 492,
+    protein: 5.1,
+    fat: 24.72,
+    carbs: 65.36,
+    gramsEach: 13,
+    centsPerKg: 965.97,
+    priceIsEstimate: true,
+    packageGrams: 368.54,
+  ),
+  // FDC 172718 Cookies, chocolate sandwich, with creme filling, regular
+  // estimate: $2.98 for 405.398 g in 2025 x CPI 1.0230
+  Food(
+    'sandwich cookies',
+    match: [
+      'sandwich cookie',
+      'chocolate sandwich cookie',
+      'oreo',
+      'oreo cookie',
+    ],
+    kcal: 464,
+    protein: 5.21,
+    fat: 19.14,
+    carbs: 71,
+    gramsEach: 12,
+    centsPerKg: 751.98,
+    priceIsEstimate: true,
+    packageGrams: 405.4,
+  ),
+  // FDC 174971 Cookies, sugar, commercially prepared, regular (includes vanill
+  // estimate: $3.48 for 340.194 g in 2025 x CPI 1.0230
+  Food(
+    'sugar cookies',
+    match: ['sugar cookie'],
+    kcal: 464,
+    protein: 5.35,
+    fat: 19.55,
+    carbs: 67.34,
+    gramsEach: 17,
+    centsPerKg: 1046.47,
+    priceIsEstimate: true,
+  ),
+  // FDC 172725 Cookies, oatmeal, commercially prepared, regular
+  // estimate: $3.48 for 340.194 g in 2025 x CPI 1.0230
+  Food(
+    'oatmeal cookies',
+    match: ['oatmeal cookie', 'oatmeal raisin cookie'],
+    kcal: 450,
+    protein: 6.2,
+    fat: 18.1,
+    carbs: 68.7,
+    gramsEach: 25,
+    centsPerKg: 1046.47,
+    priceIsEstimate: true,
+  ),
+  // FDC 174953 Cookies, chocolate chip, refrigerated dough
+  // estimate: $2.98 for 467.767 g in 2025 x CPI 1.0230
+  Food(
+    'cookie dough',
+    match: ['cookie dough', 'refrigerated cookie dough'],
+    kcal: 451,
+    protein: 3.98,
+    fat: 21.33,
+    carbs: 61.02,
+    centsPerKg: 651.72,
+    priceIsEstimate: true,
+    packageGrams: 467.77,
+  ),
+  // FDC 172713 Cookies, brownies, commercially prepared
+  // estimate: $4.98 for 448 g in 2025 x CPI 1.0230
+  Food(
+    'brownie',
+    match: ['brownie'],
+    kcal: 405,
+    protein: 4.8,
+    fat: 16.3,
+    carbs: 63.9,
+    gramsEach: 56,
+    centsPerKg: 1137.17,
+    priceIsEstimate: true,
+  ),
+  // FDC 174992 Doughnuts, cake-type, plain, sugared or glazed
+  // estimate: $1.00 for 45 g in 2025 x CPI 1.0230
+  Food(
+    'donut',
+    match: [
+      'donut',
+      'doughnut',
+      'glazed donut',
+      'cake donut',
+      'glazed doughnut',
+    ],
+    kcal: 426,
+    protein: 5.2,
+    fat: 22.9,
+    carbs: 50.8,
+    gramsEach: 45,
+    centsPerKg: 2273.32,
+    priceIsEstimate: true,
+  ),
+  // FDC 174940 Cake, pound, commercially prepared, other than all butter, enri
+  // estimate: $3.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'pound cake',
+    match: ['pound cake'],
+    kcal: 389,
+    protein: 5.2,
+    fat: 17.9,
+    carbs: 52.5,
+    units: {'slice': 30},
+    centsPerKg: 897.62,
+    priceIsEstimate: true,
+  ),
+  // FDC 174944 Cake, yellow, commercially prepared, with chocolate frosting, i
+  // estimate: $14.98 for 1729 g in 2025 x CPI 1.0230
+  Food(
+    'cake',
+    match: [
+      'cake',
+      'frosted cake',
+      'birthday cake',
+      'sheet cake',
+      'chocolate cake',
+    ],
+    kcal: 379,
+    protein: 3.16,
+    fat: 17.75,
+    carbs: 55.36,
+    units: {'slice': 80, 'piece': 80},
+    centsPerKg: 886.32,
+    priceIsEstimate: true,
+  ),
+  // FDC 172711 Cake, cheesecake, commercially prepared
+  // estimate: $9.98 for 850.485 g in 2025 x CPI 1.0230
+  Food(
+    'cheesecake',
+    match: ['cheesecake'],
+    kcal: 321,
+    protein: 5.5,
+    fat: 22.5,
+    carbs: 25.5,
+    units: {'slice': 125},
+    centsPerKg: 1200.43,
+    priceIsEstimate: true,
+  ),
+  // FDC 175011 Pie, apple, commercially prepared, enriched flour
+  // estimate: $5.98 for 1000 g in 2025 x CPI 1.0230
+  Food(
+    'apple pie',
+    match: ['apple pie'],
+    kcal: 237,
+    protein: 1.9,
+    fat: 11,
+    carbs: 34,
+    units: {'slice': 125},
+    centsPerKg: 611.75,
+    priceIsEstimate: true,
+  ),
+  // FDC 172787 Pie, pumpkin, commercially prepared
+  // estimate: $5.98 for 995 g in 2025 x CPI 1.0230
+  Food(
+    'pumpkin pie',
+    match: ['pumpkin pie'],
+    kcal: 243,
+    protein: 3.9,
+    fat: 9.75,
+    carbs: 34.83,
+    units: {'slice': 133},
+    centsPerKg: 614.82,
+    priceIsEstimate: true,
+  ),
+  // FDC 168775 Gelatin desserts, dry mix
+  // estimate: $1.08 for 85 g in 2025 x CPI 1.0230
+  Food(
+    'jello',
+    match: ['jello', 'gelatin dessert', 'jello mix', 'flavored gelatin'],
+    kcal: 381,
+    protein: 7.8,
+    fat: 0,
+    carbs: 90.5,
+    units: {'box': 85, 'package': 85},
+    centsPerKg: 1299.8,
+    priceIsEstimate: true,
+    packageGrams: 85,
+  ),
+  // FDC 167974 Candies, caramels
+  // estimate: $2.98 for 311.844 g in 2025 x CPI 1.0230
+  Food(
+    'caramel candy',
+    match: ['caramel candy', 'soft caramel'],
+    kcal: 382,
+    protein: 4.6,
+    fat: 8.1,
+    carbs: 77,
+    gramsEach: 10,
+    centsPerKg: 977.58,
+    priceIsEstimate: true,
+    packageGrams: 311.84,
+  ),
+  // FDC 167989 Candies, gumdrops, starch jelly pieces
+  // estimate: $1.98 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'gummy candy',
+    match: ['gummy bear', 'gummy candy', 'gummy worm', 'gumdrop', 'gummies'],
+    kcal: 396,
+    protein: 0,
+    fat: 0,
+    carbs: 98.9,
+    gramsEach: 2.2,
+    centsPerKg: 893.11,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 167991 Candies, jellybeans
+  // estimate: $2.48 for 396.893 g in 2025 x CPI 1.0230
+  Food(
+    'jelly beans',
+    match: ['jelly bean'],
+    kcal: 375,
+    protein: 0,
+    fat: 0.05,
+    carbs: 93.55,
+    gramsEach: 1.1,
+    centsPerKg: 639.22,
+    priceIsEstimate: true,
+    packageGrams: 396.89,
+  ),
+  // FDC 167990 Candies, hard
+  // estimate: $1.98 for 198.446 g in 2025 x CPI 1.0230
+  Food(
+    'hard candy',
+    match: ['hard candy', 'lollipop', 'candy cane'],
+    kcal: 394,
+    protein: 0,
+    fat: 0.2,
+    carbs: 98,
+    gramsEach: 6,
+    centsPerKg: 1020.69,
+    priceIsEstimate: true,
+    packageGrams: 198.45,
+  ),
+  // FDC 168763 Candies, REESE'S Peanut Butter Cups
+  // estimate: $1.48 for 42.5242 g in 2025 x CPI 1.0230
+  Food(
+    'peanut butter cups',
+    match: ['peanut butter cup'],
+    kcal: 515,
+    protein: 10.24,
+    fat: 30.53,
+    carbs: 55.36,
+    gramsEach: 21,
+    centsPerKg: 3560.4,
+    priceIsEstimate: true,
+  ),
+  // FDC 172226 Ice cream sandwich
+  // estimate: $3.98 for 840 g in 2025 x CPI 1.0230
+  Food(
+    'ice cream sandwich',
+    match: ['ice cream sandwich'],
+    kcal: 237,
+    protein: 4.29,
+    fat: 8.57,
+    carbs: 37.14,
+    gramsEach: 70,
+    centsPerKg: 484.7,
+    priceIsEstimate: true,
+  ),
+  // FDC 168813 Frozen novelties, ice type, pop
+  // estimate: $2.98 for 624 g in 2025 x CPI 1.0230
+  Food(
+    'ice pop',
+    match: ['ice pop', 'popsicle', 'freezer pop'],
+    kcal: 79,
+    protein: 0,
+    fat: 0.24,
+    carbs: 19.23,
+    gramsEach: 52,
+    centsPerKg: 488.55,
+    priceIsEstimate: true,
   ),
   // FDC 171413 Oil, olive, salad or cooking
   // estimate: $8.98 for 688.515 g in 2025 x CPI 1.0230
@@ -3994,6 +7772,7 @@ const foodTable = <Food>[
   Food(
     'soy sauce',
     match: [
+      'ponzu',
       'soy sauce',
       'low-sodium soy sauce',
       'light soy sauce',
@@ -4133,7 +7912,7 @@ const foodTable = <Food>[
   // estimate: $2.48 for 907.184 g in 2025 x CPI 1.0230
   Food(
     'ketchup',
-    match: ['ketchup', 'catsup', 'tomato ketchup'],
+    match: ['cocktail sauce', 'ketchup', 'catsup', 'tomato ketchup'],
     kcal: 101,
     protein: 1.04,
     fat: 0.1,
@@ -4374,7 +8153,6 @@ const foodTable = <Food>[
     'almond milk',
     match: [
       'almond milk',
-      'oat milk',
       'unsweetened almond milk',
       'plant milk',
       'non-dairy milk',
@@ -4471,15 +8249,7 @@ const foodTable = <Food>[
   // estimate: $2.98 for 680.388 g in 2025 x CPI 1.0230
   Food(
     'pickles',
-    match: [
-      'pickle',
-      'dill pickle',
-      'pickle relish',
-      'relish',
-      'gherkin',
-      'cornichon',
-      'caper',
-    ],
+    match: ['pickle', 'dill pickle', 'gherkin', 'cornichon'],
     kcal: 12,
     protein: 0.5,
     fat: 0.3,
@@ -4516,13 +8286,336 @@ const foodTable = <Food>[
   // estimate: $2.98 for 453.592 g in 2025 x CPI 1.0230
   Food(
     'sauerkraut',
-    match: ['sauerkraut', 'kimchi'],
+    match: ['sauerkraut'],
     kcal: 19,
     protein: 0.91,
     fat: 0.14,
     carbs: 4.28,
     gramsPerCup: 142,
     centsPerKg: 672.09,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 173592 Salad dressing, ranch dressing, regular
+  // estimate: $2.98 for 454 g in 2025 x CPI 1.0230
+  Food(
+    'ranch dressing',
+    match: ['ranch dressing', 'ranch', 'buttermilk ranch'],
+    kcal: 430,
+    protein: 1.32,
+    fat: 44.54,
+    carbs: 5.9,
+    gramsPerCup: 240,
+    centsPerKg: 671.48,
+    priceIsEstimate: true,
+    packageGrams: 454,
+  ),
+  // FDC 171019 Salad dressing, italian dressing, commercial, regular
+  // estimate: $1.98 for 454 g in 2025 x CPI 1.0230
+  Food(
+    'italian dressing',
+    match: [
+      'italian dressing',
+      'zesty italian dressing',
+      'vinaigrette',
+      'balsamic vinaigrette',
+      'wine vinaigrette',
+      'raspberry vinaigrette',
+      'greek dressing',
+      'salad dressing',
+    ],
+    kcal: 240,
+    protein: 0.41,
+    fat: 21.12,
+    carbs: 12.12,
+    gramsPerCup: 235,
+    centsPerKg: 446.15,
+    priceIsEstimate: true,
+    packageGrams: 454,
+  ),
+  // FDC 169055 Salad dressing, caesar dressing, regular
+  // estimate: $2.98 for 454 g in 2025 x CPI 1.0230
+  Food(
+    'caesar dressing',
+    match: ['caesar dressing', 'caesar salad dressing'],
+    kcal: 542,
+    protein: 2.17,
+    fat: 57.85,
+    carbs: 3.3,
+    gramsPerCup: 235,
+    centsPerKg: 671.48,
+    priceIsEstimate: true,
+    packageGrams: 454,
+  ),
+  // FDC 171402 Salad dressing, thousand island, commercial, regular
+  // estimate: $2.48 for 454 g in 2025 x CPI 1.0230
+  Food(
+    'thousand island dressing',
+    match: ['thousand island', 'thousand island dressing', 'russian dressing'],
+    kcal: 379,
+    protein: 1.09,
+    fat: 35.06,
+    carbs: 14.64,
+    gramsPerCup: 250,
+    centsPerKg: 558.82,
+    priceIsEstimate: true,
+    packageGrams: 454,
+  ),
+  // FDC 173562 Salad dressing, blue or roquefort cheese dressing, commercial,
+  // estimate: $2.98 for 454 g in 2025 x CPI 1.0230
+  Food(
+    'blue cheese dressing',
+    match: ['blue cheese dressing', 'bleu cheese dressing'],
+    kcal: 484,
+    protein: 1.37,
+    fat: 51.1,
+    carbs: 4.77,
+    gramsPerCup: 245,
+    centsPerKg: 671.48,
+    priceIsEstimate: true,
+    packageGrams: 454,
+  ),
+  // FDC 171414 Salad dressing, french dressing, commercial, regular
+  // estimate: $2.28 for 454 g in 2025 x CPI 1.0230
+  Food(
+    'french dressing',
+    match: ['french dressing', 'catalina dressing'],
+    kcal: 419,
+    protein: 0.87,
+    fat: 39.07,
+    carbs: 18.79,
+    gramsPerCup: 250,
+    centsPerKg: 513.75,
+    priceIsEstimate: true,
+    packageGrams: 454,
+  ),
+  // FDC 171043 Salad dressing, honey mustard, regular
+  // estimate: $2.98 for 454 g in 2025 x CPI 1.0230
+  Food(
+    'honey mustard dressing',
+    match: ['honey mustard dressing'],
+    kcal: 464,
+    protein: 0.87,
+    fat: 40.83,
+    carbs: 23.33,
+    gramsPerCup: 240,
+    centsPerKg: 671.48,
+    priceIsEstimate: true,
+    packageGrams: 454,
+  ),
+  // FDC 171006 Salad dressing, sesame seed dressing, regular
+  // estimate: $3.48 for 454 g in 2025 x CPI 1.0230
+  Food(
+    'sesame dressing',
+    match: [
+      'sesame dressing',
+      'asian sesame dressing',
+      'sesame ginger dressing',
+    ],
+    kcal: 443,
+    protein: 3.1,
+    fat: 45.2,
+    carbs: 8.6,
+    gramsPerCup: 245,
+    centsPerKg: 784.15,
+    priceIsEstimate: true,
+    packageGrams: 454,
+  ),
+  // FDC 169056 Salad dressing, coleslaw
+  // estimate: $2.98 for 454 g in 2025 x CPI 1.0230
+  Food(
+    'coleslaw dressing',
+    match: ['coleslaw dressing', 'slaw dressing'],
+    kcal: 404,
+    protein: 0.85,
+    fat: 34.53,
+    carbs: 22.4,
+    gramsPerCup: 289,
+    centsPerKg: 671.48,
+    priceIsEstimate: true,
+    packageGrams: 454,
+  ),
+  // FDC 171403 Salad dressing, mayonnaise type, regular, with salt
+  // estimate: $3.48 for 850.485 g in 2025 x CPI 1.0230
+  Food(
+    'miracle whip',
+    match: ['miracle whip', 'salad dressing spread'],
+    kcal: 250,
+    protein: 0.65,
+    fat: 21.6,
+    carbs: 14.78,
+    gramsPerCup: 235,
+    centsPerKg: 418.59,
+    priceIsEstimate: true,
+    packageGrams: 850.49,
+  ),
+  // set by hand
+  // estimate: $2.98 for 425.243 g in 2025 x CPI 1.0230
+  Food(
+    'alfredo sauce',
+    match: ['alfredo sauce', 'alfredo', 'jarred alfredo'],
+    kcal: 148,
+    protein: 1.6,
+    fat: 13.1,
+    carbs: 3.3,
+    gramsPerCup: 244,
+    centsPerKg: 716.89,
+    priceIsEstimate: true,
+    packageGrams: 425.24,
+  ),
+  // FDC 171564 Gravy, beef, canned, ready-to-serve
+  // estimate: $1.48 for 340.194 g in 2025 x CPI 1.0230
+  Food(
+    'beef gravy',
+    match: ['gravy', 'beef gravy', 'brown gravy', 'jarred gravy'],
+    kcal: 53,
+    protein: 3.75,
+    fat: 2.36,
+    carbs: 4.81,
+    gramsPerCup: 233,
+    centsPerKg: 445.05,
+    priceIsEstimate: true,
+    packageGrams: 340.19,
+  ),
+  // FDC 171568 Gravy, turkey, canned, ready-to-serve
+  // estimate: $1.48 for 340.194 g in 2025 x CPI 1.0230
+  Food(
+    'turkey gravy',
+    match: ['turkey gravy', 'chicken gravy'],
+    kcal: 51,
+    protein: 2.6,
+    fat: 2.1,
+    carbs: 5.1,
+    gramsPerCup: 238,
+    centsPerKg: 445.05,
+    priceIsEstimate: true,
+    packageGrams: 340.19,
+  ),
+  // FDC 171825 Sauce, steak, tomato based
+  // estimate: $3.48 for 283.495 g in 2025 x CPI 1.0230
+  Food(
+    'steak sauce',
+    match: ['steak sauce', 'a1 sauce'],
+    kcal: 95,
+    protein: 1.25,
+    fat: 0.23,
+    carbs: 22.04,
+    gramsPerCup: 272,
+    centsPerKg: 1255.76,
+    priceIsEstimate: true,
+    packageGrams: 283.5,
+  ),
+  // FDC 174066 Sauce, sweet and sour, ready-to-serve
+  // estimate: $2.48 for 400 g in 2025 x CPI 1.0230
+  Food(
+    'sweet and sour sauce',
+    match: ['sweet and sour sauce', 'sweet and sour'],
+    kcal: 154,
+    protein: 0.27,
+    fat: 0.02,
+    carbs: 38.22,
+    gramsPerCup: 280,
+    centsPerKg: 634.26,
+    priceIsEstimate: true,
+    packageGrams: 400,
+  ),
+  // FDC 171826 Sauce, tartar, ready-to-serve
+  // estimate: $1.98 for 340.194 g in 2025 x CPI 1.0230
+  Food(
+    'tartar sauce',
+    match: ['tartar sauce'],
+    kcal: 211,
+    protein: 1,
+    fat: 16.7,
+    carbs: 13.3,
+    gramsPerCup: 240,
+    centsPerKg: 595.4,
+    priceIsEstimate: true,
+    packageGrams: 340.19,
+  ),
+  // FDC 173472 Horseradish, prepared
+  // estimate: $2.48 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'horseradish',
+    match: ['horseradish', 'prepared horseradish'],
+    kcal: 48,
+    protein: 1.18,
+    fat: 0.69,
+    carbs: 11.29,
+    gramsPerCup: 240,
+    centsPerKg: 1118.64,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 171831 Wasabi
+  // estimate: $2.98 for 42.5242 g in 2025 x CPI 1.0230
+  Food(
+    'wasabi',
+    match: ['wasabi', 'wasabi paste'],
+    kcal: 292,
+    protein: 2.23,
+    fat: 10.9,
+    carbs: 46.13,
+    gramsPerCup: 320,
+    centsPerKg: 7168.91,
+    priceIsEstimate: true,
+    packageGrams: 42.52,
+  ),
+  // FDC 168561 Pickle relish, sweet
+  // estimate: $1.98 for 296 g in 2025 x CPI 1.0230
+  Food(
+    'sweet relish',
+    match: ['sweet relish', 'pickle relish', 'relish', 'sweet pickle relish'],
+    kcal: 130,
+    protein: 0.37,
+    fat: 0.47,
+    carbs: 35.06,
+    gramsPerCup: 245,
+    units: {'packet': 10},
+    centsPerKg: 684.3,
+    priceIsEstimate: true,
+    packageGrams: 296,
+  ),
+  // FDC 169378 Pickles, cucumber, sweet (includes bread and butter pickles)
+  // estimate: $2.48 for 680 g in 2025 x CPI 1.0230
+  Food(
+    'sweet pickles',
+    match: ['sweet pickle', 'bread and butter pickle'],
+    kcal: 91,
+    protein: 0.58,
+    fat: 0.41,
+    carbs: 21.15,
+    gramsPerCup: 153,
+    gramsEach: 35,
+    centsPerKg: 373.09,
+    priceIsEstimate: true,
+    packageGrams: 680,
+  ),
+  // FDC 172238 Capers, canned
+  // estimate: $2.48 for 99.2232 g in 2025 x CPI 1.0230
+  Food(
+    'capers',
+    match: ['caper'],
+    kcal: 23,
+    protein: 2.36,
+    fat: 0.86,
+    carbs: 4.89,
+    gramsPerCup: 138,
+    centsPerKg: 2556.89,
+    priceIsEstimate: true,
+    packageGrams: 99.22,
+  ),
+  // FDC 170392 Cabbage, kimchi
+  // estimate: $5.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'kimchi',
+    match: ['kimchi'],
+    kcal: 15,
+    protein: 1.1,
+    fat: 0.5,
+    carbs: 2.4,
+    gramsPerCup: 150,
+    centsPerKg: 1348.68,
     priceIsEstimate: true,
     packageGrams: 453.59,
   ),
@@ -4548,7 +8641,6 @@ const foodTable = <Food>[
       'peanut butter',
       'creamy peanut butter',
       'crunchy peanut butter',
-      'almond butter',
       'nut butter',
     ],
     kcal: 598,
@@ -4640,7 +8732,7 @@ const foodTable = <Food>[
   // estimate: $2.98 for 453.592 g in 2025 x CPI 1.0230
   Food(
     'sunflower seeds',
-    match: ['sunflower seed', 'pumpkin seed', 'pepita'],
+    match: ['sunflower seed'],
     kcal: 582,
     protein: 19.33,
     fat: 49.8,
@@ -4722,6 +8814,635 @@ const foodTable = <Food>[
     centsPerKg: 1278.44,
     priceIsEstimate: true,
     packageGrams: 198.45,
+  ),
+  // FDC 169426 Nuts, pistachio nuts, dry roasted, with salt added
+  // estimate: $9.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'pistachios',
+    match: ['pistachio', 'shelled pistachio', 'pistachio nut'],
+    kcal: 569,
+    protein: 21.05,
+    fat: 45.82,
+    carbs: 27.55,
+    gramsPerCup: 123,
+    centsPerKg: 2250.81,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 170178 Nuts, macadamia nuts, raw
+  // estimate: $8.98 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'macadamia nuts',
+    match: ['macadamia', 'macadamia nut'],
+    kcal: 718,
+    protein: 7.91,
+    fat: 75.77,
+    carbs: 13.82,
+    gramsPerCup: 134,
+    centsPerKg: 4050.55,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 170581 Nuts, hazelnuts or filberts
+  // estimate: $7.98 for 283.495 g in 2025 x CPI 1.0230
+  Food(
+    'hazelnuts',
+    match: ['hazelnut', 'filbert'],
+    kcal: 628,
+    protein: 14.95,
+    fat: 60.75,
+    carbs: 16.7,
+    gramsPerCup: 135,
+    centsPerKg: 2879.59,
+    priceIsEstimate: true,
+    packageGrams: 283.5,
+  ),
+  // FDC 170569 Nuts, brazilnuts, dried, unblanched
+  // estimate: $8.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'brazil nuts',
+    match: ['brazil nut'],
+    kcal: 659,
+    protein: 14.32,
+    fat: 67.1,
+    carbs: 11.74,
+    gramsPerCup: 133,
+    gramsEach: 5,
+    centsPerKg: 2025.28,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 170190 Nuts, chestnuts, european, roasted
+  // estimate: $4.98 for 147.417 g in 2025 x CPI 1.0230
+  Food(
+    'chestnuts',
+    match: ['chestnut', 'roasted chestnut'],
+    kcal: 245,
+    protein: 3.17,
+    fat: 2.2,
+    carbs: 52.96,
+    gramsPerCup: 143,
+    centsPerKg: 3455.84,
+    priceIsEstimate: true,
+    packageGrams: 147.42,
+  ),
+  // FDC 170181 Nuts, mixed nuts, dry roasted, with peanuts, salt added, CHOSEN
+  // estimate: $6.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'mixed nuts',
+    match: ['mixed nut'],
+    kcal: 608,
+    protein: 18,
+    fat: 53.2,
+    carbs: 24.62,
+    gramsPerCup: 132,
+    centsPerKg: 1574.21,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 167561 Snacks, trail mix, regular
+  // estimate: $4.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'trail mix',
+    match: ['trail mix'],
+    kcal: 462,
+    protein: 13.8,
+    fat: 29.4,
+    carbs: 44.9,
+    gramsPerCup: 150,
+    centsPerKg: 1123.15,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 170556 Seeds, pumpkin and squash seed kernels, dried
+  // estimate: $6.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'pumpkin seeds',
+    match: ['pumpkin seed', 'pepita'],
+    kcal: 559,
+    protein: 30.23,
+    fat: 49.05,
+    carbs: 10.71,
+    gramsPerCup: 129,
+    centsPerKg: 1574.21,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 168588 Nuts, almond butter, plain, without salt added
+  // estimate: $7.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'almond butter',
+    match: ['almond butter'],
+    kcal: 614,
+    protein: 20.96,
+    fat: 55.5,
+    carbs: 18.82,
+    gramsPerCup: 250,
+    centsPerKg: 1799.74,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 170155 Seeds, sunflower seed butter, without salt
+  // estimate: $4.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'sunflower butter',
+    match: ['sunflower butter', 'sunflower seed butter', 'sunbutter'],
+    kcal: 617,
+    protein: 17.28,
+    fat: 55.2,
+    carbs: 23.32,
+    gramsPerCup: 256,
+    centsPerKg: 1123.15,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 169677 Snacks, potato chips, plain, salted
+  // estimate: $2.98 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'potato chips',
+    match: ['potato chip', 'kettle chip', 'potato crisp'],
+    kcal: 532,
+    protein: 6.39,
+    fat: 33.98,
+    carbs: 53.83,
+    centsPerKg: 1344.17,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 167558 Snacks, tortilla chips, plain, white corn, salted
+  // estimate: $2.48 for 368.543 g in 2025 x CPI 1.0230
+  Food(
+    'tortilla chips',
+    match: ['tortilla chip'],
+    kcal: 472,
+    protein: 7.1,
+    fat: 20.68,
+    carbs: 67.78,
+    centsPerKg: 688.39,
+    priceIsEstimate: true,
+    packageGrams: 368.54,
+  ),
+  // FDC 173147 Snacks, pita chips, salted
+  // estimate: $3.48 for 206.951 g in 2025 x CPI 1.0230
+  Food(
+    'pita chips',
+    match: ['pita chip'],
+    kcal: 457,
+    protein: 11.79,
+    fat: 15.2,
+    carbs: 68.26,
+    centsPerKg: 1720.22,
+    priceIsEstimate: true,
+    packageGrams: 206.95,
+  ),
+  // FDC 167555 Snacks, pretzels, hard, plain, salted
+  // estimate: $2.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'pretzels',
+    match: ['pretzel', 'pretzel twist', 'pretzel stick'],
+    kcal: 384,
+    protein: 10.04,
+    fat: 2.93,
+    carbs: 80.39,
+    centsPerKg: 559.32,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 167959 Snacks, popcorn, air-popped
+  // estimate: $2.48 for 850.485 g in 2025 x CPI 1.0230
+  Food(
+    'popcorn',
+    match: ['popcorn', 'air-popped popcorn', 'popcorn kernel'],
+    kcal: 387,
+    protein: 12.94,
+    fat: 4.54,
+    carbs: 77.78,
+    gramsPerCup: 8,
+    centsPerKg: 298.3,
+    priceIsEstimate: true,
+    packageGrams: 850.49,
+  ),
+  // FDC 174785 Snacks, popcorn, microwave, regular (butter) flavor, made with
+  // estimate: $3.98 for 522 g in 2025 x CPI 1.0230
+  Food(
+    'microwave popcorn',
+    match: ['microwave popcorn', 'butter popcorn'],
+    kcal: 557,
+    protein: 7.5,
+    fat: 34.02,
+    carbs: 55.16,
+    gramsPerCup: 8,
+    units: {'bag': 87},
+    centsPerKg: 779.98,
+    priceIsEstimate: true,
+    packageGrams: 261,
+  ),
+  // FDC 170250 Snacks, rice cakes, brown rice, plain, unsalted
+  // estimate: $1.98 for 127.573 g in 2025 x CPI 1.0230
+  Food(
+    'rice cakes',
+    match: ['rice cake', 'puffed rice cake'],
+    kcal: 387,
+    protein: 8.2,
+    fat: 2.8,
+    carbs: 81.5,
+    gramsEach: 9,
+    centsPerKg: 1587.74,
+    priceIsEstimate: true,
+    packageGrams: 127.57,
+  ),
+  // FDC 167954 Snacks, granola bars, soft, uncoated, plain
+  // estimate: $2.48 for 224 g in 2025 x CPI 1.0230
+  Food(
+    'granola bar',
+    match: ['granola bar', 'chewy granola bar', 'cereal bar'],
+    kcal: 443,
+    protein: 7.4,
+    fat: 17.2,
+    carbs: 67.3,
+    gramsEach: 28,
+    centsPerKg: 1132.6,
+    priceIsEstimate: true,
+    packageGrams: 224,
+  ),
+  // FDC 167541 Snacks, fruit leather, rolls
+  // estimate: $2.98 for 220 g in 2025 x CPI 1.0230
+  Food(
+    'fruit snacks',
+    match: ['fruit snack', 'fruit leather', 'fruit roll-up'],
+    kcal: 371,
+    protein: 0.1,
+    fat: 3,
+    carbs: 85.8,
+    gramsEach: 22,
+    centsPerKg: 1385.69,
+    priceIsEstimate: true,
+    packageGrams: 220,
+  ),
+  // FDC 170317 Pizza, cheese topping, regular crust, frozen, cooked
+  // estimate: $4.48 for 430 g in 2025 x CPI 1.0230
+  Food(
+    'cheese pizza',
+    match: ['cheese pizza', 'frozen pizza', 'pizza'],
+    kcal: 268,
+    protein: 10.36,
+    fat: 12.28,
+    carbs: 29.02,
+    gramsEach: 430,
+    units: {'slice': 100},
+    centsPerKg: 1065.82,
+    priceIsEstimate: true,
+    buyEach: true,
+  ),
+  // FDC 172096 Pizza, pepperoni topping, regular crust, frozen, cooked
+  // estimate: $4.98 for 532 g in 2025 x CPI 1.0230
+  Food(
+    'pepperoni pizza',
+    match: ['pepperoni pizza', 'frozen pepperoni pizza'],
+    kcal: 274,
+    protein: 14.38,
+    fat: 13.13,
+    carbs: 24.69,
+    gramsEach: 532,
+    units: {'slice': 100},
+    centsPerKg: 957.62,
+    priceIsEstimate: true,
+    buyEach: true,
+  ),
+  // FDC 168957 Pizza rolls, frozen, unprepared
+  // estimate: $4.98 for 520 g in 2025 x CPI 1.0230
+  Food(
+    'pizza rolls',
+    match: ['pizza roll'],
+    kcal: 328,
+    protein: 8.73,
+    fat: 9.98,
+    carbs: 50.72,
+    gramsEach: 13,
+    centsPerKg: 979.71,
+    priceIsEstimate: true,
+    packageGrams: 520,
+  ),
+  // FDC 173335 Burrito, beef and bean, frozen
+  // estimate: $1.00 for 139 g in 2025 x CPI 1.0230
+  Food(
+    'frozen burrito',
+    match: ['frozen burrito', 'beef and bean burrito'],
+    kcal: 239,
+    protein: 7.26,
+    fat: 9.61,
+    carbs: 30.84,
+    gramsEach: 139,
+    centsPerKg: 735.97,
+    priceIsEstimate: true,
+    buyEach: true,
+  ),
+  // FDC 173336 Burrito, bean and cheese, frozen
+  // estimate: $1.00 for 129 g in 2025 x CPI 1.0230
+  Food(
+    'bean and cheese burrito',
+    match: ['bean and cheese burrito'],
+    kcal: 221,
+    protein: 7.07,
+    fat: 6.3,
+    carbs: 34.01,
+    gramsEach: 129,
+    centsPerKg: 793.02,
+    priceIsEstimate: true,
+    buyEach: true,
+  ),
+  // FDC 169771 Taquitos, frozen, chicken and cheese, oven-heated
+  // estimate: $4.98 for 840 g in 2025 x CPI 1.0230
+  Food(
+    'taquitos',
+    match: ['taquito'],
+    kcal: 284,
+    protein: 9.21,
+    fat: 12.54,
+    carbs: 33.63,
+    gramsEach: 42,
+    centsPerKg: 606.49,
+    priceIsEstimate: true,
+    packageGrams: 840,
+  ),
+  // FDC 167664 Restaurant, Latino, tamale, corn
+  // estimate: $1.50 for 166 g in 2025 x CPI 1.0230
+  Food(
+    'tamale',
+    match: ['tamale'],
+    kcal: 186,
+    protein: 3.48,
+    fat: 7.21,
+    carbs: 26.68,
+    gramsEach: 166,
+    centsPerKg: 924.39,
+    priceIsEstimate: true,
+  ),
+  // FDC 173345 Corn dogs, frozen, prepared
+  // estimate: $3.48 for 468 g in 2025 x CPI 1.0230
+  Food(
+    'corn dog',
+    match: ['corn dog', 'corndog'],
+    kcal: 250,
+    protein: 8.57,
+    fat: 12.02,
+    carbs: 26.96,
+    gramsEach: 78,
+    centsPerKg: 760.69,
+    priceIsEstimate: true,
+    packageGrams: 468,
+  ),
+  // FDC 173331 Chicken pot pie, frozen entree, prepared
+  // estimate: $2.48 for 283 g in 2025 x CPI 1.0230
+  Food(
+    'chicken pot pie',
+    match: ['chicken pot pie', 'pot pie'],
+    kcal: 204,
+    protein: 5.11,
+    fat: 11.85,
+    carbs: 19.21,
+    gramsEach: 283,
+    centsPerKg: 896.48,
+    priceIsEstimate: true,
+    buyEach: true,
+  ),
+  // FDC 173333 Lasagna, cheese, frozen, prepared
+  // estimate: $8.98 for 1077.28 g in 2025 x CPI 1.0230
+  Food(
+    'frozen lasagna',
+    match: ['frozen lasagna'],
+    kcal: 130,
+    protein: 6.54,
+    fat: 5.33,
+    carbs: 13.84,
+    gramsPerCup: 225,
+    centsPerKg: 852.75,
+    priceIsEstimate: true,
+    packageGrams: 1077.28,
+  ),
+  // FDC 172105 Egg rolls, vegetable, frozen, prepared
+  // estimate: $4.98 for 680 g in 2025 x CPI 1.0230
+  Food(
+    'egg rolls',
+    match: ['egg roll', 'spring roll', 'frozen egg roll'],
+    kcal: 214,
+    protein: 5.95,
+    fat: 6.97,
+    carbs: 31.77,
+    gramsEach: 68,
+    centsPerKg: 749.19,
+    priceIsEstimate: true,
+    packageGrams: 680,
+  ),
+  // FDC 169773 Potsticker or wonton, pork and vegetable, frozen, unprepared
+  // estimate: $4.98 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'potstickers',
+    match: ['potsticker', 'dumpling', 'gyoza', 'frozen dumpling'],
+    kcal: 136,
+    protein: 8.28,
+    fat: 5.52,
+    carbs: 13.28,
+    gramsEach: 29,
+    centsPerKg: 1123.15,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 169770 Macaroni and cheese, box mix with cheese sauce, prepared
+  // estimate: $1.00 for 472 g in 2025 x CPI 1.0230
+  Food(
+    'mac and cheese',
+    match: ['mac and cheese', 'macaroni and cheese', 'boxed mac and cheese'],
+    kcal: 164,
+    protein: 6.68,
+    fat: 4.99,
+    carbs: 23.1,
+    gramsPerCup: 189,
+    units: {'box': 472},
+    centsPerKg: 216.74,
+    priceIsEstimate: true,
+  ),
+  // FDC 173328 Ravioli, cheese-filled, canned
+  // estimate: $1.48 for 425.243 g in 2025 x CPI 1.0230
+  Food(
+    'canned ravioli',
+    match: ['canned ravioli'],
+    kcal: 77,
+    protein: 2.48,
+    fat: 1.45,
+    carbs: 13.64,
+    gramsPerCup: 242,
+    units: {'can': 425},
+    centsPerKg: 356.04,
+    priceIsEstimate: true,
+    packageGrams: 425.24,
+  ),
+  // FDC 172100 Pasta with tomato sauce, no meat, canned
+  // estimate: $1.28 for 425.243 g in 2025 x CPI 1.0230
+  Food(
+    'canned spaghetti',
+    match: ['canned spaghetti', 'spaghettio'],
+    kcal: 71,
+    protein: 2.22,
+    fat: 0.71,
+    carbs: 13.94,
+    gramsPerCup: 238,
+    units: {'can': 425},
+    centsPerKg: 307.93,
+    priceIsEstimate: true,
+    packageGrams: 425.24,
+  ),
+  // FDC 172097 Chili con carne with beans, canned entree
+  // estimate: $1.98 for 425.243 g in 2025 x CPI 1.0230
+  Food(
+    'canned chili',
+    match: ['canned chili', 'chili with bean', 'chili con carne'],
+    kcal: 107,
+    protein: 5.8,
+    fat: 3.47,
+    carbs: 13.1,
+    gramsPerCup: 242,
+    units: {'can': 425},
+    centsPerKg: 476.32,
+    priceIsEstimate: true,
+    packageGrams: 425.24,
+  ),
+  // FDC 171155 Soup, cream of mushroom, canned, condensed
+  // estimate: $1.18 for 298 g in 2025 x CPI 1.0230
+  Food(
+    'cream of mushroom soup',
+    match: [
+      'cream of mushroom soup',
+      'cream of mushroom',
+      'condensed cream of mushroom soup',
+    ],
+    kcal: 79,
+    protein: 1.35,
+    fat: 5.3,
+    carbs: 6.8,
+    gramsPerCup: 252,
+    units: {'can': 298},
+    centsPerKg: 405.08,
+    priceIsEstimate: true,
+    packageGrams: 298,
+  ),
+  // FDC 171146 Soup, cream of chicken, canned, condensed
+  // estimate: $1.18 for 305 g in 2025 x CPI 1.0230
+  Food(
+    'cream of chicken soup',
+    match: [
+      'cream of chicken soup',
+      'cream of chicken',
+      'condensed cream of chicken soup',
+    ],
+    kcal: 90,
+    protein: 2.38,
+    fat: 5.77,
+    carbs: 7.16,
+    gramsPerCup: 252,
+    units: {'can': 305},
+    centsPerKg: 395.78,
+    priceIsEstimate: true,
+    packageGrams: 305,
+  ),
+  // FDC 171540 Soup, cream of celery, canned, condensed
+  // estimate: $1.18 for 305 g in 2025 x CPI 1.0230
+  Food(
+    'cream of celery soup',
+    match: ['cream of celery soup', 'cream of celery'],
+    kcal: 72,
+    protein: 1.32,
+    fat: 4.46,
+    carbs: 7.03,
+    gramsPerCup: 252,
+    units: {'can': 305},
+    centsPerKg: 395.78,
+    priceIsEstimate: true,
+    packageGrams: 305,
+  ),
+  // FDC 172882 Soup, tomato, canned, condensed
+  // estimate: $0.98 for 305 g in 2025 x CPI 1.0230
+  Food(
+    'tomato soup',
+    match: ['tomato soup', 'condensed tomato soup'],
+    kcal: 66,
+    protein: 1.46,
+    fat: 0.44,
+    carbs: 15.22,
+    gramsPerCup: 252,
+    units: {'can': 305},
+    centsPerKg: 328.7,
+    priceIsEstimate: true,
+    packageGrams: 305,
+  ),
+  // FDC 171543 Soup, chicken noodle, canned, condensed
+  // estimate: $1.18 for 305 g in 2025 x CPI 1.0230
+  Food(
+    'chicken noodle soup',
+    match: ['chicken noodle soup', 'condensed chicken noodle soup'],
+    kcal: 48,
+    protein: 2.37,
+    fat: 1.55,
+    carbs: 6.07,
+    gramsPerCup: 248,
+    units: {'can': 305},
+    centsPerKg: 395.78,
+    priceIsEstimate: true,
+    packageGrams: 305,
+  ),
+  // FDC 167668 Restaurant, Chinese, fried rice, without meat
+  // estimate: $2.98 for 274 g in 2025 x CPI 1.0230
+  Food(
+    'fried rice',
+    match: ['fried rice'],
+    kcal: 174,
+    protein: 4.05,
+    fat: 2.96,
+    carbs: 32.79,
+    gramsPerCup: 137,
+    centsPerKg: 1112.6,
+    priceIsEstimate: true,
+  ),
+  // FDC 167677 Restaurant, Chinese, vegetable lo mein, without meat
+  // estimate: $2.98 for 272 g in 2025 x CPI 1.0230
+  Food(
+    'lo mein',
+    match: ['lo mein'],
+    kcal: 121,
+    protein: 4.77,
+    fat: 2.35,
+    carbs: 20.16,
+    gramsPerCup: 136,
+    centsPerKg: 1120.78,
+    priceIsEstimate: true,
+  ),
+  // FDC 170300 Fast foods, coleslaw
+  // estimate: $3.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'coleslaw',
+    match: ['coleslaw', 'cole slaw', 'prepared coleslaw'],
+    kcal: 153,
+    protein: 0.95,
+    fat: 9.91,
+    carbs: 14.89,
+    gramsPerCup: 191,
+    centsPerKg: 784.85,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
+  ),
+  // FDC 173343 Potato salad with egg
+  // estimate: $3.48 for 453.592 g in 2025 x CPI 1.0230
+  Food(
+    'potato salad',
+    match: ['potato salad'],
+    kcal: 157,
+    protein: 1.96,
+    fat: 9.4,
+    carbs: 16.18,
+    gramsPerCup: 250,
+    centsPerKg: 784.85,
+    priceIsEstimate: true,
+    packageGrams: 453.59,
   ),
   // set by hand
   // estimate: $0.00 for 1 g in 2025 x CPI 1.0230
@@ -4817,4 +9538,500 @@ const foodTable = <Food>[
     priceIsEstimate: true,
     packageGrams: 356,
   ),
+  // FDC 173933 Apple juice, canned or bottled, unsweetened, without added asco
+  // ERS 2023 Apples, ready to drink/Juice: $0.95 per pint (16 fluid ounces rea
+  Food(
+    'apple juice',
+    match: ['apple juice', 'apple cider'],
+    kcal: 46,
+    protein: 0.1,
+    fat: 0.13,
+    carbs: 11.3,
+    gramsPerCup: 248,
+    units: {'box': 207},
+    centsPerKg: 201.48,
+  ),
+  // FDC 173042 Grape juice, canned or bottled, unsweetened, without added asco
+  // ERS 2023 Grapes, ready to drink/Juice: $1.15 per pint (16 fluid ounces rea
+  Food(
+    'grape juice',
+    match: ['grape juice'],
+    kcal: 60,
+    protein: 0.37,
+    fat: 0.13,
+    carbs: 14.77,
+    gramsPerCup: 253,
+    centsPerKg: 239.63,
+  ),
+  // FDC 171903 Cranberry juice cocktail, bottled
+  // estimate: $2.98 for 2020 g in 2025 x CPI 1.0230
+  Food(
+    'cranberry juice',
+    match: ['cranberry juice', 'cranberry juice cocktail'],
+    kcal: 54,
+    protein: 0,
+    fat: 0.1,
+    carbs: 13.52,
+    gramsPerCup: 253,
+    centsPerKg: 150.92,
+    priceIsEstimate: true,
+  ),
+  // FDC 169947 Pineapple juice, canned or bottled, unsweetened, without added
+  // ERS 2023 Pineapple, ready to drink/Juice: $1.37 per pint (16 fluid ounces
+  Food(
+    'pineapple juice',
+    match: ['pineapple juice'],
+    kcal: 53,
+    protein: 0.36,
+    fat: 0.12,
+    carbs: 12.87,
+    gramsPerCup: 250,
+    centsPerKg: 288.77,
+  ),
+  // FDC 174678 Grapefruit juice, white, canned or bottled, unsweetened
+  // ERS 2023 Grapefruit, ready to drink/Juice: $1.22 per pint (16 fluid ounces
+  Food(
+    'grapefruit juice',
+    match: ['grapefruit juice'],
+    kcal: 37,
+    protein: 0.55,
+    fat: 0.66,
+    carbs: 7.54,
+    gramsPerCup: 247,
+    centsPerKg: 259.36,
+  ),
+  // FDC 170458 Tomato juice, canned, with salt added
+  // estimate: $2.98 for 1400 g in 2025 x CPI 1.0230
+  Food(
+    'tomato juice',
+    match: ['tomato juice'],
+    kcal: 17,
+    protein: 0.85,
+    fat: 0.29,
+    carbs: 3.53,
+    gramsPerCup: 243,
+    centsPerKg: 217.75,
+    priceIsEstimate: true,
+  ),
+  // FDC 170063 Vegetable juice cocktail, canned
+  // estimate: $3.48 for 1450 g in 2025 x CPI 1.0230
+  Food(
+    'vegetable juice',
+    match: ['vegetable juice', 'v8', 'v8 juice'],
+    kcal: 22,
+    protein: 0.93,
+    fat: 0.31,
+    carbs: 3.87,
+    gramsPerCup: 253,
+    centsPerKg: 245.52,
+    priceIsEstimate: true,
+  ),
+  // FDC 173217 Lemonade, frozen concentrate, white, prepared with water
+  // estimate: $2.98 for 1600 g in 2025 x CPI 1.0230
+  Food(
+    'lemonade',
+    match: ['lemonade', 'pink lemonade'],
+    kcal: 40,
+    protein: 0.07,
+    fat: 0.04,
+    carbs: 10.42,
+    gramsPerCup: 247,
+    centsPerKg: 190.53,
+    priceIsEstimate: true,
+  ),
+  // FDC 171914 Beverages, fruit punch drink, without added nutrients, canned
+  // estimate: $2.48 for 2000 g in 2025 x CPI 1.0230
+  Food(
+    'fruit punch',
+    match: ['fruit punch', 'punch', 'juice drink'],
+    kcal: 48,
+    protein: 0,
+    fat: 0,
+    carbs: 11.97,
+    gramsPerCup: 248,
+    units: {'box': 210},
+    centsPerKg: 126.85,
+    priceIsEstimate: true,
+  ),
+  // FDC 174852 Beverages, carbonated, cola, regular
+  // estimate: $0.67 for 370 g in 2025 x CPI 1.0230
+  Food(
+    'cola',
+    match: ['cola', 'soda', 'coke', 'pepsi', 'soft drink', 'cream soda'],
+    kcal: 42,
+    protein: 0,
+    fat: 0.25,
+    carbs: 10.36,
+    gramsPerCup: 246,
+    units: {'can': 370, 'bottle': 615},
+    centsPerKg: 185.24,
+    priceIsEstimate: true,
+  ),
+  // FDC 174850 Beverages, carbonated, low calorie, cola or pepper-type, with a
+  // estimate: $0.67 for 355 g in 2025 x CPI 1.0230
+  Food(
+    'diet soda',
+    match: [
+      'diet soda',
+      'diet cola',
+      'diet coke',
+      'coke zero',
+      'pepsi zero',
+      'diet pepsi',
+      'zero sugar soda',
+    ],
+    kcal: 1,
+    protein: 0.12,
+    fat: 0,
+    carbs: 0.12,
+    gramsPerCup: 237,
+    units: {'can': 355, 'bottle': 591},
+    centsPerKg: 193.07,
+    priceIsEstimate: true,
+  ),
+  // FDC 173205 Beverages, carbonated, lemon-lime soda, no caffeine
+  // estimate: $0.67 for 368 g in 2025 x CPI 1.0230
+  Food(
+    'lemon-lime soda',
+    match: ['lemon-lime soda', 'sprite', '7up'],
+    kcal: 41,
+    protein: 0.09,
+    fat: 0,
+    carbs: 10.42,
+    gramsPerCup: 246,
+    units: {'can': 368, 'bottle': 615},
+    centsPerKg: 186.25,
+    priceIsEstimate: true,
+  ),
+  // FDC 174846 Beverages, carbonated, ginger ale
+  // estimate: $0.67 for 366 g in 2025 x CPI 1.0230
+  Food(
+    'ginger ale',
+    match: ['ginger ale'],
+    kcal: 34,
+    protein: 0,
+    fat: 0,
+    carbs: 8.76,
+    gramsPerCup: 244,
+    units: {'can': 366, 'bottle': 610},
+    centsPerKg: 187.27,
+    priceIsEstimate: true,
+  ),
+  // FDC 171871 Beverages, carbonated, root beer
+  // estimate: $0.67 for 370 g in 2025 x CPI 1.0230
+  Food(
+    'root beer',
+    match: ['root beer'],
+    kcal: 41,
+    protein: 0,
+    fat: 0,
+    carbs: 10.6,
+    gramsPerCup: 246,
+    units: {'can': 370, 'bottle': 615},
+    centsPerKg: 185.24,
+    priceIsEstimate: true,
+  ),
+  // FDC 174854 Beverages, carbonated, orange
+  // estimate: $0.67 for 372 g in 2025 x CPI 1.0230
+  Food(
+    'orange soda',
+    match: ['orange soda', 'fanta'],
+    kcal: 48,
+    protein: 0,
+    fat: 0,
+    carbs: 12.3,
+    gramsPerCup: 248,
+    units: {'can': 372, 'bottle': 620},
+    centsPerKg: 184.25,
+    priceIsEstimate: true,
+  ),
+  // FDC 171869 Beverages, carbonated, tonic water
+  // estimate: $1.48 for 1000 g in 2025 x CPI 1.0230
+  Food(
+    'tonic water',
+    match: ['tonic water', 'tonic'],
+    kcal: 34,
+    protein: 0,
+    fat: 0,
+    carbs: 8.8,
+    gramsPerCup: 244,
+    units: {'can': 366, 'bottle': 336},
+    centsPerKg: 151.4,
+    priceIsEstimate: true,
+  ),
+  // FDC 174842 Beverages, carbonated, club soda
+  // estimate: $0.50 for 1000 g in 2025 x CPI 1.0230
+  Food(
+    'sparkling water',
+    match: [
+      'sparkling water',
+      'club soda',
+      'seltzer',
+      'soda water',
+      'carbonated water',
+      'mineral water',
+    ],
+    kcal: 0,
+    protein: 0,
+    fat: 0,
+    carbs: 0,
+    gramsPerCup: 237,
+    units: {'can': 355, 'bottle': 500},
+    centsPerKg: 51.15,
+    priceIsEstimate: true,
+  ),
+  // FDC 173660 Beverages, PEPSICO QUAKER, Gatorade, G performance O 2, ready-t
+  // estimate: $1.00 for 609 g in 2025 x CPI 1.0230
+  Food(
+    'sports drink',
+    match: ['sports drink', 'gatorade', 'powerade'],
+    kcal: 26,
+    protein: 0,
+    fat: 0,
+    carbs: 6.43,
+    gramsPerCup: 244,
+    units: {'bottle': 609},
+    centsPerKg: 167.98,
+    priceIsEstimate: true,
+  ),
+  // FDC 173210 Beverages, Energy drink, RED BULL
+  // estimate: $2.48 for 473 g in 2025 x CPI 1.0230
+  Food(
+    'energy drink',
+    match: ['energy drink', 'red bull', 'monster energy'],
+    kcal: 43,
+    protein: 0.46,
+    fat: 0,
+    carbs: 10.23,
+    gramsPerCup: 246,
+    units: {'can': 473},
+    centsPerKg: 536.37,
+    priceIsEstimate: true,
+  ),
+  // FDC 173227 Beverages, tea, black, brewed, prepared with tap water
+  // estimate: $2.48 for 23700 g in 2025 x CPI 1.0230
+  Food(
+    'tea',
+    match: [
+      'tea',
+      'black tea',
+      'brewed tea',
+      'hot tea',
+      'unsweetened tea',
+      'tea bag',
+      'unsweetened iced tea',
+    ],
+    kcal: 1,
+    protein: 0,
+    fat: 0,
+    carbs: 0.3,
+    gramsPerCup: 237,
+    units: {'bag': 237},
+    centsPerKg: 10.7,
+    priceIsEstimate: true,
+  ),
+  // FDC 171917 Beverages, tea, green, brewed, regular
+  // estimate: $2.98 for 9800 g in 2025 x CPI 1.0230
+  Food(
+    'green tea',
+    match: ['green tea'],
+    kcal: 1,
+    protein: 0.22,
+    fat: 0,
+    carbs: 0,
+    gramsPerCup: 245,
+    centsPerKg: 31.11,
+    priceIsEstimate: true,
+  ),
+  // FDC 171888 Beverages, tea, black, ready-to-drink, lemon, sweetened
+  // estimate: $2.48 for 1892 g in 2025 x CPI 1.0230
+  Food(
+    'sweet tea',
+    match: ['sweet tea', 'iced tea', 'sweetened iced tea', 'lemon iced tea'],
+    kcal: 45,
+    protein: 0,
+    fat: 0.22,
+    carbs: 10.8,
+    gramsPerCup: 271,
+    centsPerKg: 134.09,
+    priceIsEstimate: true,
+  ),
+  // FDC 171893 Beverages, coffee, instant, regular, powder
+  // estimate: $5.98 for 226.796 g in 2025 x CPI 1.0230
+  Food(
+    'instant coffee',
+    match: [
+      'instant coffee',
+      'instant espresso',
+      'espresso powder',
+      'coffee granule',
+    ],
+    kcal: 353,
+    protein: 12.2,
+    fat: 0.5,
+    carbs: 75.4,
+    gramsPerCup: 48,
+    centsPerKg: 2697.36,
+    priceIsEstimate: true,
+    packageGrams: 226.8,
+  ),
+  // FDC 171277 Milk, chocolate beverage, hot cocoa, homemade
+  // estimate: $0.60 for 250 g in 2025 x CPI 1.0230
+  Food(
+    'hot chocolate',
+    match: ['hot chocolate', 'hot cocoa'],
+    kcal: 77,
+    protein: 3.52,
+    fat: 2.34,
+    carbs: 10.74,
+    gramsPerCup: 250,
+    centsPerKg: 245.52,
+    priceIsEstimate: true,
+  ),
+  // FDC 174122 Beverages, Cocoa mix, powder
+  // estimate: $2.48 for 224 g in 2025 x CPI 1.0230
+  Food(
+    'hot cocoa mix',
+    match: ['hot cocoa mix', 'hot chocolate mix', 'cocoa mix'],
+    kcal: 398,
+    protein: 6.67,
+    fat: 4,
+    carbs: 83.73,
+    units: {'packet': 28, 'envelope': 28},
+    centsPerKg: 1132.6,
+    priceIsEstimate: true,
+    packageGrams: 224,
+  ),
+  // FDC 174831 Beverages, Coconut water, ready-to-drink, unsweetened
+  // estimate: $2.98 for 1000 g in 2025 x CPI 1.0230
+  Food(
+    'coconut water',
+    match: ['coconut water'],
+    kcal: 18,
+    protein: 0.22,
+    fat: 0,
+    carbs: 4.24,
+    gramsPerCup: 245,
+    centsPerKg: 304.85,
+    priceIsEstimate: true,
+  ),
+  // FDC 173180 Beverages, Protein powder whey based
+  // estimate: $19.98 for 907.184 g in 2025 x CPI 1.0230
+  Food(
+    'protein powder',
+    match: ['protein powder', 'whey protein', 'whey protein powder'],
+    kcal: 352,
+    protein: 78.13,
+    fat: 1.56,
+    carbs: 6.25,
+    gramsPerCup: 96,
+    units: {'scoop': 32},
+    centsPerKg: 2253.06,
+    priceIsEstimate: true,
+    packageGrams: 907.18,
+  ),
+  // FDC 171258 Eggnog
+  // estimate: $3.48 for 1016 g in 2025 x CPI 1.0230
+  Food(
+    'eggnog',
+    match: ['eggnog', 'egg nog'],
+    kcal: 88,
+    protein: 4.55,
+    fat: 4.19,
+    carbs: 8.05,
+    gramsPerCup: 254,
+    centsPerKg: 350.4,
+    priceIsEstimate: true,
+  ),
+  // FDC 173226 Shake, fast food, vanilla
+  // estimate: $3.98 for 340 g in 2025 x CPI 1.0230
+  Food(
+    'milkshake',
+    match: ['milkshake', 'milk shake', 'vanilla milkshake'],
+    kcal: 148,
+    protein: 3.37,
+    fat: 6.52,
+    carbs: 19.59,
+    gramsPerCup: 166,
+    centsPerKg: 1197.51,
+    priceIsEstimate: true,
+  ),
+  // FDC 168749 Alcoholic beverage, beer, light
+  // estimate: $1.25 for 356 g in 2025 x CPI 1.0230
+  Food(
+    'light beer',
+    match: ['light beer'],
+    kcal: 29,
+    protein: 0.24,
+    fat: 0,
+    carbs: 1.64,
+    gramsPerCup: 236,
+    units: {'can': 354, 'bottle': 354},
+    centsPerKg: 359.2,
+    priceIsEstimate: true,
+    packageGrams: 356,
+  ),
+  // FDC 174146 Beverages, AMBER, hard cider
+  // estimate: $1.75 for 355 g in 2025 x CPI 1.0230
+  Food(
+    'hard cider',
+    match: ['hard cider'],
+    kcal: 56,
+    protein: 0,
+    fat: 0,
+    carbs: 5.92,
+    gramsPerCup: 237,
+    units: {'can': 355, 'bottle': 355},
+    centsPerKg: 504.29,
+    priceIsEstimate: true,
+    packageGrams: 355,
+  ),
+  // FDC 174815 Alcoholic beverage, distilled, all (gin, rum, vodka, whiskey) 8
+  // estimate: $14.98 for 705 g in 2025 x CPI 1.0230
+  Food(
+    'liquor',
+    match: [
+      'liquor',
+      'vodka',
+      'whiskey',
+      'whisky',
+      'bourbon',
+      'gin',
+      'rum',
+      'tequila',
+      'brandy',
+    ],
+    kcal: 231,
+    protein: 0,
+    fat: 0,
+    carbs: 0,
+    gramsPerCup: 222,
+    units: {'shot': 42},
+    centsPerKg: 2173.68,
+    priceIsEstimate: true,
+    packageGrams: 705,
+  ),
+];
+
+/// The groups of [foodTable], as My foods lists them (D-250): each
+/// group's heading and the index of its first food; it runs to the
+/// next one's.
+const foodTableGroups = <(String, int)>[
+  ('Poultry', 0),
+  ('Beef and lamb', 17),
+  ('Pork', 34),
+  ('Fish and shellfish', 55),
+  ('Eggs and dairy', 82),
+  ('Grains, bread and pasta', 149),
+  ('Beans, lentils and tofu', 226),
+  ('Vegetables', 245),
+  ('Fruit', 337),
+  ('Fresh herbs', 392),
+  ('Spices and baking', 400),
+  ('Sweets', 433),
+  ('Oils, sauces and dressings', 472),
+  ('Nuts and seeds', 532),
+  ('Snacks', 554),
+  ('Ready-made and frozen', 563),
+  ('Drinks', 588),
 ];

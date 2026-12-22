@@ -221,4 +221,68 @@ void main() {
     expect(find.text('Added 1 common single item'), findsOneWidget);
     expect(find.text('Almonds'), findsOneWidget);
   });
+
+  testWidgets('My foods lists the app’s own foods in groups; a search finds '
+      'one by another name; tapping one makes your own copy (D-250)', (
+    tester,
+  ) async {
+    final db = await pumpApp(tester);
+    await tester.tap(navTab('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My foods'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Foods you add with their nutrition'), findsOne);
+    expect(find.text('Built into the app'), findsOneWidget);
+    expect(find.text('Poultry'), findsOneWidget);
+    expect(find.text('Chicken breast'), findsOneWidget);
+    expect(
+      find.textContaining(
+        '120\u00a0kcal · 22.5\u00a0g protein · 2.6\u00a0g fat · '
+        '0\u00a0g carbs',
+      ),
+      findsOneWidget,
+    );
+
+    final search = find.byKey(const Key('own-foods-search'));
+    await tester.enterText(search, 'tilapia');
+    await tester.pumpAndSettle();
+    expect(find.text('Chicken breast'), findsNothing);
+    expect(find.text('Fish and shellfish'), findsOneWidget);
+    expect(find.text('White fish'), findsOneWidget);
+    expect(find.textContaining('Also for “tilapia”'), findsOneWidget);
+
+    await tester.tap(find.text('White fish'));
+    await tester.pumpAndSettle();
+    expect(fieldText(tester, ownField('Name')), 'White fish');
+    expect(fieldText(tester, ownField('Serving size')), '100 g');
+    expect(fieldText(tester, ownField('Calories')), '96');
+    expect(fieldText(tester, ownField('Protein')), '20.1');
+    expect(fieldText(tester, ownField('Fat')), '1.7');
+    expect(fieldText(tester, ownField('Carbs')), '0');
+    expect(fieldText(tester, ownField('Price')), isNotEmpty);
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Save').last);
+    await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+    await tester.pumpAndSettle();
+
+    final saved = (await OwnFoodRepository(db).all()).single;
+    expect(saved.name, 'White fish');
+    expect(saved.kcal, 96);
+    expect(saved.per.text, '100 g');
+    // The search is cleared to show it, under Yours at the top.
+    expect(fieldText(tester, search), '');
+    expect(find.text('Yours'), findsOneWidget);
+    expect(find.text('White fish'), findsOneWidget);
+    // Searched again: yours above the app's own of the same name.
+    await tester.enterText(search, 'white fish');
+    await tester.pumpAndSettle();
+    expect(find.text('White fish'), findsNWidgets(2));
+    expect(
+      tester.getTopLeft(find.text('Yours')).dy,
+      lessThan(tester.getTopLeft(find.text('Built into the app')).dy),
+    );
+
+    await tester.enterText(search, 'zzqx');
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing matches “zzqx”. Add it with +.'), findsOne);
+  });
 }

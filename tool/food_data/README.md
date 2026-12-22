@@ -3,8 +3,31 @@
 `foods.py` lists every food the app can estimate. `build.py` turns it,
 plus public data, into `lib/domain/nutrition/food_table.dart` (generated,
 committed). Change `foods.py` and run the build again; never edit the Dart
-file by hand. Decisions: D-080, D-081 in `docs/DECISIONS.md`; lessons
-L-080 to L-083.
+file by hand. Decisions: D-080, D-081, D-250 in `docs/DECISIONS.md`;
+lessons L-080 to L-084, L-260.
+
+625 foods since D-250, in 17 groups: `G("Poultry")` in `foods.py` starts a
+group, and `build.py` writes `foodTableGroups` (each group's name and first
+index) after `foodTable`; My foods lists the table by them. Put a new food
+**at the end of its group** (ties between equal phrases go to the food
+listed first, D-082). Seven foods have `fdc=None` and `macros=` set by
+hand from typical labels, because SR Legacy has nothing for them: roast
+beef (deli), prosciutto, oat milk, mascarpone, ravioli, gnocchi, alfredo
+sauce. Brand words in phrases only where people say the brand for the food
+("velveeta", "oreo", "gatorade"), never a company name that comes before
+many foods ("kraft", "jiffy"): the receipt reader keeps any food word in a
+name (D-089).
+
+## Checking a change (L-260)
+
+`B:\Personal\MealPlanner_FoodData\notes\zz_dump_d250_tmp_test.dart.txt`
+dumps the food, grams, calories and cost of every line of the 25 samples
+and the 27 saved pages, and `matchFood` of every name in `d250_probes.txt`
+(beside it): copy it into `test/zz_dump_tmp_test.dart`, run it with
+`DUMP_OUT=<file> flutter test test/zz_dump_tmp_test.dart` before and after
+the change, `diff` the two, and delete the test. Read every changed line.
+D-250's own before and after are `d250_dump_before.txt` and
+`d250_dump_after.txt`.
 
 ## The data (not committed)
 
