@@ -56,6 +56,20 @@ class OwnFoodRepository {
     for (final r in await _live().get()) _of(r),
   ];
 
+  /// Every own food that stands for a one-line recipe (D-108), by that
+  /// recipe's id: what a planned single item's amount is written in
+  /// (D-260).
+  Stream<Map<String, OwnFood>> watchItemFoods() {
+    final f = _db.ownFoods, r = _db.recipes;
+    final q = _db.select(f).join([innerJoin(r, r.ownFoodId.equalsExp(f.id))])
+      ..where(f.deletedAt.isNull());
+    return q.watch().map(
+      (rows) => {
+        for (final row in rows) row.readTable(r).id: _of(row.readTable(f)),
+      },
+    );
+  }
+
   /// Restaurant and store food (D-180), each with the id of the one-line
   /// recipe that stands for it (made by [publish]), by place then name.
   Stream<List<BoughtItem>> watchBought() {

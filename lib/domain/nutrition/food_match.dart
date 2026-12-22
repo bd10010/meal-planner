@@ -168,6 +168,14 @@ void useOwnFoods(List<Food> foods) {
   _ownById = {for (final f in foods) f.id: f};
 }
 
+/// The table's food whose phrase is exactly [name] ("Banana"), or null:
+/// what an own food of that name borrows (D-130, D-260).
+Food? tableFoodNamed(String name) =>
+    switch (_phrases[matchWords(name).join(' ')]) {
+      final i? => foodTable[i],
+      null => null,
+    };
+
 /// The food with this id (the owner's own or the table's), or null.
 Food? foodById(String id) => _ownById[id] ?? _byId[id];
 

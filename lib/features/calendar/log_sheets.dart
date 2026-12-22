@@ -7,6 +7,7 @@ import '../../app/router.dart';
 import '../../data/providers.dart';
 import '../../domain/ingredients/ingredient_line_parser.dart';
 import '../../domain/ingredients/units.dart';
+import '../../domain/log/amount.dart';
 import '../../domain/log/day_log.dart';
 import '../../domain/log/typed_food.dart';
 import '../../domain/nutrition/display.dart';
@@ -16,6 +17,7 @@ import '../../domain/planner/plan_enums.dart';
 import '../../domain/recipes/ingredient_text.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_names.dart';
+import '../common/amount_parts.dart';
 import '../common/money.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
@@ -60,8 +62,10 @@ class EntrySheet extends ConsumerWidget {
     final skipped = entry.state == EntryState.skipped;
     final ownNumbers = !entry.fromPlan || entry.recipeId == null;
     final recipeId = entry.recipeId;
+    final measure = watchMeasure(ref, recipeId);
     return SheetScaffold(
       title: entry.title,
+      avoidKeyboard: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -80,23 +84,13 @@ class EntrySheet extends ConsumerWidget {
             style: theme.textTheme.titleSmall,
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              if (entry.fromPlan)
-                ChoiceChip(
-                  label: const Text('Skipped'),
-                  selected: skipped,
-                  onSelected: (_) => _skip(context, ref),
-                ),
-              for (final s in servingChoices)
-                ChoiceChip(
-                  label: Text(servingsText(s)),
-                  selected: !skipped && entry.servings == s,
-                  onSelected: (_) => _amount(context, ref, s),
-                ),
-            ],
+          AmountChooser(
+            servings: entry.servings,
+            measure: measure,
+            perServing: entry.perServing,
+            skipped: skipped,
+            onSkip: entry.fromPlan ? () => _skip(context, ref) : null,
+            onPick: (s) => _amount(context, ref, s, measure),
           ),
           const SizedBox(height: 16),
           if (ownNumbers) ...[
@@ -165,22 +159,22 @@ class EntrySheet extends ConsumerWidget {
     );
   }
 
-  Future<void> _amount(BuildContext context, WidgetRef ref, double s) async {
+  Future<void> _amount(
+    BuildContext context,
+    WidgetRef ref,
+    double s,
+    ServingMeasure? measure,
+  ) async {
     final messenger = ScaffoldMessenger.of(context);
-    final plans = ref.read(planRepositoryProvider);
-    final log = ref.read(foodLogRepositoryProvider);
     Navigator.pop(context);
-    if (entry.fromPlan) {
-      if (entry.state == EntryState.skipped) {
-        await plans.setStatus(entry.mealId!, MealStatus.planned);
-      }
-      if (entry.servings != s || entry.logId != null) {
-        await log.setMealServings(entry, day, s);
-      }
-    } else {
-      await log.setServings(entry.logId!, s);
-    }
-    showSnackOn(messenger, '${entry.title}: ${servingsText(s)}');
+    await setAmount(
+      ref,
+      messenger,
+      entry: entry,
+      day: day,
+      servings: s,
+      measure: measure,
+    );
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {

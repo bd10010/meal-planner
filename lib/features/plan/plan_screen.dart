@@ -12,13 +12,16 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 import '../../data/providers.dart';
-import '../../domain/log/day_log.dart' show servingsText;
+import '../../domain/log/amount.dart';
+import '../../domain/log/day_log.dart';
+import '../../domain/nutrition/display.dart' show kcalText;
 import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/storage/shelf_life.dart';
 import '../calendar/calendar_providers.dart' show rangeLogProvider;
 import '../calendar/calendar_screen.dart';
+import '../common/amount_parts.dart';
 import '../common/recipe_photo.dart';
 import '../common/snack.dart';
 import '../shopping/shopping_providers.dart';
@@ -387,9 +390,22 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       );
     }
 
+    // The single items' own foods, for their amounts (D-260).
+    final items = ref.watch(itemFoodsProvider).value;
+    LogEntry entryOf(MealView view) =>
+        entryOfMeal(view, logs?[view.meal.day], today);
+
     final actions = _DishActions(
       selection: selection,
       storageNote: storageNoteOf,
+      entryOf: entryOf,
+      measureOf: (view) => measureFor(items, view.meal.recipeId),
+      onAmount: (view) => showDishAmount(
+        context,
+        view: view,
+        entry: entryOf(view),
+        today: today,
+      ),
       onMenu: (view) => showMealSheet(
         context,
         repo: ref.read(planRepositoryProvider),
@@ -827,6 +843,9 @@ class _DishActions {
   const _DishActions({
     required this.selection,
     required this.storageNote,
+    required this.entryOf,
+    required this.measureOf,
+    required this.onAmount,
     required this.onMenu,
     required this.onToggle,
     required this.onToggleAll,
@@ -842,6 +861,15 @@ class _DishActions {
   /// "Frozen · thaw Wed 23", "Cucumber may not keep" for a dish, or null
   /// ([storageNote]).
   final String? Function(MealView view) storageNote;
+
+  /// The dish as the log has it: how much the owner eats (D-260).
+  final LogEntry Function(MealView view) entryOf;
+
+  /// A single item's measure ("1 bag (454 g)"); null for a recipe.
+  final ServingMeasure? Function(MealView view) measureOf;
+
+  /// A single item tapped: its How much sheet (D-260).
+  final ValueChanged<MealView> onAmount;
   final ValueChanged<MealView> onMenu;
   final ValueChanged<MealView> onToggle;
   final ValueChanged<List<String>> onToggleAll;
@@ -1441,9 +1469,13 @@ class _MealTile extends StatelessWidget {
     final selecting = actions.selecting;
     final recipe = view.recipe;
     final note = actions.storageNote(view);
+    final measure = actions.measureOf(view);
+    final amount = _amountLine(view, actions.entryOf(view), measure);
     final row = _MealRow(
       view: view,
       note: note,
+      amount: amount,
+      item: measure != null,
       selecting: selecting,
       selected: actions.selection.contains(view.meal.id),
       onMenu: selecting ? null : () => actions.onMenu(view),
@@ -1451,6 +1483,9 @@ class _MealTile extends StatelessWidget {
           ? () => actions.onToggle(view)
           : recipe == null
           ? () => actions.onMenu(view)
+          // A single item isn't cooked: a tap says how much (D-260).
+          : measure != null && view.meal.mode != MealMode.skip
+          ? () => actions.onAmount(view)
           : () => context.push(Paths.recipe(recipe.id)),
       onLongPress: selecting ? () => actions.onToggle(view) : null,
     );
@@ -1475,6 +1510,8 @@ class _MealTile extends StatelessWidget {
             builder: (_, landing, _) => _MealRow(
               view: view,
               note: note,
+              amount: amount,
+              item: measure != null,
               landing: landing,
               actions: false,
             ),
@@ -1487,12 +1524,34 @@ class _MealTile extends StatelessWidget {
   }
 }
 
+/// How much the owner eats of a dish, for its row (D-260): a single
+/// item's amount and calories always ("½ bag (227 g) · 75 kcal"); a
+/// recipe's only when it isn't 1 serving ("you eat ¾", D-140). Nothing for
+/// a skipped dish.
+String? _amountLine(MealView view, LogEntry entry, ServingMeasure? measure) {
+  if (entry.state == EntryState.skipped || view.meal.mode == MealMode.skip) {
+    return null;
+  }
+  final s = entry.servings;
+  if (measure != null) {
+    final kcal = entry.perServing.kcal;
+    return [
+      amountText(s, measure),
+      if (kcal != null) kcalText(kcal * s),
+    ].join(' · ');
+  }
+  if ((s - 1).abs() < 1e-6) return null;
+  return 'you eat ${servingsText(s).replaceFirst(RegExp(r' servings?$'), '')}';
+}
+
 /// How a dish looks: photo, title and what differs from the usual
 /// (leftovers, the way to cook it, servings, made or skipped).
 class _MealRow extends StatelessWidget {
   const _MealRow({
     required this.view,
     this.note,
+    this.amount,
+    this.item = false,
     this.landing,
     this.actions = true,
     this.selecting = false,
@@ -1506,6 +1565,13 @@ class _MealRow extends StatelessWidget {
 
   /// About its fresh food, one line each: "Frozen · thaw Wed 23".
   final String? note;
+
+  /// How much the owner eats ([_amountLine]), or null.
+  final String? amount;
+
+  /// A single item (D-108): its servings to cook aren't shown, [amount]
+  /// says it.
+  final bool item;
 
   /// On the dragged copy, where it would land ("Move to tomorrow's
   /// lunch"), in place of the details: the copy hides the meal under the
@@ -1533,12 +1599,10 @@ class _MealRow extends StatelessWidget {
     final details = [
       if (meal.mode != MealMode.cook) meal.mode.label,
       ?view.variantName,
-      if (meal.mode == MealMode.cook && meal.servings != meal.people)
+      if (meal.mode == MealMode.cook && meal.servings != meal.people && !item)
         plural(meal.servings, 'serving'),
-      // The owner's portion, when a plan aiming at targets changed it
-      // (D-140).
-      if (meal.portion != 1 && meal.mode != MealMode.skip)
-        'you eat ${servingsText(meal.portion).replaceFirst(RegExp(r' servings?$'), '')}',
+      // How much the owner eats (D-140, D-260).
+      ?amount,
       if (made) 'Made',
       if (meal.status == MealStatus.skipped) 'Skipped',
     ];

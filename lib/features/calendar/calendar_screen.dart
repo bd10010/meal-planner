@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../domain/log/amount.dart';
 import '../../domain/log/day_log.dart';
 import '../../domain/nutrition/display.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
+import '../common/amount_parts.dart';
 import '../common/money.dart';
 import '../common/sheets.dart';
 import '../plan/plan_format.dart';
@@ -529,14 +531,14 @@ class _MealSection extends ConsumerWidget {
   }
 }
 
-class _EntryTile extends StatelessWidget {
+class _EntryTile extends ConsumerWidget {
   const _EntryTile({required this.entry, required this.day});
 
   final LogEntry entry;
   final Day day;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final c = theme.colorScheme;
     final skipped = entry.state == EntryState.skipped;
@@ -560,7 +562,9 @@ class _EntryTile extends StatelessWidget {
                 )
               : null,
         ),
-        subtitle: Text(entryLine(entry)),
+        subtitle: Text(
+          entryLine(entry, measure: watchMeasure(ref, entry.recipeId)),
+        ),
         onTap: () => showAppSheet<void>(
           context,
           scrollControlled: true,
@@ -572,15 +576,18 @@ class _EntryTile extends StatelessWidget {
 }
 
 /// An entry's line under its name: "Skipped"; "½ serving · 330 kcal ·
-/// 20 g protein"; "Planned · 650 kcal"; "Tap to add calories".
-String entryLine(LogEntry e) {
+/// 20 g protein"; "Planned · 650 kcal"; "Tap to add calories". A single
+/// item says its amount in its own words: "½ bag (227 g)" (D-260).
+String entryLine(LogEntry e, {ServingMeasure? measure}) {
   if (e.state == EntryState.skipped) return 'Skipped';
   final t = e.total;
   return [
     if (e.state == EntryState.planned) 'Planned',
     // Leftovers, the freezer or eating out: no cooking, so no reminder.
     if (e.mode != null && e.mode != MealMode.cook) e.mode!.label,
-    if (e.servings != 1 || e.fromPlan && e.recipeId != null)
+    if (measure != null)
+      amountText(e.servings, measure)
+    else if (e.servings != 1 || e.fromPlan && e.recipeId != null)
       servingsText(e.servings),
     if (t.kcal != null) kcalText(t.kcal!) else 'Tap to add calories',
     if (t.protein != null) '${gramsText(t.protein!)} protein',
