@@ -82,6 +82,30 @@ class OwnFoodRepository {
     );
   }
 
+  /// The one-line recipe that stands for own food [foodId] (D-108), to list
+  /// it in a recipe's "Goes with" (D-190); null for restaurant food, which
+  /// is never a side (D-180), or a deleted food.
+  Future<({String id, String title})?> sideItemOf(String foodId) async {
+    final f = _db.ownFoods, r = _db.recipes;
+    final row =
+        await (_db.select(f).join([
+                innerJoin(
+                  r,
+                  r.ownFoodId.equalsExp(f.id) & r.deletedAt.isNull(),
+                ),
+              ])
+              ..where(
+                f.id.equals(foodId) &
+                    f.deletedAt.isNull() &
+                    f.bought.equals(BoughtFrom.restaurant.name).not(),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    if (row == null) return null;
+    final recipe = row.readTable(r);
+    return (id: recipe.id, title: recipe.title);
+  }
+
   /// Hands the saved ones to the matcher (all but restaurant food, which
   /// is never an ingredient, D-180). Called once at start, and after every
   /// change here.

@@ -843,3 +843,8 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Symptom:** a test with Lunch → "Cook extra for dinner" on one day expected the restaurant food never at that lunch, and it was there for some seeds.
 **Root cause:** the planner sets up leftovers only from a meal to a later day's meal (`feeds` is built that way); on one day, lunch doesn't feed dinner at all, so nothing kept the burger out. The test, not the code, was wrong. Seen by printing `r.meals` (`leftoverOf` shows what eats leftovers).
 **Rule:** test leftovers with two days or more (Monday's dinner feeding Tuesday's lunch), and check `leftoverOf` is set in the result before testing what's around it.
+
+## L-200 (2026-12-21) Editor tests: course tags aren't chips until chosen, and a chip's × isn't `Icons.cancel`
+**Symptom:** two new widget tests in `sides_test.dart` failed: `find.widgetWithText(TagChip, 'Side')` in the editor found nothing ("Bad state: No element" from `scrollUntilVisible`), and tapping `find.byIcon(Icons.cancel)` inside an `InputChip` found nothing.
+**Root cause:** the editor shows a tag kind inline only when it has 8 tags or fewer (`_tagSection`); Course has 9 seeded tags, so only the chosen ones show, plus "Choose…" (Cuisine and Method the same). Material 3's `InputChip` delete icon is `Icons.clear`, not `Icons.cancel`.
+**Rule:** in editor tests, start from a recipe that already has the tag and untick it, or go through "Choose…"; find a chip's delete button by its `deleteButtonTooltipMessage` (`find.byTooltip`), not its icon.

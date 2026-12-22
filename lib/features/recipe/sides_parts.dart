@@ -9,6 +9,7 @@ import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../common/settings_parts.dart';
 import '../common/sheets.dart';
+import '../ingredients/own_food_sheet.dart';
 import '../plan/plan_providers.dart';
 import 'recipe_parts.dart';
 
@@ -102,24 +103,18 @@ class GoesWithSection extends StatelessWidget {
 /// A tag on the "Goes with" list stands for every recipe with it.
 String anyTagLabel(String tagName) => 'Any $tagName';
 
-/// The "Goes with" sheet: how many sides, the sides (recipes with the
-/// course tag Side and their tags as chips, any other recipe found by
-/// name), and "Only these sides". Saved when the sheet closes, however it
-/// closes (D-115).
+/// The recipe page's "Pick sides": the "Goes with" sheet for [d], saved
+/// when it closes, however it closes (D-115).
 Future<void> showSidesSheet(BuildContext context, RecipeDetail d) async {
   final container = ProviderScope.containerOf(context, listen: false);
-  final edit = _SidesEdit(
+  final edit = SidesEdit(
     count: d.recipe.sideCount,
     onlyListed: d.recipe.onlyListedSides,
     list: [for (final item in d.goesWith) item.draft],
-    names: {for (final item in d.goesWith) ?item.recipeId: item.name},
+    names: {for (final item in d.goesWith) item.draft: item.name},
   );
   final before = edit.key;
-  await showAppSheet<void>(
-    context,
-    scrollControlled: true,
-    builder: (_) => _SidesSheet(detail: d, edit: edit),
-  );
+  await editSides(context, edit: edit, selfId: d.recipe.id);
   if (edit.key == before) return;
   // Deleted sides the page didn't show stay on the list (Undo, D-115).
   final hidden = [
@@ -136,42 +131,59 @@ Future<void> showSidesSheet(BuildContext context, RecipeDetail d) async {
       );
 }
 
-/// What the sheet changes, read again once it closes.
-class _SidesEdit {
-  _SidesEdit({
+/// The "Goes with" sheet: how many sides, the sides (recipes with the
+/// course tag Side and their tags as chips, single items with a "New"
+/// chip, any other recipe found by name), and "Only these sides". Changes
+/// [edit] as it goes; the caller saves it (the page at once, the editor
+/// with Save, D-190). [selfId]: the recipe itself, never its own side.
+Future<void> editSides(
+  BuildContext context, {
+  required SidesEdit edit,
+  String? selfId,
+}) => showAppSheet<void>(
+  context,
+  scrollControlled: true,
+  builder: (_) => _SidesSheet(selfId: selfId, edit: edit),
+);
+
+/// A recipe's sides as the "Goes with" sheet changes them.
+class SidesEdit {
+  SidesEdit({
     required this.count,
     required this.onlyListed,
     required this.list,
-    required this.names,
-  });
+    Map<SideDraft, String>? names,
+  }) : names = names ?? {};
 
   int count;
   bool onlyListed;
   final List<SideDraft> list;
 
-  /// Names of the listed recipes the sheet doesn't otherwise show.
-  final Map<String, String> names;
+  /// The name of each side picked, as the chips show it (a tag's without
+  /// "Any").
+  final Map<SideDraft, String> names;
 
   String get key =>
       '$count $onlyListed ${[for (final s in list) s.recipeId ?? 't:${s.tagId}'].join(',')}';
 
   bool has(SideDraft s) => list.contains(s);
 
-  /// Adds or removes [s]. The first side picked makes a recipe with no
-  /// sides get one, as picking a side means wanting it.
-  void toggle(SideDraft s) {
+  /// Adds or removes [s], named [name]. The first side picked makes a
+  /// recipe with no sides get one, as picking a side means wanting it.
+  void toggle(SideDraft s, String name) {
     if (!list.remove(s)) {
       list.add(s);
+      names[s] = name;
       if (count == 0) count = 1;
     }
   }
 }
 
 class _SidesSheet extends ConsumerStatefulWidget {
-  const _SidesSheet({required this.detail, required this.edit});
+  const _SidesSheet({required this.selfId, required this.edit});
 
-  final RecipeDetail detail;
-  final _SidesEdit edit;
+  final String? selfId;
+  final SidesEdit edit;
 
   @override
   ConsumerState<_SidesSheet> createState() => _SidesSheetState();
@@ -205,8 +217,20 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
     super.dispose();
   }
 
-  _SidesEdit get edit => widget.edit;
-  String get selfId => widget.detail.recipe.id;
+  SidesEdit get edit => widget.edit;
+  String? get selfId => widget.selfId;
+
+  /// "New single item": the food form (D-104); the food saved is ticked
+  /// here at once (D-190). Restaurant food never is (D-180).
+  Future<void> _newItem() async {
+    final foods = ref.read(ownFoodRepositoryProvider);
+    final foodId = await showOwnFoodSheet(context);
+    if (foodId == null) return;
+    final item = await foods.sideItemOf(foodId);
+    if (item == null || !mounted) return;
+    final s = SideDraft.recipe(item.id);
+    if (!edit.has(s)) setState(() => edit.toggle(s, item.title));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -220,7 +244,7 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
     final recipes = [
       for (final s in edit.list)
         if (s.recipeId case final id? when !sideIds.contains(id))
-          (id: id, title: edit.names[id] ?? ''),
+          (id: id, title: edit.names[SideDraft.recipe(id)] ?? ''),
       for (final r in choices.recipes)
         if (r.id != selfId) r,
     ];
@@ -306,8 +330,9 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
                   FilterChip(
                     label: Text(r.title),
                     selected: edit.has(SideDraft.recipe(r.id)),
-                    onSelected: (_) =>
-                        setState(() => edit.toggle(SideDraft.recipe(r.id))),
+                    onSelected: (_) => setState(
+                      () => edit.toggle(SideDraft.recipe(r.id), r.title),
+                    ),
                   ),
               ],
             ),
@@ -317,25 +342,26 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
             info: 'Foods from More → My foods, like chips or a banana.',
           ),
           const SizedBox(height: 8),
-          if (choices.items.isEmpty)
-            const MutedText(
-              'Add chips, fruit and the like in More → My foods to '
-              'pick them here.',
-            )
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final r in choices.items)
-                  FilterChip(
-                    label: Text(r.title),
-                    selected: edit.has(SideDraft.recipe(r.id)),
-                    onSelected: (_) =>
-                        setState(() => edit.toggle(SideDraft.recipe(r.id))),
+          // "New" first: with the starter list there are some 50 items.
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ActionChip(
+                avatar: const Icon(Icons.add),
+                label: const Text('New single item'),
+                onPressed: _newItem,
+              ),
+              for (final r in choices.items)
+                FilterChip(
+                  label: Text(r.title),
+                  selected: edit.has(SideDraft.recipe(r.id)),
+                  onSelected: (_) => setState(
+                    () => edit.toggle(SideDraft.recipe(r.id), r.title),
                   ),
-              ],
-            ),
+                ),
+            ],
+          ),
           const SectionHeading(
             'Kinds of side',
             info:
@@ -357,8 +383,9 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
                   FilterChip(
                     label: Text(anyTagLabel(t.name)),
                     selected: edit.has(SideDraft.tag(t.id)),
-                    onSelected: (_) =>
-                        setState(() => edit.toggle(SideDraft.tag(t.id))),
+                    onSelected: (_) => setState(
+                      () => edit.toggle(SideDraft.tag(t.id), t.name),
+                    ),
                   ),
               ],
             ),
@@ -383,8 +410,7 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
                     title: Text(c.title),
                     trailing: const Icon(Icons.add),
                     onTap: () => setState(() {
-                      edit.names[c.id] = c.title;
-                      edit.toggle(SideDraft.recipe(c.id));
+                      edit.toggle(SideDraft.recipe(c.id), c.title);
                       _search.clear();
                       unfocus();
                     }),

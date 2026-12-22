@@ -364,5 +364,21 @@ void main() {
       expect(first, 2);
       expect(await repo.addMissing([burger()]), 0);
     });
+
+    test('sideItemOf (D-190): the one-line recipe of a food or store food, '
+        "never a restaurant's or a deleted food's", () async {
+      final barId = await repo.save(bar());
+      final pizzaId = await repo.save(pizza());
+      final burgerId = await repo.save(burger());
+      expect((await repo.sideItemOf(barId))?.title, 'Kroger protein bar');
+      final item = (await repo.sideItemOf(pizzaId))!;
+      final recipe = await (db.select(
+        db.recipes,
+      )..where((r) => r.id.equals(item.id))).getSingle();
+      expect(recipe.ownFoodId, pizzaId);
+      expect(await repo.sideItemOf(burgerId), isNull);
+      await repo.delete(barId);
+      expect(await repo.sideItemOf(barId), isNull);
+    });
   });
 }

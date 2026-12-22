@@ -15,12 +15,14 @@ import '../../domain/nutrition/serving_nutrition.dart';
 import '../../domain/recipes/ingredient_text.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
+import '../../domain/planner/planner.dart';
 import '../../domain/recipes/recipe_names.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../common/tag_picker.dart';
 import '../ingredients/ingredient_list.dart';
 import '../recipe/recipe_parts.dart';
+import '../recipe/sides_parts.dart';
 import 'editor_parts.dart';
 
 /// Creates a recipe ([recipeId] null) or edits one. Saving goes through
@@ -104,6 +106,15 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
   int? _leadMinutes;
   bool _autoPlan = true;
   final Set<String> _tagIds = {};
+
+  /// "Goes with" (D-115), set here as well as on the page (D-190): the
+  /// number of sides, "Only these sides", the sides shown (with their
+  /// names) and those pointing at a deleted recipe or tag, kept unseen.
+  int _sideCount = 0;
+  bool _onlyListedSides = false;
+  final List<SideDraft> _sides = [];
+  final Map<SideDraft, String> _sideNames = {};
+  List<SideDraft> _hiddenSides = const [];
   final List<StepEdit> _steps = [];
   final List<VariantEdit> _variants = [];
 
@@ -149,7 +160,10 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
           if (d == null) {
             _missing = true;
           } else {
-            _fill(d.toDraft());
+            _fill(
+              d.toDraft(),
+              sideNames: {for (final s in d.goesWith) s.draft: s.name},
+            );
           }
         });
       });
@@ -186,7 +200,9 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
   // ---------------------------------------------------------------------------
   // Draft ⇄ form
 
-  void _fill(RecipeDraft d) {
+  /// [sideNames]: the live sides' names, for a recipe loaded from the
+  /// library; the others on its list are kept but not shown.
+  void _fill(RecipeDraft d, {Map<SideDraft, String>? sideNames}) {
     String text(int? n) => n?.toString() ?? '';
     _title.text = d.title;
     _description.text = d.description ?? '';
@@ -219,6 +235,21 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     _tagIds
       ..clear()
       ..addAll(d.tagIds);
+    _sideCount = d.sideCount;
+    _onlyListedSides = d.onlyListedSides;
+    _sideNames
+      ..clear()
+      ..addAll(sideNames ?? const {});
+    _sides
+      ..clear()
+      ..addAll([
+        for (final s in d.goesWith)
+          if (sideNames == null || sideNames.containsKey(s)) s,
+      ]);
+    _hiddenSides = [
+      for (final s in d.goesWith)
+        if (!_sides.contains(s)) s,
+    ];
     _steps.clear();
     for (final s in d.steps) {
       _steps.add(
@@ -269,6 +300,9 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     _leadMinutes,
     _autoPlan,
     _tagIds.toList()..sort(),
+    _sideCount,
+    _onlyListedSides,
+    [for (final s in _sides) s.recipeId ?? 't:${s.tagId}'],
     for (final s in _steps)
       [s.id, s.text.text, s.photo, s.timerSeconds, s.variantId],
     for (final v in _variants)
@@ -379,10 +413,10 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
         for (final t in _tools.text.split(RegExp(r'[,\n]')))
           if (t.trim().isNotEmpty) t.trim(),
       ],
-      // Set on the recipe page, not here (D-115): kept as loaded.
-      sideCount: o.sideCount,
-      onlyListedSides: o.onlyListedSides,
-      goesWith: o.goesWith,
+      // Also on the recipe page (D-115); deleted sides stay listed (Undo).
+      sideCount: _sideCount,
+      onlyListedSides: _onlyListedSides && _sides.isNotEmpty,
+      goesWith: [..._sides, ..._hiddenSides],
     );
   }
 
@@ -1043,10 +1077,97 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     );
   }
 
+  /// "Pick sides": the page's sheet (D-115), changing the form; saved
+  /// with the rest (D-190).
+  Future<void> _pickSides() async {
+    final edit = SidesEdit(
+      count: _sideCount,
+      onlyListed: _onlyListedSides,
+      list: [..._sides],
+      names: {..._sideNames},
+    );
+    await editSides(context, edit: edit, selfId: _original?.id);
+    if (!mounted) return;
+    setState(() {
+      _sideCount = edit.count;
+      _onlyListedSides = edit.onlyListed && edit.list.isNotEmpty;
+      _sides
+        ..clear()
+        ..addAll(edit.list);
+      _sideNames.addAll(edit.names);
+    });
+  }
+
+  /// Whether the chosen course tags make it a side, sauce, dessert, drink
+  /// or appetizer, which never leads a meal and so has no sides (D-035).
+  bool _isSideOnly(List<Tag> tags) => isSideOnly([
+    for (final t in tags)
+      if (t.kind == TagKind.course && _tagIds.contains(t.id)) t.name,
+  ]);
+
+  /// "Goes with" (D-190): what the recipe page shows, the sides as chips
+  /// that come off with their ×, and "Pick sides" for the sheet.
+  Widget _goesWithSection() {
+    final tags = ref.watch(tagsProvider).value ?? const <Tag>[];
+    if (_isSideOnly(tags)) return const SizedBox.shrink();
+    return FoldSection(
+      icon: Icons.dinner_dining_outlined,
+      title: 'Goes with',
+      initiallyExpanded: _sides.isNotEmpty || _sideCount > 0,
+      children: [
+        MutedText(
+          sidesSummary(
+            count: _sideCount,
+            onlyListed: _onlyListedSides,
+            hasList: _sides.isNotEmpty,
+          ),
+        ),
+        if (_sides.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final s in _sides)
+                InputChip(
+                  avatar: Icon(
+                    s.tagId != null
+                        ? Icons.sell_outlined
+                        : Icons.restaurant_outlined,
+                  ),
+                  label: Text(
+                    s.tagId != null
+                        ? anyTagLabel(_sideNames[s] ?? '')
+                        : _sideNames[s] ?? '',
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  deleteButtonTooltipMessage: 'Take off the list',
+                  onDeleted: () => setState(() {
+                    _sides.remove(s);
+                    if (_sides.isEmpty) _onlyListedSides = false;
+                  }),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Pick sides'),
+            onPressed: _pickSides,
+          ),
+        ),
+      ],
+    );
+  }
+
   /// The less-used parts, folded away (open when they have something).
   List<Widget> _moreSections(RecipeDraft o) {
     final theme = Theme.of(context);
     return [
+      _goesWithSection(),
       FoldSection(
         icon: Icons.alt_route,
         title: 'Cooking methods',
