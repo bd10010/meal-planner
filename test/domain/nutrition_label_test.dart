@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/domain/nutrition/nutrition_label.dart';
 import 'package:meal_planner/domain/receipts/receipt_ocr.dart';
@@ -156,6 +159,22 @@ void main() {
       );
       expect((l.kcal, l.protein, l.fat, l.carbs), (60, 2, 0, 13));
     });
+  });
+
+  test("ML Kit's own reading of a label photo (the emulator, 2026-12-21): "
+      '"Og" for 0g, and the big "60" a line apart from "Calories"', () {
+    final json =
+        jsonDecode(
+              File(
+                'test/fixtures/labels/potatoes_mlkit.json',
+              ).readAsStringSync(),
+            )
+            as List;
+    final page = OcrPage.fromJson((json.single as Map).cast<String, Object?>());
+    final l = readNutritionLabelPage(page);
+    expect(l.serving!.text, '½ cup (130 g)');
+    expect(l.servings, 3.5);
+    expect((l.kcal, l.protein, l.fat, l.carbs), (60, 2, 0, 13));
   });
 
   test('the package word comes from the name', () {

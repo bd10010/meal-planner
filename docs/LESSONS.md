@@ -843,3 +843,8 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Symptom:** a test with Lunch → "Cook extra for dinner" on one day expected the restaurant food never at that lunch, and it was there for some seeds.
 **Root cause:** the planner sets up leftovers only from a meal to a later day's meal (`feeds` is built that way); on one day, lunch doesn't feed dinner at all, so nothing kept the burger out. The test, not the code, was wrong. Seen by printing `r.meals` (`leftoverOf` shows what eats leftovers).
 **Rule:** test leftovers with two days or more (Monday's dinner feeding Tuesday's lunch), and check `leftoverOf` is set in the result before testing what's around it.
+
+## L-210 (2026-12-21) A test mutation that didn't apply read as "not caught"
+**Symptom:** in 1u's mutation check, taking out the reader's "Og" → "0g" fix left every test passing, which looked like a gap in the tests.
+**Root cause:** the mutation never happened. The script replaced `(_) => '0',` but `dart format` had put the call on one line as `(_) => '0');`, so the replace found nothing and the tests ran on unchanged code. Done again with the right text, two tests failed.
+**Rule:** after applying a mutation, check that it's there (`grep -c` the mutated text, or have the script assert the old text was found once) before reading the test result. "0 failing" means nothing until the mutation is known to be in.
