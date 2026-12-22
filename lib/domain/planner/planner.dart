@@ -438,12 +438,16 @@ const _leftoverSources = {MealSlot.brunch, MealSlot.lunch, MealSlot.dinner};
 /// day's meal. Every dish must fit the meal's time and effort limits on
 /// its own; no recipe is two dishes of one meal.
 ///
-/// Must include (D-057, D-062, D-110; [PlanSettings.includesIn]): each
-/// recipe is the first main of one open meal it fits (of its day and meal,
-/// when it names them), picked at random before the rest is planned,
-/// unless a kept meal there already has it; with none, a warning. Other
-/// meals never get it. When its fresh food keeps until no open meal, it
-/// goes on the earliest one it fits, with a warning (D-058).
+/// Must include (D-057, D-062, D-110, D-120; [PlanSettings.includesIn]),
+/// reserved before the rest is planned: a recipe that names a meal is a
+/// main of every open meal it names (every lunch, or one day's lunch),
+/// even past the meal's number of mains, with a warning for each it
+/// doesn't fit; one that names none is a main of one open meal it fits (of
+/// its day, when it names one), picked at random, one with nothing
+/// reserved if there is, unless a kept meal already has it; with none, a
+/// warning. Other meals never get it. When its fresh food keeps until no
+/// open meal, it goes on the earliest one it fits (D-058), or, on a meal
+/// it names, there anyway; either with a warning.
 ///
 /// Leftovers (D-110): a meal that says "Cook extra for" feeds the meal it
 /// names, if that's planned and open; a meal that says "Eat leftovers here"
@@ -732,41 +736,111 @@ PlanResult generatePlan({
     );
   }
 
-  // Must include: the first main of one open meal each (of its day and
-  // meal, if it names them), before anything else is planned.
-  final includes = settings.includesIn(period);
+  // Must include: mains reserved before anything else is planned. One
+  // naming a meal goes on every open meal it names (D-120); one naming
+  // none, on one open meal it fits. Those naming a meal go first, so the
+  // others can go where nothing is reserved yet.
+  final includes = [
+    ...settings.includesIn(period).where((i) => i.slot != null),
+    ...settings.includesIn(period).where((i) => i.slot == null),
+  ];
   final included = {for (final i in includes) i.id};
-  final reserved = <MealKey, _Choice>{};
+  final reserved = <MealKey, List<_Reserved>>{};
+  void reserve(MealKey key, _Choice choice, {required bool onThisMeal}) {
+    reserved.putIfAbsent(key, () => []).add((
+      choice: choice,
+      onThisMeal: onThisMeal,
+    ));
+    planned.addAll(choice.recipe.ingredientNames.difference(_staples));
+  }
+
+  bool holds(MealKey key, String id) =>
+      reserved[key]?.any((r) => r.choice.recipe.id == id) ?? false;
   for (final (:id, day: onDay, slot: onSlot) in includes) {
     final recipe = byId[id];
-    if (recipe == null ||
-        kept.any(
-          (k) =>
-              k.recipeId == id &&
-              (onDay == null ? period.contains(k.day) : k.day == onDay) &&
-              (onSlot == null || k.slot == onSlot),
-        )) {
+    if (recipe == null) continue;
+    // The ways to cook it that fit the meal at [key].
+    List<String?> fitsAt(MealKey key, {required bool storage}) => [
+      for (final (_, variantId) in candidates(
+        [recipe],
+        key,
+        repeatsOk: true,
+        keepFor: feeds[key]?.$1.difference(key.$1),
+        eatenOn: feeds[key],
+        daysAfterShop: storage ? afterShop(key.$1) : null,
+        included: true,
+      ))
+        variantId,
+    ];
+    // The open meals it may go on, for one with leftovers of its own
+    // ([wanted]) or only leftovers is cooked for elsewhere.
+    bool open(MealKey key) =>
+        (onDay == null || key.$1 == onDay) &&
+        (onSlot == null || key.$2 == onSlot) &&
+        asks[key]!.dishes.mains > 0 &&
+        !keptAt.contains(key) &&
+        !onlyLeftovers.contains(key);
+    const why = "(its meal type, a time or effort limit, or what's left out)";
+
+    if (onSlot != null) {
+      // Every such meal (D-120): every lunch, or that day's lunch. A
+      // meal eating leftovers can't have it.
+      final missed = <MealKey>[];
+      final meals = [
+        for (final key in slots)
+          if (open(key) && !holds(key, id)) key,
+      ];
+      for (final key in meals) {
+        var storageRelaxed = false;
+        var ways = wanted.contains(key)
+            ? const <String?>[]
+            : fitsAt(key, storage: true);
+        if (ways.isEmpty && !wanted.contains(key)) {
+          storageRelaxed = true;
+          ways = fitsAt(key, storage: false);
+        }
+        if (ways.isEmpty) {
+          missed.add(key);
+          continue;
+        }
+        reserve(key, (
+          recipe: recipe,
+          variantId: ways[random.nextInt(ways.length)],
+          storageRelaxed: storageRelaxed,
+        ), onThisMeal: true);
+      }
+      if (missed.isNotEmpty) {
+        final meal = onSlot.label.toLowerCase();
+        final where = missed.length == 1
+            ? _mealOn(missed.single)
+            : missed.length == meals.length
+            ? 'any $meal of this plan'
+            : '$meal on ${missed.map((k) => shortDate(k.$1)).join(', ')}';
+        warnings.add("${recipe.title} didn't fit $where $why.");
+      }
       continue;
     }
-    List<(MealKey, String?)> fitting({required bool storage}) => [
-      for (final key in slots)
-        if ((onDay == null || key.$1 == onDay) &&
-            (onSlot == null || key.$2 == onSlot) &&
-            asks[key]!.dishes.mains > 0 &&
-            !keptAt.contains(key) &&
-            !reserved.containsKey(key) &&
-            !wanted.contains(key))
-          for (final (_, variantId) in candidates(
-            [recipe],
-            key,
-            repeatsOk: true,
-            keepFor: feeds[key]?.$1.difference(key.$1),
-            eatenOn: feeds[key],
-            daysAfterShop: storage ? afterShop(key.$1) : null,
-            included: true,
-          ))
-            (key, variantId),
-    ];
+
+    // One meal: none if a kept meal has it already.
+    if (kept.any(
+      (k) =>
+          k.recipeId == id &&
+          (onDay == null ? period.contains(k.day) : k.day == onDay),
+    )) {
+      continue;
+    }
+    List<(MealKey, String?)> fitting({required bool storage}) {
+      List<(MealKey, String?)> among(bool Function(MealKey) where) => [
+        for (final key in slots)
+          if (open(key) && !wanted.contains(key) && where(key))
+            for (final variantId in fitsAt(key, storage: storage))
+              (key, variantId),
+      ];
+      // A meal with nothing reserved; else beside what is.
+      final free = among((k) => !reserved.containsKey(k));
+      return free.isNotEmpty ? free : among((k) => !holds(k, id));
+    }
+
     var storageRelaxed = false;
     var options = fitting(storage: true);
     if (options.isEmpty) {
@@ -774,16 +848,10 @@ PlanResult generatePlan({
       options = fitting(storage: false);
     }
     if (options.isEmpty) {
-      final where = switch ((onDay, onSlot)) {
-        (null, null) => 'any meal of this plan',
-        (null, final s?) => 'any ${s.label.toLowerCase()} of this plan',
-        (final d?, null) => 'any meal on ${shortDate(d)}',
-        (final d?, final s?) => _mealOn((d, s)),
-      };
-      warnings.add(
-        "${recipe.title} didn't fit $where (its meal type, a time "
-        "or effort limit, or what's left out).",
-      );
+      final where = onDay == null
+          ? 'any meal of this plan'
+          : 'any meal on ${shortDate(onDay)}';
+      warnings.add("${recipe.title} didn't fit $where $why.");
       continue;
     }
     if (storageRelaxed) {
@@ -796,12 +864,11 @@ PlanResult generatePlan({
       ];
     }
     final (key, variantId) = options[random.nextInt(options.length)];
-    reserved[key] = (
+    reserve(key, (
       recipe: recipe,
       variantId: variantId,
       storageRelaxed: storageRelaxed,
-    );
-    planned.addAll(recipe.ingredientNames.difference(_staples));
+    ), onThisMeal: false);
   }
   final others = included.isEmpty
       ? recipes
@@ -1113,6 +1180,7 @@ PlanResult generatePlan({
     MealKey key,
     _Choice choice, {
     required bool mustInclude,
+    bool onThisMeal = false,
     DishCourse course = DishCourse.main,
   }) {
     if (!choice.storageRelaxed) return;
@@ -1125,7 +1193,9 @@ PlanResult generatePlan({
         '${perishableNames(spoils)} may not keep until then: about '
         '${least == 1 ? '1 day' : '$least days'} from the shop.';
     warnings.add(
-      mustInclude
+      onThisMeal
+          ? '${recipe.title} is on ${_mealOn(key)} as asked, but its $keeps'
+          : mustInclude
           ? '${recipe.title} is on the earliest meal it fits, '
                 '${_mealOn(key)}, but its $keeps'
           : course == DishCourse.main
@@ -1412,13 +1482,17 @@ PlanResult generatePlan({
 
     // Its mains: not for a meal of single items, nor for one asking for
     // items only when none fit; "Either" falls back on a recipe.
+    // Must include mains first, all of them even past the meal's number
+    // (the owner: both every day, D-120).
     final recipeMain =
         !itemsMeal || (!madeOfItems && dishes.mainFrom == MainFrom.either);
-    for (var m = 0; recipeMain && m < dishes.mains; m++) {
-      final mustInclude = m == 0 && reserved.containsKey(key);
-      final mainsLeft = dishes.mains - m;
+    final mustHave = reserved[key] ?? const <_Reserved>[];
+    final mainCount = max(dishes.mains, mustHave.length);
+    for (var m = 0; recipeMain && m < mainCount; m++) {
+      final mustInclude = m < mustHave.length;
+      final mainsLeft = mainCount - m;
       final choice = mustInclude
-          ? reserved[key]!
+          ? mustHave[m].choice
           : pickMain(
               key,
               inMeal,
@@ -1445,11 +1519,16 @@ PlanResult generatePlan({
             '${said.isEmpty ? '' : ' (${said.join(', ')})'}.',
           );
         } else {
-          warnings.add(fewer(m, dishes.mains, DishCourse.main, key));
+          warnings.add(fewer(m, mainCount, DishCourse.main, key));
         }
         break;
       }
-      warnStorage(key, choice, mustInclude: mustInclude);
+      warnStorage(
+        key,
+        choice,
+        mustInclude: mustInclude,
+        onThisMeal: mustInclude && mustHave[m].onThisMeal,
+      );
       add(choice, DishCourse.main);
     }
     final mains = chosen.where((c) => c.$2 == DishCourse.main).length;
@@ -1742,6 +1821,11 @@ typedef _Choice = ({
   String? variantId,
   bool storageRelaxed,
 });
+
+/// A Must include main kept for a meal before the rest is planned:
+/// [onThisMeal] when it was asked for that meal (every lunch, D-120), not
+/// for any meal.
+typedef _Reserved = ({_Choice choice, bool onThisMeal});
 
 /// The rules the planner gives in on, in order, when nothing fits a meal
 /// (D-048): repeats are harmless, an extra meal to cook is a bother, and

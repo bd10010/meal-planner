@@ -302,7 +302,8 @@ class Dishes {
 /// or on one day ([DayRule.mealRules]). Null is "as above": a day's meal
 /// takes what every day's meal says, which takes the plan's own settings
 /// ([PlanSettings.askAt]). [anyTime] lifts a time limit from above,
-/// [Effort.hard] an effort limit. Must include is the meal's own only.
+/// [Effort.hard] an effort limit. Must include is the meal's own only:
+/// every day's lunch rule puts it on every lunch (D-120).
 class MealRule {
   const MealRule({
     this.people,
@@ -330,7 +331,9 @@ class MealRule {
   /// Hardest effort of each dish.
   final Effort? maxEffort;
 
-  /// "Must include": each of these once, on this meal (D-110).
+  /// "Must include": each of these on this meal: on every day's (every
+  /// lunch, D-120), or on one day's (D-110). Past the meal's number of
+  /// mains if need be.
   final Set<String> includedRecipeIds;
 
   /// What it never picks, in place of what's above.
@@ -918,7 +921,8 @@ class PlanSettings {
       copyWith(mealRules: _withRule(mealRules, slot, rule));
 
   /// The recipes Must include puts in the plan, each with the day and the
-  /// meal it goes on (null: any). With [perDay] off: the plan's own and
+  /// meal it goes on (null: any; a meal without a day is every such meal,
+  /// D-120). With [perDay] off: the plan's own and
   /// every day's meals' ([mealRules]); on: each day's and its meals'
   /// (D-062, D-110). Never both. A recipe in a meal's list as well as in
   /// the plan's (or the day's) goes on that meal only.
