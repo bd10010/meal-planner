@@ -220,6 +220,10 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
   SidesEdit get edit => widget.edit;
   String? get selfId => widget.selfId;
 
+  /// Single items made here, newest first: shown right after "New single
+  /// item", not somewhere down the A-to-Z list (seen on the emulator).
+  final List<String> _madeHere = [];
+
   /// "New single item": the food form (D-104); the food saved is ticked
   /// here at once (D-190). Restaurant food never is (D-180).
   Future<void> _newItem() async {
@@ -229,7 +233,10 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
     final item = await foods.sideItemOf(foodId);
     if (item == null || !mounted) return;
     final s = SideDraft.recipe(item.id);
-    if (!edit.has(s)) setState(() => edit.toggle(s, item.title));
+    setState(() {
+      _madeHere.insert(0, item.id);
+      if (!edit.has(s)) edit.toggle(s, item.title);
+    });
   }
 
   @override
@@ -247,6 +254,11 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
           (id: id, title: edit.names[SideDraft.recipe(id)] ?? ''),
       for (final r in choices.recipes)
         if (r.id != selfId) r,
+    ];
+    final items = [
+      for (final id in _madeHere) ...choices.items.where((r) => r.id == id),
+      for (final r in choices.items)
+        if (!_madeHere.contains(r.id)) r,
     ];
     final tagIds = {for (final t in choices.tags) t.id};
     final listedTags = [
@@ -352,7 +364,7 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
                 label: const Text('New single item'),
                 onPressed: _newItem,
               ),
-              for (final r in choices.items)
+              for (final r in items)
                 FilterChip(
                   label: Text(r.title),
                   selected: edit.has(SideDraft.recipe(r.id)),

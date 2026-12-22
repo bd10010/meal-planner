@@ -402,6 +402,16 @@ void main() {
   ) async {
     final db = await pumpApp(tester);
     final parm = await setUpLibrary(db);
+    // Before "Pickle spears" from A to Z.
+    await OwnFoodRepository(db).save(
+      OwnFood(
+        id: '',
+        name: 'Apple',
+        per: parseFoodAmount('1 apple')!,
+        kcal: 95,
+      ),
+    );
+    await tester.pumpAndSettle();
     await openRecipe(tester, 'Chicken Parmesan');
     await scrollTo(tester, find.text('Pick sides'));
     await tester.tap(find.text('Pick sides'));
@@ -420,8 +430,21 @@ void main() {
     await tester.tap(save);
     await tester.pumpAndSettle();
 
-    // Back in the sheet, ticked, and the recipe gets its first side.
+    // Back in the sheet, ticked, right after "New single item" (not down
+    // the A-to-Z list), and the recipe gets its first side.
     expect(tester.widget<FilterChip>(chip('Pickle spears')).selected, isTrue);
+    final chips = [
+      for (final w in tester.widgetList<Widget>(
+        find.byWidgetPredicate((w) => w is ActionChip || w is FilterChip),
+      ))
+        switch (w) {
+          ActionChip(:final Text label) ||
+          FilterChip(:final Text label) => label.data,
+          _ => null,
+        },
+    ];
+    final at = chips.indexOf('New single item');
+    expect(chips[at + 1], 'Pickle spears');
     expect(find.text('1'), findsOneWidget);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
