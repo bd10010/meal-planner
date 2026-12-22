@@ -10,15 +10,20 @@ import '../common/settings_parts.dart';
 import '../common/sheets.dart';
 
 /// Opens the form for one of the owner's own ingredients (D-104): a new one
-/// named [name], or [food] to change. Returns the saved food's id, or null.
+/// named [name], or [food] to change. With [bought], a new one is
+/// restaurant or store food (D-180), at [place]. Returns the saved food's
+/// id, or null.
 Future<String?> showOwnFoodSheet(
   BuildContext context, {
   String name = '',
   OwnFood? food,
+  BoughtFrom? bought,
+  String place = '',
 }) => showAppSheet<String>(
   context,
   scrollControlled: true,
-  builder: (_) => OwnFoodSheet(name: name, food: food),
+  builder: (_) =>
+      OwnFoodSheet(name: name, food: food, bought: bought, place: place),
 );
 
 /// "190 kcal · 20 g protein · 7 g fat · 22 g carbs per 1 bar".
@@ -50,10 +55,20 @@ String? ownFoodMealsText(OwnFood f) {
 }
 
 class OwnFoodSheet extends ConsumerStatefulWidget {
-  const OwnFoodSheet({super.key, this.name = '', this.food});
+  const OwnFoodSheet({
+    super.key,
+    this.name = '',
+    this.food,
+    this.bought,
+    this.place = '',
+  });
 
   final String name;
   final OwnFood? food;
+
+  /// For a new one: restaurant or store food (D-180), and where.
+  final BoughtFrom? bought;
+  final String place;
 
   @override
   ConsumerState<OwnFoodSheet> createState() => _OwnFoodSheetState();
@@ -63,7 +78,25 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
   late final _name = TextEditingController(
     text: widget.food?.name ?? widget.name,
   );
-  late final _per = TextEditingController(text: widget.food?.per.text ?? '');
+
+  /// Restaurant or store food (D-180); null: one of My foods. Kept as it
+  /// is for an edit, but Restaurant and Store can be swapped.
+  late BoughtFrom? _bought = widget.food == null
+      ? widget.bought
+      : widget.food!.bought;
+  late final _place = TextEditingController(
+    text: widget.food?.place ?? widget.place,
+  );
+  late final _per = TextEditingController(
+    text:
+        widget.food?.per.text ??
+        (widget.bought == null ? '' : _servingWord(widget.bought!)),
+  );
+
+  static String _servingWord(BoughtFrom b) =>
+      b == BoughtFrom.restaurant ? '1 order' : '';
+
+  bool get _restaurant => _bought == BoughtFrom.restaurant;
   late final _kcal = TextEditingController(text: _num(widget.food?.kcal));
   late final _protein = TextEditingController(text: _num(widget.food?.protein));
   late final _fat = TextEditingController(text: _num(widget.food?.fat));
@@ -89,6 +122,7 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
   void dispose() {
     for (final c in [
       _name,
+      _place,
       _per,
       _kcal,
       _protein,
@@ -126,8 +160,13 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
       fat: _value(_fat),
       carbs: _value(_carbs),
       priceCents: cents,
-      priceFor: cents == null ? null : parseFoodAmount(_priceFor.text),
+      // A restaurant's price is for one serving.
+      priceFor: cents == null || _restaurant
+          ? null
+          : parseFoodAmount(_priceFor.text),
       meals: _meals,
+      place: _bought == null ? '' : _place.text.trim(),
+      bought: _bought,
     );
   }
 
@@ -140,6 +179,73 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
     final id = await ref.read(ownFoodRepositoryProvider).save(food);
     unfocus(); // L-010
     navigator.pop(id);
+  }
+
+  /// Where it's from and whether a restaurant's or a store's (D-180), with
+  /// the places already saved to pick from.
+  List<Widget> _whereFields(ThemeData theme) {
+    final typed = _place.text.trim().toLowerCase();
+    final places =
+        {
+              for (final f
+                  in ref.watch(ownFoodsProvider).value ?? const <OwnFood>[])
+                if (f.bought == _bought && f.place.trim().isNotEmpty)
+                  f.place.trim(),
+            }
+            .where(
+              (p) =>
+                  p.toLowerCase() != typed && p.toLowerCase().startsWith(typed),
+            )
+            .toList()
+          ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return [
+      const SizedBox(height: 12),
+      SegmentedButton<BoughtFrom>(
+        segments: [
+          for (final b in BoughtFrom.values)
+            ButtonSegment(value: b, label: Text(b.label)),
+        ],
+        selected: {_bought!},
+        showSelectedIcon: false,
+        onSelectionChanged: (s) => setState(() => _bought = s.single),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        key: const Key('own-place'),
+        controller: _place,
+        textCapitalization: TextCapitalization.words,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          labelText: 'Where',
+          hintText: _restaurant ? "e.g. McDonald's" : 'Optional, e.g. Walmart',
+          border: const OutlineInputBorder(),
+          isDense: true,
+        ),
+      ),
+      if (places.isNotEmpty)
+        SizedBox(
+          height: 48,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              for (final p in places.take(12))
+                Padding(
+                  padding: const EdgeInsets.only(right: 8, top: 6),
+                  child: ActionChip(
+                    label: Text(p),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => setState(() {
+                      _place.text = p;
+                      _place.selection = TextSelection.collapsed(
+                        offset: p.length,
+                      );
+                    }),
+                  ),
+                ),
+            ],
+          ),
+        ),
+    ];
   }
 
   Widget _number(TextEditingController c, String label, String suffix) =>
@@ -183,7 +289,11 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Copy the numbers from its label.',
+                _bought == null
+                    ? 'Copy the numbers from its label.'
+                    : _restaurant
+                    ? 'Restaurants list nutrition on their menu or website.'
+                    : 'Copy the numbers from its label.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -195,7 +305,11 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   labelText: 'Name',
-                  hintText: 'e.g. Kroger protein bar',
+                  hintText: _bought == null
+                      ? 'e.g. Kroger protein bar'
+                      : _restaurant
+                      ? 'e.g. Cheeseburger'
+                      : 'e.g. Frozen pizza',
                   border: const OutlineInputBorder(),
                   isDense: true,
                   errorText: _tried && _name.text.trim().isEmpty
@@ -203,6 +317,7 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
                       : null,
                 ),
               ),
+              if (_bought != null) ..._whereFields(theme),
               const SizedBox(height: 12),
               TextField(
                 controller: _per,
@@ -210,7 +325,9 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   labelText: 'Serving size',
-                  hintText: '1 bar · 2 tbsp (32 g) · 100 g',
+                  hintText: _restaurant
+                      ? '1 burger · 1 order · 1 bowl'
+                      : '1 bar · 2 tbsp (32 g) · 100 g',
                   border: const OutlineInputBorder(),
                   isDense: true,
                   errorText: _tried && per == null
@@ -236,13 +353,21 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
               ),
               const SizedBox(height: 8),
               // A single item a plan can use (D-108).
-              const SectionHeading(
-                'Plan as a single item',
-                info:
-                    'Generate can add it as a side at the meals you pick '
-                    'here, or make a whole meal of single items (Plan '
-                    'settings → a meal → Main dish).',
-              ),
+              _restaurant
+                  ? const SectionHeading(
+                      'Plan it for',
+                      info:
+                          'Generate can make it the main dish of the meals '
+                          'you pick here, with nothing added to it. Pick '
+                          'none to add it only yourself, with a meal\'s +.',
+                    )
+                  : const SectionHeading(
+                      'Plan as a single item',
+                      info:
+                          'Generate can add it as a side at the meals you '
+                          'pick here, or make a whole meal of single items '
+                          '(Plan settings → a meal → Main dish).',
+                    ),
               const SizedBox(height: 4),
               Wrap(
                 spacing: 8,
@@ -260,12 +385,14 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
                     ),
                 ],
               ),
-              const SectionHeading(
+              SectionHeading(
                 'Price',
-                info:
-                    'Optional. Plans use it for their cost and the weekly '
-                    'budget.\nPackage size: what the price buys, like "6 '
-                    'bars". Blank means one serving.',
+                info: _restaurant
+                    ? 'Optional: what one serving costs. Plans use it for '
+                          'their cost and the weekly budget.'
+                    : 'Optional. Plans use it for their cost and the weekly '
+                          'budget.\nPackage size: what the price buys, like '
+                          '"6 bars". Blank means one serving.',
               ),
               const SizedBox(height: 8),
               Row(
@@ -291,25 +418,27 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      key: const Key('own-price-for'),
-                      controller: _priceFor,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        labelText: 'Package size',
-                        hintText: per == null
-                            ? 'e.g. 6 bars'
-                            : 'blank: ${per.text}',
-                        border: const OutlineInputBorder(),
-                        isDense: true,
+                  if (!_restaurant) ...[
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        key: const Key('own-price-for'),
+                        controller: _priceFor,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          labelText: 'Package size',
+                          hintText: per == null
+                              ? 'e.g. 6 bars'
+                              : 'blank: ${per.text}',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
-              if (priceProblem != null)
+              if (priceProblem != null && !_restaurant)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(

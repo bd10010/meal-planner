@@ -482,7 +482,11 @@ class PlanEditor {
             fixed:
                 _locked.contains(k) ||
                 _handPortion.contains(k) ||
-                dishesAt(k).any((d) => d.course == DishCourse.item),
+                dishesAt(k).any(
+                  (d) =>
+                      d.course == DishCourse.item ||
+                      (recipe(d.recipeId)?.eatenOut ?? false),
+                ),
             people: draftAt(k)?.people ?? 1,
           ),
       ];

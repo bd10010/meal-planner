@@ -140,6 +140,11 @@ final ownFoodsProvider = StreamProvider<List<OwnFood>>(
   (ref) => ref.watch(ownFoodRepositoryProvider).watchAll(),
 );
 
+/// Restaurant and store food with their recipes' ids, by place (D-180).
+final boughtItemsProvider = StreamProvider<List<BoughtItem>>(
+  (ref) => ref.watch(ownFoodRepositoryProvider).watchBought(),
+);
+
 /// The ingredient names in the owner's recipes, most used first: the
 /// "+ Add ingredient" pop-up's suggestions (D-104).
 final ingredientNamesProvider = FutureProvider.autoDispose<List<String>>(

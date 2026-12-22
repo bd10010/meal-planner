@@ -58,6 +58,14 @@ class MoreScreen extends ConsumerWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push(Paths.ownFoods),
           ),
+          // Food bought ready to eat, with its numbers (D-180).
+          ListTile(
+            leading: const Icon(Icons.storefront_outlined),
+            title: const Text('Restaurant & store food'),
+            subtitle: const Text('Fast food and ready meals, with nutrition'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Paths.boughtFoods),
+          ),
           ListTile(
             leading: const Icon(Icons.timer_outlined),
             title: const Text('Timers'),

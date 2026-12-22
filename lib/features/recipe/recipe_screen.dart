@@ -504,10 +504,13 @@ class ItemPage extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          Text(
-            'A single item from My foods',
-            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-          ),
+          Text(switch (food?.bought) {
+            null => 'A single item from My foods',
+            final b =>
+              '${b.label} food'
+                  '${food!.place.trim().isEmpty ? '' : ' from ${food.place.trim()}'}'
+                  ' (More → Restaurant & store food)',
+          }, style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
           const SizedBox(height: 16),
           if (food != null) ...[
             Text(
@@ -519,8 +522,10 @@ class ItemPage extends ConsumerWidget {
             const SizedBox(height: 4),
             Text(
               ownFoodMealsText(food) ??
-                  'Plans add it only where a recipe '
-                      'lists it as a side.',
+                  (food.isRestaurant
+                      ? 'Plans have it only when you add it.'
+                      : 'Plans add it only where a recipe '
+                            'lists it as a side.'),
               style: theme.textTheme.bodyMedium?.copyWith(color: muted),
             ),
             const SizedBox(height: 20),

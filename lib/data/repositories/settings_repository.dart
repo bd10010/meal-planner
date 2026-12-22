@@ -57,6 +57,14 @@ class SettingsRepository {
   Future<void> setStarterItemsAdded() =>
       _set(starterItems, DateTime.now().toIso8601String());
 
+  /// Set once the starter restaurant and store food was added (D-180).
+  static const starterBought = 'starter_bought_added';
+
+  Future<bool> starterBoughtAdded() async => await _get(starterBought) != null;
+
+  Future<void> setStarterBoughtAdded() =>
+      _set(starterBought, DateTime.now().toIso8601String());
+
   // Weight (3c, D-102).
 
   /// lb or kg; absent: lb.

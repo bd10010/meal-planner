@@ -18,6 +18,8 @@ import '../../domain/recipes/recipe_names.dart';
 import '../common/money.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
+import '../../domain/nutrition/own_food.dart';
+import '../ingredients/bought_foods_screen.dart';
 import '../ingredients/own_food_sheet.dart';
 import '../plan/plan_format.dart';
 import '../plan/plan_providers.dart';
@@ -468,6 +470,27 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
     }
   }
 
+  /// Restaurant or store food (D-180): its one-line recipe, the amount
+  /// typed as servings.
+  Future<void> _addBought(BoughtItem b, {bool close = true}) {
+    final log = ref.read(foodLogRepositoryProvider);
+    return _add(
+      () async => [
+        await log.addRecipe(
+          day: widget.day,
+          slot: _slot,
+          recipeId: b.recipeId,
+          servings: _servings ?? 1,
+        ),
+      ],
+      b.food.itemTitle,
+      close: close,
+    );
+  }
+
+  /// The restaurant and store food on screen, for a name typed in full.
+  List<BoughtItem> _boughtShown = const [];
+
   Future<void> _addRecipe(RecipeCard r, {bool close = true}) {
     final log = ref.read(foodLogRepositoryProvider);
     return _add(
@@ -516,6 +539,12 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
         .where((r) => r.title.toLowerCase() == _query.toLowerCase())
         .firstOrNull;
     if (named != null) return _addRecipe(named, close: close);
+    final bought = _boughtShown.where(
+      (b) =>
+          b.food.itemTitle.toLowerCase() == _query.toLowerCase() ||
+          b.food.name.toLowerCase() == _query.toLowerCase(),
+    );
+    if (bought.length == 1) return _addBought(bought.single, close: close);
     final line = _line;
     final typed = FoodLogRepository.readTyped(line);
     final log = ref.read(foodLogRepositoryProvider);
@@ -620,7 +649,23 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
         ...(ref.watch(recipeSearchProvider(q)).value ?? const []).take(8),
     ];
     _shown = recipes;
-    final shownIds = {for (final r in _shown) r.id};
+    // Restaurant and store food (D-180): what's typed finds it by name or
+    // place; with nothing typed, its places are chips.
+    final allBought = ref.watch(boughtItemsProvider).value ?? const [];
+    final bought = [
+      if (q.isNotEmpty)
+        for (final b in allBought)
+          if (boughtMatches(b.food, q)) b,
+    ].take(12).toList();
+    _boughtShown = bought;
+    final places = q.isEmpty ? boughtPlaces(allBought) : const <String>[];
+    final isPlace = boughtPlaces(
+      allBought,
+    ).any((p) => p.toLowerCase() == lower);
+    final shownIds = {
+      for (final r in _shown) r.id,
+      for (final b in bought) b.recipeId,
+    };
     final recents = [
       for (final r in ref.watch(recentFoodsProvider).value ?? <LoggedFood>[])
         if ((lower.isEmpty || r.name.toLowerCase().contains(lower)) &&
@@ -803,7 +848,8 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                       ),
                     ),
                   ] else ...[
-                    if (q.isNotEmpty)
+                    // Not for a place's name (its chip was tapped).
+                    if (q.isNotEmpty && !isPlace)
                       _TypedCard(
                         line: _line,
                         typed: typed,
@@ -846,6 +892,21 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                           "yesterday's ${_slot.label.toLowerCase()}",
                         ),
                       ),
+                    if (bought.isNotEmpty)
+                      const _Heading('Restaurant & store food'),
+                    for (final b in bought)
+                      ListTile(
+                        leading: const Icon(Icons.storefront_outlined),
+                        title: Text(b.food.name),
+                        subtitle: Text(
+                          [
+                            boughtPlace(b.food),
+                            amountText(servings ?? 1, b.food.kcal),
+                          ].join(' · '),
+                        ),
+                        trailing: more(() => _addBought(b, close: false)),
+                        onTap: () => _addBought(b),
+                      ),
                     if (recents.isNotEmpty)
                       _Heading(q.isEmpty ? 'Recent' : 'Added before'),
                     for (final r in recents)
@@ -866,6 +927,35 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                         trailing: more(() => _addRecent(r, close: false)),
                         onTap: () => _addRecent(r),
                       ),
+                    if (places.isNotEmpty) ...[
+                      const _Heading('Restaurant & store food'),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            for (final p in places)
+                              ActionChip(
+                                avatar: const Icon(
+                                  Icons.storefront_outlined,
+                                  size: 18,
+                                ),
+                                label: Text(p),
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => setState(() {
+                                  _name.text = p;
+                                  _name.selection = TextSelection.collapsed(
+                                    offset: p.length,
+                                  );
+                                  _own = false;
+                                  _saved = null;
+                                }),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                     if (recipes.isNotEmpty) const _Heading('Your recipes'),
                     for (final r in recipes)
                       ListTile(

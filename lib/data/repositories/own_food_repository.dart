@@ -43,6 +43,8 @@ class OwnFoodRepository {
     priceCents: r.priceCents,
     priceFor: r.priceAmount == null ? null : parseFoodAmount(r.priceAmount!),
     meals: mealsFromText(r.meals),
+    place: r.place,
+    bought: BoughtFrom.fromName(r.bought),
   );
 
   /// Every own ingredient, by name.
@@ -53,11 +55,36 @@ class OwnFoodRepository {
     for (final r in await _live().get()) _of(r),
   ];
 
-  /// Hands the saved ones to the matcher. Called once at start, and after
-  /// every change here.
+  /// Restaurant and store food (D-180), each with the id of the one-line
+  /// recipe that stands for it (made by [publish]), by place then name.
+  Stream<List<BoughtItem>> watchBought() {
+    final f = _db.ownFoods, r = _db.recipes;
+    final q =
+        _db.select(f).join([
+            innerJoin(r, r.ownFoodId.equalsExp(f.id) & r.deletedAt.isNull()),
+          ])
+          ..where(f.deletedAt.isNull() & f.bought.equals('').not())
+          ..orderBy([
+            OrderingTerm.asc(f.place.lower()),
+            OrderingTerm.asc(f.name.lower()),
+          ]);
+    return q.watch().map(
+      (rows) => [
+        for (final row in rows)
+          BoughtItem(_of(row.readTable(f)), row.readTable(r).id),
+      ],
+    );
+  }
+
+  /// Hands the saved ones to the matcher (all but restaurant food, which
+  /// is never an ingredient, D-180). Called once at start, and after every
+  /// change here.
   Future<void> publish() async {
     final foods = await all();
-    useOwnFoods([for (final f in foods) f.toFood()]);
+    useOwnFoods([
+      for (final f in foods)
+        if (!f.isRestaurant) f.toFood(),
+    ]);
     await _syncItems(foods);
     _db.markTablesUpdated([
       _db.recipes,
@@ -79,6 +106,8 @@ class OwnFoodRepository {
         priceCents: Value(food.priceCents),
         priceAmount: Value(food.priceFor?.text),
         meals: Value(mealsText(food.meals)),
+        place: Value(food.place.trim()),
+        bought: Value(food.bought?.name ?? ''),
         updatedAt: Value(now),
         deletedAt: const Value(null),
       );
@@ -92,13 +121,14 @@ class OwnFoodRepository {
   }
 
   /// Adds each of [foods] whose name isn't a saved one's (any case), all
-  /// at once; returns how many were added (D-130's starter items).
+  /// at once; returns how many were added (D-130's starter items). Bought
+  /// food (D-180) counts the same name at another place as another food.
   Future<int> addMissing(List<OwnFood> foods) async {
-    final have = {for (final f in await all()) f.name.trim().toLowerCase()};
+    final have = {for (final f in await all()) sameFoodKey(f)};
     final now = _now();
     final rows = [
       for (final f in foods)
-        if (have.add(f.name.trim().toLowerCase())) _row(f, newId(), now),
+        if (have.add(sameFoodKey(f))) _row(f, newId(), now),
     ];
     if (rows.isEmpty) return 0;
     await _db.batch((b) => b.insertAll(_db.ownFoods, rows));
@@ -153,7 +183,13 @@ class OwnFoodRepository {
     }
     for (final food in live) {
       final row = byFood[food.id];
+      // A restaurant's has no ingredient line (nothing to buy or keep, so
+      // nothing on the shopping list or in the pantry) and its own cost
+      // (D-180).
+      final out = food.isRestaurant;
       final line = itemLine(food);
+      final title = food.itemTitle;
+      final cost = out ? food.servingCents : null;
       final nutrition = ServingNutrition(
         kcal: food.kcal,
         protein: food.protein,
@@ -166,33 +202,38 @@ class OwnFoodRepository {
           _db.recipeIngredients,
         )..where((i) => i.recipeId.equals(row.id))).get();
         final same =
-            row.title == food.name.trim() &&
+            row.title == title &&
             row.servings == 1 &&
+            row.costPerServingCents == cost &&
             row.caloriesPerServing == food.kcal &&
             row.proteinGramsPerServing == food.protein &&
             row.fatGramsPerServing == food.fat &&
             row.carbsGramsPerServing == food.carbs &&
-            lines.length == 1 &&
-            lines.single.rawText == line.rawText &&
-            lines.single.name == line.name &&
-            lines.single.quantity == line.quantity &&
-            lines.single.unit == line.unit;
+            (out
+                ? lines.isEmpty
+                : lines.length == 1 &&
+                      lines.single.rawText == line.rawText &&
+                      lines.single.name == line.name &&
+                      lines.single.quantity == line.quantity &&
+                      lines.single.unit == line.unit);
         if (same) continue;
       }
       await recipes.saveRecipe(
         RecipeDraft(
           id: row?.id,
-          title: food.name.trim(),
+          title: title,
           servings: 1,
           nutrition: nutrition,
+          costPerServingCents: cost,
           ingredients: [
-            IngredientDraft(
-              id: newId(),
-              rawText: line.rawText,
-              name: line.name,
-              quantity: line.quantity,
-              unit: line.unit,
-            ),
+            if (!out)
+              IngredientDraft(
+                id: newId(),
+                rawText: line.rawText,
+                name: line.name,
+                quantity: line.quantity,
+                unit: line.unit,
+              ),
           ],
         ),
         ownFoodId: food.id,

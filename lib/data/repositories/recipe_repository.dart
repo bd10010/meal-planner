@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/nutrition/own_food.dart';
 import '../../domain/nutrition/estimate.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
@@ -268,11 +269,12 @@ class RecipeRepository {
   /// What the "Goes with" sheet offers (D-115): the recipes with the
   /// course tag Side, by name, and the course and own tags those have
   /// (not Side itself), by kind and name; and the single items, the own
-  /// ingredients' one-line recipes, by name (D-108). Updates live.
+  /// ingredients' one-line recipes, by name (D-108), but not restaurant
+  /// food's (D-180: never a side). Updates live.
   Stream<SideChoices> watchSideChoices() => _db
       .customSelect(
         'SELECT 1',
-        readsFrom: {_db.recipes, _db.recipeTags, _db.tags},
+        readsFrom: {_db.recipes, _db.recipeTags, _db.tags, _db.ownFoods},
       )
       .watch()
       .asyncMap((_) async {
@@ -311,11 +313,22 @@ class RecipeRepository {
             for (final t in tagsOf[r.id]!)
               if (_sideKinds.contains(t.kind) && !isSideTag(t)) t.id: t,
         };
-        final items =
-            await (_db.select(_db.recipes)
-                  ..where((r) => r.deletedAt.isNull() & r.ownFoodId.isNotNull())
-                  ..orderBy([(r) => OrderingTerm.asc(r.title.lower())]))
-                .get();
+        final restaurant = {
+          for (final f in await (_db.select(
+            _db.ownFoods,
+          )..where((f) => f.bought.equals(BoughtFrom.restaurant.name))).get())
+            f.id,
+        };
+        final items = [
+          for (final r
+              in await (_db.select(_db.recipes)
+                    ..where(
+                      (r) => r.deletedAt.isNull() & r.ownFoodId.isNotNull(),
+                    )
+                    ..orderBy([(r) => OrderingTerm.asc(r.title.lower())]))
+                  .get())
+            if (!restaurant.contains(r.ownFoodId)) r,
+        ];
         return SideChoices(
           recipes: [for (final r in sides) (id: r.id, title: r.title)],
           items: [for (final r in items) (id: r.id, title: r.title)],

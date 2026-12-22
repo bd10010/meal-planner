@@ -41,6 +41,7 @@ class PlannerRecipe {
     this.goesWithRecipeIds = const {},
     this.goesWithTagIds = const {},
     this.isItem = false,
+    this.eatenOut = false,
     this.kcal,
     this.protein,
     this.fat,
@@ -127,6 +128,15 @@ class PlannerRecipe {
   /// from a "Goes with" list). Never a main; a side at those meals, or one
   /// of the items a meal of single items is made of.
   final bool isItem;
+
+  /// Restaurant food (D-180): a main at the meals it's ticked for
+  /// ([mealSlots]), bought as it is: no sides added to it, never cooked
+  /// for leftovers, and eaten whole (its portion stays 1).
+  final bool eatenOut;
+
+  /// How many sides it gets as a main when the meal leaves that to the
+  /// recipe ([sides]: the meal's own number): restaurant food none.
+  int sidesWith(int? sides) => eatenOut ? 0 : sides ?? sideCount;
 
   /// Calories and grams of protein, fat and carbs per serving, its own or
   /// estimated; null when not known (D-109: never taken as zero).
@@ -1255,7 +1265,7 @@ PlanResult generatePlan({
           DayMeal(
             k.$2,
             [for (final d in dishesOf(k)) byId[d.recipeId]],
-            fixed: mealInfo[k]!.items,
+            fixed: mealInfo[k]!.items || mealInfo[k]!.eatenOut,
             people: asks[k]!.people,
           ),
       ];
@@ -1287,6 +1297,7 @@ PlanResult generatePlan({
               when !m.items &&
                   !m.linked &&
                   m.main != null &&
+                  !m.eatenOut &&
                   asks[k]!.dishes.sides == null &&
                   m.extra < 2 &&
                   m.sides < 3 &&
@@ -1501,7 +1512,7 @@ PlanResult generatePlan({
                 (r) =>
                     mainsLeft *
                         (1 +
-                            (dishes.sides ?? r.sideCount) *
+                            r.sidesWith(dishes.sides) *
                                 dishShare(DishCourse.side)) +
                     extrasUnits,
               ),
@@ -1548,10 +1559,10 @@ PlanResult generatePlan({
     ];
     var sidesLeft = sideMains.fold(
       0,
-      (n, main) => n + (dishes.sides ?? main.sideCount),
+      (n, main) => n + main.sidesWith(dishes.sides),
     );
     for (final main in sideMains) {
-      final count = dishes.sides ?? main.sideCount;
+      final count = main.sidesWith(dishes.sides);
       if (count == 0) continue;
       final left = sidesLeft;
       final sides = pickSidesFor(
@@ -1687,6 +1698,9 @@ class _MealInfo {
   final PlannerRecipe? main;
   final int sides;
   final int extra;
+
+  /// Its main is restaurant food (D-180): no sides added, portion 1.
+  bool get eatenOut => main?.eatenOut ?? false;
 
   _MealInfo withSide() => _MealInfo(
     items: items,
@@ -1929,6 +1943,8 @@ List<(PlannerRecipe, String?)> _candidates(
       continue;
     }
     if (keepFor != null && r.leftoversKeep < keepFor) continue;
+    // Restaurant food isn't bought for leftovers (D-180).
+    if (keepFor != null && r.eatenOut) continue;
     if (daysAfterShop != null &&
         !storageFor(r.perishables, daysAfterShop).keeps) {
       continue;

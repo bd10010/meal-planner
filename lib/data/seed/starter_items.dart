@@ -582,11 +582,12 @@ Future<List<String>> removeStarterItems(OwnFoodRepository foods) async {
   };
   final ids = [
     for (final f in await foods.all())
-      if (starters[f.name.trim().toLowerCase()] case (
-        final per,
-        final kcal,
-      ) when per == f.per && kcal == f.kcal)
-        f.id,
+      if (f.bought == null)
+        if (starters[f.name.trim().toLowerCase()] case (
+          final per,
+          final kcal,
+        ) when per == f.per && kcal == f.kcal)
+          f.id,
   ];
   await foods.deleteAll(ids);
   return ids;

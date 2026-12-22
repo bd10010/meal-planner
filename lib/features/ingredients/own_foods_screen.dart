@@ -15,7 +15,12 @@ class OwnFoodsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final foods = ref.watch(ownFoodsProvider).value;
+    // Restaurant and store food has its own page (D-180).
+    final foods = ref
+        .watch(ownFoodsProvider)
+        .value
+        ?.where((f) => f.bought == null)
+        .toList();
     return Scaffold(
       appBar: AppBar(
         title: const Text('My foods'),

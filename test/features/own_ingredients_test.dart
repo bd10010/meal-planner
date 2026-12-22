@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/repositories/own_food_repository.dart';
 import 'package:meal_planner/data/repositories/recipe_repository.dart';
+import 'package:meal_planner/data/seed/starter_bought.dart';
 import 'package:meal_planner/data/seed/starter_items.dart';
 import 'package:meal_planner/domain/nutrition/own_food.dart';
 
@@ -186,7 +187,10 @@ void main() {
       'and adds them (D-130)', (tester) async {
     final db = await pumpApp(tester, starterItems: true);
     final repo = OwnFoodRepository(db);
-    expect(await repo.all(), hasLength(starterItems.length));
+    final all = await repo.all();
+    expect(all.where((f) => f.bought == null), hasLength(starterItems.length));
+    // And the restaurant and store food, on its own page (D-180).
+    expect(all.where((f) => f.bought != null), hasLength(starterBought.length));
     await tester.tap(navTab('More'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('My foods'));

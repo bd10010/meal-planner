@@ -27,6 +27,7 @@ import '../generated_migrations/schema_v11.dart' as v11;
 import '../generated_migrations/schema_v12.dart' as v12;
 import '../generated_migrations/schema_v13.dart' as v13;
 import '../generated_migrations/schema_v14.dart' as v14;
+import '../generated_migrations/schema_v15.dart' as v15;
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
 /// After a schema change: bump `schemaVersion`, add the step, then
@@ -713,19 +714,26 @@ void main() {
 
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(db, 14);
+    // Plain SQL: today's row class has v16's columns (L-125).
+    final meals = await db.customSelect('SELECT meals FROM own_foods').get();
+    expect(meals.single.read<String>('meals'), '');
+    await db.close();
 
-    final foods = OwnFoodRepository(db);
+    // The item recipes are made at start, on today's schema.
+    final today = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(today, today.schemaVersion);
+    final foods = OwnFoodRepository(today);
     final chips = (await foods.all()).single;
     expect(chips.meals, isEmpty);
     await foods.publish();
-    final recipes = await db.select(db.recipes).get();
+    final recipes = await today.select(today.recipes).get();
     expect(
       {for (final r in recipes) r.title: r.ownFoodId},
       {'Chili': null, 'Chips': 'f1'},
     );
     // The Library still has only the recipe.
-    expect(await RecipeRepository(db).watchCount().first, 1);
-    await db.close();
+    expect(await RecipeRepository(today).watchCount().first, 1);
+    await today.close();
   });
 
   test('v14 → v15: planned meals get the owner\'s portion, 1 serving '
@@ -762,6 +770,26 @@ void main() {
       const PlannedMealsCompanion(portion: Value(1.5)),
     );
     expect((await db.select(db.plannedMeals).getSingle()).portion, 1.5);
+    await db.close();
+  });
+
+  test('v15 → v16: own foods get a place and bought (none): My foods as '
+      'they were (D-180)', () async {
+    final schema = await verifier.schemaAt(15);
+    final old = v15.DatabaseAtV15(schema.newConnection());
+    const at = "'2026-12-21T12:00:00.000'";
+    await old.customStatement(
+      'INSERT INTO own_foods (id, created_at, updated_at, name, amount, '
+      "kcal, protein, meals) VALUES ('f1', $at, $at, 'Chips', "
+      "'1 bag (28 g)', 150, 2, 'lunch')",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 16);
+    final chips = (await OwnFoodRepository(db).all()).single;
+    expect((chips.name, chips.place, chips.bought), ('Chips', '', null));
+    expect(chips.meals, {MealSlot.lunch});
     await db.close();
   });
 }

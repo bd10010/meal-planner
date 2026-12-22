@@ -121,7 +121,10 @@ class MealTimeRepository {
   Future<List<ReminderDish>> _dishes(List<MealView> views) async {
     final cooked = [
       for (final v in views)
+        // Single items and restaurant food aren't cooked (D-108, D-180):
+        // no "Start …" reminder, and no 30 minutes on the meal's.
         if (v.recipe != null &&
+            v.recipe!.ownFoodId == null &&
             v.meal.mode == MealMode.cook &&
             v.meal.status == MealStatus.planned)
           v,

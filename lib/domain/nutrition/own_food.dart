@@ -133,7 +133,23 @@ const _cupMl = 236.588;
 /// bar"): only counts of it come out right (D-104).
 const ownCountGrams = 100.0;
 
-/// One of the owner's own ingredients, as saved.
+/// Where food bought ready to eat comes from (D-180): a store's (a frozen
+/// pizza, a deli sandwich: on the shopping list like any single item) or a
+/// restaurant's (a cheeseburger: never on the shopping list or in the
+/// pantry). Saved by name.
+enum BoughtFrom {
+  store('Store'),
+  restaurant('Restaurant');
+
+  const BoughtFrom(this.label);
+  final String label;
+
+  static BoughtFrom? fromName(String name) =>
+      values.where((b) => b.name == name).firstOrNull;
+}
+
+/// One of the owner's own ingredients, as saved. With [bought] set, it's
+/// restaurant or store food (D-180) instead, kept in its own list.
 class OwnFood {
   const OwnFood({
     required this.id,
@@ -146,10 +162,45 @@ class OwnFood {
     this.priceCents,
     this.priceFor,
     this.meals = const {},
+    this.place = '',
+    this.bought,
   });
 
   final String id;
   final String name;
+
+  /// Where it's bought ("McDonald's"); empty: not said (D-180).
+  final String place;
+
+  /// Null: one of My foods. Else restaurant or store food (D-180).
+  final BoughtFrom? bought;
+
+  bool get isRestaurant => bought == BoughtFrom.restaurant;
+
+  /// The name its one-line recipe goes by on the plan and in the log:
+  /// "McDonald's Cheeseburger" for a restaurant's, else its name.
+  String get itemTitle {
+    final n = name.trim(), p = place.trim();
+    if (!isRestaurant || p.isEmpty) return n;
+    if (n.toLowerCase().startsWith(p.toLowerCase())) return n;
+    return '$p $n';
+  }
+
+  /// What a restaurant's serving ([per]) costs, in cents: its price as is
+  /// when that's for one serving, else in step with [priceFor]; null
+  /// when not known.
+  int? get servingCents {
+    final cents = priceCents;
+    if (cents == null) return null;
+    final p = priceFor;
+    if (p == null || p == per) return cents;
+    if (p.unit == per.unit && p.word == per.word && p.quantity > 0) {
+      return (cents * per.quantity / p.quantity).round();
+    }
+    final g = priceGrams;
+    if (g == null || g <= 0) return null;
+    return (cents * perGrams / g).round();
+  }
 
   /// The meals a plan may use it for as a single item (D-108): a side, or
   /// part of a meal of single items. Empty: never planned on its own.
@@ -299,4 +350,20 @@ Set<MealSlot> mealsFromText(String text) => {
     name: name,
     rawText: '$amount $name',
   );
+}
+
+/// What makes two own foods the same one when adding a list (D-130,
+/// D-180): the name, any case; for bought food, at the same place too.
+String sameFoodKey(OwnFood f) => [
+  if (f.bought != null) f.place.trim().toLowerCase(),
+  f.name.trim().toLowerCase(),
+].join('|');
+
+/// Restaurant or store food (D-180) with the one-line recipe that stands
+/// for it on the plan and in the log.
+class BoughtItem {
+  const BoughtItem(this.food, this.recipeId);
+
+  final OwnFood food;
+  final String recipeId;
 }

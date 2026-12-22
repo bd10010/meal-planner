@@ -602,6 +602,69 @@ void main() {
     expect(inDay('Today · Tue 15 Dec', 'Yogurt'), findsOneWidget);
   });
 
+  testWidgets("the dish picker: restaurant food's places as chips; a "
+      'chip lists its foods; one tap adds it under its full name (D-180)', (
+    tester,
+  ) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
+    await addRecipe(db, 'Chili');
+    final foods = OwnFoodRepository(db);
+    for (final (place, name, kcal) in [
+      ("McDonald's", 'Cheeseburger', 300.0),
+      ("McDonald's", 'Medium Fries', 320.0),
+      ('Taco Bell', 'Crunchy Taco', 170.0),
+    ]) {
+      await foods.save(
+        OwnFood(
+          id: '',
+          name: name,
+          per: parseFoodAmount('1 order')!,
+          kcal: kcal,
+          place: place,
+          bought: BoughtFrom.restaurant,
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: dayColumn('Today · Tue 15 Dec'),
+        matching: find.byTooltip("Add today's lunch"),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Finder inSheet(String text) => find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text(text),
+    );
+    expect(inSheet('Restaurant & store food'), findsOneWidget);
+    expect(inSheet('Cheeseburger'), findsNothing);
+    await tester.tap(find.widgetWithText(ActionChip, "McDonald's"));
+    await tester.pumpAndSettle();
+    expect(inSheet('Cheeseburger'), findsOneWidget);
+    expect(inSheet('Medium Fries'), findsOneWidget);
+    expect(inSheet('Crunchy Taco'), findsNothing);
+    expect(inSheet('Chili'), findsNothing);
+    await tester.tap(inSheet('Cheeseburger'));
+    await tester.pumpAndSettle();
+    await tester.tap(inSheet('Medium Fries'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        "Added McDonald's Cheeseburger and McDonald's Medium Fries to "
+        "today's lunch",
+      ),
+      findsOneWidget,
+    );
+    expect(
+      inDay('Today · Tue 15 Dec', "McDonald's Cheeseburger"),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('"Add to plan" on a recipe page starts on its meal', (
     tester,
   ) async {

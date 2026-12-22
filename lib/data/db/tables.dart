@@ -548,4 +548,13 @@ class OwnFoods extends Table with SyncedRow {
   /// a meal of single items), as `MealSlot` names joined by commas; empty:
   /// never planned on its own.
   TextColumn get meals => text().withDefault(const Constant(''))();
+
+  // Added in schema v16 (1t, D-180).
+
+  /// Where it's bought ("McDonald's", "Walmart"); empty: not said.
+  TextColumn get place => text().withDefault(const Constant(''))();
+
+  /// `BoughtFrom` by name ("store", "restaurant"); empty: one of My foods,
+  /// not bought ready to eat.
+  TextColumn get bought => text().withDefault(const Constant(''))();
 }

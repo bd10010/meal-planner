@@ -3,9 +3,12 @@ import 'package:meal_planner/data/db/database.dart';
 import 'package:meal_planner/data/repositories/own_food_repository.dart';
 import 'package:meal_planner/data/repositories/plan_repository.dart';
 import 'package:meal_planner/data/repositories/recipe_repository.dart';
+import 'package:meal_planner/data/repositories/shopping_repository.dart';
 import 'package:meal_planner/domain/nutrition/food_match.dart';
 import 'package:meal_planner/domain/nutrition/own_food.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
+import 'package:meal_planner/domain/shopping/shopping_list.dart';
+import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
 
@@ -196,6 +199,170 @@ void main() {
       final choices = await RecipeRepository(db).watchSideChoices().first;
       expect([for (final i in choices.items) i.title], ['Chips', 'Salsa']);
       expect(choices.recipes, isEmpty);
+    });
+  });
+
+  group('restaurant and store food (D-180)', () {
+    OwnFood burger({String id = '', Set<MealSlot> meals = const {}}) => OwnFood(
+      id: id,
+      name: 'Cheeseburger',
+      per: parseFoodAmount('1 burger')!,
+      kcal: 300,
+      protein: 15,
+      fat: 13,
+      carbs: 32,
+      priceCents: 279,
+      place: "McDonald's",
+      bought: BoughtFrom.restaurant,
+      meals: meals,
+    );
+    OwnFood pizza() => OwnFood(
+      id: '',
+      name: 'Frozen pizza',
+      per: parseFoodAmount('1 pizza (560 g)')!,
+      kcal: 1320,
+      protein: 52,
+      priceCents: 599,
+      place: 'Walmart',
+      bought: BoughtFrom.store,
+    );
+
+    test("a restaurant's: its recipe has the place in its name, its own "
+        'cost and no ingredient; never an ingredient to the matcher; not '
+        'a side; on the shopping list never', () async {
+      final id = await repo.save(burger());
+      final saved = (await repo.all()).single;
+      expect(
+        (saved.place, saved.bought, saved.itemTitle),
+        ("McDonald's", BoughtFrom.restaurant, "McDonald's Cheeseburger"),
+      );
+      final bought = await repo.watchBought().first;
+      expect(bought.single.food.id, id);
+      final recipe = (await (db.select(
+        db.recipes,
+      )..where((r) => r.id.equals(bought.single.recipeId))).getSingle());
+      expect(
+        (recipe.title, recipe.costPerServingCents, recipe.caloriesPerServing),
+        ("McDonald's Cheeseburger", 279, 300.0),
+      );
+      expect(
+        (await RecipeRepository(db).loadRecipe(recipe.id))!.ingredients,
+        isEmpty,
+      );
+      expect(ownFoods, isEmpty);
+      expect(
+        (await RecipeRepository(db).watchSideChoices().first).items,
+        isEmpty,
+      );
+
+      // Planned for Tuesday's lunch: nothing to buy.
+      final plans = PlanRepository(db);
+      final week = PlanPeriod(Day(2026, 12, 21), Day(2026, 12, 27));
+      await plans.addMeal(
+        day: Day(2026, 12, 22),
+        slot: MealSlot.lunch,
+        recipeId: recipe.id,
+        servings: 1,
+        people: 1,
+      );
+      expect(
+        buildShoppingLines(
+          await ShoppingRepository(db).watchSources(week).first,
+        ),
+        isEmpty,
+      );
+
+      // Publishing again writes nothing; a new price follows.
+      final before = recipe.updatedAt;
+      await repo.publish();
+      expect(
+        (await (db.select(
+          db.recipes,
+        )..where((r) => r.id.equals(recipe.id))).getSingle()).updatedAt,
+        before,
+      );
+      await repo.save(
+        OwnFood(
+          id: id,
+          name: 'Cheeseburger',
+          per: saved.per,
+          kcal: 300,
+          priceCents: 299,
+          place: "McDonald's",
+          bought: BoughtFrom.restaurant,
+        ),
+      );
+      expect(
+        (await (db.select(
+              db.recipes,
+            )..where((r) => r.id.equals(recipe.id))).getSingle())
+            .costPerServingCents,
+        299,
+      );
+    });
+
+    test("a store's is a single item that goes on the shopping list", () async {
+      await repo.save(pizza());
+      expect([for (final f in ownFoods) f.match.single], ['Frozen pizza']);
+      final bought = (await repo.watchBought().first).single;
+      final plans = PlanRepository(db);
+      await plans.addMeal(
+        day: Day(2026, 12, 22),
+        slot: MealSlot.dinner,
+        recipeId: bought.recipeId,
+        servings: 1,
+        people: 1,
+      );
+      final lines = buildShoppingLines(
+        await ShoppingRepository(
+          db,
+        ).watchSources(PlanPeriod(Day(2026, 12, 21), Day(2026, 12, 27))).first,
+      );
+      expect([for (final l in lines) l.name], ['Frozen pizza']);
+      expect(
+        (await RecipeRepository(
+          db,
+        ).watchSideChoices().first).items.single.title,
+        'Frozen pizza',
+      );
+    });
+
+    test('the planner: a main at the meals ticked, none when none is '
+        'ticked', () async {
+      await repo.save(burger(meals: const {MealSlot.lunch}));
+      await repo.save(
+        OwnFood(
+          id: '',
+          name: 'Crunchy Taco',
+          per: parseFoodAmount('1 taco')!,
+          kcal: 170,
+          place: 'Taco Bell',
+          bought: BoughtFrom.restaurant,
+        ),
+      );
+      final planned = {
+        for (final r in await PlanRepository(db).plannerRecipes()) r.title: r,
+      };
+      final b = planned["McDonald's Cheeseburger"]!;
+      expect(
+        (b.eatenOut, b.isItem, b.isSide, b.sideOnly, b.autoPlan, b.cents),
+        (true, false, false, false, true, 279.0),
+      );
+      expect(b.mealSlots, {MealSlot.lunch});
+      expect(b.sidesWith(2), 0);
+      expect(planned['Taco Bell Crunchy Taco']!.autoPlan, isFalse);
+    });
+
+    test('the same name at another place is another food; the starter '
+        'list adds once and removes only its own', () async {
+      expect(sameFoodKey(burger()), "mcdonald's|cheeseburger");
+      expect(
+        sameFoodKey(OwnFood(id: '', name: 'Cheeseburger', per: burger().per)),
+        'cheeseburger',
+      );
+      final first = await repo.addMissing([burger(), pizza()]);
+      expect(first, 2);
+      expect(await repo.addMissing([burger()]), 0);
     });
   });
 }

@@ -168,12 +168,15 @@ class PlanRepository {
         t.id,
     };
 
-    // Single items (D-108): the meals each own ingredient is ticked for.
-    final itemMeals = {
-      for (final f in await (_db.select(
-        _db.ownFoods,
-      )..where((f) => f.deletedAt.isNull())).get())
-        f.id: mealsFromText(f.meals),
+    // Single items (D-108): the meals each own ingredient is ticked for;
+    // restaurant food (D-180) is a main at those meals instead.
+    final ownRows = await (_db.select(
+      _db.ownFoods,
+    )..where((f) => f.deletedAt.isNull())).get();
+    final itemMeals = {for (final f in ownRows) f.id: mealsFromText(f.meals)};
+    final eatenOut = {
+      for (final f in ownRows)
+        if (f.bought == BoughtFrom.restaurant.name) f.id,
     };
 
     // Nutrition and cost per serving (D-109, D-140): the recipe's own,
@@ -208,6 +211,7 @@ class PlanRepository {
                 if (allLiveTags.contains(id)) id,
             },
             itemMeals: itemMeals[r.ownFoodId],
+            eatenOut: eatenOut.contains(r.ownFoodId),
             nutrition: perServing(r),
           ),
     ];
@@ -222,13 +226,15 @@ class PlanRepository {
     required Set<String> goesWithRecipeIds,
     required Set<String> goesWithTagIds,
     required Set<MealSlot>? itemMeals,
+    required bool eatenOut,
     required _Numbers nutrition,
   }) {
     final courseNames = [
       for (final t in tags)
         if (t.kind == TagKind.course) t.name,
     ];
-    final isItem = r.ownFoodId != null;
+    // Restaurant food is a main, not an item (D-180).
+    final isItem = r.ownFoodId != null && !eatenOut;
     return PlannerRecipe(
       id: r.id,
       title: r.title,
@@ -242,7 +248,7 @@ class PlanRepository {
       cookMinutes: r.cookMinutes,
       effort: r.effort,
       // A single item's meals are its ticks (D-108).
-      mealSlots: isItem
+      mealSlots: isItem || eatenOut
           ? itemMeals ?? const {}
           : {
               for (final t in tags)
@@ -259,7 +265,9 @@ class PlanRepository {
       isFavorite: r.isFavorite,
       rating: r.rating,
       leadTimeMinutes: r.leadTimeMinutes,
-      autoPlan: r.autoPlan,
+      // Untagged would mean lunch or dinner ([fitsMeal]): restaurant food
+      // ticked for no meal is never planned.
+      autoPlan: r.autoPlan && !(eatenOut && (itemMeals ?? const {}).isEmpty),
       lastCooked: r.lastCookedAt == null
           ? null
           : Day.of(r.lastCookedAt!.toLocal()),
@@ -273,6 +281,7 @@ class PlanRepository {
       goesWithTagIds: goesWithTagIds,
       fridgeDays: r.fridgeDays,
       isItem: isItem,
+      eatenOut: eatenOut,
       kcal: nutrition.kcal,
       protein: nutrition.protein,
       fat: nutrition.fat,
