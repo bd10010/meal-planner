@@ -853,3 +853,9 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Symptom:** in 1u's mutation check, taking out the reader's "Og" → "0g" fix left every test passing, which looked like a gap in the tests.
 **Root cause:** the mutation never happened. The script replaced `(_) => '0',` but `dart format` had put the call on one line as `(_) => '0');`, so the replace found nothing and the tests ran on unchanged code. Done again with the right text, two tests failed.
 **Rule:** after applying a mutation, check that it's there (`grep -c` the mutated text, or have the script assert the old text was found once) before reading the test result. "0 failing" means nothing until the mutation is known to be in.
+
+## L-220 (2026-12-22) "Another drink" said nothing fits: a rule about what makes a meal broke the editor's one-dish replans
+**Symptom:** on the emulator, the shuffle on a planned drink said "No other drink fits today's breakfast" with four drinks ticked for breakfast. Every test passed.
+**Root cause:** to make "Mains 0" lunches stop taking dinner leftovers, `Dishes.isNone` had been changed to ignore drinks ("drinks alone never make a meal"). `PlanEditor.suggestAnother` replans one dish by asking the planner for a meal of just that dish (`Dishes(mains: 0, drinks: 1)`), which now counted as no meal, so nothing came back. No test swapped a drink.
+**Fix:** `isNone` counts drinks again; the leftovers rule itself now asks for `mains > 0`. Tests: "Another drink" on a planned drink, and a "Mains 0" lunch that gets only its drink.
+**Rule:** a change to what makes a meal (`Dishes`, `isNone`, the dish counts) must be tried through `PlanEditor.suggestAnother` for each course too: it builds one-dish meals from the same settings. Test the swap of every course a change touches.
