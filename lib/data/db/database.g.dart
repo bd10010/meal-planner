@@ -15719,10 +15719,9 @@ class $OwnFoodsTable extends OwnFoods
   late final GeneratedColumn<double> kcal = GeneratedColumn<double>(
     'kcal',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
-    defaultValue: const Constant(0.0),
   );
   static const VerificationMeta _proteinMeta = const VerificationMeta(
     'protein',
@@ -15731,30 +15730,27 @@ class $OwnFoodsTable extends OwnFoods
   late final GeneratedColumn<double> protein = GeneratedColumn<double>(
     'protein',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
-    defaultValue: const Constant(0.0),
   );
   static const VerificationMeta _fatMeta = const VerificationMeta('fat');
   @override
   late final GeneratedColumn<double> fat = GeneratedColumn<double>(
     'fat',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
-    defaultValue: const Constant(0.0),
   );
   static const VerificationMeta _carbsMeta = const VerificationMeta('carbs');
   @override
   late final GeneratedColumn<double> carbs = GeneratedColumn<double>(
     'carbs',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
-    defaultValue: const Constant(0.0),
   );
   static const VerificationMeta _priceCentsMeta = const VerificationMeta(
     'priceCents',
@@ -15985,19 +15981,19 @@ class $OwnFoodsTable extends OwnFoods
       kcal: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}kcal'],
-      )!,
+      ),
       protein: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}protein'],
-      )!,
+      ),
       fat: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}fat'],
-      )!,
+      ),
       carbs: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}carbs'],
-      )!,
+      ),
       priceCents: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}price_cents'],
@@ -16040,10 +16036,14 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
 
   /// The amount the numbers are for, as typed ("1 bar", "2 tbsp (32 g)").
   final String amount;
-  final double kcal;
-  final double protein;
-  final double fat;
-  final double carbs;
+
+  /// Calories, and protein, fat and carbs in grams, for [amount]. Null:
+  /// left blank, not known, so never counted as 0 (nullable since v19,
+  /// D-241).
+  final double? kcal;
+  final double? protein;
+  final double? fat;
+  final double? carbs;
 
   /// The price in cents, for [priceAmount] (as typed; null: for [amount]).
   final int? priceCents;
@@ -16071,10 +16071,10 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
     this.deletedAt,
     required this.name,
     required this.amount,
-    required this.kcal,
-    required this.protein,
-    required this.fat,
-    required this.carbs,
+    this.kcal,
+    this.protein,
+    this.fat,
+    this.carbs,
     this.priceCents,
     this.priceAmount,
     required this.meals,
@@ -16093,10 +16093,18 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
     }
     map['name'] = Variable<String>(name);
     map['amount'] = Variable<String>(amount);
-    map['kcal'] = Variable<double>(kcal);
-    map['protein'] = Variable<double>(protein);
-    map['fat'] = Variable<double>(fat);
-    map['carbs'] = Variable<double>(carbs);
+    if (!nullToAbsent || kcal != null) {
+      map['kcal'] = Variable<double>(kcal);
+    }
+    if (!nullToAbsent || protein != null) {
+      map['protein'] = Variable<double>(protein);
+    }
+    if (!nullToAbsent || fat != null) {
+      map['fat'] = Variable<double>(fat);
+    }
+    if (!nullToAbsent || carbs != null) {
+      map['carbs'] = Variable<double>(carbs);
+    }
     if (!nullToAbsent || priceCents != null) {
       map['price_cents'] = Variable<int>(priceCents);
     }
@@ -16120,10 +16128,14 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
           : Value(deletedAt),
       name: Value(name),
       amount: Value(amount),
-      kcal: Value(kcal),
-      protein: Value(protein),
-      fat: Value(fat),
-      carbs: Value(carbs),
+      kcal: kcal == null && nullToAbsent ? const Value.absent() : Value(kcal),
+      protein: protein == null && nullToAbsent
+          ? const Value.absent()
+          : Value(protein),
+      fat: fat == null && nullToAbsent ? const Value.absent() : Value(fat),
+      carbs: carbs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(carbs),
       priceCents: priceCents == null && nullToAbsent
           ? const Value.absent()
           : Value(priceCents),
@@ -16149,10 +16161,10 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       name: serializer.fromJson<String>(json['name']),
       amount: serializer.fromJson<String>(json['amount']),
-      kcal: serializer.fromJson<double>(json['kcal']),
-      protein: serializer.fromJson<double>(json['protein']),
-      fat: serializer.fromJson<double>(json['fat']),
-      carbs: serializer.fromJson<double>(json['carbs']),
+      kcal: serializer.fromJson<double?>(json['kcal']),
+      protein: serializer.fromJson<double?>(json['protein']),
+      fat: serializer.fromJson<double?>(json['fat']),
+      carbs: serializer.fromJson<double?>(json['carbs']),
       priceCents: serializer.fromJson<int?>(json['priceCents']),
       priceAmount: serializer.fromJson<String?>(json['priceAmount']),
       meals: serializer.fromJson<String>(json['meals']),
@@ -16171,10 +16183,10 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'name': serializer.toJson<String>(name),
       'amount': serializer.toJson<String>(amount),
-      'kcal': serializer.toJson<double>(kcal),
-      'protein': serializer.toJson<double>(protein),
-      'fat': serializer.toJson<double>(fat),
-      'carbs': serializer.toJson<double>(carbs),
+      'kcal': serializer.toJson<double?>(kcal),
+      'protein': serializer.toJson<double?>(protein),
+      'fat': serializer.toJson<double?>(fat),
+      'carbs': serializer.toJson<double?>(carbs),
       'priceCents': serializer.toJson<int?>(priceCents),
       'priceAmount': serializer.toJson<String?>(priceAmount),
       'meals': serializer.toJson<String>(meals),
@@ -16191,10 +16203,10 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
     Value<DateTime?> deletedAt = const Value.absent(),
     String? name,
     String? amount,
-    double? kcal,
-    double? protein,
-    double? fat,
-    double? carbs,
+    Value<double?> kcal = const Value.absent(),
+    Value<double?> protein = const Value.absent(),
+    Value<double?> fat = const Value.absent(),
+    Value<double?> carbs = const Value.absent(),
     Value<int?> priceCents = const Value.absent(),
     Value<String?> priceAmount = const Value.absent(),
     String? meals,
@@ -16208,10 +16220,10 @@ class OwnFoodRow extends DataClass implements Insertable<OwnFoodRow> {
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     name: name ?? this.name,
     amount: amount ?? this.amount,
-    kcal: kcal ?? this.kcal,
-    protein: protein ?? this.protein,
-    fat: fat ?? this.fat,
-    carbs: carbs ?? this.carbs,
+    kcal: kcal.present ? kcal.value : this.kcal,
+    protein: protein.present ? protein.value : this.protein,
+    fat: fat.present ? fat.value : this.fat,
+    carbs: carbs.present ? carbs.value : this.carbs,
     priceCents: priceCents.present ? priceCents.value : this.priceCents,
     priceAmount: priceAmount.present ? priceAmount.value : this.priceAmount,
     meals: meals ?? this.meals,
@@ -16315,10 +16327,10 @@ class OwnFoodsCompanion extends UpdateCompanion<OwnFoodRow> {
   final Value<DateTime?> deletedAt;
   final Value<String> name;
   final Value<String> amount;
-  final Value<double> kcal;
-  final Value<double> protein;
-  final Value<double> fat;
-  final Value<double> carbs;
+  final Value<double?> kcal;
+  final Value<double?> protein;
+  final Value<double?> fat;
+  final Value<double?> carbs;
   final Value<int?> priceCents;
   final Value<String?> priceAmount;
   final Value<String> meals;
@@ -16412,10 +16424,10 @@ class OwnFoodsCompanion extends UpdateCompanion<OwnFoodRow> {
     Value<DateTime?>? deletedAt,
     Value<String>? name,
     Value<String>? amount,
-    Value<double>? kcal,
-    Value<double>? protein,
-    Value<double>? fat,
-    Value<double>? carbs,
+    Value<double?>? kcal,
+    Value<double?>? protein,
+    Value<double?>? fat,
+    Value<double?>? carbs,
     Value<int?>? priceCents,
     Value<String?>? priceAmount,
     Value<String>? meals,
@@ -29515,10 +29527,10 @@ typedef $$OwnFoodsTableCreateCompanionBuilder =
       Value<DateTime?> deletedAt,
       required String name,
       required String amount,
-      Value<double> kcal,
-      Value<double> protein,
-      Value<double> fat,
-      Value<double> carbs,
+      Value<double?> kcal,
+      Value<double?> protein,
+      Value<double?> fat,
+      Value<double?> carbs,
       Value<int?> priceCents,
       Value<String?> priceAmount,
       Value<String> meals,
@@ -29535,10 +29547,10 @@ typedef $$OwnFoodsTableUpdateCompanionBuilder =
       Value<DateTime?> deletedAt,
       Value<String> name,
       Value<String> amount,
-      Value<double> kcal,
-      Value<double> protein,
-      Value<double> fat,
-      Value<double> carbs,
+      Value<double?> kcal,
+      Value<double?> protein,
+      Value<double?> fat,
+      Value<double?> carbs,
       Value<int?> priceCents,
       Value<String?> priceAmount,
       Value<String> meals,
@@ -29827,10 +29839,10 @@ class $$OwnFoodsTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String> amount = const Value.absent(),
-                Value<double> kcal = const Value.absent(),
-                Value<double> protein = const Value.absent(),
-                Value<double> fat = const Value.absent(),
-                Value<double> carbs = const Value.absent(),
+                Value<double?> kcal = const Value.absent(),
+                Value<double?> protein = const Value.absent(),
+                Value<double?> fat = const Value.absent(),
+                Value<double?> carbs = const Value.absent(),
                 Value<int?> priceCents = const Value.absent(),
                 Value<String?> priceAmount = const Value.absent(),
                 Value<String> meals = const Value.absent(),
@@ -29865,10 +29877,10 @@ class $$OwnFoodsTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 required String name,
                 required String amount,
-                Value<double> kcal = const Value.absent(),
-                Value<double> protein = const Value.absent(),
-                Value<double> fat = const Value.absent(),
-                Value<double> carbs = const Value.absent(),
+                Value<double?> kcal = const Value.absent(),
+                Value<double?> protein = const Value.absent(),
+                Value<double?> fat = const Value.absent(),
+                Value<double?> carbs = const Value.absent(),
                 Value<int?> priceCents = const Value.absent(),
                 Value<String?> priceAmount = const Value.absent(),
                 Value<String> meals = const Value.absent(),

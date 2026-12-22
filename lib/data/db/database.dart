@@ -61,7 +61,43 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 18;
+  int get schemaVersion => 19;
+
+  /// v19's step (D-241): `own_foods` again with `kcal`, `protein`, `fat`
+  /// and `carbs` nullable, every other column as it was; a food whose four
+  /// numbers are all 0 had them left blank (the sheet showed 0 as blank
+  /// and saved blank as 0), so they become null, in its item recipe too.
+  Future<void> _ownFoodNumbersNullable() async {
+    final row = await customSelect(
+      "SELECT sql FROM sqlite_master WHERE type = 'table' "
+      "AND name = 'own_foods'",
+    ).getSingle();
+    var create = row.read<String>('sql');
+    final head = RegExp(r'^CREATE TABLE\s+"?own_foods"?');
+    if (!head.hasMatch(create)) throw StateError('own_foods: $create');
+    create = create.replaceFirst(head, 'CREATE TABLE "own_foods_v19"');
+    for (final c in const ['kcal', 'protein', 'fat', 'carbs']) {
+      final column = RegExp(
+        '"?$c"? REAL NOT NULL DEFAULT (?:\\(?0(?:\\.0)?\\)?)',
+      );
+      if (!column.hasMatch(create)) throw StateError('own_foods.$c: $create');
+      create = create.replaceFirst(column, '"$c" REAL NULL');
+    }
+    await customStatement(create);
+    await customStatement('INSERT INTO own_foods_v19 SELECT * FROM own_foods');
+    await customStatement('DROP TABLE own_foods');
+    await customStatement('ALTER TABLE own_foods_v19 RENAME TO own_foods');
+    await customStatement(
+      'UPDATE own_foods SET kcal = NULL, protein = NULL, fat = NULL, '
+      'carbs = NULL WHERE kcal = 0 AND protein = 0 AND fat = 0 AND carbs = 0',
+    );
+    await customStatement(
+      'UPDATE recipes SET calories_per_serving = NULL, '
+      'protein_grams_per_serving = NULL, fat_grams_per_serving = NULL, '
+      'carbs_grams_per_serving = NULL WHERE own_food_id IN '
+      '(SELECT id FROM own_foods WHERE kcal IS NULL)',
+    );
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -240,6 +276,14 @@ class AppDatabase extends _$AppDatabase {
           'ALTER TABLE recipes ADD COLUMN version_order INTEGER NOT NULL '
           'DEFAULT 0',
         );
+      }
+      // v19 (1z, D-241): an own food's numbers may be unknown (null), not
+      // 0. SQLite can't drop NOT NULL from a column, so the table is made
+      // again from its own CREATE statement with the four numbers
+      // nullable: whatever other columns it has by then (v17's) come
+      // along. Plain SQL (L-087).
+      if (step(19)) {
+        await _ownFoodNumbersNullable();
       }
     },
     beforeOpen: (details) async {

@@ -36,17 +36,27 @@ Future<String?> showOwnFoodSheet(
   ),
 );
 
-/// "190 kcal · 20 g protein · 7 g fat · 22 g carbs per 1 bar".
-String ownFoodSummary(OwnFood f) {
+/// "190 kcal", "20 g protein", …: the numbers typed in, blanks left out;
+/// "No calories yet" first when they're blank (D-241).
+List<String> ownNumberParts(OwnFood f) {
   String n(double v) =>
       v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
+  return [
+    if (f.kcal case final k?) '${n(k)}\u00a0kcal' else 'No calories yet',
+    if (f.protein case final p?) '${n(p)}\u00a0g protein',
+    if (f.fat case final x?) '${n(x)}\u00a0g fat',
+    if (f.carbs case final c?) '${n(c)}\u00a0g carbs',
+  ];
+}
+
+/// "190 kcal · 20 g protein · 7 g fat · 22 g carbs per 1 bar"; "No
+/// calories yet per 1 medium" when they were left blank (D-241).
+String ownFoodSummary(OwnFood f) {
   final price = f.priceCents == null
       ? ''
       : ' · ${formatCents(f.priceCents!)}'
             '${f.priceFor == null ? '' : ' for ${f.priceFor!.text}'}';
-  return '${n(f.kcal)}\u00a0kcal · ${n(f.protein)}\u00a0g protein · '
-      '${n(f.fat)}\u00a0g fat · ${n(f.carbs)}\u00a0g carbs '
-      'per ${f.per.text}$price';
+  return '${ownNumberParts(f).join(' · ')} per ${f.per.text}$price';
 }
 
 /// "Planned for lunch and snack" (D-108), "A drink for breakfast"
@@ -305,7 +315,7 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
   }
 
   static String _num(double? v) {
-    if (v == null || (v == 0)) return '';
+    if (v == null) return '';
     return v == v.roundToDouble() ? '${v.round()}' : '$v';
   }
 
@@ -327,8 +337,10 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
     super.dispose();
   }
 
-  static double _value(TextEditingController c) =>
-      double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0;
+  /// What's typed in a number box; null when it's blank (D-241: not
+  /// known, never 0). A typed "0" is 0.
+  static double? _value(TextEditingController c) =>
+      double.tryParse(c.text.trim().replaceAll(',', '.'));
 
   int? get _cents {
     final v = double.tryParse(

@@ -544,10 +544,14 @@ class OwnFoods extends Table with SyncedRow {
 
   /// The amount the numbers are for, as typed ("1 bar", "2 tbsp (32 g)").
   TextColumn get amount => text()();
-  RealColumn get kcal => real().withDefault(const Constant(0.0))();
-  RealColumn get protein => real().withDefault(const Constant(0.0))();
-  RealColumn get fat => real().withDefault(const Constant(0.0))();
-  RealColumn get carbs => real().withDefault(const Constant(0.0))();
+
+  /// Calories, and protein, fat and carbs in grams, for [amount]. Null:
+  /// left blank, not known, so never counted as 0 (nullable since v19,
+  /// D-241).
+  RealColumn get kcal => real().nullable()();
+  RealColumn get protein => real().nullable()();
+  RealColumn get fat => real().nullable()();
+  RealColumn get carbs => real().nullable()();
 
   /// The price in cents, for [priceAmount] (as typed; null: for [amount]).
   IntColumn get priceCents => integer().nullable()();

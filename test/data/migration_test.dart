@@ -855,4 +855,124 @@ void main() {
     expect((chili.title, chili.dishId, chili.versionOrder), ('Chili', null, 0));
     await db.close();
   });
+
+  group("v16 → v19: an own food's numbers may be unknown (D-241)", () {
+    const at = "'2026-12-22T12:00:00.000'";
+
+    Future<void> fill(Future<void> Function(String) sql) async {
+      await sql(
+        'INSERT INTO profiles (id, created_at, updated_at, display_name, '
+        "is_me) VALUES ('me', $at, $at, 'Me', 1)",
+      );
+      // Left blank (saved as 0 before v19), typed in, and calories only.
+      await sql(
+        'INSERT INTO own_foods (id, created_at, updated_at, name, amount, '
+        "meals) VALUES ('f1', $at, $at, 'Grandma cookies', '1 cookie', "
+        "'lunch')",
+      );
+      await sql(
+        'INSERT INTO own_foods (id, created_at, updated_at, name, amount, '
+        'kcal, protein, fat, carbs, price_cents) VALUES '
+        "('f2', $at, $at, 'Chips', '1 bag (28 g)', 150, 2, 10, 15, 199)",
+      );
+      await sql(
+        'INSERT INTO own_foods (id, created_at, updated_at, name, amount, '
+        "kcal) VALUES ('f3', $at, $at, 'Soup', '1 can', 200)",
+      );
+      // The item recipes, as publish made them.
+      for (final (id, food, kcal) in [
+        ('r1', 'f1', '0'),
+        ('r2', 'f2', '150'),
+        ('r3', 'f3', '200'),
+      ]) {
+        await sql(
+          'INSERT INTO recipes (id, created_at, updated_at, owner_id, '
+          'title, calories_per_serving, protein_grams_per_serving, '
+          "own_food_id) VALUES ('$id', $at, $at, 'me', '$id', $kcal, 0, "
+          "'$food')",
+        );
+      }
+    }
+
+    test('all four 0 becomes unknown, in the item recipe too; typed '
+        'numbers stay', () async {
+      final schema = await verifier.schemaAt(16);
+      final old = v16.DatabaseAtV16(schema.newConnection());
+      await fill(old.customStatement);
+      await old.close();
+
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, 19);
+      final foods = {
+        for (final f in await OwnFoodRepository(db).all()) f.id: f,
+      };
+      final cookies = foods['f1']!;
+      expect(
+        (cookies.kcal, cookies.protein, cookies.fat, cookies.carbs),
+        (null, null, null, null),
+      );
+      expect(cookies.meals, {MealSlot.lunch});
+      final chips = foods['f2']!;
+      expect(
+        (chips.kcal, chips.protein, chips.fat, chips.carbs, chips.priceCents),
+        (150.0, 2.0, 10.0, 15.0, 199),
+      );
+      // Calories but nothing else: the zeros may be real; kept.
+      expect((foods['f3']!.kcal, foods['f3']!.protein), (200.0, 0.0));
+      final recipes = {
+        for (final r in await db.select(db.recipes).get())
+          r.id: (r.caloriesPerServing, r.proteinGramsPerServing),
+      };
+      expect(recipes, {
+        'r1': (null, null),
+        'r2': (150.0, 0.0),
+        'r3': (200.0, 0.0),
+      });
+      // Blank is saved as blank now, and 0 as 0.
+      await db.customStatement(
+        'INSERT INTO own_foods (id, created_at, updated_at, name, amount, '
+        "kcal) VALUES ('f4', $at, $at, 'Water', '1 cup', 0)",
+      );
+      final water = (await OwnFoodRepository(
+        db,
+      ).all()).firstWhere((f) => f.id == 'f4');
+      expect((water.kcal, water.protein), (0.0, null));
+      await db.close();
+    });
+
+    test('the table is made again from what it has: v17\'s column comes '
+        'along', () async {
+      // From v17 (1w's `course`): the rebuild must keep it.
+      final schema = await verifier.schemaAt(17);
+      final old = v17.DatabaseAtV17(schema.newConnection());
+      await fill(old.customStatement);
+      await old.customStatement(
+        "UPDATE own_foods SET course = 'drink' WHERE id = 'f2'",
+      );
+      await old.close();
+
+      final db = AppDatabase(schema.newConnection());
+      final rows = await db
+          .customSelect('SELECT id, course, kcal FROM own_foods ORDER BY id')
+          .get();
+      expect(
+        [
+          for (final r in rows)
+            (
+              r.read<String>('id'),
+              r.read<String>('course'),
+              r.read<double?>('kcal'),
+            ),
+        ],
+        [('f1', '', null), ('f2', 'drink', 150.0), ('f3', '', 200.0)],
+      );
+      final sql = await db
+          .customSelect(
+            "SELECT sql FROM sqlite_master WHERE name = 'own_foods'",
+          )
+          .getSingle();
+      expect(sql.read<String>('sql'), isNot(contains('NOT NULL DEFAULT 0')));
+      await db.close();
+    });
+  });
 }

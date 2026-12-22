@@ -204,7 +204,9 @@ class _DishPickerSheetState extends ConsumerState<_DishPickerSheet> {
         child: Icon(Icons.storefront_outlined),
       ),
       title: Text(b.food.name),
-      subtitle: Text('${boughtPlace(b.food)} · ${kcalText(b.food.kcal)}'),
+      subtitle: Text(
+        '${boughtPlace(b.food)} · ${b.food.kcal == null ? 'no calories yet' : kcalText(b.food.kcal!)}',
+      ),
       trailing: mark(b.recipeId),
       selected: _addedOf(b.recipeId) != null,
       onTap: () => _toggle(b.recipeId, b.food.itemTitle),
