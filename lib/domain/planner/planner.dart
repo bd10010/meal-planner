@@ -1200,9 +1200,14 @@ PlanResult generatePlan({
         for (final (j, k) in keys.indexed) k: b.portions[keptToday.length + j],
       };
       final g = b.goal;
+      // Short of protein alone only while there's room for calories: a
+      // side then would only make the portions smaller (L-151).
+      final roomForKcal = g.kcal == null || b.total.kcal < g.kcal!;
       final short =
           (g.kcal != null && b.total.kcal < g.kcal! * 0.9) ||
-          (g.protein != null && b.total.protein < g.protein! * 0.9);
+          (roomForKcal &&
+              g.protein != null &&
+              b.total.protein < g.protein! * 0.9);
       if (!short) break;
       // A side more on the biggest meal that may have one: its number of
       // sides left to its recipe, no leftovers, a main, room for it.

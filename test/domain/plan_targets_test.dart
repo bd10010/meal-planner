@@ -218,6 +218,30 @@ void main() {
         300,
       );
       expect(curry.extraCents(0.5), 0);
+      // Already over budget: smaller portions still (emulator, L-151).
+      expect(
+        balancePortions(
+          const [curry],
+          const PlanTargets(kcal: 350),
+          spare: -500,
+        ),
+        [0.5],
+      );
+    });
+
+    test('fat and carbs only break ties: a day far short of fat doesn\'t '
+        'push calories over (L-151)', () {
+      const lunchF = Nutrients(kcal: 600, protein: 30, fat: 10, carbs: 80);
+      const dinnerF = Nutrients(kcal: 650, protein: 38, fat: 12, carbs: 70);
+      expect(
+        balancePortions(const [
+          PortionMeal(lunchF),
+          PortionMeal(dinnerF),
+          // Targets that add up (60 g fat 540 kcal, 140 g carbs 560): a
+          // day low in fat is high in carbs, and both say "as it is".
+        ], const PlanTargets(kcal: 1250, fat: 60, carbs: 140)),
+        [1, 1],
+      );
     });
 
     test('protein only counts when short', () {
@@ -330,6 +354,20 @@ void main() {
           reason: slot.name,
         );
       }
+    });
+
+    test('short of protein alone, with the calories met: no side '
+        '(L-151)', () {
+      final r = generatePlan(
+        settings: lunchDinner(aim: onlyPlanned),
+        period: oneDay,
+        recipes: const [tuna, curry, potatoes, salad],
+        // 600 + 650 = 1,250 kcal is right; 68 g protein of 150.
+        targets: const PlanTargets(kcal: 1250, protein: 150),
+        seed: 1,
+      );
+      expect(r.meals.where((m) => m.course == DishCourse.side), isEmpty);
+      expect(r.meals, hasLength(2));
     });
 
     test('a set number of sides stays as set: portions only', () {

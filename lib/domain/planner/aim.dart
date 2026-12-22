@@ -307,7 +307,10 @@ class PortionMeal {
 }
 
 /// How far a day of [total] is from [goal] (D-140): calories count most,
-/// protein only when short, fat and carbs loosely. 0 is spot on.
+/// protein only when short, fat and carbs only to break ties. A portion
+/// scales all four alike, so a heavy weight on one of the others would
+/// trade calories for it: with protein 40 % short, 0.25 lets calories go
+/// about 10 % over, fat or carbs at 0.1 about 5 % (L-151). 0 is spot on.
 double goalDistance(Nutrients total, PlanTargets goal) {
   double term(
     double have,
@@ -323,9 +326,9 @@ double goalDistance(Nutrients total, PlanTargets goal) {
   }
 
   return term(total.kcal, goal.kcal, 1) +
-      term(total.protein, goal.protein, 1, onlyShort: true) +
-      term(total.fat, goal.fat, 0.3) +
-      term(total.carbs, goal.carbs, 0.3);
+      term(total.protein, goal.protein, 0.25, onlyShort: true) +
+      term(total.fat, goal.fat, 0.1) +
+      term(total.carbs, goal.carbs, 0.1);
 }
 
 /// What a portion half a serving away from 1 costs in [balancePortions]:
@@ -375,7 +378,8 @@ List<double> balancePortions(
   final pick = List.filled(free.length, 0);
   final current = List.filled(free.length, 0);
   void search(int at, Nutrients sum, double away, double extra) {
-    if (spare != null && extra > spare + 1e-9) return;
+    // Over budget already (spare below 0): smaller portions still may be.
+    if (spare != null && extra > max(0.0, spare) + 1e-9) return;
     if (at == free.length) {
       final d = goalDistance(sum, aim) + away * _stepCost;
       if (d < best - 1e-12) {
