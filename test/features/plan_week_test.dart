@@ -995,6 +995,68 @@ void main() {
     );
   });
 
+  testWidgets('Split by meal (D-160): breakfast skipped, its share goes to '
+      'the other meals, the sheet shows their part of the day, and the plan '
+      'aims dinner at it', (tester) async {
+    final db = await pumpApp(tester, overrides: [clock]);
+    await RecipeRepository(db).saveRecipe(
+      const RecipeDraft(
+        title: 'Chili',
+        servings: 1,
+        nutrition: ServingNutrition(kcal: 650, protein: 40),
+      ),
+    );
+    await SettingsRepository(
+      db,
+    ).setBodyProfile(const BodyProfile(ownKcal: 2000, ownProtein: 120));
+    await addPeriod(db, dec(21), dec(21));
+    await tester.pumpAndSettle();
+    await openPlanSheet(tester);
+    await tapText(tester, 'Adjust');
+    final row = find.text('≈\u00a02,000\u00a0kcal · 120\u00a0g protein');
+    await scrollTo(tester, row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    expect(inSheet('Split by meal'), findsOneWidget);
+    expect(inSheet('Eaten anyway'), findsNothing);
+    expect(inSheet('If not planned:'), findsNWidgets(5));
+    // Breakfast, lunch, dinner and snack make 100 %: only brunch (skipped
+    // unless planned) says how much of the day it is.
+    expect(inSheet('0% of your day'), findsOneWidget);
+    expect(inSheet('40% of your day'), findsNothing);
+
+    // Breakfast (the first row) skipped: 25 of 100 goes to the rest.
+    final skip = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.widgetWithText(ChoiceChip, 'Skipped'),
+    );
+    await tapVisible(tester, skip.first);
+    expect(inSheet('0% of your day'), findsNWidgets(2));
+    expect(inSheet('40% of your day'), findsOneWidget); // lunch, 30 of 75
+    expect(inSheet('47% of your day'), findsOneWidget); // dinner, 35 of 75
+    expect(inSheet('13% of your day'), findsOneWidget); // snack, 10 of 75
+
+    // Back to Still eaten: as before.
+    final eaten = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.widgetWithText(ChoiceChip, 'Still eaten'),
+    );
+    await tapVisible(tester, eaten.first);
+    expect(inSheet('40% of your day'), findsNothing);
+    await tapVisible(tester, skip.first);
+    await closeSheet(tester);
+
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    // Dinner aims at 35 of 75 of 2,000 ≈ 930 kcal, not 700.
+    expect(find.textContaining('of 930\u00a0kcal · '), findsOneWidget);
+    expect(
+      find.textContaining('leaves room for lunch and snack'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Adjust → Targets (D-140): numbers just for planning and a '
       'budget; the plan gives your portion to reach them; set it by hand; '
       'Weight and graphs keeps its own', (tester) async {

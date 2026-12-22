@@ -1418,3 +1418,16 @@ Entry format:
 **Why:** the owner's ask and answer; a meal's sheet under "All days at once" describes every lunch, so its Must include applies to every lunch, like its People and Time.
 **Rejected:** taking turns between several must-includes (the owner chose both); a "once / every" switch on the sheet (one more choice; "once this week" is still possible from Every meal's Must include, or from one day with "Each day on its own").
 **Revisit if:** the owner wants "Turkey sandwich on 3 of the lunches", or several must-includes to take turns.
+
+## D-160 (2026-12-21) Adjust → Targets: "Split by meal" shows each meal's real part of the day after skipped meals; "Still eaten" | "Skipped" (built in 1s, no schema change)
+**The owner:** "if a meal is marked as skipped, its percentage of target macros should be distributed to the other meals...and what ddoes the eaten anyway label mean?"
+**What was already true (D-140):** a skipped meal's share already goes to the day's other meals, each in proportion to its own share (`Aim.goalShare` leaves skipped meals out of the total; tested in `plan_targets_test.dart`). Wed 23 Dec, 2,450 kcal, lunch and dinner planned, breakfast skipped, snack still eaten: lunch 30/75 = 40 % (≈ 980 kcal), dinner 47 % (≈ 1,145), snack 13 %. The sheet hid it: each row kept its set share ("30%"), and one line at the bottom said "…add up to 75%: each counts as its part of that", which the owner couldn't read.
+**Decision** (told to the owner, who said yes):
+- The section heading is **"Split by meal"**, help "Each meal's share of the day's targets. A skipped meal's share goes to the others."
+- Under a meal's name, **"40% of your day"**: its real part of a usual day (shares of the meals planned on every day or still eaten, skipped ones left out), shown **only when it differs from the share set** (so with the defaults and nothing skipped, no extra lines; a skipped meal says "0% of your day"; brunch, skipped by default, says it too).
+- Each row's chips: **"If not planned:" [Still eaten] [Skipped]** (was "Planned. If not:" / "Not planned:" and "Eaten anyway"). "Still eaten" = you eat it, the app just doesn't plan it, so room is left for it.
+- The "add up to X%" line is gone. The planner's numbers don't change.
+- Wording agreed with the "Meal plan labels and toggles" session (1r, `phase-1r-clear-labels`, D-150–D-159), which changes the top of the same sheet; this branch changes only the split section. The owner's ask said "target macros", so the heading isn't "Calories by meal" (the shares split protein, fat and carbs too).
+**Why:** the redistribution was there but invisible; the owner reads the number next to each meal.
+**Rejected:** spreading a skipped meal's share evenly (a snack would get as much as dinner); changing the set share itself when a meal is skipped (unskipping would lose it).
+**Revisit if:** the owner wants per-day splits ("Each day on its own" uses the same shares; the sheet shows a usual day by the meals planned on every day).
