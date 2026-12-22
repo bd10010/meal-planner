@@ -6,6 +6,12 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-22 (session "Period view macros and cost per day", part 2: the combined build 1w + 1y + 1z)
+- **Branch `combined-1w-1y-1z`** (pushed), worktree `B:\Personal\Meal-Plan_c1z`: `origin/phase-1y-recipe-versions` at `0aa88eb` (which has 1w's v17 merged in) with `phase-1z-day-totals` merged in (`fcc7c30`). **Schema v19**: steps 17 (1w), 18 (1y) and 19 (1z) in order; `drift_schema_v19.json` dumped again on the combined schema; `test/generated_migrations/` regenerated; the v17 rebuild test starts from the real v17 snapshot. Docs: both sides kept. **930 tests**, analyze and format clean. None of 1w's starter drinks has all four numbers at 0, so v19 turns none of them into "not known".
+- **Emulator** (2026-12-22 10:35, APK SHA-1 `e9c0f1dc…`, `install -r` over 1y's v18 build): v18 → v19 ran on real data; the Plan tab's day line; My foods kept every typed number; a new food saved with blank boxes read "No calories yet per 1 cookie", and was then swiped away (not checked that the delete took). The Reminders session borrowed the emulator next. **Only v19 or later builds can go on it now.**
+- **Phone:** nothing installed (not connected). The next phone build should be this branch or something built on it (the phone has v16; this goes 16 → 19 in one step). `phase-1ab-item-amount` ("Meal item quantity editing", v16, from `6204645`) must merge this branch in before it's installed. The 1y session agreed to ask before installing 1y alone.
+- **Merge into `main`:** this branch brings 1w, 1y and 1z. Merge message: "1w + 1y + 1z: single-item drinks (D-210), versions of a recipe (D-230), the Plan tab's day totals (D-240) and "not known" food numbers (D-241). Schema v19."
+
 ## Status as of 2026-12-22 (session "Period view macros and cost per day": 1z, D-240, D-241, L-250)
 - **The owner:** "period view does not show macros/cost/etc for each planned day (should update every time an item is added to meal). also, have we accounted for meal items which dont have macros plugged in yet (… if not entered, go to zero...)".
 - **Where:** `b:\Personal\Meal-Plan_Repo`, branch **`phase-1z-day-totals`** (pushed), from `combined-1u-1v` at `1421cd7` (the phone's build). Doc numbers: this session D-240–D-249, L-250–L-259 (used D-240, D-241, L-250). **Schema v19 is this branch's** (v17 is "Single-item drinks and sides"' `phase-1w-drink-items`, v18 "Multiple recipe variants"' `phase-1y-recipe-versions`; both sessions were told by message). 1d2 moves to v20 or later.
