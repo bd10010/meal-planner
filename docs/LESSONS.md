@@ -853,3 +853,8 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Symptom:** in 1u's mutation check, taking out the reader's "Og" → "0g" fix left every test passing, which looked like a gap in the tests.
 **Root cause:** the mutation never happened. The script replaced `(_) => '0',` but `dart format` had put the call on one line as `(_) => '0');`, so the replace found nothing and the tests ran on unchanged code. Done again with the right text, two tests failed.
 **Rule:** after applying a mutation, check that it's there (`grep -c` the mutated text, or have the script assert the old text was found once) before reading the test result. "0 failing" means nothing until the mutation is known to be in.
+
+## L-250 (2026-12-22) A number box that saves blank as 0 and shows 0 as blank loses "not known"
+**Symptom:** the owner asked whether single items without macros count as zero. They did: My foods' Calories, Protein, Fat and Carbs were `NOT NULL DEFAULT 0` columns, the sheet's `_value` turned a blank box into 0, and `_num` showed a stored 0 as blank. A food left blank looked blank in the sheet, but every total counted it as 0 kcal, and nothing said so. Recipes had nullable numbers from the start (D-083), so the gap was only in own foods (D-104), and later single items (D-108) and restaurant food (D-180) were built on top of it.
+**Root cause:** "not known" was given no value of its own. The UI hid the 0, which made the data look right.
+**Rule:** a number the owner may not know (nutrition, prices, times) is nullable from the column to the screen: blank saves as null, a typed 0 as 0, and a total names what it couldn't count instead of adding 0. When a screen shows a stored value as blank, check what it saves when it's left blank.
