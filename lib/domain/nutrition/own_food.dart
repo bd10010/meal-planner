@@ -155,10 +155,10 @@ class OwnFood {
     required this.id,
     required this.name,
     required this.per,
-    this.kcal = 0,
-    this.protein = 0,
-    this.fat = 0,
-    this.carbs = 0,
+    this.kcal,
+    this.protein,
+    this.fat,
+    this.carbs,
     this.priceCents,
     this.priceFor,
     this.meals = const {},
@@ -208,7 +208,15 @@ class OwnFood {
 
   /// The amount the numbers are for.
   final FoodAmount per;
-  final double kcal, protein, fat, carbs;
+
+  /// Calories, and grams of protein, fat and carbs, for [per]. Null: left
+  /// blank, not known (D-241): never counted as 0. Only the calories
+  /// decide whether the food counts: with them, a blank protein, fat or
+  /// carbs counts as 0 in a recipe's estimate.
+  final double? kcal, protein, fat, carbs;
+
+  /// Whether its calories are known, so its numbers count (D-241).
+  bool get hasNumbers => kcal != null;
 
   /// The price, for [priceFor] (or [per] when that's null).
   final int? priceCents;
@@ -248,10 +256,11 @@ class OwnFood {
     }) => Food(
       foodId,
       match: [name],
-      kcal: kcal * per100,
-      protein: protein * per100,
-      fat: fat * per100,
-      carbs: carbs * per100,
+      kcal: (kcal ?? 0) * per100,
+      protein: (protein ?? 0) * per100,
+      fat: (fat ?? 0) * per100,
+      carbs: (carbs ?? 0) * per100,
+      hasNumbers: hasNumbers,
       gramsPerCup: gramsPerCup,
       gramsEach: each,
       units: {if (dim == Dimension.count) u!.key: each!},

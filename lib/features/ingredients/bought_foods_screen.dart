@@ -11,13 +11,8 @@ import 'own_food_sheet.dart';
 /// "300 kcal · 15 g protein · 13 g fat · 32 g carbs · $2.79": one
 /// serving of restaurant or store food (D-180).
 String boughtSummary(OwnFood f) {
-  String n(double v) =>
-      v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
   return [
-    '${n(f.kcal)}\u00a0kcal',
-    '${n(f.protein)}\u00a0g protein',
-    '${n(f.fat)}\u00a0g fat',
-    '${n(f.carbs)}\u00a0g carbs',
+    ...ownNumberParts(f),
     if (f.isRestaurant ? f.servingCents : f.priceCents case final c?)
       formatCents(c),
     // The dot stays with what's before it, so a line never starts with one.
