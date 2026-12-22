@@ -65,6 +65,21 @@ void main() {
       expect(amountText(1.5, measure('Rice', '100 g')), '150 g');
     });
 
+    test('a word or a name says more than one above 1; a size never', () {
+      expect(
+        amountText(2, measure('Banana', '1 banana (118 g)')),
+        '2 bananas (236 g)',
+      );
+      expect(measure('Banana', '1').countText(2), '2 Bananas');
+      expect(measure('Banana', '1').countText(0.5), '½ Banana');
+      expect(measure('Kroger protein bar', '1 bar').countText(3), '3 bars');
+      expect(measure('Banana', '1 medium').countText(2), '2 medium');
+      expect(measure('Peach', '1').countText(2), '2 Peaches');
+      expect(measure('Chips', '1').countText(2), '2 Chips');
+      expect(pluralWord('berry', 2), 'berries');
+      expect(pluralWord('box', 1), 'box');
+    });
+
     test('a recipe: servings', () {
       expect(amountText(0.75, null), '¾ serving');
       expect(amountText(2, null), '2 servings');

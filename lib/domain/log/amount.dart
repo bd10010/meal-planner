@@ -78,6 +78,21 @@ class ServingMeasure {
     return w.isNotEmpty ? w : name;
   }
 
+  /// [servings] counted in its own words, without the weight: "½ bag",
+  /// "3 slices", "2 medium", "2 Bananas", "1 bar".
+  String countText(double servings) {
+    final count = countOf(servings);
+    final amount = formatAmount(quantity: count, unitKey: unit);
+    if (unitByKey(unit) != null) return amount;
+    final w = word?.trim() ?? '';
+    // Above 1 a word or name says more than one ("2 bars", "2 Bananas"),
+    // but a size stays as it is ("2 medium").
+    final label = w.isNotEmpty
+        ? (w.contains(' ') ? w : pluralWord(w, count))
+        : pluralWord(name, count);
+    return [amount, label].where((p) => p.isNotEmpty).join(' ');
+  }
+
   /// How many of [countLabel] [servings] are: 1½ servings of "2 slices" →
   /// 3.
   double countOf(double servings) => servings * quantity;
@@ -106,23 +121,38 @@ const minServings = 0.05, maxServings = 20.0;
 /// (354 g)", "1 Granola bar"; with no measure (a recipe) "¾ serving".
 String amountText(double servings, ServingMeasure? measure) {
   if (measure == null) return servingsText(servings);
-  final count = measure.countOf(servings);
-  final u = unitByKey(measure.unit);
-  final parts = <String>[
-    formatAmount(quantity: count, unitKey: measure.unit),
-    if (u == null) measure.countLabel,
-  ];
+  final parts = [measure.countText(servings)];
   final g = measure.gramsOf(servings);
   // No weight beside grams ("150 g (150 g)").
   if (g != null && measure.unit != 'g') parts.add('(${_g(g)} g)');
   return parts.where((p) => p.isNotEmpty).join(' ');
 }
 
+/// Sizes written before a food, never made plural ("2 medium").
+const _sizes = {'small', 'medium', 'large', 'whole', 'jumbo', 'mini'};
+
+/// [text] for [count] of it: its last word made plural above 1 ("Banana" →
+/// "Bananas", "Kroger protein bar" → "Kroger protein bars", "peach" →
+/// "peaches", "berry" → "berries"); a size, a word already ending in s,
+/// or one not ending in a letter as it is.
+String pluralWord(String text, double count) {
+  final t = text.trim();
+  if (count <= 1 + 1e-9 || t.isEmpty) return t;
+  final last = t.split(' ').last.toLowerCase();
+  if (_sizes.contains(last) || !RegExp(r'[a-z]$').hasMatch(last)) return t;
+  if (last.endsWith('s')) return t;
+  if (RegExp(r'(x|z|ch|sh)$').hasMatch(last)) return '${t}es';
+  if (RegExp(r'[^aeiou]y$').hasMatch(last)) {
+    return '${t.substring(0, t.length - 1)}ies';
+  }
+  return '${t}s';
+}
+
 String _g(double g) =>
     g >= 10 ? '${g.round()}' : formatQuantity(g, metric: true);
 
-/// A number typed into a box ("1.5", ".75", "1,5", "½", "1 1/2", "3/4"), or null
-/// when it isn't one or isn't above 0.
+/// A number typed into a box ("1.5", ".75", "1,5", "½", "1 1/2",
+/// "3/4"), or null when it isn't one or isn't above 0.
 double? readAmount(String text) {
   final t = text.trim().replaceAll(',', '.');
   if (t.isEmpty) return null;

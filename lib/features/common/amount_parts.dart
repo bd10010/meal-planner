@@ -27,15 +27,8 @@ ServingMeasure? watchMeasure(WidgetRef ref, String? recipeId) =>
     measureFor(ref.watch(itemFoodsProvider).value, recipeId);
 
 /// [servings] as a chip says it: "½ bag", "3 medium", "1½ servings".
-String chipText(double servings, ServingMeasure? measure) {
-  if (measure == null) return servingsText(servings);
-  final count = measure.countOf(servings);
-  final u = unitByKey(measure.unit);
-  return [
-    formatAmount(quantity: count, unitKey: measure.unit),
-    if (u == null) measure.countLabel,
-  ].join(' ');
-}
+String chipText(double servings, ServingMeasure? measure) =>
+    measure == null ? servingsText(servings) : measure.countText(servings);
 
 /// What [servings] of [perServing] come to, in a line: "75 kcal · 1 g
 /// protein"; empty when nothing is known.
@@ -85,10 +78,21 @@ Future<void> setAmount(
   await put(servings, skipped: false);
   showSnackOn(
     messenger,
-    '${entry.title}: ${amountText(servings, measure)}',
+    _saidAmount(entry.title, servings, measure),
     actionLabel: 'Undo',
     onAction: () => put(before, skipped: wasSkipped),
   );
+}
+
+/// What the snack says: "Chips: ½ bag (14 g)"; "½ Banana (59 g)" when
+/// the amount already names it.
+String _saidAmount(String title, double servings, ServingMeasure? measure) {
+  final amount = amountText(servings, measure);
+  final named =
+      measure != null &&
+      unitByKey(measure.unit) == null &&
+      (measure.word?.trim() ?? '').isEmpty;
+  return named ? amount : '$title: $amount';
 }
 
 /// "How much?": chips for the usual amounts (one tap picks), and boxes
