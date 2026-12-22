@@ -984,10 +984,91 @@ void main() {
     await tester.pumpAndSettle();
     await openPlanSheet(tester);
     await tapText(tester, 'Generate');
-    // Dinner of Chili: 650 of 2,000.
+    // Dinner of Chili: 650 of dinner's 35 % of 2,000; the other meals
+    // are eaten anyway (D-140).
     expect(
-      find.text('≈\u00a0650 of 2,000\u00a0kcal · 40 of 120 g protein'),
+      find.text(
+        '≈\u00a0650 of 700\u00a0kcal · 40 of 42\u00a0g protein · leaves '
+        'room for breakfast, lunch and snack',
+      ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Adjust → Targets (D-140): numbers just for planning and a '
+      'budget; the plan gives your portion to reach them; set it by hand; '
+      'Weight and graphs keeps its own', (tester) async {
+    final db = await pumpApp(tester, overrides: [clock]);
+    await RecipeRepository(db).saveRecipe(
+      const RecipeDraft(
+        title: 'Chili',
+        servings: 1,
+        costPerServingCents: 300,
+        nutrition: ServingNutrition(kcal: 650, protein: 40),
+      ),
+    );
+    final settings = SettingsRepository(db);
+    await settings.setBodyProfile(
+      const BodyProfile(ownKcal: 2000, ownProtein: 120),
+    );
+    await addPeriod(db, dec(15), dec(15));
+    await tester.pumpAndSettle();
+    await openPlanSheet(tester);
+    await tapText(tester, 'Adjust');
+
+    // The row shows Weight and graphs' targets.
+    final graphs = find.text('≈\u00a02,000\u00a0kcal · 120\u00a0g protein');
+    await scrollTo(tester, graphs);
+    await tester.tap(graphs);
+    await tester.pumpAndSettle();
+    expect(inSheet('Aim at these targets'), findsOneWidget);
+    await tapVisible(tester, inSheet('Just for planning'));
+    // The boxes start from Weight and graphs' numbers.
+    expect(find.widgetWithText(TextField, '2000'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Calories'), '3000');
+    final budget = find.widgetWithText(TextField, 'No budget');
+    await tester.ensureVisible(budget);
+    await tester.enterText(budget, '70');
+    await tester.pumpAndSettle();
+    await closeSheet(tester);
+    expect(
+      find.text(
+        '≈\u00a03,000\u00a0kcal · 120\u00a0g protein (just for planning) · '
+        r'$70 a week',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    // Dinner wants its 35 % of 3,000 = 1,050: Chili ×1½ ≈ 975.
+    expect(
+      find.text(
+        '≈\u00a0980 of 1,050\u00a0kcal · 60 of 42\u00a0g protein · leaves '
+        'room for breakfast, lunch and snack',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Dinner · 2 servings · you eat 1½'), findsOneWidget);
+    // 2 servings at $3, of $70 a week's $10 for the day.
+    expect(find.text('≈\u00a0\$6.00 of \$10 for this day'), findsOneWidget);
+
+    // By hand: 2 servings, then Undo.
+    await tapText(tester, 'Chili');
+    await tapVisible(tester, inSheet('2'));
+    expect(find.text('Dinner · 2 servings · you eat 2'), findsOneWidget);
+    expect(
+      find.text("Your portion: 2 servings of today's dinner"),
+      findsOneWidget,
+    );
+    await tapText(tester, 'Undo');
+    expect(find.text('Dinner · 2 servings · you eat 1½'), findsOneWidget);
+
+    await tapText(tester, 'Save plan');
+    expect(find.textContaining('you eat 1½'), findsOneWidget);
+    final saved = await db.select(db.plannedMeals).getSingle();
+    expect((saved.portion, saved.servings), (1.5, 2));
+    // Weight and graphs' targets are as they were.
+    expect((await settings.profile())?.ownKcal, 2000);
   });
 }

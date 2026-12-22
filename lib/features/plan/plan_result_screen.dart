@@ -7,11 +7,13 @@ import 'package:intl/intl.dart';
 
 import '../../app/router.dart';
 import '../../data/providers.dart';
+import '../../domain/log/day_log.dart' show servingsText;
 import '../../domain/nutrition/display.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_editor.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/planner.dart';
+import '../common/money.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import 'plan_format.dart';
@@ -93,7 +95,8 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
       if (draft != null && draft.course != DishCourse.main) draft.course.label,
       if (draft?.mode == MealMode.leftovers) 'Leftovers',
     ];
-    final action = await showAppSheet<_Action>(
+    // An action, or the portion picked (a double).
+    final action = await showAppSheet<Object>(
       context,
       builder: (ctx) {
         final theme = Theme.of(ctx);
@@ -166,6 +169,29 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                       ? 'Its leftovers go too'
                       : 'Nothing planned for this meal',
                 ),
+              if (draft != null && draft.course != DishCourse.item)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    children: [
+                      Text('Your portion', style: theme.textTheme.bodyMedium),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Wrap(
+                          spacing: 6,
+                          children: [
+                            for (final p in const [0.5, 1.0, 1.5, 2.0])
+                              ChoiceChip(
+                                label: Text(portionLabel(p)),
+                                selected: _e.portionAt(key) == p,
+                                onSelected: (_) => Navigator.pop(ctx, p),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
         );
@@ -173,6 +199,15 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
     );
     if (action == null || !mounted) return;
     switch (action) {
+      case final double p:
+        if (p != _e.portionAt(key)) {
+          _change(
+            () => _e.setPortion(key, p),
+            undoText:
+                'Your portion: ${servingsText(p)} of '
+                '${mealName(key.$1, key.$2, today)}',
+          );
+        }
       case _Action.lock:
         setState(() => _e.toggleLock(key));
       case _Action.another:
@@ -190,6 +225,23 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
           undoText: 'Removed ${mealName(key.$1, key.$2, today)}',
         );
     }
+  }
+
+  /// "≈ $54 of $60 for these 7 days" with a budget (D-140); null without.
+  String? _costLine() {
+    final c = _e.planCost();
+    final budget = c.budget;
+    if (budget == null) return null;
+    return [
+      '${approxTotal(c.cents)} of ${wholeDollars(budget)} for '
+          '${switch (_e.period.length) {
+            1 => 'this day',
+            7 => 'this week',
+            final n => 'these $n days',
+          }}',
+      if (c.unknown > 0)
+        '${plural(c.unknown, 'dish', 'dishes')} without a price',
+    ].join(' · ');
   }
 
   Future<void> _save() async {
@@ -252,6 +304,11 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+          if (_costLine() case final line?)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(holdUnits(line), style: theme.textTheme.bodyMedium),
+            ),
           if (_e.warnings.isNotEmpty)
             Card.filled(
               color: theme.colorScheme.tertiaryContainer,
@@ -282,11 +339,15 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                 ),
               ),
             ),
-            if (_e.targets case final t?)
+            if (_e.dayGoal(day) case final goal?)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Text(
-                  dayTargetText(_e.dayNutrition(day), t),
+                  dayTargetText(
+                    _e.dayNutrition(day),
+                    goal,
+                    roomFor: _e.eatenElsewhere(day),
+                  ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -372,18 +433,38 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
 
 enum _Action { lock, another, pick, removeDish, remove }
 
-/// "≈ 1,950 of 2,100 kcal · 118 of 130 g protein" for a planned day
-/// against the targets (D-109), per person; a quiet line, never a warning.
+/// "≈ 1,950 of 2,100 kcal · 118 of 130 g protein · 60 of 70 g fat · 240
+/// of 260 g carbs" for a planned day against its goal (D-109, D-140): the
+/// owner's plate, portions counted; then the meals it leaves room for
+/// ([roomFor]) and the dishes not counted. A quiet line, never a warning.
 @visibleForTesting
 String dayTargetText(
-  ({double kcal, double protein, int unknown}) n,
-  PlanTargets t,
-) => [
-  '≈\u00a0${_k(n.kcal)} of ${_k(t.kcal)}\u00a0kcal',
-  if (t.protein case final p?)
-    '${roundGrams(n.protein)} of ${gramsText(p)} protein',
-  if (n.unknown > 0) '${plural(n.unknown, 'dish', 'dishes')} not counted',
-].join(' · ');
+  ({Nutrients total, int unknown}) n,
+  PlanTargets goal, {
+  List<MealSlot> roomFor = const [],
+}) => holdUnits(
+  [
+    if (goal.kcal case final k?) '≈ ${_k(n.total.kcal)} of ${_k(k)} kcal',
+    if (goal.protein case final p?)
+      '${roundGrams(n.total.protein)} of ${gramsText(p)} protein',
+    if (goal.fat case final f?)
+      '${roundGrams(n.total.fat)} of ${gramsText(f)} fat',
+    if (goal.carbs case final c?)
+      '${roundGrams(n.total.carbs)} of ${gramsText(c)} carbs',
+    if (roomFor.isNotEmpty)
+      'leaves room for ${listText([for (final s in roomFor) s.label.toLowerCase()])}',
+    if (n.unknown > 0) '${plural(n.unknown, 'dish', 'dishes')} not counted',
+  ].join(' · '),
+);
+
+/// "½", "1", "1½", "2": a portion in servings.
+String portionLabel(double p) =>
+    servingsText(p).replaceFirst(RegExp(r' servings?$'), '');
+
+/// "breakfast", "breakfast and snack", "breakfast, lunch and snack".
+String listText(List<String> items) => items.length <= 1
+    ? items.join()
+    : '${items.sublist(0, items.length - 1).join(', ')} and ${items.last}';
 
 String _k(double kcal) => NumberFormat.decimalPattern().format(roundKcal(kcal));
 
@@ -420,6 +501,7 @@ class _DraftRow extends StatelessWidget {
       ?variant,
       if (!leftovers && draft.servings != draft.people)
         plural(draft.servings, 'serving'),
+      if (draft.portion != 1) 'you eat ${portionLabel(draft.portion)}',
     ];
     return ListTile(
       contentPadding: const EdgeInsets.only(left: 16, right: 4),

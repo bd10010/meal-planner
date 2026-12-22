@@ -89,6 +89,7 @@ class PlanFood {
     this.status = MealStatus.planned,
     this.perServing = FoodNumbers.none,
     this.estimated = true,
+    this.portion = 1,
   });
 
   final String mealId;
@@ -103,6 +104,10 @@ class PlanFood {
 
   /// Some of [perServing] is the app's estimate.
   final bool estimated;
+
+  /// The owner's servings the plan gave it (D-140): what the log counts
+  /// until the owner says otherwise.
+  final double portion;
 }
 
 /// A row of the log: food off the plan ([mealId] null), or what was eaten
@@ -249,7 +254,7 @@ Map<Day, DayLog> buildDayLogs({
         slot: m.slot,
         title: m.title,
         state: state,
-        servings: row?.servings ?? 1,
+        servings: row?.servings ?? m.portion,
         perServing: row?.perServing ?? m.perServing,
         estimated: row?.estimated ?? m.estimated,
         mealId: m.mealId,

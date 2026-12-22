@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 import '../../data/providers.dart';
+import '../../domain/log/day_log.dart' show servingsText;
 import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_enums.dart';
@@ -1478,6 +1479,10 @@ class _MealRow extends StatelessWidget {
       ?view.variantName,
       if (meal.mode == MealMode.cook && meal.servings != meal.people)
         plural(meal.servings, 'serving'),
+      // The owner's portion, when a plan aiming at targets changed it
+      // (D-140).
+      if (meal.portion != 1 && meal.mode != MealMode.skip)
+        'you eat ${servingsText(meal.portion).replaceFirst(RegExp(r' servings?$'), '')}',
       if (made) 'Made',
       if (meal.status == MealStatus.skipped) 'Skipped',
     ];

@@ -176,16 +176,21 @@ class PlanRepository {
         f.id: mealsFromText(f.meals),
     };
 
-    // Calories and protein per serving (D-109): the recipe's own, else the
-    // estimate from its ingredients; null when neither knows.
-    ({double? kcal, double? protein}) perServing(Recipe r) {
-      if (r.caloriesPerServing != null) {
-        return (kcal: r.caloriesPerServing, protein: r.proteinGramsPerServing);
-      }
+    // Nutrition and cost per serving (D-109, D-140): the recipe's own,
+    // else the estimate from its ingredients; null when neither knows.
+    _Numbers perServing(Recipe r) {
       final e = estimateRecipe(drafts[r.id] ?? const [], r.servings);
-      return e.isEmpty
-          ? (kcal: null, protein: r.proteinGramsPerServing)
-          : (kcal: e.kcal, protein: r.proteinGramsPerServing ?? e.protein);
+      // Each number its own, else the estimate's, as the food log has them.
+      double? pick(double? own, double estimated) =>
+          own ?? (e.isEmpty ? null : estimated);
+      return (
+        kcal: pick(r.caloriesPerServing, e.kcal),
+        protein: pick(r.proteinGramsPerServing, e.protein),
+        fat: pick(r.fatGramsPerServing, e.fat),
+        carbs: pick(r.carbsGramsPerServing, e.carbs),
+        cents:
+            r.costPerServingCents?.toDouble() ?? (e.cents > 0 ? e.cents : null),
+      );
     }
 
     return [
@@ -217,7 +222,7 @@ class PlanRepository {
     required Set<String> goesWithRecipeIds,
     required Set<String> goesWithTagIds,
     required Set<MealSlot>? itemMeals,
-    required ({double? kcal, double? protein}) nutrition,
+    required _Numbers nutrition,
   }) {
     final courseNames = [
       for (final t in tags)
@@ -270,6 +275,9 @@ class PlanRepository {
       isItem: isItem,
       kcal: nutrition.kcal,
       protein: nutrition.protein,
+      fat: nutrition.fat,
+      carbs: nutrition.carbs,
+      cents: nutrition.cents,
     );
   }
 
@@ -310,6 +318,7 @@ class PlanRepository {
           mode: m.mode,
           recipeId: m.recipeId,
           title: m.title,
+          portion: m.portion,
         ),
   ];
 
@@ -410,6 +419,7 @@ class PlanRepository {
             variantId: Value(m.variantId),
             servings: m.servings,
             people: m.people,
+            portion: Value(m.portion),
             locked: Value(locked.contains(m.key)),
             leftoverOfId: Value(switch (m.leftoverOf) {
               (final day, final slot) => ids[(day, slot, m.position)],
@@ -972,3 +982,12 @@ class PlanRepository {
         c.copyWith(updatedAt: Value(DateTime.now())),
       );
 }
+
+/// A serving's nutrition and cost for the planner (D-140); null: not known.
+typedef _Numbers = ({
+  double? kcal,
+  double? protein,
+  double? fat,
+  double? carbs,
+  double? cents,
+});

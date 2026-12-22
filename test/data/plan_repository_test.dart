@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
+import 'package:meal_planner/domain/nutrition/serving_nutrition.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/planner/plan_settings.dart';
@@ -635,5 +636,47 @@ void main() {
     expect(p.isSide, isFalse);
     expect(seen[bread]!.isSide, isTrue);
     expect(seen[bread]!.sideCount, 0);
+  });
+
+  test('portions (D-140): saved with each dish, kept meals carry theirs; '
+      'the planner gets fat, carbs and cost per serving', () async {
+    await recipes.saveRecipe(
+      const RecipeDraft(
+        title: 'Chili',
+        servings: 4,
+        costPerServingCents: 250,
+        nutrition: ServingNutrition(kcal: 500, protein: 30, fat: 20, carbs: 45),
+      ),
+    );
+    final planner = await plans.plannerRecipes();
+    final chili = planner.single;
+    expect(
+      (chili.kcal, chili.protein, chili.fat, chili.carbs, chili.cents),
+      (500.0, 30.0, 20.0, 45.0, 250.0),
+    );
+    const settings = PlanSettings(
+      people: 2,
+      leftovers: LeftoverRule.off,
+      noRepeatDays: 0,
+    );
+    final period = PlanPeriod(week.start, week.start);
+    final result = generatePlan(
+      settings: settings,
+      period: period,
+      recipes: planner,
+      seed: 1,
+    );
+    final meal = result.meals.single.copyWith(portion: 1.5, servings: 3);
+    await plans.savePlan(
+      period: period,
+      shoppingDay: shopping,
+      settings: settings,
+      seed: 1,
+      meals: [meal],
+      locked: {meal.key},
+    );
+    final saved = (await meals(week.start, week.start)).single.meal;
+    expect((saved.portion, saved.servings, saved.people), (1.5, 3, 2));
+    expect((await plans.keptMeals(period)).single.portion, 1.5);
   });
 }

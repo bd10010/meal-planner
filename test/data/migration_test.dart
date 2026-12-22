@@ -26,6 +26,7 @@ import '../generated_migrations/schema_v10.dart' as v10;
 import '../generated_migrations/schema_v11.dart' as v11;
 import '../generated_migrations/schema_v12.dart' as v12;
 import '../generated_migrations/schema_v13.dart' as v13;
+import '../generated_migrations/schema_v14.dart' as v14;
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
 /// After a schema change: bump `schemaVersion`, add the step, then
@@ -68,7 +69,11 @@ void main() {
     expect(recipe.read<String>('title'), 'Toast');
     expect(recipe.read<int>('servings'), 4);
     expect(await db.select(db.recipeTags).get(), hasLength(1));
-    expect(await db.select(db.plannedMeals).get(), isEmpty);
+    // Plain SQL: today's row class has v15's `portion` (L-125).
+    expect(
+      await db.customSelect('SELECT id FROM planned_meals').get(),
+      isEmpty,
+    );
     expect(await db.select(db.planPresets).get(), isEmpty);
     await db.close();
   });
@@ -95,9 +100,12 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(db, 3);
 
-    final meal = await db.select(db.plannedMeals).getSingle();
-    expect(meal.recipeId, 'r1');
-    expect(meal.day.iso, '2026-12-21');
+    // Plain SQL: today's row class has v15's `portion` (L-125).
+    final meal = await db
+        .customSelect('SELECT recipe_id, day FROM planned_meals')
+        .getSingle();
+    expect(meal.read<String>('recipe_id'), 'r1');
+    expect(meal.read<String>('day'), '2026-12-21');
     expect(await db.select(db.shoppingItems).get(), isEmpty);
     expect(await db.select(db.shoppingPrefs).get(), isEmpty);
     await db.close();
@@ -166,7 +174,10 @@ void main() {
     );
     expect(periods.every((p) => p.deletedAt == null), isTrue);
     // Everything else is as it was; the tick still ends the first period.
-    expect(await db.select(db.plannedMeals).get(), hasLength(3));
+    expect(
+      await db.customSelect('SELECT id FROM planned_meals').get(),
+      hasLength(3),
+    );
     final tick = await db.select(db.shoppingItems).getSingle();
     expect(tick.tripEnd, Day(2026, 12, 20));
     expect(tick.tripEnd, periods.first.endDay);
@@ -267,9 +278,11 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(db, 6);
 
-    final meal = await db.select(db.plannedMeals).getSingle();
-    expect(meal.day, Day(2026, 12, 18));
-    expect(meal.recipeId, 'r1');
+    final meal = await db
+        .customSelect('SELECT recipe_id, day FROM planned_meals')
+        .getSingle();
+    expect(meal.read<String>('day'), '2026-12-18');
+    expect(meal.read<String>('recipe_id'), 'r1');
     final chili = await db
         .customSelect('SELECT calories_per_serving AS kcal FROM recipes')
         .getSingle();
@@ -401,8 +414,13 @@ void main() {
       final db = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(db, 8);
 
-      final meal = await db.select(db.plannedMeals).getSingle();
-      expect((meal.title, meal.day), ('Pizza', Day(2026, 12, 19)));
+      final meal = await db
+          .customSelect('SELECT title, day FROM planned_meals')
+          .getSingle();
+      expect(
+        (meal.read<String>('title'), meal.read<String>('day')),
+        ('Pizza', '2026-12-19'),
+      );
       expect((await db.select(db.receipts).getSingle()).store, 'Kroger');
       expect(await db.select(db.foodLog).get(), isEmpty);
 
@@ -707,6 +725,43 @@ void main() {
     );
     // The Library still has only the recipe.
     expect(await RecipeRepository(db).watchCount().first, 1);
+    await db.close();
+  });
+
+  test('v14 → v15: planned meals get the owner\'s portion, 1 serving '
+      '(D-140)', () async {
+    final schema = await verifier.schemaAt(14);
+    final old = v14.DatabaseAtV14(schema.newConnection());
+    const at = "'2026-12-21T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
+      "VALUES ('me', $at, $at, 'Me', 1)",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, owner_id, title) '
+      "VALUES ('r1', $at, $at, 'me', 'Chili')",
+    );
+    await sql(
+      'INSERT INTO planned_meals (id, created_at, updated_at, day, slot, '
+      'mode, recipe_id, servings, people) '
+      "VALUES ('m1', $at, $at, '2026-12-23', 'dinner', 'cook', 'r1', 2, 2)",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 15);
+
+    final meal = await db.select(db.plannedMeals).getSingle();
+    expect(
+      (meal.recipeId, meal.servings, meal.people, meal.portion),
+      ('r1', 2, 2, 1.0),
+    );
+    // A half takes.
+    await (db.update(db.plannedMeals)..where((m) => m.id.equals('m1'))).write(
+      const PlannedMealsCompanion(portion: Value(1.5)),
+    );
+    expect((await db.select(db.plannedMeals).getSingle()).portion, 1.5);
     await db.close();
   });
 }

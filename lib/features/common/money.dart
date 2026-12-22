@@ -29,3 +29,7 @@ String approxTotal(double cents) {
   final dollars = (cents / 100).round();
   return '≈ ${NumberFormat.simpleCurrency(decimalDigits: 0).format(dollars)}';
 }
+
+/// Whole dollars, rounded ("\$86"): a budget (D-140).
+String wholeDollars(double cents) =>
+    NumberFormat.simpleCurrency(decimalDigits: 0).format((cents / 100).round());

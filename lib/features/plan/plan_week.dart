@@ -110,10 +110,22 @@ Future<void> generateInteractive(
   if (context.mounted) context.push(Paths.planWeek, extra: plan);
 }
 
-/// The owner's daily targets for a plan to aim at (D-109): their own or
-/// worked out (D-102), read now rather than from `targetsProvider`, which
-/// may have no listener (L-028). Null without a calorie target.
-Future<PlanTargets?> loadPlanTargets(WidgetRef ref) async {
+/// The daily targets a plan with [settings] aims at (D-109, D-140): the
+/// numbers typed in Adjust → Targets "just for planning", else Weight and
+/// graphs' (D-102, D-103: the owner's own or worked out), read now rather
+/// than from `targetsProvider`, which may have no listener (L-028). Null
+/// without any.
+Future<PlanTargets?> loadPlanTargets(
+  WidgetRef ref,
+  PlanSettings settings,
+) async {
+  if (settings.aim.own case final own?) return own.isEmpty ? null : own;
+  return weightGraphTargets(ref);
+}
+
+/// Weight and graphs' targets (D-102, D-103), as a plan takes them; null
+/// without any.
+Future<PlanTargets?> weightGraphTargets(WidgetRef ref) async {
   final profile = await ref.read(settingsRepositoryProvider).profile();
   final trend = weightTrend(await ref.read(weightRepositoryProvider).all());
   final t = targetsFor(
@@ -121,10 +133,19 @@ Future<PlanTargets?> loadPlanTargets(WidgetRef ref) async {
     kg: trend.isEmpty ? null : trend.last.trend / 1000,
     year: ref.read(clockProvider)().year,
   );
-  final kcal = t?.kcal;
-  return kcal == null
-      ? null
-      : PlanTargets(kcal: kcal.toDouble(), protein: t!.protein?.toDouble());
+  return planTargetsOf(t);
+}
+
+/// Weight and graphs' [t] as a plan's targets; null without any.
+PlanTargets? planTargetsOf(Targets? t) {
+  if (t == null) return null;
+  final p = PlanTargets(
+    kcal: t.kcal?.toDouble(),
+    protein: t.protein?.toDouble(),
+    fat: t.fat?.toDouble(),
+    carbs: t.carbs?.toDouble(),
+  );
+  return p.isEmpty ? null : p;
 }
 
 /// What the owner chose in the "Plan meals" sheet.
@@ -205,7 +226,7 @@ Future<void> planMealsInteractive(BuildContext context, WidgetRef ref) async {
     );
     return;
   }
-  final targets = await loadPlanTargets(ref);
+  final targets = await loadPlanTargets(ref, choice.settings);
   if (!context.mounted) return;
   await generateInteractive(
     context,

@@ -61,7 +61,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -79,7 +79,23 @@ class AppDatabase extends _$AppDatabase {
       if (step(2)) {
         await m.createTable(planPresets);
         await m.createTable(mealPlans);
-        await m.createTable(plannedMeals);
+        // The table as it was from v2 to v14, in plain SQL: today's has
+        // v15's `portion` too (L-130).
+        await customStatement(
+          'CREATE TABLE "planned_meals" ("id" TEXT NOT NULL, '
+          '"created_at" TEXT NOT NULL, "updated_at" TEXT NOT NULL, '
+          '"deleted_at" TEXT NULL, "day" TEXT NOT NULL, '
+          '"slot" TEXT NOT NULL, "position" INTEGER NOT NULL DEFAULT 0, '
+          '"mode" TEXT NOT NULL, '
+          '"recipe_id" TEXT NULL REFERENCES recipes (id), '
+          '"variant_id" TEXT NULL, "title" TEXT NULL, '
+          '"servings" INTEGER NOT NULL, "people" INTEGER NOT NULL, '
+          '"locked" INTEGER NOT NULL DEFAULT 0 CHECK ("locked" IN (0, 1)), '
+          '"status" TEXT NOT NULL DEFAULT \'planned\', '
+          '"leftover_of_id" TEXT NULL REFERENCES planned_meals (id), '
+          '"plan_id" TEXT NULL REFERENCES meal_plans (id), '
+          '"note" TEXT NULL, PRIMARY KEY (id))',
+        );
         await m.createIndex(plannedMealsDay);
       }
       // v3 (1d): the shopping list's ticks, hand-added items and choices.
@@ -187,6 +203,14 @@ class AppDatabase extends _$AppDatabase {
         );
         await customStatement(
           'ALTER TABLE recipes ADD COLUMN own_food_id TEXT NULL',
+        );
+      }
+      // v15 (1q): the owner's portion of a planned meal (D-140). Plain SQL
+      // (L-087).
+      if (step(15)) {
+        await customStatement(
+          'ALTER TABLE planned_meals ADD COLUMN portion REAL NOT NULL '
+          'DEFAULT 1.0',
         );
       }
     },

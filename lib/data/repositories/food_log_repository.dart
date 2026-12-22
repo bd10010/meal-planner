@@ -43,6 +43,7 @@ class FoodLogRepository {
           status: v.meal.status,
           perServing: numbers[v.recipe?.id]?.$1 ?? FoodNumbers.none,
           estimated: numbers[v.recipe?.id]?.$2 ?? false,
+          portion: v.meal.portion,
         ),
     ];
   }

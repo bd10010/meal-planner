@@ -43,11 +43,23 @@ const pancakes = PlannerRecipe(
   kcal: 500,
 );
 
+/// Only the planned meals are eaten (D-140): the day's whole target is
+/// theirs, as these tests had it before meals could be eaten unplanned.
+const onlyPlanned = Aim(
+  eatenUnplanned: {
+    MealSlot.breakfast: false,
+    MealSlot.lunch: false,
+    MealSlot.dinner: false,
+    MealSlot.snack: false,
+  },
+);
+
 PlanSettings breakfast(Dishes dishes, {Set<MealSlot>? meals}) => PlanSettings(
   meals: meals ?? const {MealSlot.breakfast},
   people: 1,
   leftovers: LeftoverRule.off,
   mealRules: {MealSlot.breakfast: MealRule(dishes: dishes)},
+  aim: onlyPlanned,
 );
 
 List<PlannedMealDraft> mealAt(PlanResult r, MealSlot slot) => [
@@ -268,6 +280,7 @@ void main() {
       meals: {MealSlot.dinner},
       people: 1,
       leftovers: LeftoverRule.off,
+      aim: onlyPlanned,
     );
 
     Map<String, int> picks({
@@ -386,7 +399,7 @@ void main() {
         seed: 1,
       );
       final n = e.dayNutrition(wed);
-      expect(n.kcal, 500);
+      expect(n.total.kcal, 500);
       expect(n.unknown, 1);
     });
   });

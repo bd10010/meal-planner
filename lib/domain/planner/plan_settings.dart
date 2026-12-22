@@ -1,4 +1,5 @@
 import '../recipes/recipe_enums.dart';
+import 'aim.dart';
 import 'day.dart';
 import 'plan_enums.dart';
 
@@ -780,6 +781,7 @@ class PlanSettings {
     this.noRepeatDays = 7,
     this.favoritesFirst = true,
     this.allowAdvancePrep = true,
+    this.aim = const Aim(),
   });
 
   /// No longer used: a shopping period's first day is its shopping day
@@ -854,6 +856,10 @@ class PlanSettings {
 
   /// Recipes that need prep ahead (marinating, thawing) may be picked.
   final bool allowAdvancePrep;
+
+  /// Adjust → Targets (D-140): aiming at targets, which numbers, how a
+  /// day splits, a weekly budget. Presets keep it.
+  final Aim aim;
 
   /// The rule for [day] while [perDay] is on: its date's, else its
   /// weekday's, else none. Off: none.
@@ -992,6 +998,7 @@ class PlanSettings {
     int? noRepeatDays,
     bool? favoritesFirst,
     bool? allowAdvancePrep,
+    Aim? aim,
   }) => PlanSettings(
     shoppingDay: shoppingDay ?? this.shoppingDay,
     meals: meals ?? this.meals,
@@ -1017,6 +1024,7 @@ class PlanSettings {
     noRepeatDays: noRepeatDays ?? this.noRepeatDays,
     favoritesFirst: favoritesFirst ?? this.favoritesFirst,
     allowAdvancePrep: allowAdvancePrep ?? this.allowAdvancePrep,
+    aim: aim ?? this.aim,
   );
 
   Map<String, Object?> toJson() => {
@@ -1047,6 +1055,7 @@ class PlanSettings {
     'noRepeatDays': noRepeatDays,
     'favoritesFirst': favoritesFirst,
     'allowAdvancePrep': allowAdvancePrep,
+    if (!aim.isPlain) 'aim': aim.toJson(),
   };
 
   /// Reads [toJson]'s output. Unknown or missing values fall back to the
@@ -1158,6 +1167,7 @@ class PlanSettings {
       allowAdvancePrep: json['allowAdvancePrep'] is bool
           ? json['allowAdvancePrep']! as bool
           : d.allowAdvancePrep,
+      aim: Aim.fromJson(json['aim']),
     );
   }
 }

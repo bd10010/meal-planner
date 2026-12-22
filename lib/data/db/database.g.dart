@@ -7826,6 +7826,18 @@ class $PlannedMealsTable extends PlannedMeals
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _portionMeta = const VerificationMeta(
+    'portion',
+  );
+  @override
+  late final GeneratedColumn<double> portion = GeneratedColumn<double>(
+    'portion',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1.0),
+  );
   static const VerificationMeta _peopleMeta = const VerificationMeta('people');
   @override
   late final GeneratedColumn<int> people = GeneratedColumn<int>(
@@ -7907,6 +7919,7 @@ class $PlannedMealsTable extends PlannedMeals
     variantId,
     title,
     servings,
+    portion,
     people,
     locked,
     status,
@@ -7978,6 +7991,12 @@ class $PlannedMealsTable extends PlannedMeals
       );
     } else if (isInserting) {
       context.missing(_servingsMeta);
+    }
+    if (data.containsKey('portion')) {
+      context.handle(
+        _portionMeta,
+        portion.isAcceptableOrUnknown(data['portion']!, _portionMeta),
+      );
     }
     if (data.containsKey('people')) {
       context.handle(
@@ -8077,6 +8096,10 @@ class $PlannedMealsTable extends PlannedMeals
         DriftSqlType.int,
         data['${effectivePrefix}servings'],
       )!,
+      portion: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}portion'],
+      )!,
       people: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}people'],
@@ -8146,6 +8169,11 @@ class PlannedMeal extends DataClass implements Insertable<PlannedMeal> {
   /// Servings to cook (twice [people] when it makes leftovers) or to eat.
   final int servings;
 
+  /// The owner's servings of it (D-140): ½ to 2, set by a plan aiming at
+  /// targets or by hand; everyone else eats 1. [servings] includes it,
+  /// rounded up.
+  final double portion;
+
   /// How many people eat it; the calendar shows people fed each day.
   final int people;
 
@@ -8172,6 +8200,7 @@ class PlannedMeal extends DataClass implements Insertable<PlannedMeal> {
     this.variantId,
     this.title,
     required this.servings,
+    required this.portion,
     required this.people,
     required this.locked,
     required this.status,
@@ -8214,6 +8243,7 @@ class PlannedMeal extends DataClass implements Insertable<PlannedMeal> {
       map['title'] = Variable<String>(title);
     }
     map['servings'] = Variable<int>(servings);
+    map['portion'] = Variable<double>(portion);
     map['people'] = Variable<int>(people);
     map['locked'] = Variable<bool>(locked);
     {
@@ -8255,6 +8285,7 @@ class PlannedMeal extends DataClass implements Insertable<PlannedMeal> {
           ? const Value.absent()
           : Value(title),
       servings: Value(servings),
+      portion: Value(portion),
       people: Value(people),
       locked: Value(locked),
       status: Value(status),
@@ -8290,6 +8321,7 @@ class PlannedMeal extends DataClass implements Insertable<PlannedMeal> {
       variantId: serializer.fromJson<String?>(json['variantId']),
       title: serializer.fromJson<String?>(json['title']),
       servings: serializer.fromJson<int>(json['servings']),
+      portion: serializer.fromJson<double>(json['portion']),
       people: serializer.fromJson<int>(json['people']),
       locked: serializer.fromJson<bool>(json['locked']),
       status: $PlannedMealsTable.$converterstatus.fromJson(
@@ -8320,6 +8352,7 @@ class PlannedMeal extends DataClass implements Insertable<PlannedMeal> {
       'variantId': serializer.toJson<String?>(variantId),
       'title': serializer.toJson<String?>(title),
       'servings': serializer.toJson<int>(servings),
+      'portion': serializer.toJson<double>(portion),
       'people': serializer.toJson<int>(people),
       'locked': serializer.toJson<bool>(locked),
       'status': serializer.toJson<String>(
@@ -8344,6 +8377,7 @@ class PlannedMeal extends DataClass implements Insertable<PlannedMeal> {
     Value<String?> variantId = const Value.absent(),
     Value<String?> title = const Value.absent(),
     int? servings,
+    double? portion,
     int? people,
     bool? locked,
     MealStatus? status,
@@ -8363,6 +8397,7 @@ class PlannedMeal extends DataClass implements Insertable<PlannedMeal> {
     variantId: variantId.present ? variantId.value : this.variantId,
     title: title.present ? title.value : this.title,
     servings: servings ?? this.servings,
+    portion: portion ?? this.portion,
     people: people ?? this.people,
     locked: locked ?? this.locked,
     status: status ?? this.status,
@@ -8384,6 +8419,7 @@ class PlannedMeal extends DataClass implements Insertable<PlannedMeal> {
       variantId: data.variantId.present ? data.variantId.value : this.variantId,
       title: data.title.present ? data.title.value : this.title,
       servings: data.servings.present ? data.servings.value : this.servings,
+      portion: data.portion.present ? data.portion.value : this.portion,
       people: data.people.present ? data.people.value : this.people,
       locked: data.locked.present ? data.locked.value : this.locked,
       status: data.status.present ? data.status.value : this.status,
@@ -8410,6 +8446,7 @@ class PlannedMeal extends DataClass implements Insertable<PlannedMeal> {
           ..write('variantId: $variantId, ')
           ..write('title: $title, ')
           ..write('servings: $servings, ')
+          ..write('portion: $portion, ')
           ..write('people: $people, ')
           ..write('locked: $locked, ')
           ..write('status: $status, ')
@@ -8434,6 +8471,7 @@ class PlannedMeal extends DataClass implements Insertable<PlannedMeal> {
     variantId,
     title,
     servings,
+    portion,
     people,
     locked,
     status,
@@ -8457,6 +8495,7 @@ class PlannedMeal extends DataClass implements Insertable<PlannedMeal> {
           other.variantId == this.variantId &&
           other.title == this.title &&
           other.servings == this.servings &&
+          other.portion == this.portion &&
           other.people == this.people &&
           other.locked == this.locked &&
           other.status == this.status &&
@@ -8478,6 +8517,7 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMeal> {
   final Value<String?> variantId;
   final Value<String?> title;
   final Value<int> servings;
+  final Value<double> portion;
   final Value<int> people;
   final Value<bool> locked;
   final Value<MealStatus> status;
@@ -8498,6 +8538,7 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMeal> {
     this.variantId = const Value.absent(),
     this.title = const Value.absent(),
     this.servings = const Value.absent(),
+    this.portion = const Value.absent(),
     this.people = const Value.absent(),
     this.locked = const Value.absent(),
     this.status = const Value.absent(),
@@ -8519,6 +8560,7 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMeal> {
     this.variantId = const Value.absent(),
     this.title = const Value.absent(),
     required int servings,
+    this.portion = const Value.absent(),
     required int people,
     this.locked = const Value.absent(),
     this.status = const Value.absent(),
@@ -8544,6 +8586,7 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMeal> {
     Expression<String>? variantId,
     Expression<String>? title,
     Expression<int>? servings,
+    Expression<double>? portion,
     Expression<int>? people,
     Expression<bool>? locked,
     Expression<String>? status,
@@ -8565,6 +8608,7 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMeal> {
       if (variantId != null) 'variant_id': variantId,
       if (title != null) 'title': title,
       if (servings != null) 'servings': servings,
+      if (portion != null) 'portion': portion,
       if (people != null) 'people': people,
       if (locked != null) 'locked': locked,
       if (status != null) 'status': status,
@@ -8588,6 +8632,7 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMeal> {
     Value<String?>? variantId,
     Value<String?>? title,
     Value<int>? servings,
+    Value<double>? portion,
     Value<int>? people,
     Value<bool>? locked,
     Value<MealStatus>? status,
@@ -8609,6 +8654,7 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMeal> {
       variantId: variantId ?? this.variantId,
       title: title ?? this.title,
       servings: servings ?? this.servings,
+      portion: portion ?? this.portion,
       people: people ?? this.people,
       locked: locked ?? this.locked,
       status: status ?? this.status,
@@ -8664,6 +8710,9 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMeal> {
     if (servings.present) {
       map['servings'] = Variable<int>(servings.value);
     }
+    if (portion.present) {
+      map['portion'] = Variable<double>(portion.value);
+    }
     if (people.present) {
       map['people'] = Variable<int>(people.value);
     }
@@ -8705,6 +8754,7 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMeal> {
           ..write('variantId: $variantId, ')
           ..write('title: $title, ')
           ..write('servings: $servings, ')
+          ..write('portion: $portion, ')
           ..write('people: $people, ')
           ..write('locked: $locked, ')
           ..write('status: $status, ')
@@ -23931,6 +23981,7 @@ typedef $$PlannedMealsTableCreateCompanionBuilder =
       Value<String?> variantId,
       Value<String?> title,
       required int servings,
+      Value<double> portion,
       required int people,
       Value<bool> locked,
       Value<MealStatus> status,
@@ -23953,6 +24004,7 @@ typedef $$PlannedMealsTableUpdateCompanionBuilder =
       Value<String?> variantId,
       Value<String?> title,
       Value<int> servings,
+      Value<double> portion,
       Value<int> people,
       Value<bool> locked,
       Value<MealStatus> status,
@@ -24125,6 +24177,11 @@ class $$PlannedMealsTableFilterComposer
 
   ColumnFilters<int> get servings => $composableBuilder(
     column: $table.servings,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get portion => $composableBuilder(
+    column: $table.portion,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -24333,6 +24390,11 @@ class $$PlannedMealsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get portion => $composableBuilder(
+    column: $table.portion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get people => $composableBuilder(
     column: $table.people,
     builder: (column) => ColumnOrderings(column),
@@ -24464,6 +24526,9 @@ class $$PlannedMealsTableAnnotationComposer
 
   GeneratedColumn<int> get servings =>
       $composableBuilder(column: $table.servings, builder: (column) => column);
+
+  GeneratedColumn<double> get portion =>
+      $composableBuilder(column: $table.portion, builder: (column) => column);
 
   GeneratedColumn<int> get people =>
       $composableBuilder(column: $table.people, builder: (column) => column);
@@ -24643,6 +24708,7 @@ class $$PlannedMealsTableTableManager
                 Value<String?> variantId = const Value.absent(),
                 Value<String?> title = const Value.absent(),
                 Value<int> servings = const Value.absent(),
+                Value<double> portion = const Value.absent(),
                 Value<int> people = const Value.absent(),
                 Value<bool> locked = const Value.absent(),
                 Value<MealStatus> status = const Value.absent(),
@@ -24663,6 +24729,7 @@ class $$PlannedMealsTableTableManager
                 variantId: variantId,
                 title: title,
                 servings: servings,
+                portion: portion,
                 people: people,
                 locked: locked,
                 status: status,
@@ -24685,6 +24752,7 @@ class $$PlannedMealsTableTableManager
                 Value<String?> variantId = const Value.absent(),
                 Value<String?> title = const Value.absent(),
                 required int servings,
+                Value<double> portion = const Value.absent(),
                 required int people,
                 Value<bool> locked = const Value.absent(),
                 Value<MealStatus> status = const Value.absent(),
@@ -24705,6 +24773,7 @@ class $$PlannedMealsTableTableManager
                 variantId: variantId,
                 title: title,
                 servings: servings,
+                portion: portion,
                 people: people,
                 locked: locked,
                 status: status,

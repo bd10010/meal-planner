@@ -10,9 +10,11 @@ import '../../domain/recipes/recipe_enums.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../common/tag_picker.dart';
+import '../weight/weight_providers.dart';
 import 'plan_format.dart';
 import 'plan_pickers.dart';
 import 'plan_providers.dart';
+import 'plan_targets_sheet.dart';
 import 'plan_week.dart';
 
 /// Tag kinds that can be left out of a plan, or out of one day.
@@ -69,7 +71,7 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
 
   Future<void> _generate(PlanSettingsArgs args) async {
     setState(() => _busy = true);
-    final targets = await loadPlanTargets(ref);
+    final targets = await loadPlanTargets(ref, _s);
     if (!mounted) return;
     await generateInteractive(
       context,
@@ -163,6 +165,18 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
     ),
   );
 
+  /// Adjust → Targets (D-140), for the whole plan.
+  void _openTargets() => showAppSheet<void>(
+    context,
+    scrollControlled: true,
+    builder: (ctx) => PlanTargetsSheet(
+      aim: () => _s.aim,
+      planned: _s.meals,
+      fromGraphs: planTargetsOf(ref.read(targetsProvider)),
+      onChanged: (a) => _set(_s.copyWith(aim: a)),
+    ),
+  );
+
   void _openDay(Day day) => showAppSheet<void>(
     context,
     scrollControlled: true,
@@ -201,6 +215,7 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
         ? null
         : s.noRepeatDays;
     final hasDayRules = s.days.isNotEmpty || s.dates.isNotEmpty;
+    final fromGraphs = planTargetsOf(ref.watch(targetsProvider));
 
     Widget heading(String text, [String? help]) => Padding(
       padding: const EdgeInsets.only(top: 20, bottom: 8),
@@ -346,6 +361,13 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
             heading('Leave out'),
             _LeaveOutChips(latest: () => _s.leaveOut, onChanged: _setLeaveOut),
           ],
+          heading('Targets', 'Calories, protein, fat, carbs and a budget.'),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(describeAim(s.aim, fromGraphs)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _openTargets,
+          ),
           heading(
             'Leftovers',
             eachDay

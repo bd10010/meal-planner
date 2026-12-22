@@ -270,6 +270,11 @@ class PlannedMeals extends Table with SyncedRow {
   /// Servings to cook (twice [people] when it makes leftovers) or to eat.
   IntColumn get servings => integer()();
 
+  /// The owner's servings of it (D-140): ½ to 2, set by a plan aiming at
+  /// targets or by hand; everyone else eats 1. [servings] includes it,
+  /// rounded up.
+  RealColumn get portion => real().withDefault(const Constant(1.0))();
+
   /// How many people eat it; the calendar shows people fed each day.
   IntColumn get people => integer()();
 

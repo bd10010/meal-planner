@@ -18,7 +18,13 @@ import 'planner.dart';
 /// - [setRecipe]: a recipe of their choosing for one dish (then the meal
 ///   is locked);
 /// - [removeDish]: one dish less;
-/// - [remove]: nothing at that meal, even after regenerating.
+/// - [remove]: nothing at that meal, even after regenerating;
+/// - [setPortion]: the owner's servings of a meal (D-140).
+///
+/// With targets and [Aim.on], a change to a day sets its other meals'
+/// portions again ([balanceDay]); locked meals, single items and portions
+/// set by hand keep theirs. Servings follow people, portions and leftovers
+/// ([settleServings]).
 ///
 /// A meal can have several dishes (D-110): drafts with the same key, in
 /// position order. Locking and removing are by meal; the rest by dish.
@@ -56,7 +62,8 @@ class PlanEditor {
   /// plan's first day.
   final Day? shoppingDay;
 
-  /// The owner's daily targets, which plans aim at (D-109); null: none.
+  /// The owner's daily targets (D-109, D-140): what plans aim at with
+  /// [Aim.on], and what the day lines compare with either way; null: none.
   final PlanTargets? targets;
 
   /// The app's clock: a recipe that needs prep ahead goes only on a meal
@@ -73,6 +80,9 @@ class PlanEditor {
   var _warnings = <String>[];
   final _locked = <MealKey>{};
   final _removed = <MealKey>{};
+
+  /// Meals whose portion the owner set ([setPortion]): kept as set.
+  final _handPortion = <MealKey>{};
 
   /// Recipes already offered for a dish by [suggestAnother], so each tap
   /// brings one not seen yet.
@@ -153,6 +163,7 @@ class PlanEditor {
             slot: m.slot,
             mode: m.mode,
             recipeId: m.recipeId,
+            portion: m.portion,
           ),
         for (final (day, slot) in _removed)
           KeptMeal(day: day, slot: slot, mode: MealMode.skip),
@@ -163,9 +174,10 @@ class PlanEditor {
       targets: targets,
       seed: seed,
     );
-    _meals = [...keep, ...result.meals]..sort(_byTime);
+    _meals = settleServings([...keep, ...result.meals]..sort(_byTime));
     _warnings = result.warnings;
     _offered.clear();
+    _handPortion.retainAll(_locked);
   }
 
   /// Locks or unlocks a cooked meal together with its leftovers (or, for
@@ -283,6 +295,7 @@ class PlanEditor {
                   slot: m.slot,
                   mode: m.mode,
                   recipeId: m.recipeId,
+                  portion: m.portion,
                 ),
         ],
         seed: seed,
@@ -300,6 +313,7 @@ class PlanEditor {
     if (pick == null) return false;
     _replaceRecipe(dish, pick.recipeId!, pick.variantId);
     offered.add(pick.recipeId!);
+    _balance(day);
     return true;
   }
 
@@ -316,6 +330,7 @@ class PlanEditor {
     for (final m in _group((day, slot))) {
       _locked.add(m.key);
     }
+    _balance(day);
   }
 
   /// One dish less at [dish], with its leftovers; the last dish of a meal
@@ -326,12 +341,11 @@ class PlanEditor {
     final m = dishAt(dish);
     if (m == null) return;
     if (dishesAt(key).length == 1) return remove(key);
-    if (m.mode == MealMode.leftovers) {
-      _shareServings(m, -m.people);
-    } else {
+    if (m.mode != MealMode.leftovers) {
       _meals.removeWhere((x) => x.leftoverOf == key && x.position == position);
     }
     _meals.remove(m);
+    _balance(day);
   }
 
   /// Nothing at [key], even after regenerating. A cooked meal's leftovers
@@ -339,10 +353,9 @@ class PlanEditor {
   /// meal they come from for fewer.
   void remove(MealKey key) {
     _removed.add(key);
+    _handPortion.remove(key);
     for (final m in dishesAt(key)) {
-      if (m.mode == MealMode.leftovers) {
-        _shareServings(m, -m.people);
-      } else {
+      if (m.mode != MealMode.leftovers) {
         for (final l in _meals.where((x) => x.leftoverOf == key).toList()) {
           _meals.remove(l);
           _locked.remove(l.key);
@@ -351,30 +364,165 @@ class PlanEditor {
       _meals.remove(m);
     }
     _locked.remove(key);
+    _balance(key.$1);
   }
 
-  /// What [day]'s planned and kept dishes come to per person, for the
-  /// targets (D-109): calories and protein of those that know them, and
-  /// how many dishes don't know their calories.
-  ({double kcal, double protein, int unknown}) dayNutrition(Day day) {
-    var kcal = 0.0, protein = 0.0;
+  /// The owner's servings of the meal at [key] (D-140): every dish of it,
+  /// kept as set when the day's other portions change.
+  void setPortion(MealKey key, double portion) {
+    if (dishesAt(key).isEmpty) return;
+    _handPortion.add(key);
+    for (var i = 0; i < _meals.length; i++) {
+      if (_meals[i].key == key) {
+        _meals[i] = _meals[i].copyWith(portion: portion);
+      }
+    }
+    _balance(key.$1);
+  }
+
+  /// The owner's servings of the meal at [key]; 1 when it's empty.
+  double portionAt(MealKey key) => draftAt(key)?.portion ?? 1;
+
+  /// What [day]'s planned and kept dishes come to on the owner's plate
+  /// (D-109, D-140), their portions counted: the numbers of those that
+  /// know their calories, and how many dishes don't.
+  ({Nutrients total, int unknown}) dayNutrition(Day day) {
+    var total = Nutrients.zero;
     var unknown = 0;
-    for (final id in [
+    for (final (id, portion) in [
       for (final k in kept)
-        if (k.day == day) k.recipeId,
+        if (k.day == day) (k.recipeId, k.portion),
       for (final m in _meals)
-        if (m.day == day) m.recipeId,
+        if (m.day == day) (m.recipeId, m.portion),
     ]) {
       if (id == null) continue;
       final r = _byId[id];
-      if (r?.kcal case final k?) {
-        kcal += k;
+      if (r?.kcal == null) {
+        unknown++;
+      } else {
+        total += r!.nutrients * portion;
+      }
+    }
+    return (total: total, unknown: unknown);
+  }
+
+  Set<MealSlot> _skippedOn(Day day) => {
+    for (final (d, s) in _removed)
+      if (d == day) s,
+    for (final k in kept)
+      if (k.day == day && k.mode == MealMode.skip) k.slot,
+  };
+
+  Set<MealSlot> _plannedOn(Day day) => {
+    for (final (d, s) in slots)
+      if (d == day) s,
+    for (final k in kept)
+      if (k.day == day) k.slot,
+  }..removeAll(_skippedOn(day));
+
+  /// What [day]'s planned meals should bring: their part of [targets]
+  /// ([Aim.goalShare]); null without targets.
+  PlanTargets? dayGoal(Day day) => targets == null
+      ? null
+      : targets! *
+            settings.aim.goalShare(_plannedOn(day), skipped: _skippedOn(day));
+
+  /// The meals eaten on [day] that the plan leaves room for: "breakfast
+  /// not planned".
+  List<MealSlot> eatenElsewhere(Day day) =>
+      settings.aim.eatenElsewhere(_plannedOn(day), skipped: _skippedOn(day));
+
+  /// What the plan's cooking costs (D-140): every cooked dish's servings at
+  /// its cost, how many dishes have no cost, and the plan's share of the
+  /// weekly budget (null: none).
+  ({double cents, int unknown, double? budget}) planCost() {
+    var cents = 0.0;
+    var unknown = 0;
+    for (final m in _meals) {
+      if (m.mode != MealMode.cook) continue;
+      if (recipe(m.recipeId)?.cents case final c?) {
+        cents += c * m.servings;
       } else {
         unknown++;
       }
-      protein += r?.protein ?? 0;
     }
-    return (kcal: kcal, protein: protein, unknown: unknown);
+    final b = settings.aim.budgetCents;
+    return (
+      cents: cents,
+      unknown: unknown,
+      budget: b == null ? null : b * period.days.length / 7,
+    );
+  }
+
+  /// Sets [day]'s portions again (D-140) and the servings everywhere.
+  void _balance(Day day) {
+    final goal = settings.aim.on ? dayGoal(day) : null;
+    if (goal != null && !goal.isEmpty) {
+      final keys = [
+        for (final k in slots)
+          if (k.$1 == day && dishesAt(k).isNotEmpty) k,
+      ];
+      final keptToday = [
+        for (final k in kept)
+          if (k.day == day && k.mode != MealMode.skip) k,
+      ];
+      final meals = [
+        for (final k in keptToday)
+          DayMeal(
+            k.slot,
+            [recipe(k.recipeId)],
+            portion: k.portion,
+            fixed: true,
+          ),
+        for (final k in keys)
+          DayMeal(
+            k.$2,
+            [for (final d in dishesAt(k)) recipe(d.recipeId)],
+            portion: portionAt(k),
+            fixed:
+                _locked.contains(k) ||
+                _handPortion.contains(k) ||
+                dishesAt(k).any((d) => d.course == DishCourse.item),
+            people: draftAt(k)?.people ?? 1,
+          ),
+      ];
+      // What the plan has left of its budget, plus what this day's bigger
+      // portions cost now (they're set again).
+      final cost = planCost();
+      double? spare;
+      if (cost.budget case final budget?) {
+        spare = budget - cost.cents;
+        for (final m in meals) {
+          if (m.fixed) continue;
+          spare =
+              spare! +
+              max(
+                0.0,
+                PortionMeal(
+                  Nutrients.zero,
+                  people: m.people,
+                  cents: m.cents,
+                ).extraCents(m.portion),
+              );
+        }
+      }
+      final b = balanceDay(
+        aim: settings.aim,
+        dayGoal: goal,
+        planned: _plannedOn(day),
+        meals: meals,
+        spare: spare,
+      );
+      for (final (j, k) in keys.indexed) {
+        final p = b.portions[keptToday.length + j];
+        for (var i = 0; i < _meals.length; i++) {
+          if (_meals[i].key == k && _meals[i].portion != p) {
+            _meals[i] = _meals[i].copyWith(portion: p);
+          }
+        }
+      }
+    }
+    _meals = settleServings(_meals);
   }
 
   /// Everything the owner can change, for Undo.
@@ -384,6 +532,7 @@ class PlanEditor {
     [..._warnings],
     {..._locked},
     {..._removed},
+    {..._handPortion},
   );
 
   void restore(PlanEditorState s) {
@@ -396,6 +545,9 @@ class PlanEditor {
     _removed
       ..clear()
       ..addAll(s._removed);
+    _handPortion
+      ..clear()
+      ..addAll(s._handPortion);
   }
 
   void _replaceRecipe(DishKey dish, String recipeId, String? variantId) {
@@ -425,13 +577,8 @@ class PlanEditor {
     if (current.mode == MealMode.leftovers) {
       // Its own recipe: the whole meal is cooked now, each dish fresh.
       for (final m in dishesAt(key)) {
-        _shareServings(m, -m.people);
         final j = _meals.indexOf(m);
-        _meals[j] = m.copyWith(
-          mode: MealMode.cook,
-          servings: m.people,
-          leftoverOf: () => null,
-        );
+        _meals[j] = m.copyWith(mode: MealMode.cook, leftoverOf: () => null);
       }
       _locked.remove(key);
       _meals[i] = _meals[i].copyWith(
@@ -447,19 +594,6 @@ class PlanEditor {
         _meals[j] = m.copyWith(recipeId: recipeId, variantId: () => variantId);
       }
     }
-  }
-
-  /// The servings of the meal [leftovers] come from change [by] (its extra
-  /// servings were for them), never below the people it feeds.
-  void _shareServings(PlannedMealDraft leftovers, int by) {
-    final i = _meals.indexWhere(
-      (m) => m.key == leftovers.leftoverOf && m.position == leftovers.position,
-    );
-    if (i < 0) return;
-    final source = _meals[i];
-    _meals[i] = source.copyWith(
-      servings: max(source.people, source.servings + by),
-    );
   }
 
   /// A cooked meal and its leftovers; for leftovers, the same group.
@@ -489,6 +623,7 @@ class PlanEditorState {
     this._warnings,
     this._locked,
     this._removed,
+    this._handPortion,
   );
 
   final int _seed;
@@ -496,4 +631,5 @@ class PlanEditorState {
   final List<String> _warnings;
   final Set<MealKey> _locked;
   final Set<MealKey> _removed;
+  final Set<MealKey> _handPortion;
 }
