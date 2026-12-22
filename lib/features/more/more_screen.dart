@@ -75,8 +75,7 @@ class MoreScreen extends ConsumerWidget {
             secondary: const Icon(Icons.task_alt),
             title: const Text('Auto-mark meals as made'),
             subtitle: const Text(
-              'After its day, a meal is marked Made unless you skipped it, '
-              'and its food comes off the pantry.',
+              'After the day ends; also takes the food off the pantry',
             ),
             value: countMade.value != null,
             onChanged: countMade.hasValue

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../domain/planner/aim.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../common/money.dart';
+import '../common/settings_parts.dart';
 import '../common/sheets.dart';
 
 /// "≈ 2,450 kcal · 95 g protein · 80 g fat · 300 g carbs": [t]'s numbers,
@@ -118,22 +119,12 @@ class _PlanTargetsSheetState extends State<PlanTargetsSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
     final aim = _aim;
     final own = aim.own != null;
-    Widget label(String text, [String? help]) => Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(text, style: theme.textTheme.titleSmall),
-          if (help != null)
-            Text(
-              help,
-              style: theme.textTheme.bodySmall?.copyWith(color: muted),
-            ),
-        ],
-      ),
+    // A line, a heading bigger than what's under it, and an ⓘ (D-151).
+    Widget label(String text, [String? info]) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: SectionHeading(text, info: info),
     );
     Widget box(_Box k) => TextField(
       controller: _boxes[k],
@@ -176,14 +167,18 @@ class _PlanTargetsSheetState extends State<PlanTargetsSheet> {
             title: const Text('Plan to hit targets'),
             subtitle: Text(
               aim.on
-                  ? 'Changes your portions (½ to 2 servings) and adds '
-                        'sides to get each day close.'
-                  : 'Dishes as set, 1 serving each.',
+                  ? 'Adjusts portions (½ to 2 servings) and adds sides'
+                  : 'Dishes as set, 1 serving each',
             ),
             value: aim.on,
             onChanged: (v) => _change(aim.copyWith(on: v)),
           ),
-          label('Targets from'),
+          label(
+            'Targets from',
+            'Progress: the targets set in More → Progress.\n'
+                'Custom: numbers just for planning; Progress keeps its own. '
+                'Leave a box blank for no target.',
+          ),
           SegmentedButton<bool>(
             segments: const [
               ButtonSegment(value: false, label: Text('Progress')),
@@ -233,16 +228,12 @@ class _PlanTargetsSheetState extends State<PlanTargetsSheet> {
                 Expanded(child: box(_Box.carbs)),
               ],
             ),
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                'Only for planning; Progress keeps its own. Leave a box '
-                'blank for no target.',
-                style: theme.textTheme.bodySmall?.copyWith(color: muted),
-              ),
-            ),
           ],
-          label('Weekly budget', 'Plans pick cheaper meals to stay under it.'),
+          label(
+            'Weekly budget',
+            'Generate picks cheaper meals to stay under it. Leave it blank '
+                'for no budget.',
+          ),
           TextField(
             controller: _budget,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),

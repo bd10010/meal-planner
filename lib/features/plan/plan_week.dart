@@ -14,6 +14,7 @@ import '../../domain/planner/plan_editor.dart';
 import '../../domain/planner/plan_settings.dart';
 import '../../domain/planner/planner.dart';
 import '../../domain/storage/shelf_life.dart';
+import '../common/settings_parts.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import 'period_sheets.dart';
@@ -345,9 +346,14 @@ class _PlanSheetState extends ConsumerState<_PlanSheet> {
               'replaces the rest.',
               style: mutedStyle(),
             ),
-          const SizedBox(height: 16),
-          Text('Presets', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
+          const SectionHeading(
+            'Presets',
+            info:
+                'Saved settings to plan with. Last used holds your last '
+                "plan's settings. Press and hold a preset to rename it, "
+                'delete it or make it the default.',
+          ),
+          const SizedBox(height: 4),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -377,15 +383,6 @@ class _PlanSheetState extends ConsumerState<_PlanSheet> {
           ),
           const SizedBox(height: 8),
           Text(describeSettings(settings), style: mutedStyle()),
-          if (presets.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Press and hold a preset to edit it.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
           const SizedBox(height: 16),
           Row(
             children: [

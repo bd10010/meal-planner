@@ -1015,7 +1015,7 @@ void main() {
     await addPeriod(db, dec(21), dec(21));
     await tester.pumpAndSettle();
     await openPlanSheet(tester);
-    await tapText(tester, 'Adjust');
+    await tapText(tester, 'Settings');
     final row = find.text('≈\u00a02,000\u00a0kcal · 120\u00a0g protein');
     await scrollTo(tester, row);
     await tester.tap(row);
@@ -1135,5 +1135,39 @@ void main() {
     expect((saved.portion, saved.servings), (1.5, 2));
     // Weight and graphs' targets are as they were.
     expect((await settings.profile())?.ownKcal, 2000);
+  });
+
+  testWidgets('Plan settings (D-151): each section has a heading bigger than '
+      'its chips, on one line; an ⓘ says what it does', (tester) async {
+    await pumpWithRecipes(tester, from: dec(21), to: dec(27));
+    await openPlanSheet(tester);
+    await tapText(tester, 'Settings');
+
+    final heading = find.text('Leftovers');
+    await scrollTo(tester, heading);
+    final chip = find.widgetWithText(ChoiceChip, 'Automatic');
+    final headingSize = tester.widget<Text>(heading).style!.fontSize!;
+    final chipText = find.descendant(of: chip, matching: find.byType(Text));
+    final chipSize = DefaultTextStyle.of(
+      tester.element(chipText),
+    ).style.merge(tester.widget<Text>(chipText).style).fontSize!;
+    expect(headingSize, greaterThan(chipSize));
+    // "Nutrition targets" fits on one line next to its ⓘ.
+    final targets = find.text('Nutrition targets');
+    await scrollUp(tester, targets);
+    expect(tester.getSize(targets).height, lessThan(headingSize * 2));
+
+    await tester.tap(find.byTooltip('About Leftovers'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining('Automatic: '),
+      ),
+      findsOneWidget,
+    );
+    await tapText(tester, 'OK');
+    expect(find.byType(AlertDialog), findsNothing);
   });
 }

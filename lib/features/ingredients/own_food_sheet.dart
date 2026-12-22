@@ -6,6 +6,7 @@ import '../../data/providers.dart';
 import '../../domain/nutrition/own_food.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../common/money.dart';
+import '../common/settings_parts.dart';
 import '../common/sheets.dart';
 
 /// Opens the form for one of the owner's own ingredients (D-104): a new one
@@ -233,18 +234,16 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
                   Expanded(child: _number(_carbs, 'Carbs', 'g')),
                 ],
               ),
-              const SizedBox(height: 20),
-              // A single item a plan can use (D-108).
-              Text('Plan as a single item', style: theme.textTheme.titleSmall),
-              const SizedBox(height: 2),
-              Text(
-                'Plans can add it as a side at these meals, or make a meal '
-                'of single items (Plan settings → a meal → Main dish).',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
               const SizedBox(height: 8),
+              // A single item a plan can use (D-108).
+              const SectionHeading(
+                'Plan as a single item',
+                info:
+                    'Generate can add it as a side at the meals you pick '
+                    'here, or make a whole meal of single items (Plan '
+                    'settings → a meal → Main dish).',
+              ),
+              const SizedBox(height: 4),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -261,8 +260,13 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
                     ),
                 ],
               ),
-              const SizedBox(height: 20),
-              Text('Price (optional)', style: theme.textTheme.titleSmall),
+              const SectionHeading(
+                'Price',
+                info:
+                    'Optional. Plans use it for their cost and the weekly '
+                    'budget.\nPackage size: what the price buys, like "6 '
+                    'bars". Blank means one serving.',
+              ),
               const SizedBox(height: 8),
               Row(
                 children: [

@@ -7,6 +7,7 @@ import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/plan_settings.dart';
 import '../../domain/recipes/recipe_enums.dart';
+import '../common/settings_parts.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../common/tag_picker.dart';
@@ -24,6 +25,49 @@ const _tagKinds = [
   TagKind.diet,
   TagKind.custom,
 ];
+
+// What a section does, behind its ⓘ (D-151).
+const _mealsInfo =
+    'Tick each meal you want planned. Tap a meal to set its dishes, '
+    'people, leftovers, time and more.';
+const _allMealsInfo =
+    'These apply to every meal. Tap a meal under Meals to change them for '
+    'that meal only.';
+const _timeInfo =
+    'The longest a recipe may take. Total is prep and cook together. '
+    'Recipes with no time listed always fit.';
+const _leaveOutInfo =
+    'Recipes, kinds of recipe (a cuisine, cooking method or diet) and '
+    "ingredients that won't be planned here.";
+const _targetsInfo =
+    'Daily calories, protein, fat and carbs, and a weekly budget. With '
+    'Plan to hit targets on, Generate changes your portions and adds sides '
+    'to get each day close.';
+const _leftoversInfo =
+    'Cook dinner for twice as many and eat the rest the next day.\n'
+    "Automatic: the next day's lunch when lunches are planned, otherwise "
+    "the next day's dinner.";
+const _varietyInfo =
+    "Don't repeat: a recipe isn't planned again within this many days.\n"
+    'Prefer favorites: favorites and well-rated recipes come up more '
+    'often.\n'
+    'Prep-ahead recipes need marinating, thawing or soaking before the '
+    'meal.';
+const _mealLeftoversInfo =
+    "Default: as the plan's Leftovers setting says.\n"
+    'Cook extra: cook more, and eat the rest at a later meal.\n'
+    'Eat leftovers: this meal is leftovers from an earlier one.\n'
+    'No leftovers: always cooked fresh, and never makes extra.';
+
+String _dishesInfo(String meal) =>
+    'How many of each dish every $meal gets. Each fits the time and effort '
+    'set below.\n'
+    'Main dish: single items are foods in More → My foods marked for '
+    '$meal, like a banana or yogurt. Fill to calories adds items until '
+    "the meal reaches its share of the day's calories "
+    '(${Dishes.defaultItems} items with no calorie target).\n'
+    'Sides: Per recipe takes the number each main suggests. Matching sides '
+    'come from its Goes with list.';
 
 Set<T> _toggled<T>(Set<T> set, T value) =>
     set.contains(value) ? ({...set}..remove(value)) : {...set, value};
@@ -159,8 +203,8 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
       title: 'Every ${slot.label.toLowerCase()}',
       rule: () => _s.mealRules[slot] ?? const MealRule(),
       above: () => _s.planAsk,
-      includeHelp: 'On every ${slot.label.toLowerCase()}.',
-      usualLeftovers: _leftoversHelp(_s.leftovers, _s.meals),
+      includeHelp: 'Recipes that go on every ${slot.label.toLowerCase()}.',
+      usualLeftovers: "As the plan's Leftovers setting says.",
       onChanged: (r) => _set(_s.withMealRule(slot, r)),
     ),
   );
@@ -217,19 +261,13 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
     final hasDayRules = s.days.isNotEmpty || s.dates.isNotEmpty;
     final fromGraphs = planTargetsOf(ref.watch(targetsProvider));
 
-    Widget heading(String text, [String? help]) => Padding(
-      padding: const EdgeInsets.only(top: 20, bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(text, style: theme.textTheme.titleSmall),
-          if (help != null)
-            Text(
-              help,
-              style: theme.textTheme.bodySmall?.copyWith(color: muted),
-            ),
-        ],
-      ),
+    Widget heading(String text, {String? info}) => Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: SectionHeading(text, info: info),
+    );
+    Widget subheading(String text, {String? info, Widget? trailing}) => Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: SubHeading(text, info: info, trailing: trailing),
     );
     Widget note(String text) => Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -287,7 +325,12 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
             onSelectionChanged: (v) => _set(s.copyWith(perDay: v.single)),
           ),
           if (eachDay) ...[
-            note('Tap a day to change it.'),
+            heading(
+              'Days',
+              info:
+                  'Every day starts with the same settings. Tap a day to '
+                  'change it for that day only.',
+            ),
             for (final day in args.days.days)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -306,7 +349,7 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
           ] else ...[
             if (hasDayRules)
               note("Changes made under By day are kept, but don't apply now."),
-            heading('Meals', 'Tick the meals to plan; tap one to change it.'),
+            heading('Meals', info: _mealsInfo),
             for (final m in MealSlot.values)
               _MealRow(
                 slot: m,
@@ -323,14 +366,17 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
                     : (_) => _set(_s.copyWith(meals: _toggled(_s.meals, m))),
                 onTap: () => _openMeal(m),
               ),
-            heading('All meals', 'Each meal starts with these.'),
-            _PeopleRow(
-              value: s.people,
-              onChanged: (n) => _set(_s.copyWith(people: n)),
+            heading('All meals', info: _allMealsInfo),
+            subheading(
+              'People',
+              trailing: _PeopleStepper(
+                value: s.people,
+                onChanged: (n) => _set(_s.copyWith(people: n)),
+              ),
             ),
-            heading('Time', 'Recipes with no time listed always fit.'),
+            subheading('Time', info: _timeInfo),
             _TimeRows(values: s.limits, onChanged: _setTime),
-            heading('Effort'),
+            subheading('Effort'),
             chips([
               ChoiceChip(
                 label: const Text('Any'),
@@ -344,7 +390,12 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
                   onSelected: (_) => _set(s.copyWith(maxEffort: () => e)),
                 ),
             ]),
-            heading('Must include', 'Each is planned once.'),
+            subheading(
+              'Must include',
+              info:
+                  'Recipes this plan must have. Each is planned once, on a '
+                  'meal it fits.',
+            ),
             _RecipeChips(
               ids: s.includedRecipeIds,
               pickTitle: 'Must include a recipe',
@@ -352,27 +403,17 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
               onRemoved: (id) =>
                   _setIncludes({..._s.includedRecipeIds}..remove(id)),
             ),
-            heading('Leave out'),
+            subheading('Leave out', info: _leaveOutInfo),
             _LeaveOutChips(latest: () => _s.leaveOut, onChanged: _setLeaveOut),
           ],
-          heading(
-            'Nutrition targets',
-            'Calories, protein, fat, carbs and a budget.',
-          ),
+          heading('Nutrition targets', info: _targetsInfo),
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(describeAim(s.aim, fromGraphs)),
             trailing: const Icon(Icons.chevron_right),
             onTap: _openTargets,
           ),
-          heading(
-            'Leftovers',
-            eachDay
-                ? 'For every day: cook dinner for more and eat it again the '
-                      'next day.'
-                : 'Cook dinner for twice as many and eat it again the next '
-                      'day.',
-          ),
+          heading('Leftovers', info: _leftoversInfo),
           chips([
             for (final rule in LeftoverRule.values)
               ChoiceChip(
@@ -381,14 +422,17 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
                 onSelected: (_) => _set(s.copyWith(leftovers: rule)),
               ),
           ]),
+          if (_leftoversNow(s.leftovers, eachDay ? null : s.meals)
+              case final now?)
+            note(now),
+          heading('Variety', info: _varietyInfo),
           Padding(
-            padding: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              _leftoversHelp(s.leftovers, eachDay ? null : s.meals),
-              style: theme.textTheme.bodySmall?.copyWith(color: muted),
+              "Don't repeat a recipe within",
+              style: theme.textTheme.bodyLarge,
             ),
           ),
-          heading('Variety', "Don't repeat a recipe within"),
           chips([
             for (final days in [..._repeatDays, ?customRepeat])
               ChoiceChip(
@@ -433,25 +477,20 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
   }
 }
 
-/// What [rule] does, under the Leftovers chips. [meals]: the meals every
-/// day plans ("All days at once"); null when each day has its own.
-String _leftoversHelp(LeftoverRule rule, Set<MealSlot>? meals) {
+/// A line under the Leftovers chips, only when there's something to know
+/// (D-151; the ⓘ explains the rest): where Automatic sends them now, or
+/// that the meal a choice needs isn't planned. [meals]: the meals every
+/// day plans ("Same every day"); null with "By day".
+String? _leftoversNow(LeftoverRule rule, Set<MealSlot>? meals) {
   final target = meals == null ? null : rule.targetFor(meals);
   return switch (rule) {
-    LeftoverRule.off =>
-      meals == null
-          ? 'Every meal is cooked fresh, unless a day asks for leftovers.'
-          : 'Every meal is cooked fresh.',
+    LeftoverRule.off => null,
     _ when meals != null && target == null =>
       'Plan ${rule == LeftoverRule.nextDayLunch ? 'lunches' : 'dinners'} '
           'to use this.',
-    LeftoverRule.auto =>
-      "Automatic: the next day's lunch when lunches are planned, else the "
-          "next day's dinner."
-          "${target == null ? '' : " Now: the next day's ${target.label.toLowerCase()}."}",
-    _ =>
-      "Dinner's extra servings become the next day's "
-          '${rule == LeftoverRule.nextDayLunch ? 'lunch' : 'dinner'}.',
+    LeftoverRule.auto when target != null =>
+      "Now: the next day's ${target.label.toLowerCase()}.",
+    _ => null,
   };
 }
 
@@ -554,7 +593,7 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
       title: '${slot.label} · ${shortDay(widget.day)}',
       rule: () => _rule.mealRules[slot] ?? const MealRule(),
       above: () => widget.settings().askEvery(slot),
-      includeHelp: 'On this ${slot.label.toLowerCase()}.',
+      includeHelp: 'Recipes that go on this ${slot.label.toLowerCase()}.',
       usualLeftovers: 'As set for all days.',
       onChanged: (r) => _change(_rule.withMeal(slot, r)),
     ),
@@ -576,19 +615,9 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
       for (final c in ref.watch(recipeSearchProvider('')).value ?? const [])
         c.id: c.title,
     };
-    Widget label(String text, [String? help]) => Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(text, style: theme.textTheme.titleSmall),
-          if (help != null)
-            Text(
-              help,
-              style: theme.textTheme.bodySmall?.copyWith(color: muted),
-            ),
-        ],
-      ),
+    Widget label(String text, {String? info, bool first = false}) => Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: SectionHeading(text, info: info, first: first),
     );
 
     return SheetScaffold(
@@ -602,7 +631,13 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          label('Meals', 'Tap a meal to change it.'),
+          label(
+            'Meals',
+            first: true,
+            info:
+                'Tick the meals to plan on this day. Tap a meal to change it '
+                'for this day only.',
+          ),
           for (final m in MealSlot.values)
             _MealRow(
               slot: m,
@@ -626,7 +661,12 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
               ),
             )
           else ...[
-            label('Must include', 'Each is planned once this day.'),
+            label(
+              'Must include',
+              info:
+                  'Recipes this day must have. Each is planned once, on a '
+                  'meal it fits.',
+            ),
             _RecipeChips(
               ids: _rule.includedRecipeIds,
               pickTitle: 'Must include a recipe',
@@ -642,7 +682,7 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
               ),
             ),
           ],
-          const SizedBox(height: 8),
+          const Divider(height: 32),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text('Repeat every $weekday'),
@@ -802,19 +842,9 @@ class _MealSheetState extends State<_MealSheet> {
     final ask = _ask;
     final dishes = ask.dishes;
     final meal = widget.slot.label.toLowerCase();
-    Widget label(String text, [String? help]) => Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(text, style: theme.textTheme.titleSmall),
-          if (help != null)
-            Text(
-              help,
-              style: theme.textTheme.bodySmall?.copyWith(color: muted),
-            ),
-        ],
-      ),
+    Widget label(String text, {String? info, bool first = false}) => Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: SectionHeading(text, info: info, first: first),
     );
     Widget chips(List<Widget> children) =>
         Wrap(spacing: 8, runSpacing: 8, children: children);
@@ -824,6 +854,11 @@ class _MealSheetState extends State<_MealSheet> {
         text,
         style: theme.textTheme.bodySmall?.copyWith(color: muted),
       ),
+    );
+    // A choice's own label, as big as the chips' text or bigger (D-151).
+    Widget sublabel(String text) => Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 8),
+      child: Text(text, style: theme.textTheme.bodyLarge),
     );
     final leftovers = ask.leftovers;
     final choice = leftovers?.choice;
@@ -839,7 +874,7 @@ class _MealSheetState extends State<_MealSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          label('Dishes', 'Each fits the time and effort below.'),
+          label('Dishes', first: true, info: _dishesInfo(meal)),
           _CountRow(
             label: 'Mains',
             value: dishes.mains,
@@ -884,11 +919,6 @@ class _MealSheetState extends State<_MealSheet> {
                         _setDishes(dishes.copyWith(items: () => n)),
                   ),
               ]),
-              help(
-                'Single items are foods in More → My foods marked for '
-                '$meal. With no calorie target, Fill to calories means '
-                '${Dishes.defaultItems} items.',
-              ),
             ],
             const SizedBox(height: 4),
           ],
@@ -938,14 +968,16 @@ class _MealSheetState extends State<_MealSheet> {
             onChanged: (n) => _setDishes(dishes.copyWith(drinks: n)),
           ),
           if (dishes.isNone) help("No dishes: this $meal isn't planned."),
-          const SizedBox(height: 8),
-          _PeopleRow(
-            value: ask.people,
-            onChanged: (n) => _change(
-              _rule.copyWith(people: () => n == _above.people ? null : n),
+          SectionHeading(
+            'People',
+            trailing: _PeopleStepper(
+              value: ask.people,
+              onChanged: (n) => _change(
+                _rule.copyWith(people: () => n == _above.people ? null : n),
+              ),
             ),
           ),
-          label('Leftovers'),
+          label('Leftovers', info: _mealLeftoversInfo),
           chips([
             ChoiceChip(
               label: const Text('Default'),
@@ -979,7 +1011,7 @@ class _MealSheetState extends State<_MealSheet> {
             MealLeftovers(choice: LeftoverChoice.cookExtra) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                help('For'),
+                sublabel('Extra for'),
                 chips([
                   for (final s in MealSlot.values)
                     if (s != MealSlot.snack)
@@ -1008,7 +1040,7 @@ class _MealSheetState extends State<_MealSheet> {
             MealLeftovers(choice: LeftoverChoice.eatHere) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                help('Leftovers made up to'),
+                sublabel('Leftovers made up to'),
                 chips([
                   for (var d = 1; d <= leftoverDays; d++)
                     ChoiceChip(
@@ -1020,9 +1052,9 @@ class _MealSheetState extends State<_MealSheet> {
                 ]),
               ],
             ),
-            _ => help("Always cooked fresh, and never makes extra."),
+            _ => const SizedBox.shrink(),
           },
-          label('Time', 'Recipes with no time listed always fit.'),
+          label('Time', info: _timeInfo),
           _TimeRows(values: ask.limits, onChanged: _setTime),
           label('Effort'),
           chips([
@@ -1046,7 +1078,7 @@ class _MealSheetState extends State<_MealSheet> {
                 ),
               ),
           ]),
-          label('Must include', widget.includeHelp),
+          label('Must include', info: widget.includeHelp),
           _RecipeChips(
             ids: _rule.includedRecipeIds,
             pickTitle: 'Must include a recipe',
@@ -1054,7 +1086,7 @@ class _MealSheetState extends State<_MealSheet> {
             onRemoved: (id) =>
                 _setIncludes({..._rule.includedRecipeIds}..remove(id)),
           ),
-          label('Leave out'),
+          label('Leave out', info: _leaveOutInfo),
           _LeaveOutChips(latest: () => _ask.leaveOut, onChanged: _setLeaveOut),
           const SizedBox(height: 8),
         ],
@@ -1104,9 +1136,10 @@ class _CountRow extends StatelessWidget {
   }
 }
 
-/// "People" with − and + (1 to 99): the plan's, or a day's.
-class _PeopleRow extends StatelessWidget {
-  const _PeopleRow({required this.value, required this.onChanged});
+/// People's − 1 + (1 to 99), at the right of its heading: the plan's, or
+/// a meal's.
+class _PeopleStepper extends StatelessWidget {
+  const _PeopleStepper({required this.value, required this.onChanged});
 
   final int value;
   final ValueChanged<int> onChanged;
@@ -1115,8 +1148,8 @@ class _PeopleRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(child: Text('People', style: theme.textTheme.titleSmall)),
         IconButton(
           tooltip: 'Fewer people',
           icon: const Icon(Icons.remove_circle_outline),

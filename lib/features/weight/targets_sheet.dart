@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../data/providers.dart';
 import '../../domain/body/targets.dart';
 import '../../domain/body/weight.dart';
+import '../common/settings_parts.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import 'weight_providers.dart';
@@ -37,6 +38,22 @@ Future<void> editTargets(BuildContext context, WidgetRef ref) async {
   await ref.read(settingsRepositoryProvider).setBodyProfile(saved);
   showSnackOn(messenger, 'Targets saved');
 }
+
+// What each ⓘ says (D-151).
+const _goalInfo =
+    'Lose: about 500 kcal a day under what keeps your weight steady.\n'
+    'Keep: what keeps it steady.\n'
+    'Gain: about 300 kcal a day over it.\n'
+    'Losing or gaining also raises the protein target.';
+const _aboutInfo =
+    'Sex, age and height go into the usual calorie formula '
+    '(Mifflin–St Jeor), with your trend weight from the weigh-ins.';
+const _activityInfo =
+    'How much you move on a usual day. More activity means more calories.';
+const _targetsInfo =
+    'Calories: the formula, plus or minus your goal. Protein: from your '
+    'weight. Fat: 30% of the calories. Carbs: the rest.\n'
+    'An estimate: change it any time, or set your own.';
 
 /// What the targets are worked out from (D-102): goal, sex (for the
 /// formula), birth year, height, activity; or the owner's own numbers.
@@ -171,15 +188,7 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Calories, protein, fat and carbs a day. Calories are worked '
-              'out from you with the usual formula (Mifflin–St Jeor); '
-              'protein from your weight; fat is 30% of the calories, carbs '
-              'the rest. An estimate: change it any time.',
-              style: muted,
-            ),
-            const SizedBox(height: 16),
-            Text('Goal', style: theme.textTheme.titleSmall),
+            const SectionHeading('Goal', first: true, info: _goalInfo),
             const SizedBox(height: 4),
             SegmentedButton<Goal>(
               segments: [
@@ -191,8 +200,7 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
               onSelectionChanged: (s) =>
                   setState(() => _p = _p.copyWith(goal: s.single)),
             ),
-            const SizedBox(height: 16),
-            Text('Sex, for the formula', style: theme.textTheme.titleSmall),
+            const SectionHeading('About you', info: _aboutInfo),
             const SizedBox(height: 4),
             SegmentedButton<Sex>(
               segments: [
@@ -259,8 +267,7 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
                 ],
               ],
             ),
-            const SizedBox(height: 16),
-            Text('How active you are', style: theme.textTheme.titleSmall),
+            const SectionHeading('Activity', info: _activityInfo),
             const SizedBox(height: 4),
             Wrap(
               spacing: 8,
@@ -274,7 +281,8 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
                   ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SectionHeading('Your targets', info: _targetsInfo),
+            const SizedBox(height: 4),
             Card(
               margin: EdgeInsets.zero,
               color: theme.colorScheme.surfaceContainerHigh,
@@ -308,6 +316,9 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Set my own'),
+              subtitle: _own
+                  ? const Text('Leave a box blank for no target')
+                  : null,
               value: _own,
               onChanged: (on) => setState(() => _own = on),
             ),
@@ -327,8 +338,6 @@ class _TargetsSheetState extends ConsumerState<TargetsSheet> {
                   Expanded(child: _number(_carbs, 'Carbs', suffix: 'g')),
                 ],
               ),
-              const SizedBox(height: 4),
-              Text('Leave one blank for no target there.', style: muted),
             ],
           ],
         ),

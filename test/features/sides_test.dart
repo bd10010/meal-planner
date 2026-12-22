@@ -204,6 +204,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final box = fieldLabelled('Another recipe');
+    // Below the sheet's sections (D-151): scrolled to first.
+    await tester.ensureVisible(box);
+    await tester.pumpAndSettle();
     await tester.tap(box);
     await tester.pump();
     // The keyboard: 300 dp from the bottom.

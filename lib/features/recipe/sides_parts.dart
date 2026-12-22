@@ -7,6 +7,7 @@ import '../../data/providers.dart';
 import '../../domain/planner/planner.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
+import '../common/settings_parts.dart';
 import '../common/sheets.dart';
 import '../plan/plan_providers.dart';
 import 'recipe_parts.dart';
@@ -253,40 +254,44 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Number of sides',
-                  style: theme.textTheme.titleSmall,
+          SectionHeading(
+            'Number of sides',
+            first: true,
+            info:
+                'How many sides Generate adds when it plans this recipe. '
+                'It picks them from what you tick below.',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Fewer sides',
+                  icon: const Icon(Icons.remove_circle_outline),
+                  onPressed: edit.count > 0
+                      ? () => setState(() => edit.count--)
+                      : null,
                 ),
-              ),
-              IconButton(
-                tooltip: 'Fewer sides',
-                icon: const Icon(Icons.remove_circle_outline),
-                onPressed: edit.count > 0
-                    ? () => setState(() => edit.count--)
-                    : null,
-              ),
-              SizedBox(
-                width: 40,
-                child: Text(
-                  edit.count == 0 ? 'None' : '${edit.count}',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleSmall,
+                SizedBox(
+                  width: 40,
+                  child: Text(
+                    edit.count == 0 ? 'None' : '${edit.count}',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium,
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'More sides',
-                icon: const Icon(Icons.add_circle_outline),
-                onPressed: edit.count < maxSides
-                    ? () => setState(() => edit.count++)
-                    : null,
-              ),
-            ],
+                IconButton(
+                  tooltip: 'More sides',
+                  icon: const Icon(Icons.add_circle_outline),
+                  onPressed: edit.count < maxSides
+                      ? () => setState(() => edit.count++)
+                      : null,
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
-          Text('Side recipes', style: theme.textTheme.titleSmall),
+          const SectionHeading(
+            'Side recipes',
+            info: 'Recipes tagged Side. Tick the ones that go with this one.',
+          ),
           const SizedBox(height: 8),
           if (recipes.isEmpty)
             const MutedText(
@@ -306,9 +311,11 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
                   ),
               ],
             ),
-          const SizedBox(height: 16),
           // Chips, a banana: own ingredients as single items (D-108).
-          Text('Single items', style: theme.textTheme.titleSmall),
+          const SectionHeading(
+            'Single items',
+            info: 'Foods from More → My foods, like chips or a banana.',
+          ),
           const SizedBox(height: 8),
           if (choices.items.isEmpty)
             const MutedText(
@@ -329,8 +336,12 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
                   ),
               ],
             ),
-          const SizedBox(height: 16),
-          Text('Kinds of side', style: theme.textTheme.titleSmall),
+          const SectionHeading(
+            'Kinds of side',
+            info:
+                'Tick a tag (like Veggie) and any side with it can be '
+                'picked.',
+          ),
           const SizedBox(height: 8),
           if (tags.isEmpty)
             const MutedText(
@@ -351,7 +362,7 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
                   ),
               ],
             ),
-          const SizedBox(height: 16),
+          const Divider(height: 32),
           TextField(
             controller: _search,
             textCapitalization: TextCapitalization.sentences,

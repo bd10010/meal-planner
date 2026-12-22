@@ -13,6 +13,7 @@ import '../../domain/planner/day.dart';
 import '../../domain/reminders/meal_reminders.dart' show clockText;
 import '../calendar/calendar_providers.dart';
 import '../calendar/meal_times_screen.dart' show pickMinutes;
+import '../common/settings_parts.dart';
 import '../common/snack.dart';
 import '../plan/plan_format.dart';
 import '../timers/timer_providers.dart';
@@ -262,7 +263,7 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
     final shown = _allWeighIns ? newest : newest.take(7).toList();
     final repo = ref.read(weightRepositoryProvider);
     return [
-      Text('Weigh-ins', style: theme.textTheme.titleMedium),
+      const SectionHeading('Weigh-ins'),
       for (final p in shown)
         Dismissible(
           key: ValueKey(p.day),
@@ -311,8 +312,7 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
     final notificationsOn = ref.watch(notificationsOnProvider).value ?? true;
     final settings = ref.read(settingsRepositoryProvider);
     return [
-      const Divider(height: 24),
-      Text('Settings', style: theme.textTheme.titleMedium),
+      const SectionHeading('Settings'),
       ListTile(
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.straighten),
@@ -331,10 +331,7 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
         contentPadding: EdgeInsets.zero,
         secondary: const Icon(Icons.notifications_outlined),
         title: const Text('Daily weigh-in reminder'),
-        subtitle: const Text(
-          'Type your weight right in the notification. None on a day you '
-          'already weighed in.',
-        ),
+        subtitle: const Text('Type your weight in the notification'),
         value: on,
         onChanged: minutes.hasValue
             ? (v) =>
