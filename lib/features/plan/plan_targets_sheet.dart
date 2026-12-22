@@ -5,7 +5,6 @@ import '../../domain/planner/aim.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../common/money.dart';
 import '../common/sheets.dart';
-import 'plan_result_screen.dart' show listText;
 
 /// "≈ 2,450 kcal · 95 g protein · 80 g fat · 300 g carbs": [t]'s numbers,
 /// each held to its unit (L-114); null when there are none.
@@ -56,8 +55,8 @@ class PlanTargetsSheet extends StatefulWidget {
   /// The current choice (read again after each change).
   final Aim Function() aim;
 
-  /// The meals the plan has on every day ("All days at once"), for the
-  /// line under the shares.
+  /// The meals the plan has on every day ("All days at once"): always
+  /// eaten, for each meal's part of the day.
   final Set<MealSlot> planned;
 
   /// Weight and graphs' targets (D-102, D-103); null when there are none.
@@ -149,12 +148,16 @@ class _PlanTargetsSheetState extends State<PlanTargetsSheet> {
       onChanged: (_) => _change(aim.copyWith(own: _typed)),
     );
 
-    // The meals a usual day eats: planned, or eaten anyway.
-    final eaten = [
+    // The meals a usual day eats: planned, or still eaten. A skipped meal's
+    // share goes to these, each by its size (Aim.goalShare, D-160).
+    final eaten = {
       for (final s in MealSlot.values)
         if (widget.planned.contains(s) || aim.eatenWhenNotPlanned(s)) s,
-    ];
+    };
     final sum = eaten.fold(0, (n, s) => n + aim.shareOf(s));
+    int ofDay(MealSlot s) => !eaten.contains(s) || sum <= 0
+        ? 0
+        : (aim.shareOf(s) * 100 / sum).round();
 
     return SheetScaffold(
       title: 'Nutrition targets',
@@ -265,37 +268,24 @@ class _PlanTargetsSheetState extends State<PlanTargetsSheet> {
             },
           ),
           label(
-            'How your day splits',
-            "Each meal's share of the day. A meal you don't plan is still "
-                'eaten, and room is left for it, unless it says Skipped.',
+            'Split by meal',
+            "Each meal's share of the day's targets. A skipped meal's "
+                'share goes to the others.',
           ),
           for (final slot in MealSlot.values)
             _ShareRow(
               slot: slot,
               share: aim.shareOf(slot),
+              ofDay: ofDay(slot),
               eaten: aim.eatenWhenNotPlanned(slot),
-              planned: widget.planned.contains(slot),
               onShare: (p) => _change(aim.withShare(slot, p)),
               onEaten: (e) => _change(aim.withEatenWhenNotPlanned(slot, e)),
-            ),
-          if (eaten.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                '${_capital(listText([for (final s in eaten) s.label.toLowerCase()]))} '
-                'add up to $sum%'
-                '${sum == 100 ? '.' : ': each counts as its part of that.'}',
-                style: theme.textTheme.bodySmall?.copyWith(color: muted),
-              ),
             ),
         ],
       ),
     );
   }
 }
-
-String _capital(String s) =>
-    s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
 
 enum _Box {
   kcal('Calories', 'kcal'),
@@ -315,28 +305,35 @@ enum _Box {
   };
 }
 
-/// One meal's share of the day (− 35% +) and, when it isn't planned,
-/// whether it's eaten anyway.
+/// One meal's share of the day (− 35% +), its real part of the day when
+/// skipped meals change it ("40% of your day"), and whether it's still
+/// eaten when not planned.
 class _ShareRow extends StatelessWidget {
   const _ShareRow({
     required this.slot,
     required this.share,
+    required this.ofDay,
     required this.eaten,
-    required this.planned,
     required this.onShare,
     required this.onEaten,
   });
 
   final MealSlot slot;
   final int share;
+
+  /// Its part of a usual day in %, skipped meals' shares spread over the
+  /// rest; 0 when it isn't eaten.
+  final int ofDay;
   final bool eaten;
-  final bool planned;
   final ValueChanged<int> onShare;
   final ValueChanged<bool> onEaten;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Column(
@@ -345,7 +342,15 @@ class _ShareRow extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(slot.label, style: theme.textTheme.bodyLarge),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(slot.label, style: theme.textTheme.bodyLarge),
+                    // Only when skipped meals make it differ from the share.
+                    if (ofDay != share)
+                      Text('$ofDay% of your day', style: muted),
+                  ],
+                ),
               ),
               IconButton(
                 tooltip: 'Less',
@@ -371,14 +376,9 @@ class _ShareRow extends StatelessWidget {
             spacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
-                planned ? 'Planned. If not:' : 'Not planned:',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
+              Text('If not planned:', style: muted),
               ChoiceChip(
-                label: const Text('Eaten anyway'),
+                label: const Text('Still eaten'),
                 selected: eaten,
                 visualDensity: VisualDensity.compact,
                 onSelected: (_) => onEaten(true),
