@@ -17,6 +17,7 @@ import '../../domain/storage/shelf_life.dart';
 import '../common/settings_parts.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
+import '../weight/weight_providers.dart';
 import 'period_sheets.dart';
 import 'plan_format.dart';
 import 'plan_providers.dart';
@@ -123,6 +124,17 @@ Future<PlanTargets?> loadPlanTargets(
   if (settings.aim.own case final own?) return own.isEmpty ? null : own;
   return weightGraphTargets(ref);
 }
+
+/// The daily targets the Plan tab's days are shown against (D-240): the
+/// ones the next "Plan meals" aims at, as [loadPlanTargets] reads them,
+/// kept up to date; null without any or while loading.
+final dayTargetsProvider = Provider.autoDispose<PlanTargets?>((ref) {
+  final presets = ref.watch(presetsProvider).value;
+  if (presets == null) return null;
+  final own = PlanRepository.startingSettingsOf(presets).aim.own;
+  if (own != null) return own.isEmpty ? null : own;
+  return planTargetsOf(ref.watch(targetsProvider));
+});
 
 /// Weight and graphs' targets (D-102, D-103), as a plan takes them; null
 /// without any.
