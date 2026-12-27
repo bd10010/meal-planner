@@ -6,6 +6,31 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-27 (session "Accounts and sync setup", part 2: 5b part 1 built, D-277, L-283, schema v20)
+- **Setup finished:**
+  - step 2's Web client ID is in `lib/data/account/backend_config.dart`;
+  - step 3: the owner ran `supabase login`;
+  - Claude ran `supabase init`, then `link --project-ref yrifijifsjenxmaswqyt` (project `meal-planner`, us-east-1, Postgres 17).
+- **Branch `phase-5b-accounts`** (pushed), from `main` at `6999f6f`. Commit `7d472d6`; the details are in D-277.
+  - More → Account (Continue with Google, who, Sign out); the More row.
+  - `AccountBackend` / `SupabaseAccountBackend` / `NoAccountBackend` in `lib/data/account/`; `AccountRepository` (linking).
+  - **Schema v20** (`profiles.user_id`). The server's `supabase/migrations/20261227200000_profiles.sql` is **applied** (`db push --remote`, L-283). An anonymous read gets HTTP 401, "permission denied".
+  - Packages: `supabase_flutter` 2.18.6, `google_sign_in` 7.2.0. No existing package changed.
+  - **1023 tests** (12 new). Mutation-checked: 4 of 4 caught.
+- **Emulator** (15:40, `install -r` of the full release APK over 5a's v19 build): v19 → v20 ran on real data. More shows "Account · Not signed in". The Account page reads well, and its button is on (Supabase started).
+  - **Continue with Google opened Google's own "Choose an account to continue to Meal Planner"**, with the app's icon. So the Android client (package + SHA-1) and the Web client match.
+  - The emulator has no Google account, so the picker offered only "Add another account". Back → the page as before, no error.
+  - **The emulator has v20 now: never install a build without v20 there.**
+- **Not checked:** a real sign-in (needs the owner's Google account on their phone), the profile row on the server, and staying signed in after a restart.
+- **Next steps:**
+  1. ✅ **On the phone since 2026-12-27 15:58:23** (the owner plugged the phone in after being asked). The universal APK was refused as a downgrade (L-284), so it got `app-arm64-v8a-release.apk` (versionCode 2001, SHA-1 `0018091c…`, matching the installed `base.apk`; signer `fc952658…77de`; `firstInstallTime` 2026-12-15 00:26:57 kept). **The owner's try:** More → Account → Continue with Google → their account. The page should show their name and Gmail. Close the app fully, open it again: still signed in. Then Claude checks the server (`supabase` CLI, or the dashboard's Table Editor through the owner) for one `profiles` row whose id equals the phone's me profile.
+     - If Google says "Access blocked", their Gmail isn't a test user (D-276).
+     - If the picker closes at once with an error, check the SHA-1 against the APK's signer.
+     - **Done:** the owner: "seems to have worked". The server (read-only `db query --remote --read-only`, L-283): 1 account in `auth.users`, last sign-in 21:02:31 UTC (16:02 local); 1 `profiles` row, created 21:02:32, live, with a name and `photo_url`. Not checkable from the PC: whether the phone's me profile has the same id (a release build, no `run-as`); the tests cover it.
+     - `db advisors --remote`: only "Leaked password protection disabled", which is about email+password sign-ups. **Follow-up (ask the owner, 30 s):** Supabase → Authentication → Sign In / Providers → **Email → off**, since the app only uses Google. Don't do it with `supabase config push`: it pushes the whole auth config from `supabase/config.jsonc` and could overwrite the Google provider.
+  2. ✅ Merged (below). Next, 5c: ask D-273's four questions as scenes first. The sync service (D-271) is built with it (D-277): schema v21.
+- **Merge into `main`:** "5b part 1: More → Account, Continue with Google (D-272, D-276, D-277). Schema v20."
+
 ## Status as of 2026-12-27 (session "Accounts and sync setup": everything merged into `main`; 5b's setup started)
 - **The owner** tried 5a on the phone: "looks good. ready for next steps".
 - **Merged:** `main` (it had stopped at 1c2, `126f2b0`) ← `phase-5a-send-recipe` with `--no-ff` (`5184b75`, pushed). That branch contains every finished branch (the combined builds), so `main`'s files are now exactly the phone's build (`git diff` with the branch: empty). Schema v19, 1011 tests. The old per-branch "merge after X" steps in the statuses below are all done by this one merge; don't redo them.

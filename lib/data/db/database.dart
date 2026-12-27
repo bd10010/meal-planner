@@ -61,7 +61,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 19;
+  int get schemaVersion => 20;
 
   /// v19's step (D-241): `own_foods` again with `kcal`, `protein`, `fat`
   /// and `carbs` nullable, every other column as it was; a food whose four
@@ -284,6 +284,13 @@ class AppDatabase extends _$AppDatabase {
       // along. Plain SQL (L-087).
       if (step(19)) {
         await _ownFoodNumbersNullable();
+      }
+      // v20 (5b): a profile's account, once signed in (D-272, D-277).
+      // Plain SQL (L-087).
+      if (step(20)) {
+        await customStatement(
+          'ALTER TABLE profiles ADD COLUMN user_id TEXT NULL',
+        );
       }
     },
     beforeOpen: (details) async {

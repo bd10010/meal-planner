@@ -23,10 +23,24 @@ class MoreScreen extends ConsumerWidget {
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     final weighIns = ref.watch(weighInsProvider).value;
     final unit = ref.watch(weightUnitProvider).value ?? WeightUnit.lb;
+    final user = ref.watch(accountUserProvider).value;
+    final me = ref.watch(meProfileProvider).value;
     return Scaffold(
       appBar: AppBar(title: const Text('More')),
       body: ListView(
         children: [
+          // Signing in (5b, D-272): who, or "Not signed in".
+          ListTile(
+            leading: const Icon(Icons.account_circle_outlined),
+            title: const Text('Account'),
+            subtitle: Text(
+              user == null
+                  ? 'Not signed in'
+                  : [?me?.displayName, ?user.email].join(' · '),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Paths.account),
+          ),
           // The month calendar moved to the Plan tab's Month view (D-101).
           ListTile(
             leading: const Icon(Icons.notifications_active_outlined),

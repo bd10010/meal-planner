@@ -6,9 +6,11 @@ import 'package:http/http.dart' as http;
 import '../domain/nutrition/estimate.dart';
 import '../domain/nutrition/own_food.dart';
 
+import 'account/account_backend.dart';
 import 'db/database.dart';
 import 'import/recipe_importer.dart';
 import 'photos/photo_store.dart';
+import 'repositories/account_repository.dart';
 import 'repositories/food_log_repository.dart';
 import 'repositories/meal_time_repository.dart';
 import 'repositories/own_food_repository.dart';
@@ -23,7 +25,9 @@ import 'repositories/tag_repository.dart';
 import 'repositories/weight_repository.dart';
 import 'sharing/recipe_files.dart';
 
+export 'account/account_backend.dart';
 export 'db/database.dart';
+export 'repositories/account_repository.dart';
 export 'repositories/food_log_repository.dart';
 export 'repositories/meal_time_repository.dart';
 export 'repositories/period_repository.dart';
@@ -254,3 +258,26 @@ final recipeEstimateProvider = Provider.autoDispose
       if (d == null) return null;
       return estimateRecipe(d.ingredientDrafts, d.recipe.servings);
     });
+
+/// Signing in and the server (5b, D-271, D-272). `main()` puts in the real
+/// one; tests and a failed start get [NoAccountBackend].
+final accountBackendProvider = Provider<AccountBackend>(
+  (ref) => const NoAccountBackend(),
+);
+
+final accountRepositoryProvider = Provider<AccountRepository>(
+  (ref) => AccountRepository(
+    ref.watch(databaseProvider),
+    ref.watch(accountBackendProvider),
+  ),
+);
+
+/// Who's signed in (null: nobody).
+final accountUserProvider = StreamProvider<AccountUser?>(
+  (ref) => ref.watch(accountRepositoryProvider).watchUser(),
+);
+
+/// The phone's own profile (`isMe`).
+final meProfileProvider = StreamProvider<Profile>(
+  (ref) => ref.watch(accountRepositoryProvider).watchMe(),
+);

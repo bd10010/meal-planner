@@ -31,8 +31,8 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 - `dart format lib test`: format (D-014: all code is formatted, always)
 - `dart run build_runner build --force-jit`: regenerate Drift code after changing `lib/data/db/tables.dart` or `database.dart`. **`--force-jit` is required** (L-016). Commit the generated `database.g.dart`.
 - After a schema change (bump `schemaVersion`, add the `onUpgrade` step; a step that reads existing data uses plain SQL, `customSelect`, so later column changes can't break it, D-041): `dart run drift_dev schema dump lib/data/db/database.dart drift_schemas/`, then `dart run drift_dev schema generate drift_schemas/ test/generated_migrations/`, and add a case to `test/data/migration_test.dart` (D-032). Commit the snapshots and the generated test files.
-- `flutter run --release`: build and install on the connected phone
-- `flutter build apk --release`: build without a phone (`build/app/outputs/flutter-apk/app-release.apk`)
+- **Phone builds (L-284):** `flutter build apk --release --split-per-abi`, then `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. The phone has version code 2001 (arm64 split), so the universal APK (`flutter build apk --release`, `flutter run --release`, code 1) is refused as a downgrade. Never uninstall to get round it (D-003).
+- `flutter build apk --release`: the universal APK (`app-release.apk`), only for the emulator while it still has a universal build
 - The Supabase CLI isn't on PATH (no Node here): `/b/Personal/MealPlanner_Tools/supabase/supabase.exe` (v3.8.0; Phase 5, D-271).
 - adb isn't on PATH: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"`. The phone's serial is `R5GL40DL5CR`.
 - Emulator, set up to match the phone: see "How to check screens" in `docs/PROGRESS.md`.
@@ -57,9 +57,9 @@ The core loop: a recipe library → generate a weekly meal plan → calendar →
 
 ## Current phase
 **Everything built so far is merged into `main`** (`5184b75`, 2026-12-27): Phases 1a to 1ab, 2a, 2b, 3b, 3c and 5a, **schema v19**, 1011 tests. **The phone has 5a's build since 2026-12-27 14:15:11** (the arm64 split APK, same code as `main`); the owner tried Send ("looks good"). From now on, a new branch starts from `main`, and anything installed on the phone must contain `main`.
-**Next: Phase 5b, accounts and sync** (D-271, D-272; **schema v20** is 5b's, 1d2 moves to v21). It starts with the owner's one-time setup (Supabase project, Google Cloud OAuth clients, Supabase CLI login), given one click at a time: PROGRESS, status "Accounts and sync setup". Then 5c (plan and shop together; ask D-273's four questions first, as scenes), 5d (friends and browsing).
+**Phase 5b part 1 is built on `phase-5b-accounts`** (D-277, **schema v20**: `profiles.user_id`): More → Account → Continue with Google, linking the phone's profile to the account; the server's `profiles` table is applied (`supabase/migrations/`, L-283). 1023 tests. **The emulator has v20: never install a build without v20 there.** **On the phone since 2026-12-27 15:58:23** (arm64 split APK, v20: never install a build without v20 there); next is the owner's first real sign-in (PROGRESS, status "Accounts and sync setup", part 2). The sync service (D-271) comes with 5c, schema v21 (D-277); **1d2 moves to v22**. Google sign-in is in Testing: each friend's Gmail must be added as a test user first (D-276).
 Not built, ask the owner when it fits: 1d2 (shop for chosen recipes), 1e (meal times, "start cooking" reminders, D-063), 1g (backup zip), 1h part 2, D-060's notes (produce costs too low, Adjust's layout).
-**Doc numbers:** the next free ones are **D-277** and **L-283** (L-285–L-289 were held by the Phase 5 design session and are unused; take the next free number after the highest in the files).
+**Doc numbers:** the next free ones are **D-278** and **L-285**. L-285–L-289 were reserved by the Phase 5 design session, which ended without using them, so they're free. Otherwise take the next number after the highest one in the files.
 **Old worktrees** (`B:\Personal\Meal-Plan_3b`, `_amount`, `_bought`, `_c1z`, `_drinks`, `_foods`, `_include`, `_items`, `_labels`, `_meals`, `_scan`, `_share`, `_sides`, `_sides2`, `_sidesearch`, `_split`, `_targets`, `_versions`): every branch in them is merged. Remove one (`git worktree remove`) when no session is using it; `_share` (`phase-5a-send-recipe`) holds the Pixel 3a emulator's notes in PROGRESS.
 
 ## Rules from past lessons

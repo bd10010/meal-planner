@@ -31,6 +31,7 @@ import '../generated_migrations/schema_v14.dart' as v14;
 import '../generated_migrations/schema_v15.dart' as v15;
 import '../generated_migrations/schema_v16.dart' as v16;
 import '../generated_migrations/schema_v17.dart' as v17;
+import '../generated_migrations/schema_v19.dart' as v19;
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
 /// After a schema change: bump `schemaVersion`, add the step, then
@@ -974,5 +975,33 @@ void main() {
       expect(sql.read<String>('sql'), isNot(contains('NOT NULL DEFAULT 0')));
       await db.close();
     });
+  });
+
+  test('v19 → v20: profiles get an account (none): the phone never signed '
+      'in, recipes keep their owner (D-277)', () async {
+    final schema = await verifier.schemaAt(19);
+    final old = v19.DatabaseAtV19(schema.newConnection());
+    const at = "'2026-12-27T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
+      "VALUES ('me', $at, $at, 'Me', 1)",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, owner_id, title) '
+      "VALUES ('r1', $at, $at, 'me', 'Chili')",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 20);
+    final me = await db.select(db.profiles).getSingle();
+    expect(
+      (me.id, me.displayName, me.isMe, me.userId),
+      ('me', 'Me', true, null),
+    );
+    final chili = await db.select(db.recipes).getSingle();
+    expect((chili.title, chili.ownerId), ('Chili', 'me'));
+    await db.close();
   });
 }

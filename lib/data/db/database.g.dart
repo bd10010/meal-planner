@@ -77,6 +77,15 @@ class $ProfilesTable extends Profiles with TableInfo<$ProfilesTable, Profile> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -85,6 +94,7 @@ class $ProfilesTable extends Profiles with TableInfo<$ProfilesTable, Profile> {
     deletedAt,
     displayName,
     isMe,
+    userId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -136,6 +146,12 @@ class $ProfilesTable extends Profiles with TableInfo<$ProfilesTable, Profile> {
         isMe.isAcceptableOrUnknown(data['is_me']!, _isMeMeta),
       );
     }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    }
     return context;
   }
 
@@ -169,6 +185,10 @@ class $ProfilesTable extends Profiles with TableInfo<$ProfilesTable, Profile> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_me'],
       )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      ),
     );
   }
 
@@ -185,6 +205,10 @@ class Profile extends DataClass implements Insertable<Profile> {
   final DateTime? deletedAt;
   final String displayName;
   final bool isMe;
+
+  /// The account this profile belongs to (Supabase's user id), once
+  /// signed in (5b, D-272). Null on a phone that never signed in.
+  final String? userId;
   const Profile({
     required this.id,
     required this.createdAt,
@@ -192,6 +216,7 @@ class Profile extends DataClass implements Insertable<Profile> {
     this.deletedAt,
     required this.displayName,
     required this.isMe,
+    this.userId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -204,6 +229,9 @@ class Profile extends DataClass implements Insertable<Profile> {
     }
     map['display_name'] = Variable<String>(displayName);
     map['is_me'] = Variable<bool>(isMe);
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<String>(userId);
+    }
     return map;
   }
 
@@ -217,6 +245,9 @@ class Profile extends DataClass implements Insertable<Profile> {
           : Value(deletedAt),
       displayName: Value(displayName),
       isMe: Value(isMe),
+      userId: userId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(userId),
     );
   }
 
@@ -232,6 +263,7 @@ class Profile extends DataClass implements Insertable<Profile> {
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       displayName: serializer.fromJson<String>(json['displayName']),
       isMe: serializer.fromJson<bool>(json['isMe']),
+      userId: serializer.fromJson<String?>(json['userId']),
     );
   }
   @override
@@ -244,6 +276,7 @@ class Profile extends DataClass implements Insertable<Profile> {
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'displayName': serializer.toJson<String>(displayName),
       'isMe': serializer.toJson<bool>(isMe),
+      'userId': serializer.toJson<String?>(userId),
     };
   }
 
@@ -254,6 +287,7 @@ class Profile extends DataClass implements Insertable<Profile> {
     Value<DateTime?> deletedAt = const Value.absent(),
     String? displayName,
     bool? isMe,
+    Value<String?> userId = const Value.absent(),
   }) => Profile(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -261,6 +295,7 @@ class Profile extends DataClass implements Insertable<Profile> {
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     displayName: displayName ?? this.displayName,
     isMe: isMe ?? this.isMe,
+    userId: userId.present ? userId.value : this.userId,
   );
   Profile copyWithCompanion(ProfilesCompanion data) {
     return Profile(
@@ -272,6 +307,7 @@ class Profile extends DataClass implements Insertable<Profile> {
           ? data.displayName.value
           : this.displayName,
       isMe: data.isMe.present ? data.isMe.value : this.isMe,
+      userId: data.userId.present ? data.userId.value : this.userId,
     );
   }
 
@@ -283,14 +319,22 @@ class Profile extends DataClass implements Insertable<Profile> {
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('displayName: $displayName, ')
-          ..write('isMe: $isMe')
+          ..write('isMe: $isMe, ')
+          ..write('userId: $userId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, createdAt, updatedAt, deletedAt, displayName, isMe);
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    displayName,
+    isMe,
+    userId,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -300,7 +344,8 @@ class Profile extends DataClass implements Insertable<Profile> {
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
           other.displayName == this.displayName &&
-          other.isMe == this.isMe);
+          other.isMe == this.isMe &&
+          other.userId == this.userId);
 }
 
 class ProfilesCompanion extends UpdateCompanion<Profile> {
@@ -310,6 +355,7 @@ class ProfilesCompanion extends UpdateCompanion<Profile> {
   final Value<DateTime?> deletedAt;
   final Value<String> displayName;
   final Value<bool> isMe;
+  final Value<String?> userId;
   final Value<int> rowid;
   const ProfilesCompanion({
     this.id = const Value.absent(),
@@ -318,6 +364,7 @@ class ProfilesCompanion extends UpdateCompanion<Profile> {
     this.deletedAt = const Value.absent(),
     this.displayName = const Value.absent(),
     this.isMe = const Value.absent(),
+    this.userId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ProfilesCompanion.insert({
@@ -327,6 +374,7 @@ class ProfilesCompanion extends UpdateCompanion<Profile> {
     this.deletedAt = const Value.absent(),
     required String displayName,
     this.isMe = const Value.absent(),
+    this.userId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : displayName = Value(displayName);
   static Insertable<Profile> custom({
@@ -336,6 +384,7 @@ class ProfilesCompanion extends UpdateCompanion<Profile> {
     Expression<DateTime>? deletedAt,
     Expression<String>? displayName,
     Expression<bool>? isMe,
+    Expression<String>? userId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -345,6 +394,7 @@ class ProfilesCompanion extends UpdateCompanion<Profile> {
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (displayName != null) 'display_name': displayName,
       if (isMe != null) 'is_me': isMe,
+      if (userId != null) 'user_id': userId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -356,6 +406,7 @@ class ProfilesCompanion extends UpdateCompanion<Profile> {
     Value<DateTime?>? deletedAt,
     Value<String>? displayName,
     Value<bool>? isMe,
+    Value<String?>? userId,
     Value<int>? rowid,
   }) {
     return ProfilesCompanion(
@@ -365,6 +416,7 @@ class ProfilesCompanion extends UpdateCompanion<Profile> {
       deletedAt: deletedAt ?? this.deletedAt,
       displayName: displayName ?? this.displayName,
       isMe: isMe ?? this.isMe,
+      userId: userId ?? this.userId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -390,6 +442,9 @@ class ProfilesCompanion extends UpdateCompanion<Profile> {
     if (isMe.present) {
       map['is_me'] = Variable<bool>(isMe.value);
     }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -405,6 +460,7 @@ class ProfilesCompanion extends UpdateCompanion<Profile> {
           ..write('deletedAt: $deletedAt, ')
           ..write('displayName: $displayName, ')
           ..write('isMe: $isMe, ')
+          ..write('userId: $userId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -17037,6 +17093,7 @@ typedef $$ProfilesTableCreateCompanionBuilder =
       Value<DateTime?> deletedAt,
       required String displayName,
       Value<bool> isMe,
+      Value<String?> userId,
       Value<int> rowid,
     });
 typedef $$ProfilesTableUpdateCompanionBuilder =
@@ -17047,6 +17104,7 @@ typedef $$ProfilesTableUpdateCompanionBuilder =
       Value<DateTime?> deletedAt,
       Value<String> displayName,
       Value<bool> isMe,
+      Value<String?> userId,
       Value<int> rowid,
     });
 
@@ -17148,6 +17206,11 @@ class $$ProfilesTableFilterComposer
 
   ColumnFilters<bool> get isMe => $composableBuilder(
     column: $table.isMe,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -17265,6 +17328,11 @@ class $$ProfilesTableOrderingComposer
     column: $table.isMe,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ProfilesTableAnnotationComposer
@@ -17295,6 +17363,9 @@ class $$ProfilesTableAnnotationComposer
 
   GeneratedColumn<bool> get isMe =>
       $composableBuilder(column: $table.isMe, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
 
   Expression<T> recipesRefs<T extends Object>(
     Expression<T> Function($$RecipesTableAnnotationComposer a) f,
@@ -17410,6 +17481,7 @@ class $$ProfilesTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<String> displayName = const Value.absent(),
                 Value<bool> isMe = const Value.absent(),
+                Value<String?> userId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProfilesCompanion(
                 id: id,
@@ -17418,6 +17490,7 @@ class $$ProfilesTableTableManager
                 deletedAt: deletedAt,
                 displayName: displayName,
                 isMe: isMe,
+                userId: userId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -17428,6 +17501,7 @@ class $$ProfilesTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 required String displayName,
                 Value<bool> isMe = const Value.absent(),
+                Value<String?> userId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProfilesCompanion.insert(
                 id: id,
@@ -17436,6 +17510,7 @@ class $$ProfilesTableTableManager
                 deletedAt: deletedAt,
                 displayName: displayName,
                 isMe: isMe,
+                userId: userId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
