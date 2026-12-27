@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app/app.dart';
+import 'data/account/supabase_account_backend.dart';
 import 'data/providers.dart';
 import 'features/calendar/reminder_providers.dart';
 import 'features/timers/timer_providers.dart';
@@ -45,9 +46,20 @@ Future<void> main() async {
     debugPrint('Timer notifications unavailable: $e\n$st');
   }
 
+  // Accounts (5b, D-271, D-272). Starting needs no internet; if it fails
+  // anyway, the Account page says accounts aren't available and the rest
+  // of the app works as before.
+  AccountBackend account = const NoAccountBackend();
+  try {
+    account = await SupabaseAccountBackend.start();
+  } catch (e, st) {
+    debugPrint('Accounts unavailable: $e\n$st');
+  }
+
   final container = ProviderContainer(
     overrides: [
       documentsDirProvider.overrideWithValue(docs),
+      accountBackendProvider.overrideWithValue(account),
       timerAlertsProvider.overrideWithValue(alerts),
       mealAlertsProvider.overrideWithValue(meals),
       weighInAlertsProvider.overrideWithValue(weighIns),

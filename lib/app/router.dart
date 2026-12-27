@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/account/account_screen.dart';
 import '../features/calendar/meal_times_screen.dart';
 import '../features/import/import_screen.dart';
 import '../features/import/received_recipe_screen.dart';
@@ -52,6 +53,9 @@ abstract final class Paths {
 
   /// More → Restaurant & store food (D-180).
   static const boughtFoods = '/bought-food';
+
+  /// More → Account: Continue with Google (5b, D-272).
+  static const account = '/account';
 
   /// A scanned receipt's review (2b); push with the photos taken (a
   /// `List<String>` of file paths) as `extra`.
@@ -136,6 +140,10 @@ GoRouter buildRouter() => GoRouter(
     GoRoute(
       path: Paths.boughtFoods,
       builder: (context, state) => const BoughtFoodsScreen(),
+    ),
+    GoRoute(
+      path: Paths.account,
+      builder: (context, state) => const AccountScreen(),
     ),
     GoRoute(
       path: Paths.receipt,

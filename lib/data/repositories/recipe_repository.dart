@@ -46,10 +46,10 @@ class RecipeRepository {
   RecipeRepository(this._db);
 
   final AppDatabase _db;
-  String? _meId;
 
-  /// The owner's profile id (created with the database).
-  Future<String> meId() async => _meId ??= (await (_db.select(
+  /// The owner's profile id (created with the database). Not cached:
+  /// signing in may give it the account's id from another phone (D-277).
+  Future<String> meId() async => (await (_db.select(
     _db.profiles,
   )..where((p) => p.isMe.equals(true))).getSingle()).id;
 

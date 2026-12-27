@@ -43,6 +43,10 @@ mixin RecipeChild on Table {
 class Profiles extends Table with SyncedRow {
   TextColumn get displayName => text()();
   BoolColumn get isMe => boolean().withDefault(const Constant(false))();
+
+  /// The account this profile belongs to (Supabase's user id), once
+  /// signed in (5b, D-272). Null on a phone that never signed in.
+  TextColumn get userId => text().nullable()();
 }
 
 class Recipes extends Table with SyncedRow {
