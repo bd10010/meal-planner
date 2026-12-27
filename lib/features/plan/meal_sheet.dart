@@ -17,6 +17,8 @@ import '../recipe/versions_parts.dart';
 import 'plan_format.dart';
 import 'plan_pickers.dart';
 import 'plan_providers.dart';
+import 'shared/shared_meal_sheet.dart';
+import 'shared/shared_providers.dart';
 
 enum _MealAction { open, another, move, delete }
 
@@ -100,7 +102,17 @@ Future<void> showMealSheet(
   required Day today,
 }) async {
   final meal = view.meal;
-  // An action, or the dish's log entry for its How much (D-260).
+  if (meal.sharedPlanId != null) {
+    return showSharedMealSheet(
+      context,
+      plans: repo,
+      view: view,
+      today: today,
+      onShared: false,
+    );
+  }
+  // An action, the dish's log entry for its How much (D-260), or the
+  // shared plan to put it on (5c-1).
   final picked = await showAppSheet<Object>(
     context,
     scrollControlled: true,
@@ -111,8 +123,22 @@ Future<void> showMealSheet(
     await showDishAmount(context, view: view, entry: picked, today: today);
     return;
   }
-  final action = picked as _MealAction;
   final messenger = ScaffoldMessenger.of(context);
+  if (picked is SharedPlanRow) {
+    final shared = ProviderScope.containerOf(
+      context,
+    ).read(sharedPlanRepositoryProvider);
+    if (shared == null) return;
+    final id = await shared.putOn(meal.id, picked.id);
+    showSnackOn(
+      messenger,
+      'Put ${view.title} on ${picked.name}',
+      actionLabel: 'Undo',
+      onAction: () => shared.undoPutOn(meal.id, id),
+    );
+    return;
+  }
+  final action = picked as _MealAction;
   final name = mealName(meal.day, meal.slot, today);
   switch (action) {
     case _MealAction.open:
@@ -270,7 +296,7 @@ class _MealSheet extends ConsumerWidget {
             onSelectionChanged: (s) => repo.setStatus(meal.id, s.single),
           ),
           const SizedBox(height: 8),
-          _Counter(
+          MealCounter(
             label: 'People eating',
             value: meal.people,
             fewer: 'Fewer people',
@@ -278,7 +304,7 @@ class _MealSheet extends ConsumerWidget {
             onChanged: (n) => repo.setPeople(meal.id, n),
           ),
           if (meal.mode == MealMode.cook)
-            _Counter(
+            MealCounter(
               label: 'Servings to cook',
               value: meal.servings,
               fewer: 'Fewer servings',
@@ -286,7 +312,7 @@ class _MealSheet extends ConsumerWidget {
               onChanged: (n) => repo.setServings(meal.id, n),
             ),
           if (meal.mode != MealMode.skip)
-            _amountTile(ref, view, today, (e) => Navigator.pop(context, e)),
+            mealAmountTile(ref, view, today, (e) => Navigator.pop(context, e)),
           const Divider(height: 16),
           if (view.recipe != null)
             ListTile(
@@ -322,6 +348,17 @@ class _MealSheet extends ConsumerWidget {
             title: const Text('Move'),
             onTap: () => close(_MealAction.move),
           ),
+          // A shared plan covering its day (5c-1): it goes there unclaimed.
+          for (final plan in ref.watch(sharedPlansProvider).value ?? const [])
+            if (!meal.day.isBefore(plan.startDay) &&
+                !meal.day.isAfter(plan.endDay))
+              ListTile(
+                contentPadding: tilePadding,
+                leading: const Icon(Icons.group_add_outlined),
+                title: Text('Put on ${plan.name}'),
+                subtitle: const Text("Shared, and nobody's making it yet"),
+                onTap: () => Navigator.pop(context, plan),
+              ),
           ListTile(
             contentPadding: tilePadding,
             leading: const Icon(Icons.delete_outline),
@@ -335,7 +372,7 @@ class _MealSheet extends ConsumerWidget {
 }
 
 /// "How much you eat: ½ bag (227 g)" (D-260): opens the dish's How much.
-Widget _amountTile(
+Widget mealAmountTile(
   WidgetRef ref,
   MealView view,
   Day today,
@@ -359,21 +396,25 @@ Widget _amountTile(
   );
 }
 
-/// "People eating  (−) 2 (+)".
-class _Counter extends StatelessWidget {
-  const _Counter({
+/// "People eating  (−) 2 (+)", from [min] to 99. Null [onChanged]: shown
+/// but greyed out.
+class MealCounter extends StatelessWidget {
+  const MealCounter({
+    super.key,
     required this.label,
     required this.value,
     required this.fewer,
     required this.more,
     required this.onChanged,
+    this.min = 1,
   });
 
   final String label;
   final int value;
   final String fewer;
   final String more;
-  final ValueChanged<int> onChanged;
+  final ValueChanged<int>? onChanged;
+  final int min;
 
   @override
   Widget build(BuildContext context) {
@@ -385,7 +426,9 @@ class _Counter extends StatelessWidget {
         IconButton(
           tooltip: fewer,
           icon: const Icon(Icons.remove_circle_outline),
-          onPressed: value > 1 ? () => onChanged(value - 1) : null,
+          onPressed: value > min && onChanged != null
+              ? () => onChanged!(value - 1)
+              : null,
         ),
         SizedBox(
           width: 28,
@@ -398,7 +441,9 @@ class _Counter extends StatelessWidget {
         IconButton(
           tooltip: more,
           icon: const Icon(Icons.add_circle_outline),
-          onPressed: value < 99 ? () => onChanged(value + 1) : null,
+          onPressed: value < 99 && onChanged != null
+              ? () => onChanged!(value + 1)
+              : null,
         ),
       ],
     );

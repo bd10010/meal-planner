@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 
 /// More → Account (5b, D-272, D-277): Continue with Google, who's signed
-/// in, Sign out. Nothing is shared yet; 5c and 5d use the account.
+/// in, Sign out. Shared plans (5c-1) use the account.
 class AccountScreen extends ConsumerStatefulWidget {
   const AccountScreen({super.key});
 
@@ -48,9 +48,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             Text('Sign in', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             const Text(
-              'An account lets you plan and shop together with someone, '
-              'and share recipes with friends. Those come next; for now, '
-              'signing in sets up your account.',
+              'An account lets you plan meals together with friends or '
+              'housemates (Plan → Shared), and later share recipes.',
             ),
             const SizedBox(height: 24),
             FilledButton.icon(

@@ -176,6 +176,36 @@ class RecipeFiles {
     );
   }
 
+  /// "Save to my recipes" on someone else's recipe (5c-1, D-281): a copy
+  /// of it as your own, with new ids and its own copy of the photo.
+  /// Returns the copy's id, or null when the recipe is gone. Throws
+  /// [DuplicateRecipeName] when you have one of that name (D-027).
+  Future<String?> saveAsMine(String id) async {
+    final sent = await sentRecipe(id, photo: (path) => path);
+    if (sent == null) return null;
+    // Before the photo is copied, so a refused name leaves no file behind.
+    if (await _recipes.sameNameAs(sent.draft.title) case final taken?) {
+      throw DuplicateRecipeName(taken);
+    }
+    final photoPaths = <String, String>{};
+    if (sent.draft.coverPhoto case final path?) {
+      final file = _photos.file(path);
+      if (file.existsSync()) {
+        photoPaths[path] = _photos.saveBytes(
+          file.readAsBytesSync(),
+          photoExtension(path),
+        );
+      }
+    }
+    final draft = _draft(
+      sent,
+      await _match(sent),
+      photoPaths: photoPaths,
+      keepIds: false,
+    );
+    return _recipes.saveRecipe(draft);
+  }
+
   /// A recipe from the server (someone else's, on a shared plan, 5c-1),
   /// matched to this phone's tags and sides like a file, but keeping its
   /// ids. [photoPaths] maps its photos' names to paths on this phone.

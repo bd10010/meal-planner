@@ -25,6 +25,13 @@ class AccountRepository {
     _db.profiles,
   )..where((p) => p.isMe.equals(true))).watchSingle();
 
+  /// Every profile's name by id: yours and the people you share plans
+  /// with (5c-1). An empty name: the server hasn't shown it yet.
+  Stream<Map<String, String>> watchNames() => _db
+      .select(_db.profiles)
+      .watch()
+      .map((rows) => {for (final p in rows) p.id: p.displayName});
+
   /// Google's picker, then [link]. Null when the person backed out. If
   /// the profile can't be set up, they're signed out again, so the app
   /// never shows "signed in" with no profile behind it.

@@ -45,7 +45,7 @@ class SharedPlanRepository {
     final id = newId();
     final row = await _call('create_shared_plan', {
       'p_id': id,
-      'p_name': name.trim().isEmpty ? _datesName(start, end) : name.trim(),
+      'p_name': name.trim().isEmpty ? datesName(start, end) : name.trim(),
       'p_start_day': start.iso,
       'p_end_day': end.iso,
     });
@@ -99,7 +99,7 @@ class SharedPlanRepository {
   }) async {
     await _call('update_shared_plan', {
       'p_plan': planId,
-      'p_name': name.trim().isEmpty ? _datesName(start, end) : name.trim(),
+      'p_name': name.trim().isEmpty ? datesName(start, end) : name.trim(),
       'p_start_day': start.iso,
       'p_end_day': end.iso,
     });
@@ -120,6 +120,16 @@ class SharedPlanRepository {
               (p) => OrderingTerm.asc(p.name),
             ]))
           .watch();
+
+  /// The plan [planId], or null when it's gone or you're not in it.
+  Future<SharedPlanRow?> plan(String planId) =>
+      (_db.select(_db.sharedPlans)..where(
+            (p) =>
+                p.id.equals(planId) &
+                p.id.isInQuery(myPlansQuery(_db)) &
+                p.deletedAt.isNull(),
+          ))
+          .getSingleOrNull();
 
   /// [planId]'s people, you first, then by name.
   Stream<List<PlanPerson>> watchPeople(String planId) {
@@ -525,7 +535,7 @@ class SharedPlanRepository {
   };
 
   /// "Sat 9 Jan" or "Sat 9 – Sun 10 Jan": the name when none is given.
-  static String _datesName(Day start, Day end) {
+  static String datesName(Day start, Day end) {
     String day(Day d) => '${_weekdays[d.weekday - 1]} ${d.day}';
     final month = _months[end.month - 1];
     if (start == end) return '${day(start)} $month';

@@ -30,7 +30,13 @@ import 'meal_sheet.dart';
 import 'period_sheets.dart';
 import 'plan_format.dart';
 import 'plan_providers.dart';
+import 'plan_pickers.dart';
 import 'plan_week.dart' show dayTargetsProvider;
+import 'shared/shared_format.dart';
+import 'shared/shared_meal_sheet.dart';
+import 'shared/shared_providers.dart';
+import 'shared/shared_sheets.dart';
+import 'shared/shared_view.dart';
 
 /// The Plan tab: one shopping period at a time (D-040). A bar under the
 /// app bar switches periods; each day shows its dishes by meal, how many
@@ -44,7 +50,7 @@ class PlanScreen extends ConsumerStatefulWidget {
 }
 
 class _PlanScreenState extends ConsumerState<PlanScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   /// "Today" moves on when the app comes back the next day.
   late final AppLifecycleListener _life;
 
@@ -52,6 +58,18 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   /// [initState], not lazily: first touched in [dispose], a ticker looks
   /// up an ancestor that's already gone (L-020, L-051).
   late final Ticker _dragTicker;
+
+  /// Mine | Shared under the title (PLAN_5c1): changed by a tap only, as
+  /// a swipe would fight dragging dishes and the month's swipe.
+  late final TabController _tabs = TabController(
+    length: 2,
+    vsync: this,
+    initialIndex: ref.read(planTabProvider).index,
+    animationDuration: const Duration(milliseconds: 150),
+  );
+
+  /// Each shared plan's days: a shared dish can only be dragged to them.
+  Map<String, PlanPeriod> _planDays = const {};
 
   @override
   void initState() {
@@ -69,6 +87,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   @override
   void dispose() {
     _life.dispose();
+    _tabs.dispose();
     _dragTicker.dispose();
     _landing.dispose();
     super.dispose();
@@ -195,12 +214,18 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     for (final hit in hits.path) {
       if (hit.target case RenderMetaData(
         metaData: final _DropSpot spot,
-      ) when spot.takes(meal)) {
+      ) when spot.takes(meal) && _fits(meal, spot.day)) {
         return spot;
       }
     }
     return null;
   }
+
+  /// A shared dish stays inside its plan's days (PLAN_5c1).
+  bool _fits(PlannedMeal meal, Day day) => switch (meal.sharedPlanId) {
+    null => true,
+    final plan => _planDays[plan]?.contains(day) ?? true,
+  };
 
   Future<void> _drop(MealView view, Day day, MealSlot slot) =>
       moveMealInteractive(
@@ -230,11 +255,48 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     );
   }
 
+  /// "I'll make these" on the Shared tab: the picked dishes go on your
+  /// list (D-279, D-281).
+  Future<void> _claimSelected(Set<String> picked) async {
+    final repo = ref.read(sharedPlanRepositoryProvider);
+    if (repo == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    ref.read(planSelectionProvider.notifier).clear();
+    await repo.claim(picked);
+    showSnackOn(
+      messenger,
+      "You're making ${plural(picked.length, 'dish', 'dishes')}: "
+      "${picked.length == 1 ? "it's" : "they're"} on your list",
+      actionLabel: 'Undo',
+      onAction: () async {
+        for (final id in picked) {
+          await repo.unclaim(id);
+        }
+      },
+    );
+  }
+
+  /// Delete on the Shared tab: for everyone, with Undo.
+  Future<void> _deleteSharedSelected(Set<String> picked) async {
+    final repo = ref.read(sharedPlanRepositoryProvider);
+    if (repo == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    ref.read(planSelectionProvider.notifier).clear();
+    final ids = await repo.deleteDishes(picked);
+    showSnackOn(
+      messenger,
+      'Deleted ${plural(picked.length, 'dish', 'dishes')} for everyone',
+      actionLabel: 'Undo',
+      onAction: () => repo.restoreDishes(ids),
+    );
+  }
+
   AppBar _selectionBar(
     Set<String> picked,
     List<MealView> meals,
-    PreferredSizeWidget? bottom,
-  ) {
+    PreferredSizeWidget? bottom, {
+    bool shared = false,
+  }) {
     final notifier = ref.read(planSelectionProvider.notifier);
     return AppBar(
       leading: IconButton(
@@ -250,33 +312,94 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             icon: const Icon(Icons.select_all),
             onPressed: () => notifier.selectAll(meals.map((m) => m.meal.id)),
           ),
+        if (shared)
+          IconButton(
+            tooltip: "I'll make these",
+            icon: const Icon(Icons.soup_kitchen_outlined),
+            onPressed: picked.isEmpty ? null : () => _claimSelected(picked),
+          ),
         IconButton(
-          tooltip: 'Delete',
+          tooltip: shared ? 'Delete for everyone' : 'Delete',
           icon: const Icon(Icons.delete_outline),
-          onPressed: picked.isEmpty ? null : () => _deleteSelected(picked),
+          onPressed: picked.isEmpty
+              ? null
+              : () => shared
+                    ? _deleteSharedSelected(picked)
+                    : _deleteSelected(picked),
         ),
       ],
       bottom: bottom,
     );
   }
 
+  /// Mine | Shared, 40 dp, text only (PLAN_5c1).
+  Widget _tabBar() => SizedBox(
+    height: 40,
+    child: TabBar(
+      controller: _tabs,
+      tabs: const [
+        Tab(height: 40, text: 'Mine'),
+        Tab(height: 40, text: 'Shared'),
+      ],
+      onTap: (i) {
+        // Selected dishes belong to the tab they were picked on.
+        ref.read(planSelectionProvider.notifier).clear();
+        ref.read(planTabProvider.notifier).set(PlanTab.values[i]);
+      },
+    ),
+  );
+
+  /// The tab row, then [bar] (a period's or a shared plan's) under it.
+  PreferredSizeWidget _bottom(Widget? bar) => PreferredSize(
+    preferredSize: Size.fromHeight(40 + (bar == null ? 0 : 48)),
+    child: Column(
+      children: [
+        _tabBar(),
+        if (bar != null) SizedBox(height: 48, child: bar),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    if (ref.watch(planViewProvider) == PlanView.month) {
-      return Scaffold(
+    final tab = ref.watch(planTabProvider);
+    if (_tabs.index != tab.index) _tabs.index = tab.index;
+    _planDays = {
+      for (final p in ref.watch(sharedPlansProvider).value ?? const [])
+        p.id: PlanPeriod(p.startDay, p.endDay),
+    };
+    final month = ref.watch(planViewProvider) == PlanView.month;
+    final Widget page = switch ((tab, month)) {
+      (PlanTab.mine, true) => Scaffold(
         appBar: AppBar(
           title: const _PlanTitle(),
           actions: const [CalendarTodayButton(), SizedBox(width: 8)],
+          bottom: _bottom(null),
         ),
         body: const CalendarView(),
-      );
-    }
+      ),
+      (PlanTab.shared, true) => Scaffold(
+        appBar: AppBar(title: const _PlanTitle(), bottom: _bottom(null)),
+        body: const SharedMonthView(),
+      ),
+      (PlanTab.mine, false) => _minePage(),
+      (PlanTab.shared, false) => _sharedPage(),
+    };
+    // A quick fade between the four views.
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 150),
+      child: KeyedSubtree(key: ValueKey((tab, month)), child: page),
+    );
+  }
+
+  Widget _minePage() {
     final today = Day.of(ref.watch(clockProvider)());
     final periods = ref.watch(periodsProvider).value;
     final shown = ref.watch(shownPeriodProvider);
     final meals = shown == null
         ? null
         : ref.watch(calendarProvider((shown.start, shown.end))).value;
+    final shared = ref.watch(sharedPlanRepositoryProvider);
 
     final selection = ref.watch(planSelectionProvider);
     // Another period drops the selection, so Delete never hits dishes
@@ -289,6 +412,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       for (final m in meals ?? const <MealView>[])
         if (selection.contains(m.meal.id)) m.meal.id,
     };
+    // Period operations never touch shared dishes (PLAN_5c1).
+    final own = [
+      for (final m in meals ?? const <MealView>[])
+        if (m.meal.sharedPlanId == null) m,
+    ];
 
     ShoppingPeriod? step(int by) {
       if (periods == null || shown == null) return null;
@@ -296,22 +424,21 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       return i >= 0 && i < periods.length ? periods[i] : null;
     }
 
-    final PreferredSizeWidget? periodBar = shown == null
-        ? null
-        : PreferredSize(
-            preferredSize: const Size.fromHeight(48),
-            child: _PeriodBar(
+    final bottom = _bottom(
+      shown == null
+          ? null
+          : _PeriodBar(
               shown: shown,
               before: step(-1),
               after: step(1),
               onGo: (p) => ref.read(pickedPeriodProvider.notifier).pick(p.id),
               onList: () => _choosePeriod(periods!, shown),
             ),
-          );
+    );
 
     return Scaffold(
       appBar: selection.isNotEmpty && meals != null
-          ? _selectionBar(picked, meals, periodBar)
+          ? _selectionBar(picked, meals, bottom)
           : AppBar(
               title: const _PlanTitle(),
               actions: [
@@ -320,14 +447,19 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                     tooltip: 'Period options',
                     itemBuilder: (_) => [
                       PopupMenuItem(
-                        onTap: () => _changeDates(shown, meals ?? const []),
+                        onTap: () => _changeDates(shown, own),
                         child: const Text('Change dates'),
                       ),
                       PopupMenuItem(
-                        enabled: meals != null && meals.isNotEmpty,
-                        onTap: () => _clearMeals(shown, meals!),
+                        enabled: own.isNotEmpty,
+                        onTap: () => _clearMeals(shown, own),
                         child: const Text('Clear all meals'),
                       ),
+                      if (shared != null)
+                        PopupMenuItem(
+                          onTap: () => _shareDays(shared, shown, own.length),
+                          child: const Text('Share these days…'),
+                        ),
                       PopupMenuItem(
                         onTap: () => _deletePeriod(shown, shown: true),
                         child: const Text('Delete period'),
@@ -335,7 +467,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                     ],
                   ),
               ],
-              bottom: periodBar,
+              bottom: bottom,
             ),
       body: periods == null
           ? const SizedBox.shrink()
@@ -344,6 +476,124 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           : meals == null
           ? const SizedBox.shrink()
           : _days(shown, meals, today, selection),
+    );
+  }
+
+  /// The Shared tab's List (PLAN_5c1): one shared plan at a time, its
+  /// people strip, then its days. Signed out or with no plans, a card.
+  Widget _sharedPage() {
+    final today = Day.of(ref.watch(clockProvider)());
+    final repo = ref.watch(sharedPlanRepositoryProvider);
+    final plans = ref.watch(sharedPlansProvider).value;
+    final shown = ref.watch(shownSharedPlanProvider);
+    final meals = shown == null
+        ? null
+        : ref.watch(sharedDaysProvider(shown.id)).value;
+    final selection = ref.watch(planSelectionProvider);
+    ref.listen(
+      shownSharedPlanProvider.select((p) => p?.id),
+      (_, _) => ref.read(planSelectionProvider.notifier).clear(),
+    );
+    final picked = {
+      for (final m in meals ?? const <MealView>[])
+        if (selection.contains(m.meal.id)) m.meal.id,
+    };
+    final meId = ref.watch(meIdProvider);
+
+    SharedPlanRow? step(int by) {
+      if (plans == null || shown == null) return null;
+      final i = plans.indexWhere((p) => p.id == shown.id) + by;
+      return i >= 0 && i < plans.length ? plans[i] : null;
+    }
+
+    final bottom = _bottom(
+      shown == null || repo == null
+          ? null
+          : SharedPlanBar(
+              shown: shown,
+              before: step(-1),
+              after: step(1),
+              onGo: (p) =>
+                  ref.read(pickedSharedPlanProvider.notifier).pick(p.id),
+              onList: () => _chooseSharedPlan(repo, plans!, shown),
+            ),
+    );
+    final owner = shown != null && shown.ownerId == meId;
+
+    return Scaffold(
+      appBar: selection.isNotEmpty && meals != null
+          ? _selectionBar(picked, meals, bottom, shared: true)
+          : AppBar(
+              title: const _PlanTitle(),
+              actions: [
+                if (shown != null && repo != null)
+                  PopupMenuButton<void>(
+                    tooltip: 'Shared plan options',
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        onTap: () => invitePeople(context, shown),
+                        child: const Text('Invite people'),
+                      ),
+                      PopupMenuItem(
+                        onTap: () =>
+                            showPeopleSheet(context, repo: repo, plan: shown),
+                        child: const Text('People'),
+                      ),
+                      if (owner)
+                        PopupMenuItem(
+                          onTap: () => editSharedPlanInteractive(
+                            context,
+                            repo: repo,
+                            plan: shown,
+                            today: today,
+                          ),
+                          child: const Text('Change name and dates'),
+                        ),
+                      if (owner)
+                        PopupMenuItem(
+                          onTap: () => deletePlanInteractive(
+                            context,
+                            repo: repo,
+                            plan: shown,
+                          ),
+                          child: const Text('Delete plan'),
+                        )
+                      else
+                        PopupMenuItem(
+                          onTap: () => leavePlanInteractive(
+                            context,
+                            repo: repo,
+                            plan: shown,
+                          ),
+                          child: const Text('Leave plan'),
+                        ),
+                    ],
+                  ),
+              ],
+              bottom: bottom,
+            ),
+      body: repo == null || plans == null || shown == null
+          ? (plans == null && repo != null
+                ? const SizedBox.shrink()
+                : SharedStart(
+                    onNew: () => _newSharedPlan(repo!),
+                    onJoin: () => _joinSharedPlan(repo!),
+                  ))
+          : Column(
+              children: [
+                PeopleStrip(plan: shown),
+                Expanded(
+                  child: meals == null
+                      ? const SizedBox.shrink()
+                      : RefreshIndicator(
+                          onRefresh: () =>
+                              ref.read(syncServiceProvider)?.syncNow() ??
+                              Future.value(),
+                          child: _sharedDays(shown, meals, today, selection),
+                        ),
+                ),
+              ],
+            ),
     );
   }
 
@@ -359,10 +609,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     for (final m in meals) {
       byDay.putIfAbsent(m.meal.day, () => []).add(m);
     }
-    final days = shown.days;
-    final split = shown.contains(today) ? days.indexOf(today) : 0;
-    final earlier = days.sublist(0, split).reversed.toList();
-    final later = days.sublist(split);
     final selector = ref.read(planSelectionProvider.notifier);
     // Each day's food, as the Month view counts it, and the targets it's
     // shown against (D-240): it follows every dish added or changed.
@@ -397,6 +643,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
 
     final actions = _DishActions(
       selection: selection,
+      sharedLine: _sharedLineOf(meals, withPlan: true),
       storageNote: storageNoteOf,
       entryOf: entryOf,
       measureOf: (view) => measureFor(items, view.meal.recipeId),
@@ -450,9 +697,72 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       actions: actions,
     );
 
+    return _dayScroll(
+      key: ValueKey(shown.id),
+      days: shown.days,
+      today: today,
+      section: section,
+      top: [
+        if (shown.end.isBefore(today))
+          _PastPeriod(onNew: _newPeriod)
+        else if (meals.isEmpty)
+          const _Intro(),
+      ],
+    );
+  }
+
+  /// The line under each shared dish's title (PLAN_5c1): "Game night ·
+  /// for 5 · 2 days · Not claimed" [withPlan] (on Mine), else "For 3 ·
+  /// Not claimed". Its days count the leftovers in [meals].
+  ({String text, bool unclaimed})? Function(MealView) _sharedLineOf(
+    List<MealView> meals, {
+    required bool withPlan,
+  }) {
+    final names = ref.watch(profileNamesProvider).value ?? const {};
+    final meId = ref.watch(meIdProvider);
+    final planNames = {
+      for (final p in ref.watch(sharedPlansProvider).value ?? const [])
+        p.id: p.name,
+    };
+    final leftovers = <String, int>{};
+    for (final m in meals) {
+      if (m.meal.leftoverOfId case final of?) {
+        leftovers[of] = (leftovers[of] ?? 0) + 1;
+      }
+    }
+    return (view) {
+      final m = view.meal;
+      final plan = m.sharedPlanId;
+      if (plan == null) return null;
+      return sharedLine(
+        planName: withPlan ? (planNames[plan] ?? 'Shared') : null,
+        people: m.people,
+        days: 1 + (leftovers[m.id] ?? 0),
+        claimedBy: m.claimedBy,
+        meId: meId,
+        names: names,
+      );
+    };
+  }
+
+  /// [days] one under the other. In a stretch under way the list starts
+  /// at today; the days before it are above, a scroll away. [top] comes
+  /// first, above today.
+  Widget _dayScroll({
+    required Key key,
+    required List<Day> days,
+    required Day today,
+    required Widget Function(Day) section,
+    List<Widget> top = const [],
+  }) {
+    final split = days.contains(today) ? days.indexOf(today) : 0;
+    final earlier = days.sublist(0, split).reversed.toList();
+    final later = days.sublist(split);
     const center = ValueKey('from-today');
     final list = CustomScrollView(
-      key: ValueKey(shown.id),
+      key: key,
+      // Pull down to sync works even when the days fit on the screen.
+      physics: const AlwaysScrollableScrollPhysics(),
       center: center,
       slivers: [
         // Grows upwards from today (slivers before the center are laid out
@@ -469,10 +779,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           padding: const EdgeInsets.symmetric(horizontal: 8),
           sliver: SliverList.list(
             children: [
-              if (shown.end.isBefore(today))
-                _PastPeriod(onNew: _newPeriod)
-              else if (meals.isEmpty)
-                const _Intro(),
+              ...top,
               for (final day in later) section(day),
               // Room at the bottom for the "Plan meals" button. A dish
               // let go there goes to the last day: held at the bottom
@@ -500,6 +807,170 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       onPointerCancel: (_) => _cancelled = true,
       child: list,
     );
+  }
+
+  /// A shared plan's days (Shared → List): no totals or shopping day (they're
+  /// each person's own); "+" adds a dish to the shared plan.
+  Widget _sharedDays(
+    SharedPlanRow plan,
+    List<MealView> meals,
+    Day today,
+    Set<String> selection,
+  ) {
+    final byDay = <Day, List<MealView>>{};
+    for (final m in meals) {
+      byDay.putIfAbsent(m.meal.day, () => []).add(m);
+    }
+    final selector = ref.read(planSelectionProvider.notifier);
+    void open(MealView view) => showSharedMealSheet(
+      context,
+      plans: ref.read(planRepositoryProvider),
+      view: view,
+      today: today,
+      onShared: true,
+    );
+    final actions = _DishActions(
+      selection: selection,
+      sharedTab: true,
+      sharedLine: _sharedLineOf(meals, withPlan: false),
+      storageNote: (_) => null,
+      entryOf: (view) => entryOfMeal(view, null, today),
+      measureOf: (_) => null,
+      onAmount: open,
+      onMenu: open,
+      onToggle: (view) => selector.toggle(view.meal.id),
+      onToggleAll: selector.toggleAll,
+      onDragStart: _dragStarted,
+      onDragEnd: _dragEnded,
+      hover: _hover,
+      landing: _landing,
+    );
+    final days = PlanPeriod(plan.startDay, plan.endDay).days;
+    Widget section(Day day) => _DaySection(
+      day: day,
+      today: today,
+      meals: byDay[day] ?? const [],
+      shopping: false,
+      onShopping: () {},
+      onAdd: () => _addShared(plan, days, today, day: day),
+      onAddTo: (slot) => _addShared(plan, days, today, day: day, slot: slot),
+      actions: actions,
+    );
+    return _dayScroll(
+      key: ValueKey('shared-${plan.id}'),
+      days: days,
+      today: today,
+      section: section,
+      top: [if (meals.isEmpty) const _SharedIntro()],
+    );
+  }
+
+  /// A dish for [plan]: which day and meal (unless [slot] is given), then
+  /// a recipe. It goes there unclaimed, with Undo.
+  Future<void> _addShared(
+    SharedPlanRow plan,
+    List<Day> days,
+    Day today, {
+    required Day day,
+    MealSlot? slot,
+  }) async {
+    final repo = ref.read(sharedPlanRepositoryProvider);
+    if (repo == null) return;
+    final when = slot != null
+        ? (day, slot)
+        : await pickMealTime(
+            context,
+            today: today,
+            title: 'Add to ${plan.name}',
+            action: 'Next',
+            day: day,
+            days: days,
+          );
+    if (when == null || !mounted) return;
+    final meal = mealName(when.$1, when.$2, today);
+    final card = await pickRecipe(context, title: 'For $meal');
+    if (card == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final id = await repo.addDish(
+      planId: plan.id,
+      day: when.$1,
+      slot: when.$2,
+      recipeId: card.id,
+    );
+    showSnackOn(
+      messenger,
+      'Added ${card.title} to $meal',
+      actionLabel: 'Undo',
+      onAction: () => repo.deleteDishes([id]),
+    );
+  }
+
+  Future<void> _newSharedPlan(
+    SharedPlanRepository repo, {
+    PlanPeriod? days,
+    int myMeals = 0,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final id = await newSharedPlanInteractive(
+      context,
+      repo: repo,
+      today: _today,
+      days: days,
+      myMeals: myMeals,
+    );
+    if (id == null || !mounted) return;
+    ref.read(pickedSharedPlanProvider.notifier).pick(id);
+    ref.read(planSelectionProvider.notifier).clear();
+    ref.read(planViewProvider.notifier).set(PlanView.period);
+    ref.read(planTabProvider.notifier).set(PlanTab.shared);
+    final plan = await repo.plan(id);
+    if (plan == null || !mounted) return;
+    showSnackOn(
+      messenger,
+      'Made ${plan.name}',
+      actionLabel: 'Invite',
+      onAction: () {
+        if (mounted) invitePeople(context, plan);
+      },
+    );
+  }
+
+  /// Mine's "Share these days…": a shared plan of the period's days,
+  /// bringing your [myMeals] meals on them if you like.
+  Future<void> _shareDays(
+    SharedPlanRepository repo,
+    ShoppingPeriod period,
+    int myMeals,
+  ) => _newSharedPlan(repo, days: period.range, myMeals: myMeals);
+
+  Future<void> _joinSharedPlan(SharedPlanRepository repo) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final id = await joinSharedPlanInteractive(context, repo: repo);
+    if (id == null || !mounted) return;
+    ref.read(pickedSharedPlanProvider.notifier).pick(id);
+    final plan = await repo.plan(id);
+    showSnackOn(messenger, 'Joined ${plan?.name ?? 'the plan'}');
+  }
+
+  Future<void> _chooseSharedPlan(
+    SharedPlanRepository repo,
+    List<SharedPlanRow> plans,
+    SharedPlanRow shown,
+  ) async {
+    final choice = await pickSharedPlan(
+      context,
+      plans: plans,
+      shownId: shown.id,
+    );
+    if (choice == null || !mounted) return;
+    switch (choice) {
+      case ShowSharedPlan(:final id):
+        ref.read(pickedSharedPlanProvider.notifier).pick(id);
+      case NewSharedPlan():
+        await _newSharedPlan(repo);
+      case JoinSharedPlan():
+        await _joinSharedPlan(repo);
+    }
   }
 
   Future<void> _newPeriod() async {
@@ -813,6 +1284,36 @@ class _Intro extends StatelessWidget {
   }
 }
 
+/// Shown above a shared plan's days while nothing is planned on it.
+class _SharedIntro extends StatelessWidget {
+  const _SharedIntro();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card.filled(
+      margin: const EdgeInsets.only(top: 8, bottom: 5),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Nothing planned yet', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              'Add dishes with + on a day. Everyone in the plan sees them; '
+              "tap one to say who's eating and who's making it.",
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Where a dragged dish can land: a day (it keeps its meal: "Wednesday's
 /// dinner" → Thursday's dinner) or one of the day's meals ([slot]). Day
 /// sections and meal groups carry one in a `MetaData`, which the screen
@@ -842,6 +1343,8 @@ class _DropSpot {
 class _DishActions {
   const _DishActions({
     required this.selection,
+    required this.sharedLine,
+    this.sharedTab = false,
     required this.storageNote,
     required this.entryOf,
     required this.measureOf,
@@ -857,6 +1360,14 @@ class _DishActions {
 
   final Set<String> selection;
   bool get selecting => selection.isNotEmpty;
+
+  /// A shared dish's line ([sharedLine] in `shared_format.dart`); null for
+  /// your own.
+  final ({String text, bool unclaimed})? Function(MealView view) sharedLine;
+
+  /// On the Shared tab: no badge (every dish there is shared), and no
+  /// amounts (they're each person's own).
+  final bool sharedTab;
 
   /// "Frozen · thaw Wed 23", "Cucumber may not keep" for a dish, or null
   /// ([storageNote]).
@@ -1470,11 +1981,17 @@ class _MealTile extends StatelessWidget {
     final recipe = view.recipe;
     final note = actions.storageNote(view);
     final measure = actions.measureOf(view);
-    final amount = _amountLine(view, actions.entryOf(view), measure);
+    final amount = actions.sharedTab
+        ? null
+        : _amountLine(view, actions.entryOf(view), measure);
+    final shared = actions.sharedLine(view);
+    final badge = shared != null && !actions.sharedTab;
     final row = _MealRow(
       view: view,
       note: note,
       amount: amount,
+      shared: shared,
+      badge: badge,
       item: measure != null,
       selecting: selecting,
       selected: actions.selection.contains(view.meal.id),
@@ -1511,6 +2028,8 @@ class _MealTile extends StatelessWidget {
               view: view,
               note: note,
               amount: amount,
+              shared: shared,
+              badge: badge,
               item: measure != null,
               landing: landing,
               actions: false,
@@ -1551,6 +2070,8 @@ class _MealRow extends StatelessWidget {
     required this.view,
     this.note,
     this.amount,
+    this.shared,
+    this.badge = false,
     this.item = false,
     this.landing,
     this.actions = true,
@@ -1568,6 +2089,13 @@ class _MealRow extends StatelessWidget {
 
   /// How much the owner eats ([_amountLine]), or null.
   final String? amount;
+
+  /// A shared dish's line: "Game night · for 5 · Not claimed" (PLAN_5c1),
+  /// "Not claimed" in the tertiary colour.
+  final ({String text, bool unclaimed})? shared;
+
+  /// The group badge on the photo's corner: a shared dish on Mine.
+  final bool badge;
 
   /// A single item (D-108): its servings to cook aren't shown, [amount]
   /// says it.
@@ -1599,7 +2127,10 @@ class _MealRow extends StatelessWidget {
     final details = [
       if (meal.mode != MealMode.cook) meal.mode.label,
       ?view.variantName,
-      if (meal.mode == MealMode.cook && meal.servings != meal.people && !item)
+      if (meal.mode == MealMode.cook &&
+          meal.servings != meal.people &&
+          !item &&
+          this.shared == null)
         plural(meal.servings, 'serving'),
       // How much the owner eats (D-140, D-260).
       ?amount,
@@ -1607,10 +2138,33 @@ class _MealRow extends StatelessWidget {
       if (meal.status == MealStatus.skipped) 'Skipped',
     ];
     // The storage note on lines of its own, so a date never wraps apart.
+    final shared = this.shared;
     final subtitle = [
       if (details.isNotEmpty) details.join(' · '),
       ?note,
     ].join('\n');
+    // "Not claimed" stands out: nobody's making it yet.
+    final sharedSpan = shared == null
+        ? null
+        : shared.unclaimed && shared.text.endsWith('Not claimed')
+        ? TextSpan(
+            children: [
+              TextSpan(
+                text: shared.text.substring(
+                  0,
+                  shared.text.length - 'Not claimed'.length,
+                ),
+              ),
+              TextSpan(
+                text: 'Not claimed',
+                style: TextStyle(
+                  color: theme.colorScheme.tertiary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          )
+        : TextSpan(text: shared.text);
     final recipe = view.recipe;
     final landing = this.landing;
 
@@ -1646,6 +2200,28 @@ class _MealRow extends StatelessWidget {
                         ),
                 ),
               ),
+              if (badge && !selecting)
+                Positioned(
+                  right: -5,
+                  top: -5,
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: theme.colorScheme.tertiary,
+                      border: Border.all(
+                        color: theme.colorScheme.surface,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.group,
+                      size: 12,
+                      color: theme.colorScheme.onTertiary,
+                      semanticLabel: 'Shared',
+                    ),
+                  ),
+                ),
               if (selecting)
                 Positioned(
                   left: -6,
@@ -1687,6 +2263,15 @@ class _MealRow extends StatelessWidget {
                 style: TextStyle(
                   color: theme.colorScheme.primary,
                   fontWeight: FontWeight.w600,
+                ),
+              )
+            : sharedSpan != null
+            ? Text.rich(
+                TextSpan(
+                  children: [
+                    sharedSpan,
+                    if (subtitle.isNotEmpty) TextSpan(text: '\n$subtitle'),
+                  ],
                 ),
               )
             : subtitle.isEmpty
