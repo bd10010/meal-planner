@@ -79,7 +79,7 @@ const _notOurs = "This file isn't a recipe from Meal Planner.";
 Uint8List writeRecipeFile(SentRecipe recipe) {
   final archive = Archive();
   final json = utf8.encode(
-    const JsonEncoder.withIndent(' ').convert(_encode(recipe)),
+    const JsonEncoder.withIndent(' ').convert(recipeToJson(recipe)),
   );
   archive.addFile(ArchiveFile('recipe.json', json.length, json));
   for (final e in recipe.photos.entries) {
@@ -118,6 +118,36 @@ SentRecipe readRecipeFile(List<int> bytes) {
   } on Object {
     throw const RecipeFileError(_notOurs);
   }
+  final photos = <String, Uint8List>{};
+  final sent = recipeFromJson(
+    root,
+    photo: (name) {
+      if (name == null || !_photoName.hasMatch(name)) return null;
+      if (photos.containsKey(name)) return name;
+      final f = archive.findFile(name);
+      if (f == null || !f.isFile) return null;
+      photos[name] = _bytesOf(f);
+      return name;
+    },
+  );
+  return SentRecipe(
+    draft: sent.draft,
+    tags: sent.tags,
+    methodTags: sent.methodTags,
+    sides: sent.sides,
+    photos: photos,
+  );
+}
+
+/// Reads `recipe.json`'s object (a file's, or a synced recipe's `data`,
+/// 5c-1). [photo] turns a photo's name as written into the one the draft
+/// keeps, or null to leave it out (the default). Throws [RecipeFileError]
+/// when it isn't a recipe.
+SentRecipe recipeFromJson(
+  Object? root, {
+  String? Function(String? name)? photo,
+}) {
+  photo ??= (_) => null;
   if (root is! Map<String, Object?> ||
       root['format'] != recipeFileFormat ||
       root['recipe'] is! Map<String, Object?>) {
@@ -126,16 +156,6 @@ SentRecipe readRecipeFile(List<int> bytes) {
   final r = _Json(root['recipe']! as Map<String, Object?>);
   final title = r.string('title')?.trim() ?? '';
   if (title.isEmpty) throw const RecipeFileError(_notOurs);
-
-  final photos = <String, Uint8List>{};
-  String? photo(String? name) {
-    if (name == null || !_photoName.hasMatch(name)) return null;
-    if (photos.containsKey(name)) return name;
-    final f = archive.findFile(name);
-    if (f == null || !f.isFile) return null;
-    photos[name] = _bytesOf(f);
-    return name;
-  }
 
   final methodTags = <String, TagName>{};
   final variants = <VariantDraft>[];
@@ -237,7 +257,6 @@ SentRecipe readRecipeFile(List<int> bytes) {
         else if (s.tag('tag') case final tag?)
           SentSide.tag(tag),
     ],
-    photos: photos,
   );
 }
 
@@ -259,7 +278,10 @@ Uint8List _bytesOf(ArchiveFile f) {
   throw const RecipeFileError(_notOurs);
 }
 
-Map<String, Object?> _encode(SentRecipe s) {
+/// [s] as `recipe.json`'s object: a file's (5a), or a synced recipe's
+/// `data` (5c-1). Photos are written as their names in [s.draft]; the
+/// bytes in [s.photos] aren't part of it.
+Map<String, Object?> recipeToJson(SentRecipe s) {
   final d = s.draft;
   Map<String, Object?> tag(TagName t) => {'name': t.name, 'kind': t.kind.name};
   // Leaves out what's empty, so the file stays readable.

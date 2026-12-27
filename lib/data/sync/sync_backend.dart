@@ -1,0 +1,106 @@
+/// The server, as the sync service sees it (5c-1, D-271, D-281). Rows are
+/// JSON maps as PostgREST sends them: ids as strings, days as
+/// `2027-01-09`, times as ISO 8601 with a time zone, `data` as a map.
+/// [SupabaseSyncBackend] is the real one; tests share a fake server
+/// between two phones (`test/fake_sync_server.dart`).
+library;
+
+/// A server row.
+typedef ServerRow = Map<String, Object?>;
+
+/// The server tables the phone syncs, in foreign-key order: a row's
+/// parents come before it.
+const syncedTables = [
+  'profiles',
+  'recipes',
+  'shared_plans',
+  'plan_members',
+  'planned_meals',
+  'meal_eaters',
+];
+
+/// The server couldn't be reached (no internet, a timeout). Nothing was
+/// changed; try again later.
+class SyncOffline implements Exception {
+  const SyncOffline([this.cause]);
+  final Object? cause;
+
+  @override
+  String toString() => 'SyncOffline($cause)';
+}
+
+/// The server said no: [key] is an RPC's error (`no_plan`, `not_owner`,
+/// `not_member`, `owner_cannot_leave`, `no_profile`), or `permission` for
+/// row-level security, or `error` for anything else ([detail] says what).
+class SyncRejected implements Exception {
+  const SyncRejected(this.key, [this.detail]);
+  final String key;
+  final String? detail;
+
+  @override
+  String toString() => 'SyncRejected($key${detail == null ? '' : ': $detail'})';
+}
+
+abstract class SyncBackend {
+  /// Adds or replaces [rows] in [table] (by id), all or none.
+  Future<void> upsert(String table, List<ServerRow> rows);
+
+  /// The rows of [table] this account may read whose `server_updated_at`
+  /// is after [since] (all when null), oldest first, at most [limit].
+  Future<List<ServerRow>> changedSince(
+    String table,
+    String? since, {
+    required int limit,
+  });
+
+  /// The rows of [table] this account may read whose [column] is one of
+  /// [values].
+  Future<List<ServerRow>> select(
+    String table,
+    String column,
+    List<String> values,
+  );
+
+  /// Calls an RPC (`create_shared_plan`, `join_shared_plan`, …).
+  Future<Object?> rpc(String name, Map<String, Object?> params);
+
+  /// Something changed on the server that this account may read (Realtime):
+  /// time to pull.
+  Stream<void> get nudges;
+
+  /// Stops [nudges].
+  Future<void> close();
+}
+
+/// No server: signed out, or accounts unavailable. Every call is offline.
+class NoSyncBackend implements SyncBackend {
+  const NoSyncBackend();
+
+  @override
+  Future<void> upsert(String table, List<ServerRow> rows) async =>
+      throw const SyncOffline();
+
+  @override
+  Future<List<ServerRow>> changedSince(
+    String table,
+    String? since, {
+    required int limit,
+  }) async => throw const SyncOffline();
+
+  @override
+  Future<List<ServerRow>> select(
+    String table,
+    String column,
+    List<String> values,
+  ) async => throw const SyncOffline();
+
+  @override
+  Future<Object?> rpc(String name, Map<String, Object?> params) async =>
+      throw const SyncOffline();
+
+  @override
+  Stream<void> get nudges => const Stream.empty();
+
+  @override
+  Future<void> close() async {}
+}

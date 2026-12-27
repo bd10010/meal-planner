@@ -15,6 +15,10 @@ class SupabaseAccountBackend implements AccountBackend {
 
   final SupabaseClient _client;
 
+  /// The started client, for the sync service (5c-1), which acts with the
+  /// same session.
+  SupabaseClient get client => _client;
+
   /// Starts Supabase and Google sign-in. Call once, in `main()`.
   static Future<SupabaseAccountBackend> start() async {
     await Supabase.initialize(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,11 +20,14 @@ import 'repositories/plan_repository.dart';
 import 'repositories/pantry_repository.dart';
 import 'repositories/receipt_repository.dart';
 import 'repositories/recipe_repository.dart';
+import 'repositories/shared_plan_repository.dart';
 import 'repositories/settings_repository.dart';
 import 'repositories/shopping_repository.dart';
 import 'repositories/tag_repository.dart';
 import 'repositories/weight_repository.dart';
 import 'sharing/recipe_files.dart';
+import 'sync/sync_backend.dart';
+import 'sync/sync_service.dart';
 
 export 'account/account_backend.dart';
 export 'db/database.dart';
@@ -36,9 +40,12 @@ export 'repositories/pantry_repository.dart';
 export 'repositories/receipt_repository.dart';
 export 'repositories/recipe_repository.dart';
 export 'repositories/settings_repository.dart';
+export 'repositories/shared_plan_repository.dart';
 export 'repositories/shopping_repository.dart';
 export 'repositories/weight_repository.dart';
 export 'repositories/tag_repository.dart';
+export 'sync/sync_backend.dart';
+export 'sync/sync_service.dart';
 
 /// The app's database. Tests override this with an in-memory one.
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -281,3 +288,43 @@ final accountUserProvider = StreamProvider<AccountUser?>(
 final meProfileProvider = StreamProvider<Profile>(
   (ref) => ref.watch(accountRepositoryProvider).watchMe(),
 );
+
+/// The server shared plans sync with (5c-1, D-271). `main()` puts in the
+/// real one; tests a fake server, or nothing (every call offline).
+final syncBackendProvider = Provider<SyncBackend>(
+  (ref) => const NoSyncBackend(),
+);
+
+/// The sync service, running while someone is signed in and the phone's
+/// profile is linked to that account (null otherwise). Nothing but the
+/// repositories and the app's start-up use it.
+final syncServiceProvider = Provider<SyncService?>((ref) {
+  final user = ref.watch(accountUserProvider.select((u) => u.value?.id));
+  final linked = ref.watch(meProfileProvider.select((p) => p.value?.userId));
+  if (user == null || linked != user) return null;
+  final sync = SyncService(
+    ref.watch(databaseProvider),
+    ref.watch(syncBackendProvider),
+    ref.watch(recipeRepositoryProvider),
+    ref.watch(recipeFilesProvider),
+  )..start();
+  ref.onDispose(() => unawaited(sync.stop()));
+  return sync;
+});
+
+/// Shared plans: null while signed out.
+final sharedPlanRepositoryProvider = Provider<SharedPlanRepository?>((ref) {
+  final sync = ref.watch(syncServiceProvider);
+  if (sync == null) return null;
+  return SharedPlanRepository(
+    ref.watch(databaseProvider),
+    ref.watch(syncBackendProvider),
+    sync,
+  );
+});
+
+/// What the people strip says about syncing.
+final syncStatusProvider = StreamProvider<SyncStatus>((ref) {
+  final sync = ref.watch(syncServiceProvider);
+  return sync == null ? Stream.value(SyncStatus.idle) : sync.watchStatus();
+});

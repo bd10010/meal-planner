@@ -63,6 +63,8 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
   /// made" on (D-065).
   late final _life = AppLifecycleListener(
     onResume: () {
+      // Shared plans: whatever changed while the app was away (5c-1).
+      ref.read(syncServiceProvider)?.schedule();
       _refreshTimers();
       _countPastMeals();
       ref.read(reminderTickProvider.notifier).bump();
@@ -139,6 +141,8 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
     _countPastMeals();
     _rereadReceiptNames();
     _startOwnFoods();
+    // Shared plans sync while signed in (5c-1): keep the service alive.
+    ref.listenManual(syncServiceProvider, (_, _) {}, fireImmediately: true);
     // The app was started by a tap on a timer's notification.
     if (ref.read(openTimersRequestProvider) > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openTimers());

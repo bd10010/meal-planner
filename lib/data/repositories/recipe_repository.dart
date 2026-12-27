@@ -718,8 +718,47 @@ class RecipeRepository {
         throw DuplicateRecipeName(taken);
       }
     }
-    final now = DateTime.now();
     final id = d.id ?? newId();
+    await _writeRecipe(d, id: id, isNew: d.id == null, ownFoodId: ownFoodId);
+    if (versionOf != null) await _join(id, versionOf);
+    return id;
+  });
+
+  /// Someone else's recipe as the server has it (5c-1, D-281), saved with
+  /// its own [id] and [ownerId], added or replaced, with no name check: it
+  /// stays out of the Library and the planner (they show your own).
+  /// [deletedAt] as the server says. Call inside the sync service's
+  /// "applying" transaction, so nothing is queued back up.
+  Future<void> applyRemote(
+    RecipeDraft d, {
+    required String id,
+    required String ownerId,
+    DateTime? deletedAt,
+  }) => _db.transaction(() async {
+    final exists =
+        await (_db.select(
+          _db.recipes,
+        )..where((r) => r.id.equals(id))).getSingleOrNull() !=
+        null;
+    await _writeRecipe(
+      d,
+      id: id,
+      isNew: !exists,
+      ownerId: ownerId,
+      deletedAt: Value(deletedAt),
+    );
+  });
+
+  /// Writes the recipe's row and replaces its parts (D-018).
+  Future<void> _writeRecipe(
+    RecipeDraft d, {
+    required String id,
+    required bool isNew,
+    String? ownFoodId,
+    String? ownerId,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) async {
+    final now = DateTime.now();
     final fields = RecipesCompanion(
       title: Value(d.title.trim()),
       description: Value(_blankToNull(d.description)),
@@ -753,16 +792,18 @@ class RecipeRepository {
       sideCount: Value(d.sideCount.clamp(0, maxSides)),
       onlyListedSides: Value(d.onlyListedSides),
       ownFoodId: ownFoodId == null ? const Value.absent() : Value(ownFoodId),
+      ownerId: ownerId == null ? const Value.absent() : Value(ownerId),
+      deletedAt: deletedAt,
       updatedAt: Value(now),
     );
 
-    if (d.id == null) {
+    if (isNew) {
       await _db
           .into(_db.recipes)
           .insert(
             fields.copyWith(
               id: Value(id),
-              ownerId: Value(await meId()),
+              ownerId: Value(ownerId ?? await meId()),
               createdAt: Value(now),
             ),
           );
@@ -848,9 +889,7 @@ class RecipeRepository {
           ),
       ]);
     });
-    if (versionOf != null) await _join(id, versionOf);
-    return id;
-  });
+  }
 
   Future<void> _deleteParts(String recipeId) async {
     // Steps first: they point at variants.
