@@ -75,10 +75,10 @@ void main() {
     expect(richText('1½ cups flour'), findsOneWidget);
     expect(richText('3 eggs'), findsOneWidget);
 
-    await tester.tap(find.text('Back to 2 (the recipe)'));
+    await tester.tap(find.text('Reset to 2'));
     await tester.pumpAndSettle();
     expect(richText('1 cup flour'), findsOneWidget);
-    expect(find.text('Back to 2 (the recipe)'), findsNothing);
+    expect(find.text('Reset to 2'), findsNothing);
   });
 
   testWidgets('search, favorites, a tag filter, and Clear filters', (

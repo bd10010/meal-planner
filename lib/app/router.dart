@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/calendar/meal_times_screen.dart';
 import '../features/import/import_screen.dart';
+import '../features/import/received_recipe_screen.dart';
 import '../features/library/library_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/pantry/pantry_screen.dart';
@@ -9,10 +11,15 @@ import '../features/plan/plan_result_screen.dart';
 import '../features/plan/plan_screen.dart';
 import '../features/plan/plan_settings_screen.dart';
 import '../features/plan/plan_week.dart';
+import '../features/receipts/receipt_screen.dart';
 import '../features/recipe/cook_mode_screen.dart';
 import '../features/recipe/recipe_screen.dart';
 import '../features/recipe_edit/recipe_editor_screen.dart';
 import '../features/shopping/shopping_screen.dart';
+import '../features/timers/timers_screen.dart';
+import '../features/weight/weight_screen.dart';
+import '../features/ingredients/bought_foods_screen.dart';
+import '../features/ingredients/own_foods_screen.dart';
 import '../importers/recipe_parser.dart';
 import 'home_shell.dart';
 
@@ -30,12 +37,46 @@ abstract final class Paths {
   /// The plan wizard; push with `PlanSettingsArgs` as `extra`.
   static const planSettings = '/plan-settings';
 
+  /// Every timer (1f). Pushed from the timer bar, the More tab, a step's
+  /// running timer and a timer's notification.
+  static const timers = '/timers';
+
+  /// The usual meal times and the reminders coming up (D-091).
+  static const mealTimes = '/meal-times';
+
+  /// Weight and graphs (3c, D-102), from More and a weigh-in reminder.
+  static const weight = '/weight';
+
+  /// More → My ingredients (D-104).
+  static const ownFoods = '/my-ingredients';
+
+  /// More → Restaurant & store food (D-180).
+  static const boughtFoods = '/bought-food';
+
+  /// A scanned receipt's review (2b); push with the photos taken (a
+  /// `List<String>` of file paths) as `extra`.
+  static const receipt = '/receipt';
+
   static const newRecipe = '/recipe/new';
-  static String importRecipe(String url) =>
-      Uri(path: '/recipe/import', queryParameters: {'url': url}).toString();
+
+  /// A new recipe saved as another version of [of]'s dish (D-230).
+  static String newVersion(String of) =>
+      Uri(path: newRecipe, queryParameters: {'versionOf': of}).toString();
+
+  /// [versionOf]: saved as another version of that recipe's dish (D-230).
+  static String importRecipe(String url, {String? versionOf}) => Uri(
+    path: '/recipe/import',
+    queryParameters: {'url': url, 'versionOf': ?versionOf},
+  ).toString();
 
   /// Push with the `ImportedRecipe` as `extra`.
   static const pasteRecipe = '/recipe/paste';
+
+  /// A recipe file from another phone (D-275); push with a `ReceivedFile`
+  /// as `extra`.
+  static const receivedRecipe = '/recipe/received';
+  static String pasteVersion(String of) =>
+      Uri(path: pasteRecipe, queryParameters: {'versionOf': of}).toString();
   static String recipe(String id) => '/recipe/$id';
   static String editRecipe(String id) => '/recipe/$id/edit';
   static String cook(String id, {String? variantId, int? servings}) => Uri(
@@ -76,21 +117,56 @@ GoRouter buildRouter() => GoRouter(
       builder: (context, state) =>
           PlanSettingsScreen(args: state.extra as PlanSettingsArgs?),
     ),
+    GoRoute(
+      path: Paths.timers,
+      builder: (context, state) => const TimersScreen(),
+    ),
+    GoRoute(
+      path: Paths.mealTimes,
+      builder: (context, state) => const MealTimesScreen(),
+    ),
+    GoRoute(
+      path: Paths.weight,
+      builder: (context, state) => const WeightScreen(),
+    ),
+    GoRoute(
+      path: Paths.ownFoods,
+      builder: (context, state) => const OwnFoodsScreen(),
+    ),
+    GoRoute(
+      path: Paths.boughtFoods,
+      builder: (context, state) => const BoughtFoodsScreen(),
+    ),
+    GoRoute(
+      path: Paths.receipt,
+      builder: (context, state) =>
+          ReceiptScreen(photos: state.extra as List<String>? ?? const []),
+    ),
     // Before '/recipe/:id', or "new", "import" and "paste" would be taken
     // for ids.
     GoRoute(
       path: Paths.newRecipe,
-      builder: (context, state) => const RecipeEditorScreen(),
+      builder: (context, state) =>
+          RecipeEditorScreen(versionOf: state.uri.queryParameters['versionOf']),
     ),
     GoRoute(
       path: '/recipe/import',
+      builder: (context, state) => ImportScreen(
+        url: state.uri.queryParameters['url'] ?? '',
+        versionOf: state.uri.queryParameters['versionOf'],
+      ),
+    ),
+    GoRoute(
+      path: Paths.receivedRecipe,
       builder: (context, state) =>
-          ImportScreen(url: state.uri.queryParameters['url'] ?? ''),
+          ReceivedRecipeScreen(file: state.extra as ReceivedFile?),
     ),
     GoRoute(
       path: Paths.pasteRecipe,
-      builder: (context, state) =>
-          PastedRecipeScreen(recipe: state.extra as ImportedRecipe?),
+      builder: (context, state) => PastedRecipeScreen(
+        recipe: state.extra as ImportedRecipe?,
+        versionOf: state.uri.queryParameters['versionOf'],
+      ),
     ),
     GoRoute(
       path: '/recipe/:id',

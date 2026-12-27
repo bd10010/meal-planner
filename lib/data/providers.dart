@@ -3,20 +3,37 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../domain/nutrition/estimate.dart';
+import '../domain/nutrition/own_food.dart';
+
 import 'db/database.dart';
 import 'import/recipe_importer.dart';
 import 'photos/photo_store.dart';
+import 'repositories/food_log_repository.dart';
+import 'repositories/meal_time_repository.dart';
+import 'repositories/own_food_repository.dart';
 import 'repositories/period_repository.dart';
 import 'repositories/plan_repository.dart';
+import 'repositories/pantry_repository.dart';
+import 'repositories/receipt_repository.dart';
 import 'repositories/recipe_repository.dart';
+import 'repositories/settings_repository.dart';
 import 'repositories/shopping_repository.dart';
 import 'repositories/tag_repository.dart';
+import 'repositories/weight_repository.dart';
+import 'sharing/recipe_files.dart';
 
 export 'db/database.dart';
+export 'repositories/food_log_repository.dart';
+export 'repositories/meal_time_repository.dart';
 export 'repositories/period_repository.dart';
 export 'repositories/plan_repository.dart';
+export 'repositories/pantry_repository.dart';
+export 'repositories/receipt_repository.dart';
 export 'repositories/recipe_repository.dart';
+export 'repositories/settings_repository.dart';
 export 'repositories/shopping_repository.dart';
+export 'repositories/weight_repository.dart';
 export 'repositories/tag_repository.dart';
 
 /// The app's database. Tests override this with an in-memory one.
@@ -57,6 +74,15 @@ final tagRepositoryProvider = Provider<TagRepository>(
   (ref) => TagRepository(ref.watch(databaseProvider)),
 );
 
+/// Recipes sent and received as files (5a, D-275).
+final recipeFilesProvider = Provider<RecipeFiles>(
+  (ref) => RecipeFiles(
+    ref.watch(databaseProvider),
+    ref.watch(recipeRepositoryProvider),
+    ref.watch(photoStoreProvider),
+  ),
+);
+
 /// What time it is. Widget tests override it, so "today" is a known day.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
@@ -76,6 +102,80 @@ final periodRepositoryProvider = Provider<PeriodRepository>(
 
 final shoppingRepositoryProvider = Provider<ShoppingRepository>(
   (ref) => ShoppingRepository(ref.watch(databaseProvider)),
+);
+
+final pantryRepositoryProvider = Provider<PantryRepository>(
+  (ref) => PantryRepository(
+    ref.watch(databaseProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+/// Scanned receipts (2b, D-067).
+final receiptRepositoryProvider = Provider<ReceiptRepository>(
+  (ref) => ReceiptRepository(
+    ref.watch(databaseProvider),
+    ref.watch(pantryRepositoryProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+/// Meal times and what reminders need (D-091).
+final mealTimeRepositoryProvider = Provider<MealTimeRepository>(
+  (ref) => MealTimeRepository(
+    ref.watch(databaseProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+/// The food log (3b, D-090).
+final foodLogRepositoryProvider = Provider<FoodLogRepository>(
+  (ref) => FoodLogRepository(
+    ref.watch(databaseProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+/// The owner's own ingredients (D-104).
+final ownFoodRepositoryProvider = Provider<OwnFoodRepository>(
+  (ref) => OwnFoodRepository(ref.watch(databaseProvider)),
+);
+
+/// Whether the app's first start adds the common single items to My
+/// ingredients (D-130). Widget tests turn it off (`pumpApp`), so each one
+/// starts with only what it saves.
+final starterItemsAtStartProvider = Provider<bool>((ref) => true);
+
+final ownFoodsProvider = StreamProvider<List<OwnFood>>(
+  (ref) => ref.watch(ownFoodRepositoryProvider).watchAll(),
+);
+
+/// The own food each single item's one-line recipe stands for, by the
+/// recipe's id (D-260).
+final itemFoodsProvider = StreamProvider<Map<String, OwnFood>>(
+  (ref) => ref.watch(ownFoodRepositoryProvider).watchItemFoods(),
+);
+
+/// Restaurant and store food with their recipes' ids, by place (D-180).
+final boughtItemsProvider = StreamProvider<List<BoughtItem>>(
+  (ref) => ref.watch(ownFoodRepositoryProvider).watchBought(),
+);
+
+/// The ingredient names in the owner's recipes, most used first: the
+/// "+ Add ingredient" pop-up's suggestions (D-104).
+final ingredientNamesProvider = FutureProvider.autoDispose<List<String>>(
+  (ref) => ref.watch(recipeRepositoryProvider).ingredientNames(),
+);
+
+final settingsRepositoryProvider = Provider<SettingsRepository>(
+  (ref) => SettingsRepository(ref.watch(databaseProvider)),
+);
+
+final weightRepositoryProvider = Provider<WeightRepository>(
+  (ref) => WeightRepository(
+    ref.watch(databaseProvider),
+    now: ref.watch(clockProvider),
+  ),
 );
 
 final tagsProvider = StreamProvider<List<Tag>>(
@@ -109,3 +209,48 @@ final recipeCountProvider = StreamProvider<int>(
 final recipeProvider = StreamProvider.autoDispose.family<RecipeDetail?, String>(
   (ref, id) => ref.watch(recipeRepositoryProvider).watchRecipe(id),
 );
+
+/// The versions of a recipe's dish, A first (D-230); empty when it has no
+/// other version.
+final recipeVersionsProvider = StreamProvider.autoDispose
+    .family<List<RecipeVersion>, String>(
+      (ref, id) => ref.watch(recipeRepositoryProvider).watchVersions(id),
+    );
+
+/// A version just saved from a recipe page's "Add a version" (D-230):
+/// that page ([AddedVersion.from]) switches to it once the editor closes.
+final addedVersionProvider =
+    NotifierProvider<AddedVersionNotifier, AddedVersion?>(
+      AddedVersionNotifier.new,
+    );
+
+typedef AddedVersion = ({String from, String id});
+
+class AddedVersionNotifier extends Notifier<AddedVersion?> {
+  @override
+  AddedVersion? build() => null;
+
+  void added(String from, String id) => state = (from: from, id: id);
+}
+
+/// What the "Goes with" sheet offers (D-115).
+final sideChoicesProvider = StreamProvider.autoDispose<SideChoices>(
+  (ref) => ref.watch(recipeRepositoryProvider).watchSideChoices(),
+);
+
+/// What a meal's "Drinks" can name (D-210): drink single items and
+/// recipes tagged Drink.
+final drinkChoicesProvider =
+    StreamProvider.autoDispose<List<({String id, String title})>>(
+      (ref) => ref.watch(recipeRepositoryProvider).watchDrinkChoices(),
+    );
+
+/// A recipe's nutrition and cost per serving, estimated from its
+/// ingredients (1h, D-080, D-082): worked out when shown, never stored
+/// (D-083). Null while the recipe loads, or when it's gone.
+final recipeEstimateProvider = Provider.autoDispose
+    .family<RecipeEstimate?, String>((ref, id) {
+      final d = ref.watch(recipeProvider(id)).value;
+      if (d == null) return null;
+      return estimateRecipe(d.ingredientDrafts, d.recipe.servings);
+    });

@@ -50,7 +50,6 @@ Future<int> loadSampleRecipes(
         freezerDays: s.freezerDays,
         freezeInstructions: s.freezeHow,
         reheatInstructions: s.reheatHow,
-        costPerServingCents: s.costCents,
         notes: s.notes,
         sourceType: RecipeSource.sample,
         tagIds: {
@@ -105,7 +104,6 @@ class SampleRecipe {
     this.freezerDays,
     this.freezeHow,
     this.reheatHow,
-    this.costCents,
     this.tools = const [],
     this.notes,
   });
@@ -136,7 +134,6 @@ class SampleRecipe {
   final int? freezerDays;
   final String? freezeHow;
   final String? reheatHow;
-  final int? costCents;
   final List<String> tools;
   final String? notes;
 }
@@ -177,7 +174,6 @@ const sampleRecipes = <SampleRecipe>[
     prep: 5,
     cook: 15,
     effort: Effort.easy,
-    costCents: 120,
     fridgeDays: 3,
     ingredients: '''
 200 g spaghetti
@@ -221,7 +217,6 @@ salt''',
     prep: 10,
     cook: 15,
     effort: Effort.easy,
-    costCents: 220,
     fridgeDays: 3,
     freezerDays: 30,
     notes:
@@ -271,7 +266,6 @@ salt''',
     servings: 1,
     prep: 5,
     effort: Effort.easy,
-    costCents: 90,
     fridgeDays: 3,
     leadTimeMinutes: 480,
     advancePrep: 'Mix everything in a jar the night before and refrigerate.',
@@ -304,7 +298,6 @@ salt''',
     prep: 2,
     cook: 5,
     effort: Effort.easy,
-    costCents: 80,
     ingredients: '''
 3 eggs
 1 tbsp butter
@@ -335,7 +328,6 @@ chives, chopped, optional''',
     prep: 20,
     cook: 35,
     effort: Effort.medium,
-    costCents: 300,
     leadTimeMinutes: 720,
     advancePrep:
         'Marinate the chicken in the fridge: at least 4 hours, overnight is '
@@ -400,7 +392,6 @@ cilantro, to serve''',
     prep: 10,
     cook: 15,
     effort: Effort.easy,
-    costCents: 250,
     fridgeDays: 3,
     freezerDays: 90,
     freezeHow: 'Freeze the cooked beef only.',
@@ -447,7 +438,6 @@ Toppings:
     prep: 15,
     cook: 35,
     effort: Effort.easy,
-    costCents: 280,
     fridgeDays: 3,
     variants: [
       SampleVariant('Oven', cook: 35),
@@ -498,7 +488,6 @@ Toppings:
     prep: 5,
     cook: 12,
     effort: Effort.easy,
-    costCents: 450,
     fridgeDays: 2,
     leadTimeMinutes: 720,
     advancePrep:
@@ -550,7 +539,6 @@ Toppings:
     prep: 10,
     cook: 45,
     effort: Effort.easy,
-    costCents: 60,
     fridgeDays: 3,
     variants: [
       SampleVariant('Oven', cook: 45),
@@ -598,7 +586,6 @@ Toppings:
     servings: 2,
     prep: 10,
     effort: Effort.easy,
-    costCents: 230,
     fridgeDays: 1,
     ingredients: '''
 2 tomatoes, cut into wedges
@@ -632,7 +619,6 @@ salt and pepper''',
     prep: 10,
     cook: 35,
     effort: Effort.easy,
-    costCents: 90,
     fridgeDays: 4,
     freezerDays: 90,
     freezeHow: 'Cool completely and freeze in single portions.',
@@ -678,7 +664,6 @@ salt''',
     prep: 15,
     cook: 60,
     effort: Effort.medium,
-    costCents: 230,
     fridgeDays: 4,
     freezerDays: 90,
     freezeHow: 'Cool, then freeze flat in bags.',
@@ -733,7 +718,6 @@ salt''',
     prep: 5,
     cook: 15,
     effort: Effort.easy,
-    costCents: 60,
     freezerDays: 60,
     freezeHow: 'Freeze cooled pancakes with paper between them.',
     reheatHow: 'Toast straight from frozen.',
@@ -776,7 +760,6 @@ maple syrup, to serve''',
     prep: 5,
     cook: 8,
     effort: Effort.easy,
-    costCents: 180,
     ingredients: '''
 1 can tuna, drained
 3 tbsp mayonnaise
@@ -811,7 +794,6 @@ maple syrup, to serve''',
     prep: 15,
     cook: 10,
     effort: Effort.medium,
-    costCents: 300,
     fridgeDays: 2,
     ingredients: '''
 4 oz rice noodles
@@ -862,7 +844,6 @@ Sauce:
     prep: 10,
     cook: 20,
     effort: Effort.easy,
-    costCents: 260,
     fridgeDays: 4,
     freezerDays: 60,
     ingredients: '''
@@ -908,7 +889,6 @@ Teriyaki sauce:
     prep: 15,
     cook: 10,
     effort: Effort.medium,
-    costCents: 400,
     leadTimeMinutes: 120,
     advancePrep:
         'Marinate the beef in the fridge for at least 2 hours (overnight is '
@@ -956,7 +936,6 @@ Teriyaki sauce:
     prep: 5,
     cook: 10,
     effort: Effort.easy,
-    costCents: 150,
     ingredients: '''
 1 can black beans, drained and rinsed
 1 cup shredded Monterey Jack
@@ -990,7 +969,6 @@ Teriyaki sauce:
     servings: 6,
     prep: 10,
     effort: Effort.easy,
-    costCents: 70,
     fridgeDays: 5,
     tools: ['Food processor'],
     ingredients: '''
@@ -1028,7 +1006,6 @@ Teriyaki sauce:
     prep: 15,
     cook: 60,
     effort: Effort.easy,
-    costCents: 40,
     fridgeDays: 7,
     freezerDays: 90,
     freezeHow: 'Wrap slices one by one, so you can take out one at a time.',
@@ -1071,7 +1048,6 @@ Teriyaki sauce:
     prep: 2,
     cook: 2,
     effort: Effort.easy,
-    costCents: 90,
     ingredients: '''
 2 eggs
 2 tbsp milk
@@ -1103,7 +1079,6 @@ salt and pepper''',
     prep: 10,
     cook: 12,
     effort: Effort.easy,
-    costCents: 180,
     fridgeDays: 4,
     ingredients: '''
 12 oz rotini pasta
@@ -1134,7 +1109,6 @@ salt and pepper''',
     prep: 10,
     cook: 25,
     effort: Effort.easy,
-    costCents: 150,
     ingredients: '''
 2 tbsp olive oil
 1 onion, chopped
@@ -1179,7 +1153,6 @@ crusty bread, to serve''',
     prep: 5,
     cook: 8,
     effort: Effort.easy,
-    costCents: 450,
     fridgeDays: 2,
     ingredients: '''
 1 lb large shrimp, peeled and deveined
@@ -1218,7 +1191,6 @@ salt and pepper''',
     prep: 15,
     cook: 480,
     effort: Effort.medium,
-    costCents: 260,
     fridgeDays: 4,
     freezerDays: 90,
     freezeHow: 'Freeze in portions with some of the juices.',

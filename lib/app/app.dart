@@ -1,9 +1,20 @@
+import 'dart:async';
+
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../data/providers.dart';
+import '../data/seed/starter_bought.dart';
+import '../data/seed/starter_items.dart';
+import '../features/calendar/reminder_providers.dart';
 import '../features/common/snack.dart';
 import '../features/import/import_screen.dart';
+import '../features/import/received_recipe_screen.dart';
+import '../features/timers/timer_providers.dart';
+import '../features/timers/timer_widgets.dart';
+import '../features/weight/weight_providers.dart';
 import 'keyboard_focus_guard.dart';
 import 'router.dart';
 import 'share_receiver.dart';
@@ -11,7 +22,7 @@ import 'share_receiver.dart';
 /// Fallback seed color when the wallpaper colors aren't available.
 const _fallbackSeed = Color(0xFF3B7A57);
 
-class MealPlannerApp extends StatefulWidget {
+class MealPlannerApp extends ConsumerStatefulWidget {
   const MealPlannerApp({super.key, this.dynamicColor = true});
 
   /// Wallpaper colors (Android 12+). Off in widget tests, which have no
@@ -19,10 +30,10 @@ class MealPlannerApp extends StatefulWidget {
   final bool dynamicColor;
 
   @override
-  State<MealPlannerApp> createState() => _MealPlannerAppState();
+  ConsumerState<MealPlannerApp> createState() => _MealPlannerAppState();
 }
 
-class _MealPlannerAppState extends State<MealPlannerApp> {
+class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
   // Created once per app, so rebuilds (e.g. a wallpaper color change) keep
   // the current tab and pages.
   late final GoRouter _router = buildRouter();
@@ -30,8 +41,13 @@ class _MealPlannerAppState extends State<MealPlannerApp> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
 
   /// A shared link opens the import (1b); a recipe's shared text opens
-  /// the editor, filled in (D-026).
+  /// the editor, filled in (D-026); so does a recipe file another phone
+  /// sent (D-275).
   late final _share = ShareReceiver(
+    onFile: (bytes, error) {
+      final ReceivedFile file = (bytes: bytes, error: error);
+      _router.push(Paths.receivedRecipe, extra: file);
+    },
     onShared: (text, subject) {
       final shared = readSharedText(text, subject: subject);
       if (!openShared(_router, shared)) {
@@ -42,14 +58,117 @@ class _MealPlannerAppState extends State<MealPlannerApp> {
     },
   );
 
+  /// Timers that rang and were dealt with from their notification go when
+  /// the app comes back (D-070); so do past meals, with "Count meals as
+  /// made" on (D-065).
+  late final _life = AppLifecycleListener(
+    onResume: () {
+      _refreshTimers();
+      _countPastMeals();
+      ref.read(reminderTickProvider.notifier).bump();
+    },
+  );
+
+  void _refreshTimers() => ref.read(timersProvider.notifier).refresh();
+
+  /// With "Count meals as made" on, a planned meal whose day is over counts
+  /// as made, and its food comes off the pantry (D-065). Does nothing
+  /// while the setting is off.
+  ///
+  /// Then the food log keeps the numbers of every meal whose day is over
+  /// (D-090), so changing a recipe later doesn't change past days.
+  void _countPastMeals() => unawaited(() async {
+    try {
+      await ref.read(planRepositoryProvider).markPastMealsMade();
+    } on Object catch (e) {
+      debugPrint('Count meals as made: $e');
+    }
+    try {
+      await ref.read(foodLogRepositoryProvider).keepPastMeals();
+    } on Object catch (e) {
+      debugPrint('Food log: $e');
+    }
+  }());
+
+  /// Names saved from earlier receipts, read again once the rules read
+  /// them better (D-088): "rf milk" becomes "2% milk".
+  void _rereadReceiptNames() => unawaited(
+    ref.read(receiptRepositoryProvider).rereadNames().catchError((Object e) {
+      debugPrint('Read receipt names again: $e');
+      return 0;
+    }),
+  );
+
+  /// The owner's own ingredients count in every estimate (D-104); the
+  /// first start adds the common single items (D-130) and restaurant and
+  /// store food (D-180), before, so the
+  /// two never write the items' recipes at once.
+  void _startOwnFoods() => unawaited(() async {
+    final foods = ref.read(ownFoodRepositoryProvider);
+    if (ref.read(starterItemsAtStartProvider)) {
+      try {
+        await addStarterItemsOnce(foods, ref.read(settingsRepositoryProvider));
+      } catch (e) {
+        debugPrint('Add starter items: $e');
+      }
+      try {
+        await addStarterBoughtOnce(foods, ref.read(settingsRepositoryProvider));
+      } catch (e) {
+        debugPrint('Add starter restaurant food: $e');
+      }
+    }
+    await foods.publish();
+  }());
+
+  /// A tap on a timer's notification (`main.dart`).
+  void _openTimers() => openTimersOn(_router);
+
+  /// A tap on a meal reminder opens its recipe (D-091).
+  void _openRecipe() {
+    if (ref.read(openRecipeRequestProvider).$2 case final id?) {
+      _router.push(Paths.recipe(id));
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _share.start();
+    _life;
+    _refreshTimers();
+    _countPastMeals();
+    _rereadReceiptNames();
+    _startOwnFoods();
+    // The app was started by a tap on a timer's notification.
+    if (ref.read(openTimersRequestProvider) > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openTimers());
+    }
+    // Meal reminders follow the plan, the recipes and the meal times
+    // (D-091): the service schedules what's wanted, and only that.
+    ref.listenManual(mealRemindersProvider, (_, next) {
+      if (next != null) ref.read(mealAlertsProvider).sync(next);
+    }, fireImmediately: true);
+    if (ref.read(openRecipeRequestProvider).$1 > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openRecipe());
+    }
+    // The weigh-in reminder (D-102): the next days', none on a day that
+    // has a weight.
+    ref.listenManual(weighInTimesProvider, (_, next) {
+      if (next != null) {
+        ref.read(weighInAlertsProvider).sync(next.times, next.unit);
+      }
+    }, fireImmediately: true);
+    if (ref.read(openWeightRequestProvider) > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openWeight());
+    }
   }
+
+  /// A tap on the weigh-in reminder opens the Weight page.
+  void _openWeight() => _router.push(Paths.weight);
 
   @override
   void dispose() {
+    _life.dispose();
     _share.stop();
     _router.dispose();
     super.dispose();
@@ -57,6 +176,10 @@ class _MealPlannerAppState extends State<MealPlannerApp> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(openTimersRequestProvider, (_, _) => _openTimers());
+    ref.listen(openRecipeRequestProvider, (_, _) => _openRecipe());
+    ref.listen(openWeightRequestProvider, (_, _) => _openWeight());
+
     return widget.dynamicColor
         ? DynamicColorBuilder(builder: _app)
         : _app(null, null);

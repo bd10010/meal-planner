@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:drift/drift.dart';
 
+import '../../domain/nutrition/estimate.dart';
+import '../../domain/nutrition/own_food.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_enums.dart';
@@ -12,10 +14,20 @@ import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/storage/shelf_life.dart';
 import '../db/database.dart';
+import 'pantry_repository.dart';
+import 'recipe_models.dart';
+import 'recipe_repository.dart' show versionLetters;
+import 'settings_repository.dart';
 
 /// A meal on the calendar with what's needed to show it.
 class MealView {
-  const MealView(this.meal, {this.recipe, this.variantName, this.cuisine});
+  const MealView(
+    this.meal, {
+    this.recipe,
+    this.variantName,
+    this.cuisine,
+    this.versionLetter,
+  });
 
   final PlannedMeal meal;
 
@@ -28,7 +40,16 @@ class MealView {
   /// The recipe's cuisine, for its placeholder's colour.
   final String? cuisine;
 
-  String get title => recipe?.title ?? meal.title ?? meal.mode.label;
+  /// Its recipe's letter among its dish's versions ("B"; D-230); null when
+  /// it has none.
+  final String? versionLetter;
+
+  /// "Chili (B)" for a version (D-230), so two of the same name differ.
+  String get title => switch (recipe?.title) {
+    final t? when versionLetter != null => '$t ($versionLetter)',
+    final t? => t,
+    null => meal.title ?? meal.mode.label,
+  };
 }
 
 /// Where a meal was before [PlanRepository.moveMeal] moved it, so Undo
@@ -54,10 +75,14 @@ class PlanRepository {
   /// the day it was put on the plan, which decides when its food is bought
   /// (D-050), so tests set it.
   PlanRepository(this._db, {DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+    : _now = now ?? DateTime.now,
+      _pantry = PantryRepository(_db, now: now);
 
   final AppDatabase _db;
   final DateTime Function() _now;
+
+  /// Marking a meal Made takes its food off the pantry (D-065).
+  final PantryRepository _pantry;
 
   static const lastUsedName = 'Last used';
 
@@ -96,8 +121,10 @@ class PlanRepository {
             .get();
     final ingredients = <String, Set<String>>{};
     final lines = <String, List<StorageLine>>{};
+    final drafts = <String, List<IngredientDraft>>{};
     for (final row in ingredientRows) {
       final line = row.readTable(_db.recipeIngredients);
+      drafts.putIfAbsent(line.recipeId, () => []).add(ingredientDraftOf(line));
       final name = row.readTableOrNull(_db.ingredients)?.name ?? line.name;
       ingredients
           .putIfAbsent(line.recipeId, () => {})
@@ -112,6 +139,7 @@ class PlanRepository {
 
     // Times as the recipe page shows them (wayTotalMinutes), so a recipe
     // that gives only prep and cook still meets a day's time limit or not.
+    // A variant's prep and cook are its own, else the recipe's (D-057).
     final byId = {for (final r in recipes) r.id: r};
     final variants = <String, List<PlannerVariant>>{};
     for (final v in await (_db.select(
@@ -133,48 +161,161 @@ class PlanRepository {
                 variantPrep: v.prepMinutes,
                 variantCook: v.cookMinutes,
               ),
+              prepMinutes: v.prepMinutes ?? r.prepMinutes,
+              cookMinutes: v.cookMinutes ?? r.cookMinutes,
             ),
           );
     }
 
+    // "Goes with" lists (D-115), without deleted recipes and tags.
+    final sideRecipes = <String, Set<String>>{};
+    final sideTags = <String, Set<String>>{};
+    for (final s in await _db.select(_db.recipeSides).get()) {
+      if (s.sideRecipeId case final id? when byId.containsKey(id)) {
+        sideRecipes.putIfAbsent(s.recipeId, () => {}).add(id);
+      } else if (s.sideTagId case final id?) {
+        sideTags.putIfAbsent(s.recipeId, () => {}).add(id);
+      }
+    }
+    final allLiveTags = {
+      for (final t in await (_db.select(
+        _db.tags,
+      )..where((t) => t.deletedAt.isNull())).get())
+        t.id,
+    };
+
+    // Single items (D-108): the meals each own ingredient is ticked for;
+    // restaurant food (D-180) is a main at those meals instead.
+    final ownRows = await (_db.select(
+      _db.ownFoods,
+    )..where((f) => f.deletedAt.isNull())).get();
+    final itemMeals = {for (final f in ownRows) f.id: mealsFromText(f.meals)};
+    final eatenOut = {
+      for (final f in ownRows)
+        if (f.bought == BoughtFrom.restaurant.name) f.id,
+    };
+    // Drinks (D-210): a meal's drink, never a side or an item of a meal.
+    final drinks = {
+      for (final f in ownRows)
+        if (f.course == ItemCourse.drink.saved) f.id,
+    };
+
+    // Nutrition and cost per serving (D-109, D-140): the recipe's own,
+    // else the estimate from its ingredients; null when neither knows.
+    _Numbers perServing(Recipe r) {
+      final e = estimateRecipe(drafts[r.id] ?? const [], r.servings);
+      // Each number its own, else the estimate's, as the food log has them.
+      double? pick(double? own, double estimated) =>
+          own ?? (e.isEmpty ? null : estimated);
+      return (
+        kcal: pick(r.caloriesPerServing, e.kcal),
+        protein: pick(r.proteinGramsPerServing, e.protein),
+        fat: pick(r.fatGramsPerServing, e.fat),
+        carbs: pick(r.carbsGramsPerServing, e.carbs),
+        cents:
+            r.costPerServingCents?.toDouble() ?? (e.cents > 0 ? e.cents : null),
+      );
+    }
+
     return [
       for (final r in recipes)
-        PlannerRecipe(
-          id: r.id,
-          title: r.title,
-          servings: r.servings,
-          totalMinutes: effectiveTotalMinutes(
-            r.totalMinutes,
-            r.prepMinutes,
-            r.cookMinutes,
+        if (r.ownFoodId == null || itemMeals.containsKey(r.ownFoodId))
+          _plannerRecipe(
+            r,
+            tags: tags[r.id] ?? const [],
+            ingredientNames: ingredients[r.id] ?? const {},
+            variants: variants[r.id] ?? const [],
+            perishables: perishablesOf(lines[r.id] ?? const []),
+            goesWithRecipeIds: sideRecipes[r.id] ?? const {},
+            goesWithTagIds: {
+              for (final id in sideTags[r.id] ?? const <String>{})
+                if (allLiveTags.contains(id)) id,
+            },
+            itemMeals: itemMeals[r.ownFoodId],
+            eatenOut: eatenOut.contains(r.ownFoodId),
+            drink: drinks.contains(r.ownFoodId),
+            nutrition: perServing(r),
           ),
-          effort: r.effort,
-          mealSlots: {
-            for (final t in tags[r.id] ?? const <Tag>[])
-              if (t.kind == TagKind.mealType) ?MealSlot.fromTagName(t.name),
-          },
-          sideOnly: isSideOnly([
-            for (final t in tags[r.id] ?? const <Tag>[])
-              if (t.kind == TagKind.course) t.name,
-          ]),
-          tagIds: {for (final t in tags[r.id] ?? const <Tag>[]) t.id},
-          cuisineIds: {
-            for (final t in tags[r.id] ?? const <Tag>[])
-              if (t.kind == TagKind.cuisine) t.id,
-          },
-          ingredientNames: ingredients[r.id] ?? const {},
-          isFavorite: r.isFavorite,
-          rating: r.rating,
-          leadTimeMinutes: r.leadTimeMinutes,
-          autoPlan: r.autoPlan,
-          lastCooked: r.lastCookedAt == null
-              ? null
-              : Day.of(r.lastCookedAt!.toLocal()),
-          variants: variants[r.id] ?? const [],
-          perishables: perishablesOf(lines[r.id] ?? const []),
-          fridgeDays: r.fridgeDays,
-        ),
     ];
+  }
+
+  static PlannerRecipe _plannerRecipe(
+    Recipe r, {
+    required List<Tag> tags,
+    required Set<String> ingredientNames,
+    required List<PlannerVariant> variants,
+    required List<Perishable> perishables,
+    required Set<String> goesWithRecipeIds,
+    required Set<String> goesWithTagIds,
+    required Set<MealSlot>? itemMeals,
+    required bool eatenOut,
+    required bool drink,
+    required _Numbers nutrition,
+  }) {
+    final courseNames = [
+      for (final t in tags)
+        if (t.kind == TagKind.course) t.name,
+      // A drink item is a Drink, as a recipe tagged so (D-210).
+      if (drink && r.ownFoodId != null && !eatenOut) 'Drink',
+    ];
+    // Restaurant food is a main, not an item (D-180).
+    final isItem = r.ownFoodId != null && !eatenOut;
+    return PlannerRecipe(
+      id: r.id,
+      title: r.title,
+      servings: r.servings,
+      totalMinutes: effectiveTotalMinutes(
+        r.totalMinutes,
+        r.prepMinutes,
+        r.cookMinutes,
+      ),
+      prepMinutes: r.prepMinutes,
+      cookMinutes: r.cookMinutes,
+      effort: r.effort,
+      // A single item's meals are its ticks (D-108).
+      mealSlots: isItem || eatenOut
+          ? itemMeals ?? const {}
+          : {
+              for (final t in tags)
+                if (t.kind == TagKind.mealType) ?MealSlot.fromTagName(t.name),
+            },
+      sideOnly: isItem || isSideOnly(courseNames),
+      courses: {for (final c in courseNames) c.trim().toLowerCase()},
+      tagIds: {for (final t in tags) t.id},
+      cuisineIds: {
+        for (final t in tags)
+          if (t.kind == TagKind.cuisine) t.id,
+      },
+      ingredientNames: ingredientNames,
+      isFavorite: r.isFavorite,
+      rating: r.rating,
+      leadTimeMinutes: r.leadTimeMinutes,
+      // Untagged would mean lunch or dinner ([fitsMeal]): restaurant food
+      // ticked for no meal is never planned.
+      autoPlan: r.autoPlan && !(eatenOut && (itemMeals ?? const {}).isEmpty),
+      lastCooked: r.lastCookedAt == null
+          ? null
+          : Day.of(r.lastCookedAt!.toLocal()),
+      variants: variants,
+      perishables: perishables,
+      // A single item is a side at the meals it's ticked for.
+      isSide: (isItem && !drink) || isSideCourse(courseNames),
+      sideCount: r.sideCount,
+      onlyListedSides: r.onlyListedSides,
+      goesWithRecipeIds: goesWithRecipeIds,
+      goesWithTagIds: goesWithTagIds,
+      fridgeDays: r.fridgeDays,
+      isItem: isItem,
+      eatenOut: eatenOut,
+      kcal: nutrition.kcal,
+      protein: nutrition.protein,
+      fat: nutrition.fat,
+      carbs: nutrition.carbs,
+      cents: nutrition.cents,
+      // Versions of one dish (D-230); not for single items.
+      dishId: r.ownFoodId == null ? r.dishId : null,
+      versionOrder: r.versionOrder,
+    );
   }
 
   /// Each recipe's perishables (D-048), by recipe id, kept up to date: the
@@ -214,6 +355,7 @@ class PlanRepository {
           mode: m.mode,
           recipeId: m.recipeId,
           title: m.title,
+          portion: m.portion,
         ),
   ];
 
@@ -298,23 +440,28 @@ class PlanRepository {
           ),
         );
 
-    final ids = {for (final m in meals) (m.day, m.slot): newId()};
+    // A dish's leftovers point at the dish in the same place of the meal
+    // they come from (D-110).
+    final ids = {for (final m in meals) m.dish: newId()};
     await _db.batch((b) {
       b.insertAll(_db.plannedMeals, [
         for (final m in meals)
           PlannedMealsCompanion.insert(
-            id: Value(ids[(m.day, m.slot)]!),
+            id: Value(ids[m.dish]!),
             day: m.day,
             slot: m.slot,
+            position: Value(m.position),
             mode: m.mode,
             recipeId: Value(m.recipeId),
             variantId: Value(m.variantId),
             servings: m.servings,
             people: m.people,
+            portion: Value(m.portion),
             locked: Value(locked.contains(m.key)),
-            leftoverOfId: Value(
-              m.leftoverOf == null ? null : ids[m.leftoverOf!],
-            ),
+            leftoverOfId: Value(switch (m.leftoverOf) {
+              (final day, final slot) => ids[(day, slot, m.position)],
+              null => null,
+            }),
             planId: Value(plan.id),
             createdAt: Value(now),
             updatedAt: Value(now),
@@ -322,8 +469,9 @@ class PlanRepository {
       ]);
     });
 
-    // "Last used" is a preset: no rules for single dates (D-009).
-    await _rememberSettings(jsonEncode(settings.withoutDates.toJson()), now);
+    // "Last used" is a preset: no rules for single dates, no Must include
+    // (D-009, D-057).
+    await _rememberSettings(jsonEncode(settings.forPreset.toJson()), now);
     if (presetId != null) {
       await (_db.update(_db.planPresets)..where((p) => p.id.equals(presetId)))
           .write(PlanPresetsCompanion(lastUsedAt: Value(now)));
@@ -392,17 +540,21 @@ class PlanRepository {
                 (_db.plannedMeals.recipeId.isNull() |
                     _db.recipes.deletedAt.isNull()),
           );
-    return q.watch().map(
-      (rows) => [
+    return q.watch().asyncMap((rows) async {
+      final letters = await versionLetters(_db, {
+        for (final row in rows) ?row.readTableOrNull(_db.recipes)?.dishId,
+      });
+      return [
         for (final row in rows)
           MealView(
             row.readTable(_db.plannedMeals),
             recipe: row.readTableOrNull(_db.recipes),
             variantName: row.readTableOrNull(_db.recipeVariants)?.name,
             cuisine: row.read(cuisine),
+            versionLetter: letters[row.readTableOrNull(_db.recipes)?.id],
           ),
-      ],
-    );
+      ];
+    });
   }
 
   static int _byTime(MealView a, MealView b) {
@@ -581,6 +733,34 @@ class PlanRepository {
     ),
   );
 
+  /// How much of a dish the owner eats, in servings ([portion], D-140,
+  /// D-260). What's cooked follows it in whole servings: a cooked dish's
+  /// servings change by as many as the owner's plate needs more or less
+  /// (3 bananas: 3 on the shopping list), and leftovers change the
+  /// servings of the meal they come from.
+  Future<void> setPortion(String id, double portion) =>
+      _db.transaction(() async {
+        final meal = await _meal(id);
+        if (meal.portion == portion) return;
+        final by =
+            wholeServings(eaters(meal.people, portion)) -
+            wholeServings(eaters(meal.people, meal.portion));
+        await _write(
+          id,
+          PlannedMealsCompanion(
+            portion: Value(portion),
+            servings: meal.mode == MealMode.cook
+                ? Value(max(1, meal.servings + by))
+                : meal.mode == MealMode.leftovers
+                ? Value(wholeServings(eaters(meal.people, portion)))
+                : const Value.absent(),
+          ),
+        );
+        if (meal.mode == MealMode.leftovers && by != 0) {
+          await _shareServings(meal, by);
+        }
+      });
+
   /// How many people eat a meal. Its servings change by as many, so a
   /// cooked meal still makes its leftovers.
   Future<void> setPeople(String id, int people) => _db.transaction(() async {
@@ -603,8 +783,9 @@ class PlanRepository {
   );
 
   /// Made, skipped or back to planned. Making a cooked meal counts as
-  /// cooking its recipe (times cooked, last cooked); undoing that takes
-  /// the count back.
+  /// cooking its recipe (times cooked, last cooked) and takes its food off
+  /// the pantry (D-065); undoing that takes the count back and puts the
+  /// food back.
   Future<void> setStatus(String id, MealStatus status) =>
       _db.transaction(() async {
         final meal = await _meal(id);
@@ -614,6 +795,11 @@ class PlanRepository {
         if (meal.mode != MealMode.cook || recipeId == null) return;
         final made = status == MealStatus.made;
         if (!made && meal.status != MealStatus.made) return;
+        if (made) {
+          await _pantry.takeFor(id);
+        } else {
+          await _pantry.putBackFor(id);
+        }
         final recipe = await (_db.select(
           _db.recipes,
         )..where((r) => r.id.equals(recipeId))).getSingleOrNull();
@@ -631,6 +817,36 @@ class PlanRepository {
           ),
         );
       });
+
+  /// The owner's "Count meals as made" (D-065): the meals from the day it
+  /// was turned on up to yesterday that are still planned (any mode but
+  /// skip) become made, through [setStatus], so their food comes off the
+  /// pantry. Returns how many. Nothing while it's off.
+  Future<int> markPastMealsMade() async {
+    final since = await SettingsRepository(_db).autoMadeSinceDay();
+    if (since == null) return 0;
+    final yesterday = Day.of(_now()).add(-1);
+    if (yesterday.isBefore(since)) return 0;
+    final meals =
+        await (_db.select(_db.plannedMeals)
+              ..where(
+                (m) =>
+                    m.deletedAt.isNull() &
+                    m.status.equalsValue(MealStatus.planned) &
+                    m.mode.equalsValue(MealMode.skip).not() &
+                    m.day.isBetweenValues(since.iso, yesterday.iso),
+              )
+              ..orderBy([
+                (m) => OrderingTerm.asc(m.day),
+                (m) => OrderingTerm.asc(m.slot),
+                (m) => OrderingTerm.asc(m.position),
+              ]))
+            .get();
+    for (final m in meals) {
+      await setStatus(m.id, MealStatus.made);
+    }
+    return meals.length;
+  }
 
   /// Deletes a meal and the leftovers made from it. Returns every id
   /// deleted, for Undo ([restoreMeals]). Deleting leftovers alone makes
@@ -748,7 +964,7 @@ class PlanRepository {
         .insertReturning(
           PlanPresetsCompanion.insert(
             name: clean,
-            settings: jsonEncode(settings.withoutDates.toJson()),
+            settings: jsonEncode(settings.forPreset.toJson()),
           ),
         );
   }
@@ -756,7 +972,7 @@ class PlanRepository {
   Future<void> updatePreset(String id, PlanSettings settings) => _writePreset(
     id,
     PlanPresetsCompanion(
-      settings: Value(jsonEncode(settings.withoutDates.toJson())),
+      settings: Value(jsonEncode(settings.forPreset.toJson())),
     ),
   );
 
@@ -835,3 +1051,12 @@ class PlanRepository {
         c.copyWith(updatedAt: Value(DateTime.now())),
       );
 }
+
+/// A serving's nutrition and cost for the planner (D-140); null: not known.
+typedef _Numbers = ({
+  double? kcal,
+  double? protein,
+  double? fat,
+  double? carbs,
+  double? cents,
+});

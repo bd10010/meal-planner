@@ -1,3 +1,4 @@
+import '../nutrition/serving_nutrition.dart';
 import 'recipe_enums.dart';
 
 /// A complete recipe as the editor (and, from Phase 1b, the importers)
@@ -23,6 +24,8 @@ class RecipeDraft {
     this.freezeInstructions,
     this.reheatInstructions,
     this.costPerServingCents,
+    this.nutrition = const ServingNutrition(),
+    this.nutritionSource,
     this.autoPlan = true,
     this.sourceType = RecipeSource.manual,
     this.sourceUrl,
@@ -32,6 +35,9 @@ class RecipeDraft {
     this.steps = const [],
     this.ingredients = const [],
     this.tools = const [],
+    this.sideCount = 0,
+    this.onlyListedSides = false,
+    this.goesWith = const [],
   });
 
   /// Null for a recipe that hasn't been saved yet.
@@ -59,6 +65,13 @@ class RecipeDraft {
   final String? reheatInstructions;
   final int? costPerServingCents;
 
+  /// The recipe's own nutrition per serving, from its site or typed in;
+  /// empty = the estimate (D-083, D-085).
+  final ServingNutrition nutrition;
+
+  /// Where [nutrition] came from; null when it's empty.
+  final NutritionSource? nutritionSource;
+
   /// False = "don't auto-plan": kept in the library, never picked by the
   /// planner (D-009).
   final bool autoPlan;
@@ -70,6 +83,15 @@ class RecipeDraft {
   final List<StepDraft> steps;
   final List<IngredientDraft> ingredients;
   final List<String> tools;
+
+  /// How many sides the planner adds with it; 0 = none (D-115).
+  final int sideCount;
+
+  /// Sides only from [goesWith], even when a plan asks for random ones.
+  final bool onlyListedSides;
+
+  /// Its "Goes with" list: side recipes and tags, in order (D-115).
+  final List<SideDraft> goesWith;
 
   /// The same draft with a photo and tags, which an importer adds after
   /// parsing. (Not a general copyWith: nothing else needs one yet.)
@@ -91,6 +113,8 @@ class RecipeDraft {
         freezeInstructions: freezeInstructions,
         reheatInstructions: reheatInstructions,
         costPerServingCents: costPerServingCents,
+        nutrition: nutrition,
+        nutritionSource: nutritionSource,
         autoPlan: autoPlan,
         sourceType: sourceType,
         sourceUrl: sourceUrl,
@@ -100,7 +124,68 @@ class RecipeDraft {
         steps: steps,
         ingredients: ingredients,
         tools: tools,
+        sideCount: sideCount,
+        onlyListedSides: onlyListedSides,
+        goesWith: goesWith,
       );
+
+  /// The same draft with other sides (the recipe page's "Goes with").
+  RecipeDraft withSides({
+    required int sideCount,
+    required bool onlyListedSides,
+    required List<SideDraft> goesWith,
+  }) => RecipeDraft(
+    id: id,
+    title: title,
+    description: description,
+    coverPhoto: coverPhoto,
+    servings: servings,
+    prepMinutes: prepMinutes,
+    cookMinutes: cookMinutes,
+    totalMinutes: totalMinutes,
+    effort: effort,
+    leadTimeMinutes: leadTimeMinutes,
+    advancePrepNotes: advancePrepNotes,
+    fridgeDays: fridgeDays,
+    freezerDays: freezerDays,
+    freezeInstructions: freezeInstructions,
+    reheatInstructions: reheatInstructions,
+    costPerServingCents: costPerServingCents,
+    nutrition: nutrition,
+    nutritionSource: nutritionSource,
+    autoPlan: autoPlan,
+    sourceType: sourceType,
+    sourceUrl: sourceUrl,
+    notes: notes,
+    tagIds: tagIds,
+    variants: variants,
+    steps: steps,
+    ingredients: ingredients,
+    tools: tools,
+    sideCount: sideCount,
+    onlyListedSides: onlyListedSides,
+    goesWith: goesWith,
+  );
+}
+
+/// The most sides one recipe can ask for.
+const maxSides = 6;
+
+/// One line of a recipe's "Goes with" list: a side recipe or a tag (every
+/// recipe with it). Exactly one is set.
+class SideDraft {
+  const SideDraft.recipe(String this.recipeId) : tagId = null;
+  const SideDraft.tag(String this.tagId) : recipeId = null;
+
+  final String? recipeId;
+  final String? tagId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SideDraft && other.recipeId == recipeId && other.tagId == tagId;
+
+  @override
+  int get hashCode => Object.hash(recipeId, tagId);
 }
 
 /// Another way to cook the same recipe, e.g. "Air fryer" instead of "Oven".

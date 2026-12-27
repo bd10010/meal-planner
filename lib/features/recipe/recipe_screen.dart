@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../app/router.dart';
+import '../../app/share_receiver.dart';
 import '../../data/providers.dart';
 import '../../domain/format/durations.dart';
 import '../../domain/ingredients/scaler.dart';
@@ -15,8 +15,14 @@ import '../../domain/recipes/recipe_enums.dart';
 import '../common/recipe_photo.dart';
 import '../common/screen_awake.dart';
 import '../common/snack.dart';
+import '../ingredients/own_food_sheet.dart';
 import '../plan/add_meal.dart';
+import '../timers/timer_providers.dart';
+import '../timers/timer_widgets.dart';
+import 'nutrition_parts.dart';
 import 'recipe_parts.dart';
+import 'sides_parts.dart';
+import 'versions_parts.dart';
 
 /// One recipe: photo, times, variants, ingredients scaled to the chosen
 /// servings, steps, and everything else about it. It's also the page to
@@ -35,6 +41,11 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
   static const _photoHeight = 280.0;
 
   final _scroll = ScrollController();
+
+  /// The recipe shown: [RecipeScreen.id], or another version of it picked
+  /// in the Versions row (D-230), switched in place so back still goes
+  /// where the page came from.
+  late String _id = widget.id;
 
   /// Servings chosen with the stepper; null = the recipe's own.
   int? _servings;
@@ -63,8 +74,16 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final async = ref.watch(recipeProvider(widget.id));
+    // A version added from this page's "Add a version" (D-230).
+    ref.listen(addedVersionProvider, (_, added) {
+      if (added != null && added.from == _id) _showVersion(added.id);
+    });
+    final async = ref.watch(recipeProvider(_id));
     return switch (async) {
+      // A single item's one-line recipe (D-108): its own short page.
+      AsyncData(value: final d?) when d.recipe.ownFoodId != null => ItemPage(
+        detail: d,
+      ),
       AsyncData(value: final d?) => _page(d),
       AsyncData() => _message('This recipe was deleted.'),
       AsyncError() => _message("Couldn't open this recipe."),
@@ -73,6 +92,17 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
         body: const Center(child: CircularProgressIndicator()),
       ),
     };
+  }
+
+  /// Shows the version [id] in place of this one, from its top.
+  void _showVersion(String id) {
+    if (id == _id) return;
+    setState(() {
+      _id = id;
+      _servings = null;
+      _variantId = null;
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   Widget _message(String text) => Scaffold(
@@ -106,8 +136,15 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
     final factor = scaleFactor(r.servings, servings);
     final steps = d.stepsFor(variant?.id);
     final repo = ref.read(recipeRepositoryProvider);
+    final anyTimers = ref.watch(timersProvider.select((t) => t.isNotEmpty));
+    final estimate = ref.watch(recipeEstimateProvider(_id));
+    final hasVersions =
+        (ref.watch(recipeVersionsProvider(_id)).value ?? const []).isNotEmpty;
 
     return Scaffold(
+      // Only while there are timers: any bottom bar takes the phone's
+      // navigation-bar inset away from the page (the last SizedBox).
+      bottomNavigationBar: anyTimers ? const TimerBar(bottomSafe: true) : null,
       body: CustomScrollView(
         controller: _scroll,
         slivers: [
@@ -148,8 +185,13 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                 onPressed: () => repo.setFavorite(r.id, !r.isFavorite),
               ),
               _RecipeMenu(
+                hasVersions: hasVersions,
                 onEdit: () => context.push(Paths.editRecipe(r.id)),
                 onCook: () => _cook(d, variant?.id, servings),
+                onSend: () => _send(r.id, r.title),
+                onAddVersion: () => showAddVersionSheet(context, ref, r.id),
+                onVersionOf: () => makeVersionOf(context, ref, r.id),
+                onOwnRecipe: () => leaveVersions(context, ref, r.id),
                 onDelete: () => _delete(r.id),
               ),
             ],
@@ -168,6 +210,8 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     ),
                   ),
                 ],
+                // Chili A, B, C (D-230).
+                VersionsRow(recipeId: r.id, onSelected: _showVersion),
                 const SizedBox(height: 4),
                 RatingStars(
                   rating: r.rating,
@@ -197,9 +241,18 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     if (total != null) ('Total', formatMinutes(total)),
                     if (r.effort case final e?) ('Effort', e.label),
                     if (r.costPerServingCents case final c?)
-                      ('Per serving', formatCents(c)),
+                      ('Per serving', formatCents(c))
+                    else if (estimate != null && estimate.cents > 0)
+                      ('Per serving', approxMoney(estimate.cents)),
                   ],
                 ),
+                if (estimate != null)
+                  NutritionFacts(
+                    estimate: estimate,
+                    own: d.ownNutrition,
+                    source: r.nutritionSource,
+                    ownCents: r.costPerServingCents,
+                  ),
                 if (r.leadTimeMinutes != null || r.advancePrepNotes != null)
                   AdvancePrepCard(
                     leadTimeMinutes: r.leadTimeMinutes,
@@ -225,23 +278,38 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                 // No big Cook button: the owner cooks from this page, and
                 // cook mode is in the ⋮ menu (D-024).
                 const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.event_outlined),
-                  label: const Text('Add to plan'),
-                  onPressed: () => addMealInteractive(
-                    context,
-                    repo: ref.read(planRepositoryProvider),
-                    today: Day.of(ref.read(clockProvider)()),
-                    slot: MealSlot.usual({
-                      for (final t in d.tags)
-                        if (t.kind == TagKind.mealType)
-                          ?MealSlot.fromTagName(t.name),
-                    }),
-                    recipeId: r.id,
-                    recipeTitle: r.title,
-                    variantId: d.variants.length > 1 ? variant?.id : null,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.event_outlined),
+                        label: const Text('Add to plan'),
+                        onPressed: () => addMealInteractive(
+                          context,
+                          repo: ref.read(planRepositoryProvider),
+                          today: Day.of(ref.read(clockProvider)()),
+                          slot: MealSlot.usual({
+                            for (final t in d.tags)
+                              if (t.kind == TagKind.mealType)
+                                ?MealSlot.fromTagName(t.name),
+                          }),
+                          recipeId: r.id,
+                          recipeTitle: r.title,
+                          variantId: d.variants.length > 1 ? variant?.id : null,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.timer_outlined),
+                        label: const Text('Timer'),
+                        onPressed: () => _timer(r.id, r.title, steps),
+                      ),
+                    ),
+                  ],
                 ),
+                if (showsGoesWith(d)) GoesWithSection(detail: d),
                 const Divider(height: 32),
                 Row(
                   children: [
@@ -262,7 +330,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     alignment: Alignment.centerRight,
                     child: TextButton(
                       onPressed: () => setState(() => _servings = null),
-                      child: Text('Back to ${r.servings} (the recipe)'),
+                      child: Text('Reset to ${r.servings}'),
                     ),
                   ),
                 if (d.ingredients.isEmpty)
@@ -275,7 +343,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                 if (steps.isEmpty)
                   const MutedText('No steps yet.')
                 else
-                  StepList(steps: steps, title: r.title),
+                  StepList(steps: steps, title: r.title, recipeId: r.id),
                 const SizedBox(height: 8),
               ],
             ),
@@ -357,6 +425,46 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
     ),
   );
 
+  /// The Timer button: this recipe's step times, or a quick length.
+  Future<void> _timer(String id, String title, List<RecipeStep> steps) async {
+    final choice = await pickTimer(
+      context,
+      recipeTitle: title,
+      steps: stepTimeChoices([
+        for (final s in steps)
+          (id: s.id, text: s.body, timerSeconds: s.timerSeconds),
+      ]),
+    );
+    if (choice == null || !mounted) return;
+    await startTimerInteractive(
+      context,
+      label: choice.label,
+      seconds: choice.seconds,
+      detail: choice.detail,
+      recipeId: id,
+      stepId: choice.stepId,
+    );
+  }
+
+  /// Sends the recipe as a file through Android's share sheet: Messages,
+  /// WhatsApp, Quick Share, email (5a, D-275). The other phone opens it
+  /// in its own Meal Planner.
+  Future<void> _send(String id, String title) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final file = await ref.read(recipeFilesProvider).write(id);
+      if (file == null) return;
+      final shared = await ShareReceiver.shareFile(
+        file.bytes,
+        name: file.name,
+        subject: title,
+      );
+      if (!shared) showSnackOn(messenger, "Couldn't send the recipe");
+    } catch (e) {
+      showSnackOn(messenger, "Couldn't send the recipe ($e)");
+    }
+  }
+
   /// Deletes at once and offers Undo: no "are you sure?" (CLAUDE.md:
   /// removing things must take no effort).
   Future<void> _delete(String id) async {
@@ -373,17 +481,29 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
   }
 }
 
-enum _MenuAction { edit, cook, delete }
+enum _MenuAction { edit, cook, send, addVersion, versionOf, ownRecipe, delete }
 
 class _RecipeMenu extends StatelessWidget {
   const _RecipeMenu({
+    required this.hasVersions,
     required this.onEdit,
     required this.onCook,
+    required this.onSend,
+    required this.onAddVersion,
+    required this.onVersionOf,
+    required this.onOwnRecipe,
     required this.onDelete,
   });
 
+  /// Versions of its dish (D-230): "Make it its own recipe" rather than
+  /// "Make a version of…".
+  final bool hasVersions;
   final VoidCallback onEdit;
   final VoidCallback onCook;
+  final VoidCallback onSend;
+  final VoidCallback onAddVersion;
+  final VoidCallback onVersionOf;
+  final VoidCallback onOwnRecipe;
   final VoidCallback onDelete;
 
   @override
@@ -392,21 +512,52 @@ class _RecipeMenu extends StatelessWidget {
       onSelected: (a) => switch (a) {
         _MenuAction.edit => onEdit(),
         _MenuAction.cook => onCook(),
+        _MenuAction.send => onSend(),
+        _MenuAction.addVersion => onAddVersion(),
+        _MenuAction.versionOf => onVersionOf(),
+        _MenuAction.ownRecipe => onOwnRecipe(),
         _MenuAction.delete => onDelete(),
       },
-      itemBuilder: (context) => const [
-        PopupMenuItem(
+      itemBuilder: (context) => [
+        const PopupMenuItem(
           value: _MenuAction.edit,
           child: ListTile(leading: Icon(Icons.edit), title: Text('Edit')),
         ),
-        PopupMenuItem(
+        const PopupMenuItem(
           value: _MenuAction.cook,
           child: ListTile(
             leading: Icon(Icons.play_arrow),
             title: Text('Cook mode'),
           ),
         ),
-        PopupMenuItem(
+        const PopupMenuItem(
+          value: _MenuAction.send,
+          child: ListTile(leading: Icon(Icons.send), title: Text('Send')),
+        ),
+        const PopupMenuItem(
+          value: _MenuAction.addVersion,
+          child: ListTile(
+            leading: Icon(Icons.layers_outlined),
+            title: Text('Add a version'),
+          ),
+        ),
+        if (hasVersions)
+          const PopupMenuItem(
+            value: _MenuAction.ownRecipe,
+            child: ListTile(
+              leading: Icon(Icons.call_split),
+              title: Text('Make it its own recipe'),
+            ),
+          )
+        else
+          const PopupMenuItem(
+            value: _MenuAction.versionOf,
+            child: ListTile(
+              leading: Icon(Icons.merge),
+              title: Text('Make a version of…'),
+            ),
+          ),
+        const PopupMenuItem(
           value: _MenuAction.delete,
           child: ListTile(
             leading: Icon(Icons.delete_outline),
@@ -425,6 +576,63 @@ String formatDays(int days) {
   return days == 1 ? '1 day' : '$days days';
 }
 
-/// Money in the phone's currency format ("\$2.50").
-String formatCents(int cents) =>
-    NumberFormat.simpleCurrency().format(cents / 100);
+/// What a planned single item opens (D-108): it isn't a recipe to cook,
+/// so its amount, its label's numbers and the meals it's planned for,
+/// with a way to change it in My ingredients.
+@visibleForTesting
+class ItemPage extends ConsumerWidget {
+  const ItemPage({super.key, required this.detail});
+
+  final RecipeDetail detail;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final food = (ref.watch(ownFoodsProvider).value ?? const [])
+        .where((f) => f.id == detail.recipe.ownFoodId)
+        .firstOrNull;
+    return Scaffold(
+      appBar: AppBar(title: Text(detail.recipe.title)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          Text(switch (food?.bought) {
+            null => 'A single item from My foods',
+            final b =>
+              '${b.label} food'
+                  '${food!.place.trim().isEmpty ? '' : ' from ${food.place.trim()}'}'
+                  ' (More → Restaurant & store food)',
+          }, style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
+          const SizedBox(height: 16),
+          if (food != null) ...[
+            Text(
+              'One serving: ${food.per.text}',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(ownFoodSummary(food), style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 4),
+            Text(
+              ownFoodMealsText(food) ??
+                  (food.isRestaurant
+                      ? 'Plans have it only when you add it.'
+                      : 'Plans add it only where a recipe '
+                            'lists it as a side.'),
+              style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+            ),
+            const SizedBox(height: 20),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Change it'),
+                onPressed: () => showOwnFoodSheet(context, food: food),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

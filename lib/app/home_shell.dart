@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/library/library_screen.dart';
+import '../features/pantry/pantry_add.dart';
 import '../features/plan/plan_providers.dart';
 import '../features/plan/plan_week.dart';
 import '../features/shopping/shopping_screen.dart';
+import '../features/timers/timer_widgets.dart';
 
 /// Bottom navigation around the five tabs (D-006). The Plan tab is home:
 /// back on any other tab returns to Plan instead of closing the app (D-017),
@@ -49,6 +51,8 @@ class HomeShell extends ConsumerWidget {
     final planSelecting =
         onHomeTab && ref.watch(planSelectionProvider).isNotEmpty;
     final planDragging = onHomeTab && ref.watch(planDraggingProvider);
+    final planMonth =
+        onHomeTab && ref.watch(planViewProvider) == PlanView.month;
     // Back leaves the app only from the Plan tab, and not while selecting.
     final leaves = onHomeTab && !planSelecting;
     return PopScope(
@@ -83,17 +87,30 @@ class HomeShell extends ConsumerWidget {
         // snackbars show in this outer Scaffold, and only a button in the
         // same Scaffold moves up out of their way.
         floatingActionButton: switch (shell.currentIndex) {
-          0 when !planSelecting && !planDragging => const PlanFab(),
+          // Not over the month calendar: its "+" buttons sit at the
+          // right edge, where this button would cover them (D-101).
+          0 when !planSelecting && !planDragging && !planMonth =>
+            const PlanFab(),
           1 when !selecting => const LibraryFab(),
           2 => const ShoppingFab(),
+          3 => const PantryFab(),
           _ => null,
         },
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: shell.currentIndex,
-          // Tapping the current tab again goes back to that tab's first page.
-          onDestinationSelected: (i) =>
-              shell.goBranch(i, initialLocation: i == shell.currentIndex),
-          destinations: destinations,
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // While any timer exists, the next to finish, on every tab
+            // (D-010, D-070).
+            const TimerBar(),
+            NavigationBar(
+              selectedIndex: shell.currentIndex,
+              // Tapping the current tab again goes back to that tab's first
+              // page.
+              onDestinationSelected: (i) =>
+                  shell.goBranch(i, initialLocation: i == shell.currentIndex),
+              destinations: destinations,
+            ),
+          ],
         ),
       ),
     );

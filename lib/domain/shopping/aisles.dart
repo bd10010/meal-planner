@@ -27,6 +27,7 @@ const _condiments = {
   'coconut milk',
   'dressing',
   'honey',
+  'horseradish',
   'jam',
   'ketchup',
   'mayo',
@@ -262,7 +263,12 @@ Aisle aisleFor(String key, {Iterable<String?> unitKeys = const []}) {
     (t) => t.contains(' ') ? padded.contains(' $t ') : words.contains(t),
   );
 
-  if (words.contains('frozen') || padded.contains(' ice cream ')) {
+  // Fries and tots are sold frozen ("KRO FRIES" on a receipt, D-088).
+  if (words.contains('frozen') ||
+      padded.contains(' ice cream ') ||
+      key == 'fry' ||
+      key == 'french fry' ||
+      padded.contains(' tater tot ')) {
     return Aisle.frozen;
   }
   if (unitKeys.any(_shelfUnits.contains)) return Aisle.pantry;

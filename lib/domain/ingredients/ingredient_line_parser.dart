@@ -82,9 +82,12 @@ ParsedLine? parseIngredientLine(String line) {
   // Quantity (or a range) at the start.
   double? quantity, quantityMax;
   final q = _quantity.firstMatch(s);
+  // "400g" or "400 g", as written, for a package size note.
+  var quantityGap = '';
   if (q != null) {
     quantity = _number(q.group(1)!);
     if (q.group(2) != null) quantityMax = _number(q.group(2)!);
+    quantityGap = s.substring(q.end).startsWith(' ') ? ' ' : '';
     s = s.substring(q.end).trim();
   }
 
@@ -97,8 +100,39 @@ ParsedLine? parseIngredientLine(String line) {
     }
   }
 
-  // Unit: only after a quantity, or after "a"/"an" ("a pinch of salt").
   String? unit;
+
+  // "2 x 400g tins tomatoes": two cans of 400 g each.
+  if (quantity != null) {
+    final times = _timesPackage.firstMatch(s);
+    final size = times == null ? null : unitFromWord(times.group(2)!);
+    final package = times == null ? null : unitFromWord(times.group(3)!);
+    if (size?.toBase != null && _packageKeys.contains(package?.key)) {
+      unit = package!.key;
+      notes.add(times!.group(1)!.trim());
+      s = s.substring(times.end).trim();
+    }
+  }
+
+  // A word saying how full the spoon is ("1 heaped tsp", "2 level tbsp")
+  // goes to the note, so the unit after it is still read.
+  if (quantity != null && unit == null) {
+    final fill = _spoonFill.firstMatch(s);
+    if (fill != null && _unitAtStart(s.substring(fill.end)) != null) {
+      notes.add(fill.group(1)!.toLowerCase());
+      s = s.substring(fill.end);
+    }
+  }
+
+  // A unit written against a slash and a second measure: "400 g/14oz".
+  if (quantity != null && unit == null) {
+    s = s.replaceFirstMapped(
+      RegExp(r'^([a-zA-Z.]+)/(?=\s*\d)'),
+      (m) => '${m.group(1)} / ',
+    );
+  }
+
+  // Unit: only after a quantity, or after "a"/"an" ("a pinch of salt").
   if (quantity == null) {
     final article = RegExp(
       r'^(a|an)\s+(\S+)',
@@ -109,11 +143,37 @@ ParsedLine? parseIngredientLine(String line) {
       s = s.substring(article.group(1)!.length).trim();
     }
   }
-  if (quantity != null) {
+  if (quantity != null && unit == null) {
     final match = _unitAtStart(s);
     if (match != null) {
       unit = match.unit.key;
+      final unitText = s.substring(0, match.length).trim();
       s = s.substring(match.length).trim();
+
+      // The same amount in other units after a slash ("1 lb / 500g beef
+      // mince", "400 g/14oz coconut milk") goes to the note.
+      final other = _otherMeasure.firstMatch(s);
+      if (other != null &&
+          unitFromWord(other.group(2)!.replaceAll('.', '')) != null) {
+        notes.add(other.group(1)!.trim());
+        s = s.substring(other.end).trim();
+      }
+
+      // A weight or volume of one package: "400g can chopped tomatoes" is
+      // one can, its size in the note.
+      final package = RegExp(r'^(\S+?)[.,]?(?=\s)').firstMatch(s);
+      final packageUnit = package == null
+          ? null
+          : unitFromWord(package.group(1)!);
+      if (q != null &&
+          match.unit.toBase != null &&
+          quantityMax == null &&
+          _packageKeys.contains(packageUnit?.key)) {
+        notes.insert(0, '${q.group(0)!.trim()}$quantityGap$unitText');
+        quantity = 1;
+        unit = packageUnit!.key;
+        s = s.substring(package!.end).trim();
+      }
       s = s.replaceFirst(RegExp(r'^of\s+', caseSensitive: false), '');
     }
   }
@@ -230,6 +290,26 @@ final _optional = RegExp(
 
 const _num = r'(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?)';
 final _quantity = RegExp('^($_num)(?:\\s*(?:-|–|—|to)\\s*($_num))?');
+
+/// Units a food is sold in: "400g can tomatoes" is one of them.
+const _packageKeys = {'can', 'jar', 'bag', 'box', 'bottle', 'package'};
+
+/// "x 400g tins" after a count: (1) the size, (2) its unit, (3) the package.
+final _timesPackage = RegExp(
+  '^[x×]\\s*($_num\\s*([a-zA-Z]+))\\.?\\s+([a-zA-Z]+)\\b\\.?\\s*(?:of\\s+)?',
+);
+
+/// How full a spoon or cup is, before the unit.
+final _spoonFill = RegExp(
+  r'^(heaped|heaping|level|rounded|scant|generous)\s+',
+  caseSensitive: false,
+);
+
+/// "/ 500g", "/14oz", "/ 28 oz." after a unit: (1) the measure, (2) its
+/// unit.
+final _otherMeasure = RegExp(
+  '^/\\s*($_num\\s*-?\\s*(fl\\.?\\s*oz|[a-zA-Z]+)\\.?)(?=[\\s,(]|\$)',
+);
 
 const _fractions = {
   '½': '1/2',

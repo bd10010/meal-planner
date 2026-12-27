@@ -9,7 +9,9 @@ import '../../app/router.dart';
 import '../../data/providers.dart';
 import '../../data/seed/sample_recipes.dart';
 import '../../domain/format/durations.dart';
+import '../../domain/nutrition/display.dart';
 import '../../domain/recipes/recipe_enums.dart';
+import '../common/money.dart';
 import '../common/recipe_photo.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
@@ -87,16 +89,24 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   /// Deletes the selected recipes at once, with Undo (no "are you sure?",
-  /// D-022).
+  /// D-022). A tile with versions stands for all of them (D-230).
   Future<void> _deleteSelected(Set<String> selection) async {
-    final ids = selection.toList();
     final repo = ref.read(recipeRepositoryProvider);
     final messenger = ScaffoldMessenger.of(context);
+    final tiles = selection.length;
     ref.read(librarySelectionProvider.notifier).clear();
+    final ids = [
+      ...{
+        for (final id in selection) ...[
+          id,
+          for (final v in await repo.versionsOf(id)) v.id,
+        ],
+      },
+    ];
     await repo.deleteAll(ids);
     showSnackOn(
       messenger,
-      ids.length == 1 ? 'Deleted 1 recipe' : 'Deleted ${ids.length} recipes',
+      tiles == 1 ? 'Deleted 1 recipe' : 'Deleted $tiles recipes',
       actionLabel: 'Undo',
       onAction: () => repo.restoreAll(ids),
     );
@@ -420,9 +430,10 @@ class _RecipeGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final tileWidth = (box.maxWidth - side * 2 - gap) / 2;
-        // Square photo, then a 2-line title, then the time-and-heart row.
+        // Square photo, then a 2-line title, then the facts (time; protein
+        // and cost) next to the heart.
         final extent =
-            tileWidth + 6 + text.scale(40) + math.max(40, text.scale(20)) + 4;
+            tileWidth + 6 + text.scale(40) + math.max(40, text.scale(32)) + 4;
         return GridView.builder(
           // Room at the bottom for the "+" button.
           padding: const EdgeInsets.fromLTRB(side, 4, side, 96),
@@ -461,6 +472,10 @@ class _RecipeTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final minutes = card.totalMinutes;
+    final facts = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final nutrition = libraryNutritionText(card);
     void toggle() {
       unfocus();
       ref.read(librarySelectionProvider.notifier).toggle(card.id);
@@ -502,6 +517,13 @@ class _RecipeTile extends ConsumerWidget {
                     left: 4,
                     child: _SelectMark(selected: selected),
                   ),
+                // Chili A, B, C in one tile (D-230).
+                if (card.versions > 1)
+                  Positioned(
+                    right: 6,
+                    bottom: 6,
+                    child: _VersionsPill(count: card.versions),
+                  ),
               ],
             ),
           ),
@@ -514,21 +536,40 @@ class _RecipeTile extends ConsumerWidget {
           ),
           Row(
             children: [
-              if (minutes != null) ...[
-                Icon(
-                  Icons.schedule,
-                  size: 16,
-                  color: theme.colorScheme.onSurfaceVariant,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (minutes != null)
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.schedule,
+                            size: 16,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 4),
+                          // "1 h 30 min" beside the heart overflowed.
+                          Flexible(
+                            child: Text(
+                              formatMinutes(minutes),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: facts,
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (nutrition.isNotEmpty)
+                      Text(
+                        nutrition,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: facts,
+                      ),
+                  ],
                 ),
-                const SizedBox(width: 4),
-                Text(
-                  formatMinutes(minutes),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-              const Spacer(),
+              ),
               IconButton(
                 visualDensity: VisualDensity.compact,
                 tooltip: card.isFavorite
@@ -548,6 +589,49 @@ class _RecipeTile extends ConsumerWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A tile's protein and cost per serving (1h, D-086): "26 g protein ·
+/// ≈ \$2.10"; a cost the owner typed in has no "≈" ("\$2.50"), as on the
+/// recipe page (D-084). Empty when neither is known.
+String libraryNutritionText(RecipeCard card) => [
+  if (card.protein case final g?) '${gramsText(g)} protein',
+  if (card.cents case final c?)
+    card.costIsEstimate ? approxMoney(c) : formatCents(c.round()),
+].join(' · ');
+
+/// "3 versions" on a tile's photo (D-230).
+class _VersionsPill extends StatelessWidget {
+  const _VersionsPill({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.layers_outlined, size: 14, color: scheme.onSurface),
+            const SizedBox(width: 4),
+            Text(
+              '$count versions',
+              style: Theme.of(
+                context,
+              ).textTheme.labelSmall?.copyWith(color: scheme.onSurface),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -781,7 +865,7 @@ class LibraryFab extends StatelessWidget {
               enabled: false,
               leading: Icon(Icons.photo_camera_outlined),
               title: Text('From a photo'),
-              subtitle: Text('Coming in Phase 2'),
+              subtitle: Text('Coming soon'),
             ),
           ],
         ),

@@ -1,18 +1,106 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../common/coming_soon.dart';
+import '../../app/router.dart';
 
-class MoreScreen extends StatelessWidget {
+import '../../data/providers.dart';
+import '../../domain/planner/day.dart';
+import '../pantry/pantry_providers.dart';
+import '../plan/plan_format.dart';
+import '../timers/timer_providers.dart';
+import '../timers/timer_widgets.dart';
+import '../../domain/body/weight.dart';
+import '../weight/weight_providers.dart';
+
+class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final timers = ref.watch(timersProvider);
+    final countMade = ref.watch(autoMadeSinceProvider);
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final weighIns = ref.watch(weighInsProvider).value;
+    final unit = ref.watch(weightUnitProvider).value ?? WeightUnit.lb;
     return Scaffold(
       appBar: AppBar(title: const Text('More')),
-      body: const ComingSoon(
-        icon: Icons.more_horiz,
-        message: 'Timers, backup and settings.',
-        phase: 'Coming in Phase 1f and 1g',
+      body: ListView(
+        children: [
+          // The month calendar moved to the Plan tab's Month view (D-101).
+          ListTile(
+            leading: const Icon(Icons.notifications_active_outlined),
+            title: const Text('Meal times'),
+            subtitle: const Text(
+              'When you eat, and reminders to start cooking',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Paths.mealTimes),
+          ),
+          // Progress (3c, D-102, named in D-150): a page here.
+          ListTile(
+            leading: const Icon(Icons.monitor_weight_outlined),
+            title: const Text('Progress'),
+            subtitle: Text(
+              weighIns == null || weighIns.isEmpty
+                  ? 'Weight and nutrition over time'
+                  : 'Last: ${weightText(weighIns.last.grams, unit)}, '
+                        '${shortDay(weighIns.last.day)}',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Paths.weight),
+          ),
+          // The owner's own ingredients and their labels' numbers (D-104).
+          ListTile(
+            leading: const Icon(Icons.egg_outlined),
+            title: const Text('My foods'),
+            subtitle: const Text('Foods you added, with nutrition'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Paths.ownFoods),
+          ),
+          // Food bought ready to eat, with its numbers (D-180).
+          ListTile(
+            leading: const Icon(Icons.storefront_outlined),
+            title: const Text('Restaurant & store food'),
+            subtitle: const Text('Fast food and ready meals, with nutrition'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Paths.boughtFoods),
+          ),
+          ListTile(
+            leading: const Icon(Icons.timer_outlined),
+            title: const Text('Timers'),
+            subtitle: Text(
+              timers.isEmpty
+                  ? 'Kitchen timers, several at once'
+                  : plural(timers.length, 'timer'),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openTimers(context),
+          ),
+          // The owner's setting (D-064, D-065): on from the day it's
+          // turned on; meals before then are never touched.
+          SwitchListTile(
+            secondary: const Icon(Icons.task_alt),
+            title: const Text('Auto-mark meals as made'),
+            subtitle: const Text(
+              'After the day ends; also takes the food off the pantry',
+            ),
+            value: countMade.value != null,
+            onChanged: countMade.hasValue
+                ? (on) => ref
+                      .read(settingsRepositoryProvider)
+                      .setAutoMadeSince(
+                        on ? Day.of(ref.read(clockProvider)()) : null,
+                      )
+                : null,
+          ),
+          ListTile(
+            enabled: false,
+            leading: const Icon(Icons.backup_outlined),
+            title: const Text('Backup'),
+            subtitle: Text('Coming soon', style: TextStyle(color: muted)),
+          ),
+        ],
       ),
     );
   }

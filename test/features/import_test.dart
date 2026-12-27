@@ -140,9 +140,8 @@ void main() {
     );
     expect(fieldText(tester, fieldLabelled('Recipe name')), 'Weeknight Chili');
     expect(photoFiles(tester), hasLength(1));
-    await scrollTo(tester, fieldWithHint('One per line'));
     expect(
-      fieldText(tester, fieldWithHint('One per line')),
+      fieldText(tester, await ingredientBox(tester)),
       contains('1 lb ground beef'),
     );
 
@@ -251,9 +250,8 @@ void main() {
       findsOneWidget,
     );
     expect(fieldText(tester, fieldLabelled('Recipe name')), 'Weeknight Tacos');
-    await scrollTo(tester, fieldWithHint('One per line'));
     expect(
-      fieldText(tester, fieldWithHint('One per line')),
+      fieldText(tester, await ingredientBox(tester)),
       '1 lb ground beef\n8 taco shells',
     );
 
@@ -273,15 +271,21 @@ void main() {
     expect(links.map((l) => names[l.tagId]).toSet(), {'Mexican'});
   });
 
-  testWidgets('an import whose name is taken says so at once (D-027)', (
-    tester,
-  ) async {
+  testWidgets('an import whose name is taken says so at once (D-027): '
+      'first as an offer to be its version B (D-230)', (tester) async {
     final share = fakeShares(tester);
     final db = await pumpApp(tester);
     await addRecipe(db, 'weeknight tacos');
     share(sharedCard);
     await sendShareWaiting(tester);
     expect(fieldText(tester, fieldLabelled('Recipe name')), 'Weeknight Tacos');
+    expect(
+      find.text('You already have weeknight tacos. Add this as its version B?'),
+      findsOneWidget,
+    );
+    // Kept apart, it needs another name.
+    await tester.tap(find.text('Keep separate'));
+    await tester.pumpAndSettle();
     expect(
       find.text('You already have a recipe with this name'),
       findsOneWidget,

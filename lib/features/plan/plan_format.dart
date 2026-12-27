@@ -1,11 +1,15 @@
 import 'package:intl/intl.dart';
 
 import '../../domain/format/durations.dart';
+import '../../domain/log/day_log.dart';
+import '../../domain/nutrition/display.dart';
+import '../../domain/planner/aim.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/plan_settings.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/storage/shelf_life.dart';
+import '../common/money.dart';
 
 /// "Tue 15 Dec".
 String shortDay(Day d) => DateFormat('EEE d MMM').format(d.localMidnight);
@@ -46,8 +50,69 @@ String periodRange(PlanPeriod p) {
 String plural(int n, String one, [String? many]) =>
     n == 1 ? '1 $one' : '$n ${many ?? '${one}s'}';
 
+/// The line under a day's heading on the Plan tab (D-240): what the day's
+/// food comes to on the owner's plate, as the Month view counts it (eaten,
+/// or planned on a day to come; portions counted), each number against
+/// [targets] where there's one; then the food that has no calories or no
+/// price, so a missing number never passes for 0. "≈ 1,950 of 2,450 kcal ·
+/// 118 of 130 g protein · 60 g fat · 240 g carbs · ≈ \$7.40 · no calories
+/// for Banana". Null when nothing counts that day.
+String? dayTotalsText(DayLog log, PlanTargets? targets) {
+  final counted = [
+    for (final e in log.entries)
+      if (e.state == (log.future ? EntryState.planned : EntryState.eaten)) e,
+  ];
+  if (counted.isEmpty) return null;
+  final t = log.total;
+  final g = targets;
+  String grams(double v, double? goal, String what) => goal == null
+      ? '${gramsText(v)} $what'
+      : '${roundGrams(v)} of ${gramsText(goal)} $what';
+  final noKcal = _namesOf([
+    for (final e in counted)
+      if (e.perServing.kcal == null) e.title,
+  ]);
+  // A price is said missing only beside a cost: with no prices at all, a
+  // list of every dish would say nothing new.
+  final noPrice = t.cents == null
+      ? null
+      : _namesOf([
+          for (final e in counted)
+            if (e.perServing.cents == null) e.title,
+        ]);
+  return holdUnits(
+    [
+      if (t.kcal case final k?)
+        g?.kcal == null
+            ? '≈ ${_kcal(k)} kcal'
+            : '≈ ${_kcal(k)} of ${_kcal(g!.kcal!)} kcal',
+      if (t.protein case final p?) grams(p, g?.protein, 'protein'),
+      if (t.fat case final f?) grams(f, g?.fat, 'fat'),
+      if (t.carbs case final c?) grams(c, g?.carbs, 'carbs'),
+      if (t.cents case final c? when c > 0) approxMoney(c),
+      if (noKcal != null) 'no calories for $noKcal',
+      if (noPrice != null) 'no price for $noPrice',
+    ].join(' · '),
+  );
+}
+
+/// "Banana", "Banana and Toast", "3 items"; null for none.
+String? _namesOf(List<String> titles) {
+  final names = titles.toSet().toList();
+  return switch (names.length) {
+    0 => null,
+    1 => names.single,
+    2 => '${names.first} and ${names.last}',
+    _ => '${titles.length} items',
+  };
+}
+
+String _kcal(double kcal) =>
+    NumberFormat.decimalPattern().format(roundKcal(kcal));
+
 const _mealPlurals = {
   MealSlot.breakfast: 'breakfasts',
+  MealSlot.brunch: 'brunches',
   MealSlot.lunch: 'lunches',
   MealSlot.dinner: 'dinners',
   MealSlot.snack: 'snacks',
@@ -56,8 +121,17 @@ const _mealPlurals = {
 /// "Mon", for [DateTime.monday].
 String shortWeekday(int weekday) => weekdayName(weekday).substring(0, 3);
 
+/// A plan's or a day's time limits in a few words: "up to 30 min",
+/// "prep up to 10 min", "cook up to 20 min".
+List<String> limitWords(TimeLimits l) => [
+  if (l.total case final m?) 'up to ${formatMinutes(m)}',
+  if (l.prep case final m?) 'prep up to ${formatMinutes(m)}',
+  if (l.cook case final m?) 'cook up to ${formatMinutes(m)}',
+];
+
 /// One line about a plan's settings: "Dinners · 1 person · leftovers for
-/// the next day's dinner".
+/// the next day's dinner · up to 30 min · easy only". The days of the week
+/// and "options by day" only show while day rules apply (D-057).
 String describeSettings(PlanSettings s) {
   final meals = [
     for (final m in MealSlot.values)
@@ -76,11 +150,12 @@ String describeSettings(PlanSettings s) {
   final target = s.leftovers.targetFor(s.meals);
   final planned = [
     for (var w = 1; w <= 7; w++)
-      if (s.days[w]?.meals?.isEmpty != true) w,
+      if (!s.perDay || s.days[w]?.meals?.isEmpty != true) w,
   ];
   // Days off show as the list of weekdays; anything else a day asks for
   // (limits, other meals, leftovers, tags) as "options by day".
   bool special(DayRule r) => !r.isPlain && r.meals?.isEmpty != true;
+  final effort = s.maxEffort == Effort.hard ? null : s.maxEffort;
   final parts = [
     _capitalized(mealText),
     if (planned.length < 7) planned.map(shortWeekday).join(', '),
@@ -88,8 +163,11 @@ String describeSettings(PlanSettings s) {
     target == null
         ? 'no leftovers'
         : "leftovers for the next day's ${target.label.toLowerCase()}",
-    if (s.days.values.any(special) || s.dates.values.any(special))
-      'options by day',
+    ...limitWords(s.limits),
+    if (effort != null) effortLimit(effort).toLowerCase(),
+    if (s.mealRules.values.any((r) => !r.isPlain)) 'custom meal settings',
+    if (s.perDay && (s.days.values.any(special) || s.dates.values.any(special)))
+      'custom day settings',
     if (left > 0) '$left left out',
   ];
   return parts.join(' · ');
@@ -103,40 +181,236 @@ String _capitalized(String s) =>
 bool followsWeekday(PlanSettings s, Day day) =>
     s.dates[day] == null && s.days[day.weekday] != null;
 
-/// "Easy only", "Up to medium effort".
+/// "Easy only", "Easy or medium".
 String effortLimit(Effort e) =>
-    e == Effort.easy ? 'Easy only' : 'Up to ${e.label.toLowerCase()} effort';
+    e == Effort.easy ? 'Easy only' : 'Easy or ${e.label.toLowerCase()}';
 
-/// One day of a plan on the settings screen (D-046): "Dinner · up to
-/// 30 min", "Lunch from leftovers, dinner · no oven · every Monday",
-/// "Nothing planned". [tagNames]: tag id → name as it reads in a sentence.
+/// A meal's dishes in a few words (D-110): "2 mains, 2 sides, 1 dessert";
+/// null for the usual (one main with its own sides, and a drink but at a
+/// snack, D-210: [slot]'s). Sides at random say so; a main's own number of
+/// sides says nothing, nor does the usual number of drinks.
+String? dishesText(Dishes d, [MealSlot? slot]) {
+  final usual = slot == null ? Dishes.usual : Dishes.usualAt(slot);
+  if (d == usual) return null;
+  // Single items in place of the main (D-108): "3 single items",
+  // "single items to calories", "a recipe or single items".
+  final items = d.items == null
+      ? 'single items to fill calories'
+      : plural(d.items!, 'single item');
+  final parts = [
+    if (d.mains > 0 && d.mainFrom == MainFrom.items)
+      items
+    else if (d.mains > 0 && d.mainFrom == MainFrom.either)
+      '${plural(d.mains, 'main')} or $items'
+    else if (d.mains > 0 || d.isNone)
+      plural(d.mains, 'main'),
+    if (d.sides case final n? when n > 0) plural(n, 'side'),
+    if (d.sides == 0 && d.mains > 0) 'no sides',
+    if (d.sides == null && !d.sidesFromList && d.mains > 0)
+      'random sides'
+    else if ((d.sides ?? 0) > 0 && !d.sidesFromList)
+      'at random',
+    if (d.desserts > 0) plural(d.desserts, 'dessert'),
+    if (d.drinks != usual.drinks)
+      d.drinks > 0 ? plural(d.drinks, 'drink') : 'no drinks',
+  ];
+  return parts.join(', ');
+}
+
+/// A meal's own leftover choice in a few words (D-110): "extra for the
+/// next day's lunch", "extra for lunch 2 days later", "from leftovers",
+/// "from leftovers up to 1 day old", "no leftovers".
+String leftoversText(MealLeftovers l) => switch (l.choice) {
+  LeftoverChoice.cookExtra =>
+    l.days == 1
+        ? "extra for the next day's ${l.slot!.label.toLowerCase()}"
+        : 'extra for ${l.slot!.label.toLowerCase()} ${l.days} days later',
+  LeftoverChoice.eatHere =>
+    l.days >= leftoverDays
+        ? 'from leftovers'
+        : 'from leftovers up to ${plural(l.days, 'day')} old',
+  LeftoverChoice.never => 'no leftovers',
+};
+
+/// What applies to one meal in a few words: people (when not 1), time and
+/// effort limits ("any time" / "any effort" where it lifts the plan's),
+/// dishes, and what it leaves out, named up to [_namesShown] ("no oven,
+/// mushrooms, Stew"), else counted ("4 left out").
+List<String> _askWords(
+  PlanSettings s,
+  MealAsk ask,
+  MealSlot slot, {
+  required Map<String, String> tagNames,
+  required Map<String, String> recipeTitles,
+}) {
+  final planEffort = s.maxEffort == Effort.hard ? null : s.maxEffort;
+  final leaveOut = ask.leaveOut;
+  final left = [
+    ...[for (final id in leaveOut.tagIds) ?tagNames[id]]..sort(),
+    ...leaveOut.ingredients,
+    ...[for (final id in leaveOut.recipeIds) ?recipeTitles[id]]..sort(),
+  ];
+  return [
+    if (ask.people != 1) plural(ask.people, 'person', 'people'),
+    ...limitWords(ask.limits),
+    if (ask.limits.isNone && !s.limits.isNone) 'no time limit',
+    if (ask.effort case final e?)
+      effortLimit(e).toLowerCase()
+    else if (planEffort != null)
+      'any effort',
+    ?dishesText(ask.dishes, slot),
+    // The meal's own drinks (D-210): "Milk to drink".
+    if (_titles(ask.drinkIds, recipeTitles) case final d when d.isNotEmpty)
+      '${d.join(', ')} to drink',
+    if (left.length > _namesShown)
+      '${leaveOut.length} left out'
+    else if (left.isNotEmpty)
+      'no ${left.join(', ')}',
+  ];
+}
+
+List<String> _titles(Iterable<String> ids, Map<String, String> titles) =>
+    [for (final id in ids) ?titles[id]]..sort();
+
+/// A meal's row under "All days at once" (D-110): what every [slot] asks
+/// for, from the plan and the meal's own settings: "2 people · up to 45
+/// min · 1 main, 2 sides · extra for the next day's lunch · with Chili ·
+/// no mushrooms". Empty when there's nothing to say.
+String describeMeal(
+  PlanSettings s,
+  MealSlot slot, {
+  Map<String, String> tagNames = const {},
+  Map<String, String> recipeTitles = const {},
+}) => _describeMeal(
+  s,
+  slot,
+  s.askEvery(slot),
+  s.mealRules[slot]?.includedRecipeIds ?? const {},
+  tagNames: tagNames,
+  recipeTitles: recipeTitles,
+);
+
+/// The same for [slot] on one [day] ("Each day on its own").
+String describeMealOn(
+  PlanSettings s,
+  Day day,
+  MealSlot slot, {
+  Map<String, String> tagNames = const {},
+  Map<String, String> recipeTitles = const {},
+}) => _describeMeal(
+  s,
+  slot,
+  s.askAt(day, slot),
+  s.ruleFor(day).mealRules[slot]?.includedRecipeIds ?? const {},
+  tagNames: tagNames,
+  recipeTitles: recipeTitles,
+);
+
+String _describeMeal(
+  PlanSettings s,
+  MealSlot slot,
+  MealAsk ask,
+  Set<String> included, {
+  required Map<String, String> tagNames,
+  required Map<String, String> recipeTitles,
+}) {
+  final words = _askWords(
+    s,
+    ask,
+    slot,
+    tagNames: tagNames,
+    recipeTitles: recipeTitles,
+  );
+  final withs = _titles(included, recipeTitles);
+  return [
+    ...words.where((w) => !w.startsWith('no ') && !w.endsWith('left out')),
+    if (ask.leftovers case final l?) leftoversText(l),
+    if (withs.isNotEmpty) 'with ${withs.join(', ')}',
+    ...words.where((w) => w.startsWith('no ') || w.endsWith('left out')),
+  ].join(' · ');
+}
+
+/// One day of a plan on the settings screen (D-046, D-057, D-062, D-110),
+/// with what applies to its meals, their own or the plan's: "Dinner · up to
+/// 30 min", "Lunch from leftovers, dinner · 2 people · with Chili · no
+/// oven · every Monday", "Dinner · any time" (the day lifts the plan's
+/// limits), "Nothing planned". When the day's meals differ, each says its
+/// own: "Lunch, dinner · dinner: 3 people, up to 45 min". More than
+/// [_namesShown] things left out are counted ("4 left out"). [tagNames]:
+/// tag id → name as it reads in a sentence; [recipeTitles]: recipe id →
+/// title.
 String describeDay(
   PlanSettings s,
   Day day, {
   Map<String, String> tagNames = const {},
+  Map<String, String> recipeTitles = const {},
 }) {
   final rule = s.ruleFor(day);
-  final meals = s.mealsOn(day);
+  final meals = [
+    for (final m in MealSlot.values)
+      if (s.mealsOn(day).contains(m)) m,
+  ];
   final every = followsWeekday(s, day)
       ? 'every ${weekdayName(day.weekday)}'
       : null;
   if (meals.isEmpty) return ['Nothing planned', ?every].join(' · ');
+  final asks = {for (final m in meals) m: s.askAt(day, m)};
   final mealText = [
-    for (final m in MealSlot.values)
-      if (meals.contains(m))
-        rule.leftovers.contains(m)
-            ? '${m.label.toLowerCase()} from leftovers'
-            : m.label.toLowerCase(),
+    for (final m in meals)
+      asks[m]!.leftovers?.choice == LeftoverChoice.eatHere
+          ? '${m.label.toLowerCase()} from leftovers'
+          : m.label.toLowerCase(),
   ].join(', ');
-  final tags = [for (final id in rule.excludedTagIds) ?tagNames[id]]..sort();
+  List<String> wordsOf(MealSlot m) => [
+    ..._askWords(
+      s,
+      asks[m]!,
+      m,
+      tagNames: tagNames,
+      recipeTitles: recipeTitles,
+    ),
+    if (asks[m]!.leftovers case final l?
+        when l.choice != LeftoverChoice.eatHere)
+      leftoversText(l),
+  ];
+  final words = {for (final m in meals) m: wordsOf(m)};
+  final same = words.values.every(
+    (w) => w.join('|') == words[meals.first]!.join('|'),
+  );
+  List<String> body(List<String> w) => [
+    ...w.where((x) => !x.startsWith('no ') && !x.endsWith('left out')),
+    ...w.where((x) => x.startsWith('no ') || x.endsWith('left out')),
+  ];
+  final included = _titles({
+    ...rule.includedRecipeIds,
+    for (final r in rule.mealRules.values) ...r.includedRecipeIds,
+  }, recipeTitles);
+  final withText = included.isEmpty ? null : 'with ${included.join(', ')}';
+  if (same) {
+    final w = body(words[meals.first]!);
+    final firstLeft = w.indexWhere(
+      (x) => x.startsWith('no ') || x.endsWith('left out'),
+    );
+    return [
+      _capitalized(mealText),
+      ...firstLeft < 0 ? w : w.take(firstLeft),
+      ?withText,
+      if (firstLeft >= 0) ...w.skip(firstLeft),
+      ?every,
+    ].join(' · ');
+  }
   return [
     _capitalized(mealText),
-    if (rule.maxMinutes case final m?) 'up to ${formatMinutes(m)}',
-    if (rule.maxEffort case final e?) effortLimit(e).toLowerCase(),
-    if (tags.isNotEmpty) 'no ${tags.join(', ')}',
+    for (final m in meals)
+      if (words[m]!.isNotEmpty)
+        '${m.label.toLowerCase()}: ${body(words[m]!).join(', ')}',
+    ?withText,
     ?every,
   ].join(' · ');
 }
+
+/// A day's row names up to this many things left out, else counts them.
+const _namesShown = 3;
 
 /// What keeping a cooked meal's fresh food takes, in a few words for a
 /// proposed meal's row (D-048): "Freeze the salmon fillets when you shop",

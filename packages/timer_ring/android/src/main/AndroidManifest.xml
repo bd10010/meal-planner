@@ -1,0 +1,25 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The ring (D-100): a foreground service plays the alarm sound and
+         vibrates while a finished timer's notification shows. Started from
+         an exact alarm (the app has USE_EXACT_ALARM), which is what lets an
+         app start one from the background; systemExempted is the type kept
+         for apps with exact alarms "continuing alarms in the background",
+         mediaPlayback the fallback. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <application>
+        <service
+            android:name=".TimerRingService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted|mediaPlayback"/>
+        <receiver android:name=".TimerRingReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

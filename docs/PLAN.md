@@ -116,7 +116,7 @@ test/          mirrors domain/ and importers/, with fixtures
 ```
 Data flows one way: UI → Riverpod providers → repositories → Drift. The planner and the parsers are plain Dart functions, so they can be tested exhaustively and could later run on a server.
 
-**Ready for social and sync from day 1 (no extra cost now):** UUID keys, `createdAt`/`updatedAt`, soft delete (`deletedAt`), plus `ownerId` (a local "me" profile) and `visibility` (private/public) on recipes. Comments and likes are their own tables with an `authorId`. Adding a backend later (for example Supabase) then means syncing tables, not migrating every row.
+**Ready for social and sync from day 1 (no extra cost now):** UUID keys, `createdAt`/`updatedAt`, soft delete (`deletedAt`), plus `ownerId` (a local "me" profile) and `visibility` (private/public) on recipes. Comments and likes are their own tables with an `authorId`. Adding a backend later (Supabase, D-271) then means syncing tables, not migrating every row. Only what's shared goes online; everything else stays on the phone (D-270).
 
 ## Data model (core)
 - **recipes:** title, description, cover photo, base servings, prep/cook/total minutes, effort (easy/medium/hard), `leadTimeHours` + advance-prep notes (marinate, thaw, soak), fridge days, freezer days, freezing instructions, reheating instructions, cost per serving (manual now, automatic from Phase 2), rating 1–5, favorite, times cooked, last cooked, source type (manual/url/photo), source URL, macros per serving (Phase 4), owner/visibility/timestamps.
@@ -130,7 +130,7 @@ Data flows one way: UI → Riverpod providers → repositories → Drift. The pl
 - **meal_plans:** date range + the settings used (stored as JSON, so you can regenerate with the same settings). **planned_meals:** date, slot (breakfast/lunch/dinner/snack), mode (cook/leftovers/frozen/eat out/skip), recipe, variant, servings, locked, status (planned/made/skipped).
 - **shopping_lists / shopping_items:** ingredient, quantity, unit, aisle, checked, which meals need it.
 - **timers:** label, optional recipe + step, duration, end time, time left when paused, state (running/paused/done). Timers store the time they end, not a counter, so they stay correct when the screen is off or the app is closed.
-- Phase 2 and later: locations, pantry_items, receipts, receipt_lines, receipt_aliases (learned "receipt text → ingredient"), price_history, prepared_dishes (leftovers), intake and weight logs.
+- Phase 2 and later: locations, pantry_items, receipts, receipt_lines, receipt_aliases (learned "receipt text → ingredient"), price_history, prepared_dishes (leftovers); food_log and weight_log (Phase 3b/3c), and a meal time on planned_meals (1e) (D-063).
 
 ## Meal plan generator (core of the app)
 **Saved presets.** Save the wizard settings under a name, e.g. "School week", "Exam week (all easy)", "Friends over Saturday". The Plan tab lists your presets: tap one, then **Generate**, with no settings to touch. You can also open a preset to adjust it for one week only, or save the changes back to it. Mark one preset as the default; the last settings you used are always kept as an extra "Last used" preset.
@@ -211,14 +211,15 @@ From Phase 2, it subtracts what's in the pantry at the chosen location, labels i
 - **1d2. Shop for recipes** (D-052, D-053): a recipe's own shopping list on its page, with "Add to shopping list"; select recipes in the Library and shop for them without planning them; the Shopping tab shows a period's list or everything.
 - **1c3. Sides, desserts and drinks** (D-039 item 3): planning can add sides to entrées (at random, or from what each recipe says goes with it), plus desserts and drinks. Entrées only stays the default.
 - **1d. Shopping list** as described above.
-- **1e. Prep reminders:** ask for notification permission, and show a tip about Samsung battery settings.
-- **1f. Cooking timers:** several timers at once, the timer bar, step timers from recipes, countdown and alarm notifications (see "Cooking timers" above). Also a Cook mode switch on the recipe page that keeps the screen on (D-053).
+- **1e. Prep reminders and meal times:** ask for notification permission, and show a tip about Samsung battery settings. **Meal times** (D-063): a default time for each meal, changeable for one day or one meal. A meal can be "eat at 6:30" (Chili takes 45 min, so "Start Chili now" comes at 5:45) or "start at". The same times place the prep and thaw reminders.
+- **1f. Cooking timers:** several timers at once, the timer bar, step timers from recipes, countdown and alarm notifications (see "Cooking timers" above). No Cook mode switch: the recipe page keeps the screen on whenever it's open (D-072). In progress on `phase-1f-timers` (D-070, D-071).
 - **1g. Backup/restore:** export everything (DB + photos) as a zip to Files or Google Drive, and restore from it. This is essential for a local-only app.
-- **1h. Nutrition and cost estimates, then daily targets** (D-039 items 7 and 13): Phase 4's nutrition data pulled forward, plus bundled US national average prices, so every recipe shows an estimated cost and calories/protein/fat/carbs per serving; then rough targets per day of the week (cost, time, protein, fat, carbs) that the planner aims for.
+- **1h. Nutrition and cost estimates, then daily targets** (D-039 items 7 and 13): Phase 4's nutrition data pulled forward, plus bundled US national average prices, so every recipe shows an estimated cost and calories/protein/fat/carbs per serving; then rough targets per day of the week (cost, time, protein, fat, carbs) that the planner aims for. **Started early, in parallel with 1c4 and 1f** (D-080 to D-083): a generated food table (USDA SR Legacy macros; BLS and ERS prices brought up to date with the CPI), an estimator from the ingredient lines, the site's own nutrition for imported recipes, then the numbers on the recipe page, Library tiles, the Plan tab's days and the shopping list.
 - **Order** (D-039, then D-053's proposal): 1c2 (done) → 1c4 → 1d2 → 1f → 1c3 → 1h → 1e → 1g. The leftovers tab stays in Phase 3 unless the owner asks for it sooner.
 - **Done when:** you can import about 10 real recipes, generate a week from a saved preset (with some exclusions), tweak it, see it on the calendar, shop from the list, get a reminder and cook with several timers running, all on your phone and offline except for fetching recipe links. Then install a release APK (`flutter build apk --release`) so you can use the app daily without the laptop.
 
 ### Phase 2: Pantry, receipts and photo recipes (one shared OCR pipeline)
+*Since D-064 (session 27) Phase 2 comes next, ahead of 1d2, 1c3, 1e and 1g: **2a** the pantry (D-065; no locations for now, items added by hand, Made takes food off, "You probably have" on the list), **2b** receipt scanning on the owner's real receipts (non-food handled as D-064 says), **2c** recipes from photos. Where D-065 differs from this section, D-065 wins.*
 - **Pantry page:**
   - Locations: Home, plus any others you add.
   - "Expiring soon" first, then a list by category, with search and storage (pantry/fridge/freezer).
@@ -229,27 +230,46 @@ From Phase 2, it subtracts what's in the pantry at the chosen location, labels i
 - **Recipe from a photo:** the same scanner and OCR, then rules (Ingredients/Directions headings, lines that start with quantities) fill the recipe form.
 - **Planner and shopping list now use the pantry:** they prefer soon-to-expire items and subtract what you already have. Recipe costs are estimated from your price history.
 
-### Phase 3: Cooked meals and leftovers
+### Phase 3: Cooked meals, leftovers, and a food and health log
+**3a. Cooked meals and leftovers**
 - **"I made this"** on a planned meal adds the dish to the fridge. Fridge life comes from the recipe's fridge days, or a default.
 - **Quick buttons:** ate N servings, moved to freezer, threw out, not made.
 - **Fridge view** sorted by expiry, with the same swipe-to-remove as the pantry.
 - **Planner** fills slots with real leftovers first and warns you before they expire.
-- **Month calendar and history** (D-053): a month view on the Plan tab; tapping a day shows what was planned and eaten that day, past days included.
+
+**3b. Month calendar and food log** (D-053 item 4, D-063; the questions to ask first are in D-063)
+- **Month view** on the Plan tab, switched with the period view: dots for meals, 🛒 on shopping days, and each day's calories against its target. Tap a day to see what was planned and eaten, past days included: each meal's calories, protein, fat and carbs, the day's totals and cost, and that day's weight.
+- **The plan is the log:** a planned meal counts as eaten unless marked skipped or eaten in another amount (to confirm with the owner).
+- **"+ Add food"** for anything off the plan: recent entries, your recipes, the food table, or a quick name and calories for eating out. "Same as yesterday" copies a meal. Later, maybe barcodes (Open Food Facts) and nutrition labels (Phase 2's OCR).
+- An entry keeps its numbers as eaten, so editing a recipe later doesn't change past days.
+
+**3c. Weight and graphs** (D-063)
+- **A daily weigh-in reminder** you can answer by typing the number into the notification itself. Pounds or kilos. Weight is shown as a smoothed trend, since it swings from day to day. Missing days is fine.
+- **Graphs:** weight over time; calories and protein a day against the targets; maybe food cost a week.
+- **Optional:** targets worked out from height, age, weight and activity; weight and steps from Samsung Health through Health Connect.
+- **Private:** it stays on the phone and is never shared. Every part can be turned off, and nothing scolds.
+
+3b and 3c don't need the pantry, so they can come before Phase 2 if the owner wants them sooner.
 
 ### Phase 4: Nutrition estimates
-*Mostly pulled forward into 1h (D-039). What's left here: daily totals on the calendar if 1h doesn't do them, and anything 1h leaves out.*
+*Mostly pulled forward into 1h (D-039). What's left here: daily totals on the calendar if 1h doesn't do them, and anything 1h leaves out. Totals of what was actually eaten are Phase 3b's (D-063).*
 - **Data:** a bundled subset of USDA FoodData Central: macros per 100 g, plus standard portion weights so "1 cup rice" can be turned into grams.
 - **Display:** calories/protein/fat/carbs per serving on recipe pages, and daily totals on the calendar. All are labeled as estimates, and you can override them per recipe.
 - **Planner:** optional macro targets.
 
-### Phase 5 and later (not designed in detail yet)
+### Phase 5: Sharing (D-270 to D-274, designed 2026-12-27)
+*Signed out, the app works as before. Only what other phones must reach goes online: a group's calendar and list, and recipes and plans set to Friends or Everyone. "Only me" data, the food log and weight stay on the phone (D-270). The backend is Supabase's free plan; Drift stays the app's database, with a sync service under the repositories (D-271). Sign-in is Continue with Google (D-272). The order is D-273's.*
+- **5a. Send a recipe** (no account, nothing online, no schema change): recipe page ⋮ → Send makes a `.mealplan` file (recipe and photos) for the share sheet. On the other phone, tapping it opens the recipe editor filled in, ready for "Save to my recipes". It's also the first build for friends, so it comes with the first check on other phones (D-274).
+- **5b. Accounts and sync:** More → Account → Continue with Google. The sync service (outbox triggers, push and pull, Realtime while open), schema v20 (1d2 moves to v21), and the server's tables and row-level security in `supabase/migrations/`. Before it, the owner's one-time setup (PROGRESS has the steps).
+- **5c. Plan and shop together** (the owner's first pick): More → Plan together → Invite. Members share the shopping periods, planned meals, the list's ticks and hand-added items, staples, and the recipes on the plan. Settings, targets, portions, the food log, weight and the pantry stay each person's. D-273 lists the questions to ask before building it.
+- **5d. Friends and browsing:** "Who can see it" on recipes (Only me / Friends / Everyone), friends by invite, a profile page with their recipes in a photo grid and "Save to my recipes", and their plan if they share it.
+- **5e and later:** likes and comments (the tables exist), a feed, recommendations, discussion boards, an online backup (ask first), and "Update available" in the app.
+- **Getting it to friends** (D-274): an APK file the owner sends, always with the same app ID and key; the arm64 APK from `--split-per-abi`; Google's developer verification in 2027 (a free account for up to 20 devices); no iPhone.
+
+### Later (not designed yet)
 - An AI parser for receipts and photos (an on-device model, or a cloud API with your own key).
-- Tracking what you eat, your weight and exercise, with graphs.
+- Tracking exercise beyond steps (what you eat, your weight and the graphs moved to Phase 3b/3c, D-063).
 - Choosing a store, and coupons.
-- Accounts and a sync backend.
-- Public/private recipe profiles and a feed; sharing, likes and comments from others; recommendations.
-- Shared and jointly made meal plans, a shared library others can add recipes to, and a shared calendar with family events, showing how many people each day feeds (the owner's note, D-033).
-- Discussion boards.
 
 ## Verification
 - **Unit tests** (`flutter test`, pure Dart):

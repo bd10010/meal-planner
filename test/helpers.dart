@@ -9,8 +9,10 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/app/app.dart';
 import 'package:meal_planner/data/providers.dart';
+import 'package:meal_planner/domain/nutrition/food_match.dart' show useOwnFoods;
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+import 'package:meal_planner/features/plan/plan_providers.dart' show PlanView;
 
 /// An in-memory database. Its query streams close at once when nobody
 /// listens, instead of on a timer, so widget tests don't end with "A Timer
@@ -24,11 +26,14 @@ AppDatabase testDatabase() => AppDatabase(
 /// 3-button navigation bar (L-012). Wallpaper colors off (L-006).
 ///
 /// [overrides] replace more providers, e.g. `httpClientProvider` with a
-/// `MockClient` for link imports.
+/// `MockClient` for link imports. [starterItems]: the first start adds
+/// the common single items, as on the phone (D-130); off, so each test
+/// starts with only what it saves.
 Future<AppDatabase> pumpApp(
   WidgetTester tester, {
   AppDatabase? db,
   List<Override> overrides = const [],
+  bool starterItems = false,
 }) async {
   const dpr = 2.8125;
   tester.view.physicalSize = const Size(1080, 2340);
@@ -39,6 +44,8 @@ Future<AppDatabase> pumpApp(
   addTearDown(tester.view.reset);
 
   final database = db ?? testDatabase();
+  // The matcher keeps the owner's own foods globally (D-104).
+  addTearDown(() => useOwnFoods(const []));
   addTearDown(() async {
     // When a test fails, flutter_test leaves the app mounted, still reading
     // the database. Closing it under the app then stalled `flutter test` for
@@ -54,6 +61,7 @@ Future<AppDatabase> pumpApp(
       overrides: [
         databaseProvider.overrideWithValue(database),
         documentsDirProvider.overrideWithValue(docs),
+        starterItemsAtStartProvider.overrideWithValue(starterItems),
         ...overrides,
       ],
       child: const MealPlannerApp(dynamicColor: false),
@@ -106,11 +114,38 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// The editor's ingredient box (D-104): the list's "Type or paste
+/// several" opens it. Scrolls by [delta] to find the button (negative:
+/// up).
+Future<Finder> ingredientBox(WidgetTester tester, {double delta = 200}) async {
+  final open = find.text('Type or paste several');
+  await tester.scrollUntilVisible(
+    open,
+    delta,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(open);
+  await tester.pumpAndSettle();
+  return fieldWithHint('One per line');
+}
+
 /// Text anywhere, including inside a `Text.rich` ("2 cups flour").
 Finder richText(String text) => find.text(text, findRichText: true);
 
 Finder navTab(String label) =>
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+
+/// The Plan tab's Period | Month switch, on Month (D-101).
+Future<void> openMonth(WidgetTester tester) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(SegmentedButton<PlanView>),
+      matching: find.text('Month'),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
 
 /// The visible tab's app bar title. Tabs left in the background stay in the
 /// tree (IndexedStack) but aren't hit-testable.

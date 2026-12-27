@@ -6,13 +6,17 @@ import 'package:go_router/go_router.dart';
 import '../../app/router.dart';
 import '../../app/share_receiver.dart';
 import '../../data/providers.dart';
+import '../../domain/pantry/pantry.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/shopping/aisles.dart';
 import '../../domain/shopping/shopping_list.dart';
 import '../../domain/planner/periods.dart';
+import '../common/money.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
+import '../pantry/pantry_format.dart';
 import '../plan/plan_format.dart';
+import '../plan/plan_providers.dart';
 import 'shopping_providers.dart';
 
 /// The Shopping tab (D-036): everything the next shopping period's meals
@@ -37,6 +41,8 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
       onResume: () {
         if (!mounted) return;
         ref.invalidate(shoppingTripsProvider);
+        // The pantry's dates count from today (D-065).
+        ref.invalidate(shoppingRowsProvider);
         setState(() {});
       },
     );
@@ -70,6 +76,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
             tooltip: 'More options',
             enabled: trip != null && rows != null,
             itemBuilder: (_) => [
+              PopupMenuItem(onTap: _refresh, child: const Text('Refresh list')),
               PopupMenuItem(
                 enabled: rows != null && rows.ticked > 0,
                 onTap: () => _untickAll(trip!, rows!),
@@ -83,46 +90,79 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
           ? const _NoPeriods()
           : trip == null || trips == null
           ? const SizedBox.shrink()
-          : ListView(
-              // Room at the bottom for the "+".
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-              children: [
-                _Header(trips: trips, shown: trip, today: today, rows: rows),
-                if (rows == null)
-                  const SizedBox.shrink()
-                else if (rows.isEmpty)
-                  _Empty(period: trip.range)
-                else ...[
-                  if (rows.nothingPlanned) const _NoMeals(),
-                  for (final (aisle, list) in rows.byAisle)
-                    _AisleSection(
-                      key: ValueKey(aisle),
-                      title: aisle.label,
-                      rows: list,
-                      onTap: (r) => _toggle(trip, r),
-                      onHold: (r) => _openItem(r, today),
-                    ),
-                  if (rows.toBuy.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: Text(
-                        'Nothing else to buy.',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  if (rows.staples.isNotEmpty)
-                    _Staples(
-                      key: const ValueKey('staples'),
-                      rows: rows.staples,
-                      onTap: (r) => _toggle(trip, r),
-                      onHold: (r) => _openItem(r, today),
-                    ),
-                ],
-              ],
+          : RefreshIndicator(
+              onRefresh: _refresh,
+              child: _list(trips, trip, today, rows),
             ),
     );
+  }
+
+  Widget _list(
+    List<ShoppingPeriod> trips,
+    ShoppingPeriod trip,
+    Day today,
+    ShoppingRows? rows,
+  ) => ListView(
+    // Pull down to refresh even when the list is short.
+    physics: const AlwaysScrollableScrollPhysics(),
+    // Room at the bottom for the "+".
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+    children: [
+      _Header(trips: trips, shown: trip, today: today, rows: rows),
+      if (rows == null)
+        const SizedBox.shrink()
+      else if (rows.isEmpty)
+        _Empty(period: trip.range)
+      else ...[
+        if (rows.nothingPlanned) const _NoMeals(),
+        for (final (aisle, list) in rows.byAisle)
+          _AisleSection(
+            key: ValueKey(aisle),
+            title: aisle.label,
+            rows: list,
+            onTap: (r) => _toggle(trip, r),
+            onHold: (r) => _openItem(r, today),
+          ),
+        if (rows.toBuy.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text(
+              'Nothing else to buy.',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        if (rows.staples.isNotEmpty)
+          _Staples(
+            key: const ValueKey('staples'),
+            rows: rows.staples,
+            onTap: (r) => _toggle(trip, r),
+            onHold: (r) => _openItem(r, today),
+          ),
+      ],
+    ],
+  );
+
+  /// Reads the periods, today's date and the plan again (D-052 item 7,
+  /// D-054). The list follows the plan by itself (D-036); this is for
+  /// peace of mind, and for a day that turned over while the app was open.
+  Future<void> _refresh() async {
+    final messenger = ScaffoldMessenger.of(context);
+    ref.invalidate(periodsProvider);
+    ref.invalidate(shoppingTripsProvider);
+    ref.invalidate(shoppingSourcesProvider);
+    ref.invalidate(shoppingItemsProvider);
+    ref.invalidate(shoppingPrefsProvider);
+    setState(() {});
+    final trip = ref.read(shownTripProvider);
+    if (trip != null) {
+      await Future.wait([
+        ref.read(shoppingSourcesProvider(trip.range).future),
+        ref.read(shoppingItemsProvider(trip.end).future),
+      ]);
+    }
+    showSnackOn(messenger, 'The list matches the plan');
   }
 
   void _toggle(ShoppingPeriod trip, ShoppingRow row) {
@@ -178,6 +218,19 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
           'Deleted ${row.name}',
           actionLabel: 'Undo',
           onAction: () => repo.restoreItem(id),
+        );
+      case _OutOfIt():
+        // What the pantry said it had is gone: used up (D-065).
+        final pantry = ref.read(pantryRepositoryProvider);
+        final ids = [for (final i in row.cover.items) i.id];
+        await pantry.markGone(ids, PantryGone.used);
+        showSnackOn(
+          messenger,
+          row.atHome
+              ? '${row.name} is back on the list'
+              : '${row.name} is out of the pantry',
+          actionLabel: 'Undo',
+          onAction: () => pantry.restoreGone(ids),
         );
     }
   }
@@ -282,6 +335,10 @@ class _Header extends ConsumerWidget {
       if (rows != null && rows.toBuy.isNotEmpty)
         rows.left == 0 ? 'all ticked' : '${rows.left} to buy',
     ].join(' · ');
+    final cost = rows == null ? null : costSummary(rows);
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,15 +365,25 @@ class _Header extends ConsumerWidget {
             ],
           ),
         const SizedBox(height: 4),
-        Text(
-          summary,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
+        Text(summary, style: muted),
+        if (cost != null) Text(cost, style: muted),
       ],
     );
   }
+}
+
+/// What's left to buy costs (1h, D-086): "≈ \$34 in all · 2 items not
+/// priced", or "≈ \$21 for what's left" once some are ticked. Null when
+/// nothing left could be priced.
+String? costSummary(ShoppingRows rows) {
+  if (rows.left == 0) return null;
+  final cost = rows.leftCost;
+  if (cost.cents <= 0) return null;
+  final money = approxTotal(cost.cents);
+  return [
+    rows.left == rows.toBuy.length ? '$money in all' : "$money for what's left",
+    if (cost.notPriced > 0) '${plural(cost.notPriced, 'item')} not priced',
+  ].join(' · ');
 }
 
 /// Nothing planned for the trip, and nothing added by hand.
@@ -584,8 +651,13 @@ class _Delete extends _Choice {
   const _Delete();
 }
 
-/// An item's sheet: which meals need it and how much, "I always have
-/// this", its aisle; Delete for an item added by hand.
+class _OutOfIt extends _Choice {
+  const _OutOfIt();
+}
+
+/// An item's sheet: which meals need it and how much, what the pantry has
+/// of it with "I'm out of it" (D-065), "I always have this", its aisle;
+/// Delete for an item added by hand.
 class _ItemSheet extends StatelessWidget {
   const _ItemSheet({required this.row, required this.today});
 
@@ -610,8 +682,12 @@ class _ItemSheet extends StatelessWidget {
           if (line == null)
             Text('Added by you', style: muted)
           else ...[
-            if (line.sources.length > 1 && row.amount.isNotEmpty)
-              Text('${row.amount} in all', style: theme.textTheme.bodyLarge),
+            // Every meal below, made ones too (the row may leave them out).
+            if (line.sources.length > 1 && line.amountText.isNotEmpty)
+              Text(
+                '${line.amountText} in all',
+                style: theme.textTheme.bodyLarge,
+              ),
             const SizedBox(height: 8),
             Text('For', style: heading),
             const SizedBox(height: 4),
@@ -620,6 +696,27 @@ class _ItemSheet extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Text(_sourceText(s), style: muted),
               ),
+            if (row.cover.items.isNotEmpty) ...[
+              const Divider(height: 24),
+              Text('At home', style: heading),
+              const SizedBox(height: 4),
+              for (final i in row.cover.items)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text(_atHome(i), style: muted),
+                ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.remove_shopping_cart_outlined),
+                title: const Text("I'm out of it"),
+                subtitle: Text(
+                  row.atHome
+                      ? 'Takes it off the pantry and puts it back on the list'
+                      : 'Takes it off the pantry',
+                ),
+                onTap: () => close(const _OutOfIt()),
+              ),
+            ],
             const Divider(height: 24),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -658,8 +755,17 @@ class _ItemSheet extends StatelessWidget {
     );
   }
 
+  /// "Milk · 1 gal · in the fridge · Keeps until about Fri 25", "Rice ·
+  /// in the cupboard · Added today".
+  String _atHome(PantryItem i) => [
+    capitalized(i.name),
+    if (leftText(i) case final t when t.isNotEmpty) t,
+    i.place.inThe,
+    keepsText(i, today),
+  ].join(' · ');
+
   /// "Mon 21 · Chili · 2 cups", "Today · Tacos · 1 (optional)", "Sat 26 ·
-  /// Salmon · 2 · freeze it".
+  /// Salmon · 2 · freeze it", "Today · Fried rice · 2 · made".
   String _sourceText(ShoppingSource s) {
     final amount = s.amountText;
     final text = [
@@ -668,6 +774,7 @@ class _ItemSheet extends StatelessWidget {
       if (amount.isNotEmpty) amount,
     ].join(' · ');
     final optional = s.optional ? '$text (optional)' : text;
+    if (s.made) return '$optional · made';
     return row.freezes(s) ? '$optional · freeze it' : optional;
   }
 }

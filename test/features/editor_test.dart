@@ -55,8 +55,7 @@ void main() {
     expect(reported.last, isTrue);
 
     await tester.enterText(nameField, 'Pancakes');
-    final ingredients = fieldWithHint('One per line');
-    await scrollTo(tester, ingredients);
+    final ingredients = await ingredientBox(tester);
     await tester.enterText(ingredients, '2 cups flour\n1 egg, beaten');
     await tester.pumpAndSettle();
     // The live preview shows how each line was read.

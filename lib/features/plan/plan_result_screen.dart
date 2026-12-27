@@ -3,13 +3,17 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../app/router.dart';
 import '../../data/providers.dart';
+import '../../domain/log/day_log.dart' show servingsText;
+import '../../domain/nutrition/display.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_editor.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/planner.dart';
+import '../common/money.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import 'plan_format.dart';
@@ -17,8 +21,9 @@ import 'plan_pickers.dart';
 import 'plan_week.dart';
 
 /// The proposed plan, to look over and tweak before saving: lock a meal,
-/// ask for another, pick one, remove one, or new suggestions for all that
-/// aren't locked. Back leaves without saving (another plan is one tap).
+/// ask for another dish, pick one, remove one, or new suggestions for all
+/// that aren't locked. A meal with several dishes (D-110) has a row for
+/// each. Back leaves without saving (another plan is one tap).
 class PlanResultScreen extends ConsumerStatefulWidget {
   const PlanResultScreen({super.key, required this.plan});
 
@@ -53,37 +58,45 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
 
   void _regenerate() => _change(
     () => _e.regenerate(_random.nextInt(1 << 31)),
-    undoText: 'New suggestions',
+    undoText: 'Regenerated the plan',
   );
 
-  void _another(MealKey key, Day today) {
-    final empty = _e.draftAt(key) == null;
+  void _another(DishKey dish, Day today) {
+    final draft = _e.dishAt(dish);
     late final bool found;
-    setState(() => found = _e.suggestAnother(key, _random.nextInt(1 << 31)));
+    setState(() => found = _e.suggestAnother(dish, _random.nextInt(1 << 31)));
     if (!found) {
+      final what = switch (draft?.course) {
+        null || DishCourse.main => 'recipe',
+        final c => c.label.toLowerCase(),
+      };
       showSnack(
         context,
-        empty
-            ? 'No recipe fits ${mealName(key.$1, key.$2, today)}'
-            : 'No other recipe fits ${mealName(key.$1, key.$2, today)}',
+        draft == null
+            ? 'No recipe fits ${mealName(dish.$1, dish.$2, today)}'
+            : 'No other $what fits ${mealName(dish.$1, dish.$2, today)}',
       );
     }
   }
 
-  Future<void> _pick(MealKey key) async {
+  Future<void> _pick(DishKey dish) async {
     final card = await pickRecipe(context);
     if (card == null || !mounted) return;
-    setState(() => _e.setRecipe(key, card.id));
+    setState(() => _e.setRecipe(dish, card.id));
   }
 
-  Future<void> _mealSheet(MealKey key, Day today) async {
-    final draft = _e.draftAt(key);
+  Future<void> _mealSheet(DishKey dish, Day today) async {
+    final key = (dish.$1, dish.$2);
+    final draft = _e.dishAt(dish);
+    final several = _e.dishesAt(key).length > 1;
     final details = [
       shortDay(key.$1),
       key.$2.label,
+      if (draft != null && draft.course != DishCourse.main) draft.course.label,
       if (draft?.mode == MealMode.leftovers) 'Leftovers',
     ];
-    final action = await showAppSheet<_Action>(
+    // An action, or the portion picked (a double).
+    final action = await showAppSheet<Object>(
       context,
       builder: (ctx) {
         final theme = Theme.of(ctx);
@@ -109,7 +122,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                 ),
               ),
               for (final line in storageSentences(
-                _e.storageAt(key),
+                _e.storageAt(dish),
                 day: key.$1,
                 today: today,
               ))
@@ -125,7 +138,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                         Icons.lock_outline,
                         'Lock',
                         _Action.lock,
-                        'Keep it when you ask for new suggestions',
+                        "Regenerate won't replace it",
                       ),
               item(
                 Icons.shuffle,
@@ -133,19 +146,50 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                     ? 'Suggest a meal'
                     : draft.mode == MealMode.leftovers
                     ? 'Cook something else'
-                    : 'Another suggestion',
+                    : draft.course == DishCourse.main
+                    ? 'Swap'
+                    : 'Swap ${draft.course.label.toLowerCase()}',
                 _Action.another,
               ),
               item(Icons.search, 'Pick a recipe', _Action.pick),
+              if (draft != null && several)
+                item(
+                  Icons.remove_circle_outline,
+                  'Remove dish',
+                  _Action.removeDish,
+                ),
               if (draft != null)
                 item(
                   Icons.remove_circle_outline,
-                  'Remove',
+                  several ? 'Remove meal' : 'Remove',
                   _Action.remove,
                   draft.mode == MealMode.cook &&
                           _e.meals.any((m) => m.leftoverOf == key)
                       ? 'Its leftovers go too'
-                      : 'Nothing planned for this meal',
+                      : null,
+                ),
+              if (draft != null && draft.course != DishCourse.item)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    children: [
+                      Text('Your portion', style: theme.textTheme.bodyMedium),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Wrap(
+                          spacing: 6,
+                          children: [
+                            for (final p in const [0.5, 1.0, 1.5, 2.0])
+                              ChoiceChip(
+                                label: Text(portionLabel(p)),
+                                selected: _e.portionAt(key) == p,
+                                onSelected: (_) => Navigator.pop(ctx, p),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
             ],
           ),
@@ -154,18 +198,49 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
     );
     if (action == null || !mounted) return;
     switch (action) {
+      case final double p:
+        if (p != _e.portionAt(key)) {
+          _change(
+            () => _e.setPortion(key, p),
+            undoText:
+                'Your portion: ${servingsText(p)} of '
+                '${mealName(key.$1, key.$2, today)}',
+          );
+        }
       case _Action.lock:
         setState(() => _e.toggleLock(key));
       case _Action.another:
-        _another(key, today);
+        _another(dish, today);
       case _Action.pick:
-        await _pick(key);
+        await _pick(dish);
+      case _Action.removeDish:
+        _change(
+          () => _e.removeDish(dish),
+          undoText: 'Removed ${_e.recipe(draft?.recipeId)?.title ?? 'a dish'}',
+        );
       case _Action.remove:
         _change(
           () => _e.remove(key),
           undoText: 'Removed ${mealName(key.$1, key.$2, today)}',
         );
     }
+  }
+
+  /// "≈ $54 of $60 for these 7 days" with a budget (D-140); null without.
+  String? _costLine() {
+    final c = _e.planCost();
+    final budget = c.budget;
+    if (budget == null) return null;
+    return [
+      '${approxTotal(c.cents)} of ${wholeDollars(budget)} for '
+          '${switch (_e.period.length) {
+            1 => 'this day',
+            7 => 'this week',
+            final n => 'these $n days',
+          }}',
+      if (c.unknown > 0)
+        '${plural(c.unknown, 'dish', 'dishes')} without a price',
+    ].join(' · ');
   }
 
   Future<void> _save() async {
@@ -210,7 +285,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
         title: Text(periodRange(_e.period)),
         actions: [
           IconButton(
-            tooltip: 'New suggestions',
+            tooltip: 'Regenerate',
             icon: const Icon(Icons.refresh),
             onPressed: _regenerate,
           ),
@@ -221,13 +296,17 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
         children: [
           Text(
             '${plural(_e.period.length, 'day')}'
-            '${_e.period.start == today ? ' from today' : ''}. Tap a meal '
-            'to lock it, swap it or remove it, or ask for new suggestions at '
-            'the top.',
+            '${_e.period.start == today ? ' from today' : ''}. Tap a dish '
+            'to lock, swap or remove it.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+          if (_costLine() case final line?)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(holdUnits(line), style: theme.textTheme.bodyMedium),
+            ),
           if (_e.warnings.isNotEmpty)
             Card.filled(
               color: theme.colorScheme.tertiaryContainer,
@@ -258,13 +337,36 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                 ),
               ),
             ),
+            if (_e.dayGoal(day) case final goal?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  dayTargetText(
+                    _e.dayNutrition(day),
+                    goal,
+                    roomFor: _e.eatenElsewhere(day),
+                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             Card.filled(
               margin: EdgeInsets.zero,
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
-                  for (final slot in MealSlot.values)
-                    ..._rows(day, slot, slots, today),
+                  // A thin line between one meal and the next.
+                  for (final (i, rows) in [
+                    for (final slot in MealSlot.values)
+                      if (_rows(day, slot, slots, today) case final r
+                          when r.isNotEmpty)
+                        r,
+                  ].indexed) ...[
+                    if (i > 0)
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                    ...rows,
+                  ],
                 ],
               ),
             ),
@@ -292,22 +394,23 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
       for (final k in _e.kept)
         if (k.day == day && k.slot == slot) _KeptRow(meal: k, editor: _e),
       if (slots.contains(key))
-        if (_e.draftAt(key) case final draft?)
-          _DraftRow(
-            draft: draft,
-            title: _e.recipe(draft.recipeId)?.title ?? '?',
-            variant: _e
-                .recipe(draft.recipeId)
-                ?.variants
-                .where((v) => v.id == draft.variantId)
-                .firstOrNull
-                ?.name,
-            locked: _e.isLocked(key),
-            storage: storageHints(_e.storageAt(key)),
-            onTap: () => _mealSheet(key, today),
-            onLock: () => setState(() => _e.toggleLock(key)),
-            onAnother: () => _another(key, today),
-          )
+        if (_e.dishesAt(key) case final dishes when dishes.isNotEmpty)
+          for (final draft in dishes)
+            _DraftRow(
+              draft: draft,
+              title: _e.recipe(draft.recipeId)?.title ?? '?',
+              variant: _e
+                  .recipe(draft.recipeId)
+                  ?.variants
+                  .where((v) => v.id == draft.variantId)
+                  .firstOrNull
+                  ?.name,
+              locked: _e.isLocked(key),
+              storage: storageHints(_e.storageAt(draft.dish)),
+              onTap: () => _mealSheet(draft.dish, today),
+              onLock: () => setState(() => _e.toggleLock(key)),
+              onAnother: () => _another(draft.dish, today),
+            )
         else
           ListTile(
             title: Text(
@@ -318,15 +421,50 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
             trailing: IconButton(
               tooltip: 'Suggest a meal',
               icon: const Icon(Icons.shuffle),
-              onPressed: () => _another(key, today),
+              onPressed: () => _another((day, slot, 0), today),
             ),
-            onTap: () => _mealSheet(key, today),
+            onTap: () => _mealSheet((day, slot, 0), today),
           ),
     ];
   }
 }
 
-enum _Action { lock, another, pick, remove }
+enum _Action { lock, another, pick, removeDish, remove }
+
+/// "≈ 1,950 of 2,100 kcal · 118 of 130 g protein · 60 of 70 g fat · 240
+/// of 260 g carbs" for a planned day against its goal (D-109, D-140): the
+/// owner's plate, portions counted; then the meals it leaves room for
+/// ([roomFor]) and the dishes not counted. A quiet line, never a warning.
+@visibleForTesting
+String dayTargetText(
+  ({Nutrients total, int unknown}) n,
+  PlanTargets goal, {
+  List<MealSlot> roomFor = const [],
+}) => holdUnits(
+  [
+    if (goal.kcal case final k?) '≈ ${_k(n.total.kcal)} of ${_k(k)} kcal',
+    if (goal.protein case final p?)
+      '${roundGrams(n.total.protein)} of ${gramsText(p)} protein',
+    if (goal.fat case final f?)
+      '${roundGrams(n.total.fat)} of ${gramsText(f)} fat',
+    if (goal.carbs case final c?)
+      '${roundGrams(n.total.carbs)} of ${gramsText(c)} carbs',
+    if (roomFor.isNotEmpty)
+      'leaves room for ${listText([for (final s in roomFor) s.label.toLowerCase()])}',
+    if (n.unknown > 0) '${plural(n.unknown, 'dish', 'dishes')} not counted',
+  ].join(' · '),
+);
+
+/// "½", "1", "1½", "2": a portion in servings.
+String portionLabel(double p) =>
+    servingsText(p).replaceFirst(RegExp(r' servings?$'), '');
+
+/// "breakfast", "breakfast and snack", "breakfast, lunch and snack".
+String listText(List<String> items) => items.length <= 1
+    ? items.join()
+    : '${items.sublist(0, items.length - 1).join(', ')} and ${items.last}';
+
+String _k(double kcal) => NumberFormat.decimalPattern().format(roundKcal(kcal));
 
 class _DraftRow extends StatelessWidget {
   const _DraftRow({
@@ -356,10 +494,12 @@ class _DraftRow extends StatelessWidget {
     final leftovers = draft.mode == MealMode.leftovers;
     final details = [
       draft.slot.label,
+      if (draft.course != DishCourse.main) draft.course.label,
       if (leftovers) 'Leftovers',
       ?variant,
       if (!leftovers && draft.servings != draft.people)
         plural(draft.servings, 'serving'),
+      if (draft.portion != 1) 'you eat ${portionLabel(draft.portion)}',
     ];
     return ListTile(
       contentPadding: const EdgeInsets.only(left: 16, right: 4),
@@ -376,7 +516,11 @@ class _DraftRow extends StatelessWidget {
             onPressed: onLock,
           ),
           IconButton(
-            tooltip: leftovers ? 'Cook something else' : 'Another suggestion',
+            tooltip: leftovers
+                ? 'Cook something else'
+                : draft.course == DishCourse.main
+                ? 'Swap'
+                : 'Swap ${draft.course.label.toLowerCase()}',
             icon: const Icon(Icons.shuffle),
             onPressed: onAnother,
           ),

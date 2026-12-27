@@ -6,13 +6,18 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 import '../../data/providers.dart';
+import '../../domain/body/targets.dart';
+import '../../domain/body/trend.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_editor.dart';
 import '../../domain/planner/plan_settings.dart';
+import '../../domain/planner/planner.dart';
 import '../../domain/storage/shelf_life.dart';
+import '../common/settings_parts.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
+import '../weight/weight_providers.dart';
 import 'period_sheets.dart';
 import 'plan_format.dart';
 import 'plan_providers.dart';
@@ -54,6 +59,7 @@ Future<NewPlan?> makePlan(
   required Day shoppingDay,
   required DateTime Function() now,
   String? presetId,
+  PlanTargets? targets,
 }) async {
   final recipes = await repo.plannerRecipes();
   if (recipes.isEmpty) return null;
@@ -68,6 +74,7 @@ Future<NewPlan?> makePlan(
     shoppingDay: foodBoughtOn(shoppingDay, days.start),
     // No marinade that should have started already (D-051).
     now: now,
+    targets: targets,
     seed: Random().nextInt(1 << 31),
   );
   return NewPlan(editor: editor, shoppingDay: shoppingDay, presetId: presetId);
@@ -83,6 +90,7 @@ Future<void> generateInteractive(
   required Day shoppingDay,
   required DateTime Function() now,
   String? presetId,
+  PlanTargets? targets,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final plan = await makePlan(
@@ -92,6 +100,7 @@ Future<void> generateInteractive(
     shoppingDay: shoppingDay,
     now: now,
     presetId: presetId,
+    targets: targets,
   );
   if (plan == null) {
     showSnackOn(
@@ -101,6 +110,55 @@ Future<void> generateInteractive(
     return;
   }
   if (context.mounted) context.push(Paths.planWeek, extra: plan);
+}
+
+/// The daily targets a plan with [settings] aims at (D-109, D-140): the
+/// numbers typed in Adjust → Targets "just for planning", else Weight and
+/// graphs' (D-102, D-103: the owner's own or worked out), read now rather
+/// than from `targetsProvider`, which may have no listener (L-028). Null
+/// without any.
+Future<PlanTargets?> loadPlanTargets(
+  WidgetRef ref,
+  PlanSettings settings,
+) async {
+  if (settings.aim.own case final own?) return own.isEmpty ? null : own;
+  return weightGraphTargets(ref);
+}
+
+/// The daily targets the Plan tab's days are shown against (D-240): the
+/// ones the next "Plan meals" aims at, as [loadPlanTargets] reads them,
+/// kept up to date; null without any or while loading.
+final dayTargetsProvider = Provider.autoDispose<PlanTargets?>((ref) {
+  final presets = ref.watch(presetsProvider).value;
+  if (presets == null) return null;
+  final own = PlanRepository.startingSettingsOf(presets).aim.own;
+  if (own != null) return own.isEmpty ? null : own;
+  return planTargetsOf(ref.watch(targetsProvider));
+});
+
+/// Weight and graphs' targets (D-102, D-103), as a plan takes them; null
+/// without any.
+Future<PlanTargets?> weightGraphTargets(WidgetRef ref) async {
+  final profile = await ref.read(settingsRepositoryProvider).profile();
+  final trend = weightTrend(await ref.read(weightRepositoryProvider).all());
+  final t = targetsFor(
+    profile,
+    kg: trend.isEmpty ? null : trend.last.trend / 1000,
+    year: ref.read(clockProvider)().year,
+  );
+  return planTargetsOf(t);
+}
+
+/// Weight and graphs' [t] as a plan's targets; null without any.
+PlanTargets? planTargetsOf(Targets? t) {
+  if (t == null) return null;
+  final p = PlanTargets(
+    kcal: t.kcal?.toDouble(),
+    protein: t.protein?.toDouble(),
+    fat: t.fat?.toDouble(),
+    carbs: t.carbs?.toDouble(),
+  );
+  return p.isEmpty ? null : p;
 }
 
 /// What the owner chose in the "Plan meals" sheet.
@@ -181,6 +239,8 @@ Future<void> planMealsInteractive(BuildContext context, WidgetRef ref) async {
     );
     return;
   }
+  final targets = await loadPlanTargets(ref, choice.settings);
+  if (!context.mounted) return;
   await generateInteractive(
     context,
     repo: ref.read(planRepositoryProvider),
@@ -189,6 +249,7 @@ Future<void> planMealsInteractive(BuildContext context, WidgetRef ref) async {
     shoppingDay: choice.shoppingDay,
     now: ref.read(clockProvider),
     presetId: choice.presetId,
+    targets: targets,
   );
 }
 
@@ -293,13 +354,18 @@ class _PlanSheetState extends ConsumerState<_PlanSheet> {
           ),
           if (plans.isNotEmpty)
             Text(
-              'Already planned. Meals you locked, made or added yourself '
-              'stay; the others are planned again.',
+              'Generate keeps meals you locked, made or added yourself, and '
+              'replaces the rest.',
               style: mutedStyle(),
             ),
-          const SizedBox(height: 16),
-          Text('Settings', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
+          const SectionHeading(
+            'Presets',
+            info:
+                'Saved settings to plan with. Last used holds your last '
+                "plan's settings. Press and hold a preset to rename it, "
+                'delete it or make it the default.',
+          ),
+          const SizedBox(height: 4),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -329,33 +395,28 @@ class _PlanSheetState extends ConsumerState<_PlanSheet> {
           ),
           const SizedBox(height: 8),
           Text(describeSettings(settings), style: mutedStyle()),
-          if (presets.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Press and hold a preset to rename it, delete it or make it '
-              'the default.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
           const SizedBox(height: 16),
           Row(
             children: [
-              OutlinedButton.icon(
-                icon: const Icon(Icons.tune),
-                label: const Text('Adjust'),
-                onPressed: days == null
-                    ? null
-                    : () => Navigator.pop(context, choice(adjust: true)),
+              // Each takes half the row, so longer words still fit.
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.tune),
+                  label: const Text('Settings'),
+                  onPressed: days == null
+                      ? null
+                      : () => Navigator.pop(context, choice(adjust: true)),
+                ),
               ),
-              const Spacer(),
-              FilledButton.icon(
-                icon: const Icon(Icons.auto_awesome),
-                label: const Text('Generate'),
-                onPressed: days == null
-                    ? null
-                    : () => Navigator.pop(context, choice()),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('Generate'),
+                  onPressed: days == null
+                      ? null
+                      : () => Navigator.pop(context, choice()),
+                ),
               ),
             ],
           ),

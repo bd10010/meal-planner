@@ -27,24 +27,31 @@ Future<T?> showAppSheet<T>(
 }
 
 /// A sheet whose content can be taller than the screen: a title row, then
-/// [child] scrolling below it, at most 3/4 of the screen high.
+/// [child] scrolling below it, at most 3/4 of the screen high. With
+/// [avoidKeyboard] (a sheet with a text box), it sits above the keyboard
+/// and gets shorter by its height, so the box stays in sight.
 class SheetScaffold extends StatelessWidget {
   const SheetScaffold({
     super.key,
     required this.title,
     required this.child,
     this.actions = const [],
+    this.avoidKeyboard = false,
   });
 
   final String title;
   final Widget child;
   final List<Widget> actions;
+  final bool avoidKeyboard;
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
+    final keyboard = avoidKeyboard
+        ? MediaQuery.viewInsetsOf(context).bottom
+        : 0.0;
+    final sheet = ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.75,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.75 - keyboard,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -72,6 +79,13 @@ class SheetScaffold extends StatelessWidget {
           ),
         ],
       ),
+    );
+    // Always wrapped: adding the Padding only with the keyboard up would
+    // rebuild the sheet, and its text box would lose focus and close the
+    // keyboard again (L-127).
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: sheet,
     );
   }
 }

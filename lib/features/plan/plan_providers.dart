@@ -114,3 +114,20 @@ class PlanSelection extends Notifier<Set<String>> {
     if (state.isNotEmpty) state = const {};
   }
 }
+
+/// What the Plan tab shows (D-101): one shopping period's days, or the
+/// month calendar with what was eaten.
+enum PlanView { period, month }
+
+/// The Plan tab's view. Kept while the app runs (switching tabs keeps it);
+/// the app starts on the period.
+final planViewProvider = NotifierProvider<PlanViewChoice, PlanView>(
+  PlanViewChoice.new,
+);
+
+class PlanViewChoice extends Notifier<PlanView> {
+  @override
+  PlanView build() => PlanView.period;
+
+  void set(PlanView view) => state = view;
+}

@@ -79,6 +79,7 @@ class NumberField extends StatelessWidget {
     required this.label,
     this.suffix = 'min',
     this.hint,
+    this.floatHint = false,
     this.onChanged,
   });
 
@@ -86,6 +87,10 @@ class NumberField extends StatelessWidget {
   final String label;
   final String suffix;
   final String? hint;
+
+  /// Shows [hint] while the box is empty, even when it isn't focused (the
+  /// label moves up to make room).
+  final bool floatHint;
   final VoidCallback? onChanged;
 
   @override
@@ -102,6 +107,9 @@ class NumberField extends StatelessWidget {
         labelText: label,
         hintText: hint,
         suffixText: suffix,
+        floatingLabelBehavior: floatHint && hint != null
+            ? FloatingLabelBehavior.always
+            : null,
         isDense: true,
       ),
     );

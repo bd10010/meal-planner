@@ -1,8 +1,12 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../domain/body/weight.dart';
+import '../../domain/pantry/pantry.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
+import '../../domain/receipts/receipt_match.dart';
+import '../../domain/reminders/meal_reminders.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/shopping/aisles.dart';
 
@@ -73,6 +77,48 @@ class Recipes extends Table with SyncedRow {
   )();
   TextColumn get sourceUrl => text().nullable()();
   TextColumn get notes => text().nullable()();
+
+  // Added in schema v5, so they come last, as the upgrade adds them.
+
+  /// The recipe's own nutrition per serving, from its site or typed in;
+  /// null = the estimate (D-083, D-085).
+  RealColumn get caloriesPerServing => real().nullable()();
+  RealColumn get proteinGramsPerServing => real().nullable()();
+  RealColumn get fatGramsPerServing => real().nullable()();
+  RealColumn get carbsGramsPerServing => real().nullable()();
+
+  /// Null when there are no numbers of its own.
+  TextColumn get nutritionSource => textEnum<NutritionSource>().nullable()();
+
+  // Added in schema v13 (1c3, D-115).
+
+  /// How many sides the planner adds when it picks this recipe; 0 = none.
+  IntColumn get sideCount => integer().withDefault(const Constant(0))();
+
+  /// Its sides come only from [RecipeSides] ("Only these sides"), even
+  /// when a plan asks for random sides (D-115).
+  BoolColumn get onlyListedSides =>
+      boolean().withDefault(const Constant(false))();
+
+  // Added in schema v14 (1m, D-108).
+
+  /// Set on the one-line recipe that stands for one of the owner's own
+  /// ingredients as a single item (chips, a banana): the planner, the
+  /// shopping list and the food log treat it as a recipe, but it's never
+  /// shown in the Library ([OwnFoods.meals]). No foreign key: the own
+  /// ingredient keeps it in step (`OwnFoodRepository`).
+  TextColumn get ownFoodId => text().nullable()();
+
+  // Added in schema v18 (1y, D-230).
+
+  /// The versions of one dish (Chili A, B, C) share it: the id of the
+  /// recipe that was A when the dish was made, a plain key with no foreign
+  /// key (it stays valid after A is deleted). Null: no versions.
+  TextColumn get dishId => text().nullable()();
+
+  /// The order versions were added: their letters, among those not
+  /// deleted (D-230).
+  IntColumn get versionOrder => integer().withDefault(const Constant(0))();
 }
 
 class Tags extends Table with SyncedRow {
@@ -144,6 +190,15 @@ class RecipeIngredients extends Table with RecipeChild {
 
 class RecipeTools extends Table with RecipeChild {
   TextColumn get name => text()();
+}
+
+/// One line of a recipe's "Goes with" list (D-115): a side recipe, or a
+/// tag that stands for every recipe with it ("Veggie"). Exactly one of the
+/// two is set. Rows pointing at a deleted recipe or tag are kept, so Undo
+/// brings them back; readers skip them.
+class RecipeSides extends Table with RecipeChild {
+  TextColumn get sideRecipeId => text().nullable().references(Recipes, #id)();
+  TextColumn get sideTagId => text().nullable().references(Tags, #id)();
 }
 
 class Comments extends Table with SyncedRow {
@@ -226,6 +281,11 @@ class PlannedMeals extends Table with SyncedRow {
   /// Servings to cook (twice [people] when it makes leftovers) or to eat.
   IntColumn get servings => integer()();
 
+  /// The owner's servings of it (D-140): ½ to 2, set by a plan aiming at
+  /// targets or by hand; everyone else eats 1. [servings] includes it,
+  /// rounded up.
+  RealColumn get portion => real().withDefault(const Constant(1.0))();
+
   /// How many people eat it; the calendar shows people fed each day.
   IntColumn get people => integer()();
 
@@ -284,4 +344,238 @@ class ShoppingPrefs extends Table with SyncedRow {
 
   /// The aisle the owner moved it to; null: guessed from the name.
   TextColumn get aisle => textEnum<Aisle>().nullable()();
+}
+
+/// Something at home (2a, schema v6, D-065). Rows are `PantryItemRow`:
+/// `PantryItem` is the domain's (L-039).
+@DataClassName('PantryItemRow')
+class PantryItems extends Table with SyncedRow {
+  /// What it is, as typed without its amount ("chicken thighs").
+  TextColumn get name => text()();
+
+  /// Its shopping key, so the shopping list finds it.
+  TextColumn get itemKey => text()();
+
+  /// How much was added, in [unit] (a units.dart key; null: a plain
+  /// count). Null: no amount given ("some").
+  RealColumn get quantity => real().nullable()();
+  TextColumn get unit => text().nullable()();
+
+  /// The share still there, 1 down to 0 (the domain's `left`).
+  RealColumn get shareLeft => real().withDefault(const Constant(1.0))();
+  TextColumn get place => textEnum<PantryPlace>()();
+  TextColumn get addedOn => text().map(const DayConverter())();
+
+  /// The last day it's good on; null: it keeps.
+  TextColumn get expiresOn => text().nullable().map(const DayConverter())();
+
+  /// When it was used up or thrown out, and which; null while it's there.
+  /// Gone items stay as a record ([deletedAt] is for mistakes).
+  DateTimeColumn get goneAt => dateTime().nullable()();
+  TextColumn get goneReason => textEnum<PantryGone>().nullable()();
+}
+
+/// What marking a meal Made took from the pantry (D-065), so un-marking
+/// it puts back exactly that. Rows are `PantryUseRow`.
+@DataClassName('PantryUseRow')
+@TableIndex(name: 'pantry_uses_meal', columns: {#mealId})
+class PantryUses extends Table with SyncedRow {
+  TextColumn get mealId => text().references(PlannedMeals, #id)();
+  TextColumn get itemId => text().references(PantryItems, #id)();
+
+  /// A share of the item as added (what its share left went down by).
+  RealColumn get taken => real()();
+
+  /// It used the item up (and marked it gone).
+  BoolColumn get finished => boolean().withDefault(const Constant(false))();
+}
+
+/// Settings of this phone, by [name] (D-065). Not a [SyncedRow]: they
+/// belong to the phone, not to the owner's data.
+@DataClassName('AppSettingRow')
+class AppSettings extends Table {
+  TextColumn get name => text()();
+  TextColumn get value => text()();
+  DateTimeColumn get updatedAt => dateTime().clientDefault(DateTime.now)();
+
+  @override
+  Set<Column> get primaryKey => {name};
+}
+
+/// A scanned receipt (2b, schema v7, D-067). Rows are `ReceiptScanRow`:
+/// the domain has a `ReceiptRow` (a printed row, L-039).
+@DataClassName('ReceiptScanRow')
+class Receipts extends Table with SyncedRow {
+  /// The store, as the app or the owner named it; null: not known.
+  TextColumn get store => text().nullable()();
+
+  /// The day shopped: the day printed on it, else the day scanned.
+  TextColumn get shoppedOn => text().map(const DayConverter())();
+
+  /// The total printed on it (tax included), if one was read.
+  IntColumn get totalCents => integer().nullable()();
+
+  /// What text recognition read, as JSON (a list of `OcrPage`s), so the
+  /// rules can read it again once they get better, and be calibrated on
+  /// real receipts.
+  TextColumn get ocr => text().nullable()();
+}
+
+/// One line of a scanned receipt, as the owner left it on the review: what
+/// was paid for what. The price history (D-067). Rows are
+/// `ReceiptLineRow`.
+@DataClassName('ReceiptLineRow')
+@TableIndex(name: 'receipt_lines_key', columns: {#itemKey})
+class ReceiptLines extends Table with SyncedRow {
+  TextColumn get receiptId => text().references(Receipts, #id)();
+  IntColumn get position => integer()();
+
+  /// As printed ("KRO WHOLE MILK GAL").
+  TextColumn get printed => text()();
+
+  /// Paid, savings taken off; and the savings.
+  IntColumn get cents => integer()();
+  IntColumn get savedCents => integer().withDefault(const Constant(0))();
+
+  /// Food (added to the pantry), not food, or unknown (left unanswered,
+  /// so skipped).
+  TextColumn get kind => textEnum<ReceiptKind>()();
+
+  /// For food: what it was called, its shopping key, and how much.
+  TextColumn get name => text().nullable()();
+  TextColumn get itemKey => text().nullable()();
+  RealColumn get quantity => real().nullable()();
+  TextColumn get unit => text().nullable()();
+
+  /// The pantry item it added.
+  TextColumn get pantryItemId =>
+      text().nullable().references(PantryItems, #id)();
+}
+
+/// What the owner said a receipt text is, by store (D-004, D-067): the
+/// next receipt with the same text is read the same way. Rows are
+/// `ReceiptAliasRow`.
+@DataClassName('ReceiptAliasRow')
+@TableIndex(name: 'receipt_aliases_text', columns: {#store, #printedKey})
+class ReceiptAliases extends Table with SyncedRow {
+  /// The store's name; '' when it wasn't known.
+  TextColumn get store => text()();
+
+  /// The printed text as `receiptTextKey` makes it.
+  TextColumn get printedKey => text()();
+
+  /// What it is; null: not food.
+  TextColumn get name => text().nullable()();
+}
+
+/// The food log (3b, schema v8, D-090): food eaten off the plan, and what
+/// was eaten of a planned meal ([mealId]) once its day is over, with its
+/// numbers as they were then, so changing a recipe later doesn't change
+/// past days. A planned meal with no row counts as one serving, as its
+/// recipe has it now. Rows are `FoodLogRow`: the domain has `LoggedFood`.
+@DataClassName('FoodLogRow')
+@TableIndex(name: 'food_log_day', columns: {#day})
+class FoodLog extends Table with SyncedRow {
+  TextColumn get day => text().map(const DayConverter())();
+  TextColumn get slot => textEnum<MealSlot>()();
+
+  /// The planned meal it is; null for food off the plan.
+  TextColumn get mealId => text().nullable().references(PlannedMeals, #id)();
+
+  /// The recipe eaten, if it was one.
+  TextColumn get recipeId => text().nullable().references(Recipes, #id)();
+
+  /// As shown: the recipe's title, or what was typed ("1 apple").
+  TextColumn get name => text()();
+
+  /// How much was eaten, in servings of the numbers below.
+  RealColumn get servings => real().withDefault(const Constant(1.0))();
+
+  /// One serving's calories, grams of protein, fat and carbs, and cost in
+  /// cents; null when not known.
+  RealColumn get kcal => real().nullable()();
+  RealColumn get protein => real().nullable()();
+  RealColumn get fat => real().nullable()();
+  RealColumn get carbs => real().nullable()();
+  RealColumn get cents => real().nullable()();
+
+  /// Some of the numbers are the app's estimate.
+  BoolColumn get estimated => boolean().withDefault(const Constant(false))();
+
+  /// The food table's id for typed food ("apple"), if it matched one.
+  TextColumn get foodId => text().nullable()();
+}
+
+/// A meal's own time on one day (D-091, schema v8): when it's eaten or
+/// when cooking starts, and whether it reminds. A meal with no row has the
+/// usual time (in `app_settings`) and reminds. One live row per day and
+/// meal (the repository keeps it so). Rows are `MealTimeRow`: the domain
+/// has `MealTime` (L-039).
+@DataClassName('MealTimeRow')
+@TableIndex(name: 'meal_times_day', columns: {#day})
+class MealTimes extends Table with SyncedRow {
+  TextColumn get day => text().map(const DayConverter())();
+  TextColumn get slot => textEnum<MealSlot>()();
+  TextColumn get kind => textEnum<MealTimeKind>()();
+
+  /// From midnight.
+  IntColumn get minutes => integer()();
+  BoolColumn get remind => boolean().withDefault(const Constant(true))();
+}
+
+/// A day's weight (3c, schema v9, D-102), in whole grams. One live row a
+/// day: the repository soft-deletes the old one when another is typed.
+/// Rows are `WeightRow`: the domain has `WeighIn` (L-039).
+@DataClassName('WeightRow')
+@TableIndex(name: 'weight_log_day', columns: {#day})
+class WeightLog extends Table with SyncedRow {
+  TextColumn get day => text().map(const DayConverter())();
+  IntColumn get grams => integer()();
+  TextColumn get source =>
+      textEnum<WeightSource>().withDefault(const Constant('app'))();
+}
+
+/// The owner's own ingredients (schema v10, D-104): a name, the nutrition
+/// on its label for an amount, and maybe a price. Rows are `OwnFoodRow`:
+/// the domain has `OwnFood` (L-039).
+@DataClassName('OwnFoodRow')
+class OwnFoods extends Table with SyncedRow {
+  TextColumn get name => text()();
+
+  /// The amount the numbers are for, as typed ("1 bar", "2 tbsp (32 g)").
+  TextColumn get amount => text()();
+
+  /// Calories, and protein, fat and carbs in grams, for [amount]. Null:
+  /// left blank, not known, so never counted as 0 (nullable since v19,
+  /// D-241).
+  RealColumn get kcal => real().nullable()();
+  RealColumn get protein => real().nullable()();
+  RealColumn get fat => real().nullable()();
+  RealColumn get carbs => real().nullable()();
+
+  /// The price in cents, for [priceAmount] (as typed; null: for [amount]).
+  IntColumn get priceCents => integer().nullable()();
+  TextColumn get priceAmount => text().nullable()();
+
+  // Added in schema v14 (1m, D-108).
+
+  /// The meals a plan may use it for as a single item (a side, or part of
+  /// a meal of single items), as `MealSlot` names joined by commas; empty:
+  /// never planned on its own.
+  TextColumn get meals => text().withDefault(const Constant(''))();
+
+  // Added in schema v16 (1t, D-180).
+
+  /// Where it's bought ("McDonald's", "Walmart"); empty: not said.
+  TextColumn get place => text().withDefault(const Constant(''))();
+
+  /// `BoughtFrom` by name ("store", "restaurant"); empty: one of My foods,
+  /// not bought ready to eat.
+  TextColumn get bought => text().withDefault(const Constant(''))();
+
+  // Added in schema v17 (1w, D-210).
+
+  /// What a plan uses it as (`ItemCourse` by name): '' a food (a side, or
+  /// part of a meal of single items), 'drink' a meal's drink.
+  TextColumn get course => text().withDefault(const Constant(''))();
 }

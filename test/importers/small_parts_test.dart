@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meal_planner/domain/nutrition/serving_nutrition.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 import 'package:meal_planner/importers/html_text.dart';
@@ -125,6 +126,66 @@ void main() {
 
     ImportedRecipe read(Map<String, Object?> r) =>
         recipeFromSchema(r, pageUrl: page, newId: id);
+
+    test('nutrition per serving, as the sites write it (D-085)', () {
+      ImportedRecipe withNutrition(Object? n) => read({
+        'name': 'Chili',
+        'recipeIngredient': ['1 lb beef'],
+        'nutrition': n,
+      });
+      // BBC Good Food: words after the numbers.
+      final bbc = withNutrition({
+        '@type': 'NutritionInformation',
+        'calories': '380 calories',
+        'fatContent': '16.08 grams fat',
+        'carbohydrateContent': '21.09 grams carbohydrates',
+        'proteinContent': '33 grams protein',
+        'sodiumContent': '1.03 milligram of sodium',
+      }).draft;
+      expect(
+        bbc.nutrition,
+        const ServingNutrition(
+          kcal: 380,
+          protein: 33,
+          fat: 16.08,
+          carbs: 21.09,
+        ),
+      );
+      expect(bbc.nutritionSource, NutritionSource.site);
+
+      // Only calories: the rest stays unknown (the estimate fills it in).
+      final some = withNutrition({'calories': 250}).draft;
+      expect(some.nutrition, const ServingNutrition(kcal: 250));
+      expect(some.nutritionSource, NutritionSource.site);
+
+      // None, or nothing readable: no numbers, no source.
+      for (final none in [null, 'n/a', <String, Object?>{}]) {
+        final d = withNutrition(none).draft;
+        expect(d.nutrition.isEmpty, isTrue, reason: '$none');
+        expect(d.nutritionSource, isNull);
+      }
+    });
+
+    test('nutritionAmount reads numbers, units and separators', () {
+      expect(nutritionAmount('146 kcal', energy: true), 146);
+      expect(nutritionAmount('350.63 kcal', energy: true), 350.63);
+      expect(nutritionAmount('380 calories', energy: true), 380);
+      expect(nutritionAmount('1,250 kcal', energy: true), 1250);
+      expect(nutritionAmount('320', energy: true), 320);
+      // Kilojoules become kcal; a kcal number next to them wins.
+      expect(nutritionAmount('1500 kJ', energy: true), closeTo(358.5, 0.1));
+      expect(nutritionAmount('1500 kJ (358 kcal)', energy: true), 358);
+      expect(nutritionAmount('19 g'), 19);
+      expect(nutritionAmount('12,5 g'), 12.5);
+      expect(nutritionAmount('16.08 grams fat'), 16.08);
+      expect(nutritionAmount('0 g'), 0);
+      expect(nutritionAmount('500 mg'), 0.5);
+      // Not a number, or too much for one serving.
+      expect(nutritionAmount(null), isNull);
+      expect(nutritionAmount('n/a'), isNull);
+      expect(nutritionAmount('12000 kcal', energy: true), isNull);
+      expect(nutritionAmount('1500 g'), isNull);
+    });
 
     test('servings from the many yield shapes', () {
       int servings(Object? y) => read({'recipeYield': y}).draft.servings;

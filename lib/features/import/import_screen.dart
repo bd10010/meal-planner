@@ -18,8 +18,9 @@ import '../recipe_edit/recipe_editor_screen.dart';
 import 'recipe_browser.dart';
 
 /// The "+" sheet's "From a link": asks for the link, filled in from the
-/// clipboard when it holds one, then opens [ImportScreen].
-Future<void> importFromLink(BuildContext context) async {
+/// clipboard when it holds one, then opens [ImportScreen]. [versionOf]:
+/// the recipe is another version of that one's dish (D-230).
+Future<void> importFromLink(BuildContext context, {String? versionOf}) async {
   var initial = '';
   try {
     final clip = await Clipboard.getData(Clipboard.kTextPlain);
@@ -42,12 +43,12 @@ Future<void> importFromLink(BuildContext context) async {
     showSnack(context, "That doesn't look like a link");
     return;
   }
-  context.push(Paths.importRecipe(url.toString()));
+  context.push(Paths.importRecipe(url.toString(), versionOf: versionOf));
 }
 
 /// The "+" sheet's "Paste a recipe": reads what was copied, a recipe's text
-/// or a link, and opens it (D-026).
-Future<void> pasteRecipe(BuildContext context) async {
+/// or a link, and opens it (D-026). [versionOf] as [importFromLink].
+Future<void> pasteRecipe(BuildContext context, {String? versionOf}) async {
   var text = '';
   try {
     text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
@@ -55,7 +56,11 @@ Future<void> pasteRecipe(BuildContext context) async {
     // No clipboard to read: same as an empty one.
   }
   if (!context.mounted) return;
-  if (!openShared(GoRouter.of(context), readSharedText(text))) {
+  if (!openShared(
+    GoRouter.of(context),
+    readSharedText(text),
+    versionOf: versionOf,
+  )) {
     showSnack(
       context,
       text.trim().isEmpty
@@ -73,12 +78,15 @@ Shared readSharedText(String text, {String? subject}) =>
 /// Opens what was shared or pasted: a link in [ImportScreen], a recipe's
 /// text in [PastedRecipeScreen]. False when it held neither, for the caller
 /// to say so.
-bool openShared(GoRouter router, Shared shared) {
+bool openShared(GoRouter router, Shared shared, {String? versionOf}) {
   switch (shared) {
     case SharedLink(:final url):
-      router.push(Paths.importRecipe(url.toString()));
+      router.push(Paths.importRecipe(url.toString(), versionOf: versionOf));
     case SharedRecipe(:final recipe):
-      router.push(Paths.pasteRecipe, extra: recipe);
+      router.push(
+        versionOf == null ? Paths.pasteRecipe : Paths.pasteVersion(versionOf),
+        extra: recipe,
+      );
     case SharedNothing():
       return false;
   }
@@ -103,9 +111,12 @@ Future<List<Tag>> _loadTags(WidgetRef ref) async {
 /// site refuses the app, "Open the page" turns it into the in-app browser
 /// (D-028), whose "Get recipe" leads to the same editor.
 class ImportScreen extends ConsumerStatefulWidget {
-  const ImportScreen({super.key, required this.url});
+  const ImportScreen({super.key, required this.url, this.versionOf});
 
   final String url;
+
+  /// Saved as another version of that recipe's dish (D-230).
+  final String? versionOf;
 
   @override
   ConsumerState<ImportScreen> createState() => _ImportScreenState();
@@ -207,9 +218,15 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   @override
   Widget build(BuildContext context) {
     if (_result case final r?) {
-      return RecipeEditorScreen(draft: r.draft, notice: _notice(r));
+      return RecipeEditorScreen(
+        draft: r.draft,
+        notice: _notice(r),
+        versionOf: widget.versionOf,
+      );
     }
-    if (_manual case final d?) return RecipeEditorScreen(draft: d);
+    if (_manual case final d?) {
+      return RecipeEditorScreen(draft: d, versionOf: widget.versionOf);
+    }
     if (_browsing) return RecipeBrowser(url: _url!, read: _readPage);
     final theme = Theme.of(context);
     final error = _error;
@@ -291,9 +308,12 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
 /// owner to check and save. Without a recipe (a route opened without one),
 /// it's a blank new recipe.
 class PastedRecipeScreen extends ConsumerStatefulWidget {
-  const PastedRecipeScreen({super.key, required this.recipe});
+  const PastedRecipeScreen({super.key, required this.recipe, this.versionOf});
 
   final ImportedRecipe? recipe;
+
+  /// Saved as another version of that recipe's dish (D-230).
+  final String? versionOf;
 
   @override
   ConsumerState<PastedRecipeScreen> createState() => _PastedRecipeScreenState();
@@ -337,9 +357,13 @@ class _PastedRecipeScreenState extends ConsumerState<PastedRecipeScreen> {
   @override
   Widget build(BuildContext context) {
     final recipe = widget.recipe;
-    if (recipe == null) return const RecipeEditorScreen();
+    if (recipe == null) return RecipeEditorScreen(versionOf: widget.versionOf);
     if (_draft case final draft?) {
-      return RecipeEditorScreen(draft: draft, notice: _notice(recipe));
+      return RecipeEditorScreen(
+        draft: draft,
+        notice: _notice(recipe),
+        versionOf: widget.versionOf,
+      );
     }
     // Only while the tags load, which is quick.
     return Scaffold(appBar: AppBar(leading: const CloseButton()));

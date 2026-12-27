@@ -1,13 +1,17 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
+import 'package:meal_planner/domain/nutrition/serving_nutrition.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/planner/planner.dart';
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 import 'package:meal_planner/domain/storage/shelf_life.dart';
 
 late AppDatabase db;
@@ -139,10 +143,20 @@ void main() {
     final r = (await plans.plannerRecipes()).singleWhere((r) => r.id == id);
     expect(r.totalMinutes, 55);
     expect(r.variants.map((v) => v.totalMinutes), [55, 30]);
+    // Prep and cook too (D-057): a variant's own, else the recipe's.
+    expect((r.prepMinutes, r.cookMinutes), (20, 35));
+    expect(r.variants.map((v) => (v.prepMinutes, v.cookMinutes)), [
+      (20, 35),
+      (20, 10),
+    ]);
 
     // A 30-minute day gets the quick way; a 15-minute day, nothing.
-    expect(wayToCook(r, 30), (fits: true, variantId: r.variants[1].id));
-    expect(wayToCook(r, 15).fits, isFalse);
+    final quick = (fits: true, variantId: r.variants[1].id);
+    expect(wayToCook(r, const TimeLimits(total: 30)), quick);
+    expect(wayToCook(r, const TimeLimits(total: 15)).fits, isFalse);
+    // Cook up to 15 min: the pressure cooker; prep up to 15: nothing.
+    expect(wayToCook(r, const TimeLimits(cook: 15)), quick);
+    expect(wayToCook(r, const TimeLimits(prep: 15)).fits, isFalse);
   });
 
   test(
@@ -441,6 +455,59 @@ void main() {
     expect((await meals())[2].meal.servings, 2);
   });
 
+  test('how much the owner eats (D-260): the portion, and what is cooked '
+      'follows it in whole servings, leftovers included', () async {
+    final chips = await recipe('Chips');
+    final id = await plans.addMeal(
+      day: week.start,
+      slot: MealSlot.lunch,
+      recipeId: chips,
+      servings: 1,
+      people: 1,
+    );
+    Future<PlannedMeal> get(String id) =>
+        (db.select(db.plannedMeals)..where((m) => m.id.equals(id))).getSingle();
+
+    await plans.setPortion(id, 3);
+    var m = await get(id);
+    expect((m.portion, m.servings), (3.0, 3));
+    await plans.setPortion(id, 0.5);
+    m = await get(id);
+    expect((m.portion, m.servings), (0.5, 1));
+
+    // Two people, two servings more for leftovers: only the owner's plate
+    // changes them.
+    final stew = await plans.addMeal(
+      day: week.start,
+      slot: MealSlot.dinner,
+      recipeId: chips,
+      servings: 4,
+      people: 2,
+    );
+    await plans.setPortion(stew, 1.5);
+    expect((await get(stew)).servings, 5);
+    await plans.setPortion(stew, 1);
+    expect((await get(stew)).servings, 4);
+
+    // Leftovers eaten bigger: the meal they come from cooks more.
+    final later = await plans.addMeal(
+      day: week.start.add(1),
+      slot: MealSlot.lunch,
+      recipeId: chips,
+      servings: 1,
+      people: 1,
+    );
+    await (db.update(db.plannedMeals)..where((m) => m.id.equals(later))).write(
+      PlannedMealsCompanion(
+        mode: const Value(MealMode.leftovers),
+        leftoverOfId: Value(stew),
+      ),
+    );
+    await plans.setPortion(later, 2);
+    expect((await get(later)).servings, 2);
+    expect((await get(stew)).servings, 5);
+  });
+
   test('meals locked before saving are saved locked; kept meals carry '
       'their titles', () async {
     await recipe('Chili');
@@ -556,5 +623,113 @@ void main() {
       PlanRepository.settingsOf(broken).toJson(),
       const PlanSettings().toJson(),
     );
+  });
+
+  test('Must include and single dates stay with the plan; "Last used" and '
+      'presets keep the rest, the switch included (D-057)', () async {
+    final chili = await recipe('Chili');
+    await recipe('Soup');
+    final settings = PlanSettings(
+      maxMinutes: 30,
+      maxEffort: Effort.easy,
+      perDay: true,
+      days: {2: DayRule.everyMeal(maxPrepMinutes: 10)},
+      dates: {week.start: DayRule.everyMeal(maxMinutes: MealRule.anyTime)},
+      includedRecipeIds: {chili},
+    );
+    await planWeek(settings: settings);
+
+    final plan = (await db.select(db.mealPlans).get()).single;
+    final saved = PlanSettings.fromJson(
+      jsonDecode(plan.settings) as Map<String, Object?>,
+    );
+    expect(saved.includedRecipeIds, {chili});
+    expect(saved.dates, settings.dates);
+
+    final lastUsed = await plans.startingSettings();
+    expect(lastUsed.includedRecipeIds, isEmpty);
+    expect(lastUsed.dates, isEmpty);
+    expect(lastUsed.days, settings.days);
+    expect(lastUsed.perDay, isTrue);
+    expect(lastUsed.limits, const TimeLimits(total: 30));
+    expect(lastUsed.maxEffort, Effort.easy);
+
+    final preset = (await plans.addPreset('Quick', settings))!;
+    final kept = PlanRepository.settingsOf(preset);
+    expect(kept.includedRecipeIds, isEmpty);
+    expect(kept.toJson(), settings.forPreset.toJson());
+  });
+
+  test('the planner sees each recipe\'s sides (D-115)', () async {
+    final side = await tagId('Side');
+    final parm = await recipe('Chicken Parmesan');
+    final bread = await recipe('Garlic bread', tagIds: {side});
+    final gone = await recipe('Old side', tagIds: {side});
+    final veggie = await TagRepository(db).addTag(TagKind.custom, 'Veggie');
+    final oldTag = await TagRepository(db).addTag(TagKind.custom, 'Old');
+    await recipes.setSides(
+      parm,
+      sideCount: 2,
+      onlyListedSides: true,
+      goesWith: [
+        SideDraft.recipe(bread),
+        SideDraft.recipe(gone),
+        SideDraft.tag(veggie.id),
+        SideDraft.tag(oldTag.id),
+      ],
+    );
+    await recipes.delete(gone);
+    await TagRepository(db).deleteTag(oldTag.id);
+    final seen = {for (final r in await plans.plannerRecipes()) r.id: r};
+    final p = seen[parm]!;
+    expect(p.sideCount, 2);
+    expect(p.onlyListedSides, isTrue);
+    expect(p.goesWithRecipeIds, {bread});
+    expect(p.goesWithTagIds, {veggie.id});
+    expect(p.isSide, isFalse);
+    expect(seen[bread]!.isSide, isTrue);
+    expect(seen[bread]!.sideCount, 0);
+  });
+
+  test('portions (D-140): saved with each dish, kept meals carry theirs; '
+      'the planner gets fat, carbs and cost per serving', () async {
+    await recipes.saveRecipe(
+      const RecipeDraft(
+        title: 'Chili',
+        servings: 4,
+        costPerServingCents: 250,
+        nutrition: ServingNutrition(kcal: 500, protein: 30, fat: 20, carbs: 45),
+      ),
+    );
+    final planner = await plans.plannerRecipes();
+    final chili = planner.single;
+    expect(
+      (chili.kcal, chili.protein, chili.fat, chili.carbs, chili.cents),
+      (500.0, 30.0, 20.0, 45.0, 250.0),
+    );
+    const settings = PlanSettings(
+      people: 2,
+      leftovers: LeftoverRule.off,
+      noRepeatDays: 0,
+    );
+    final period = PlanPeriod(week.start, week.start);
+    final result = generatePlan(
+      settings: settings,
+      period: period,
+      recipes: planner,
+      seed: 1,
+    );
+    final meal = result.meals.single.copyWith(portion: 1.5, servings: 3);
+    await plans.savePlan(
+      period: period,
+      shoppingDay: shopping,
+      settings: settings,
+      seed: 1,
+      meals: [meal],
+      locked: {meal.key},
+    );
+    final saved = (await meals(week.start, week.start)).single.meal;
+    expect((saved.portion, saved.servings, saved.people), (1.5, 3, 2));
+    expect((await plans.keptMeals(period)).single.portion, 1.5);
   });
 }
