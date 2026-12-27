@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
@@ -343,4 +345,82 @@ void main() {
       expect(await ben.outboxCount(), 2);
     },
   );
+
+  test('a recipe\'s photo goes up once, to its owner\'s folder, and comes '
+      'down to the other phone under its own name', () async {
+    final plan = await gameNight();
+    final bytes = List<int>.generate(64, (i) => i);
+    final cover = ben.files.photos.saveBytes(bytes, '.jpg');
+    final chili = await ben.recipes.saveRecipe(
+      RecipeDraft(title: 'Chili', servings: 2, coverPhoto: cover),
+    );
+    await ben.sharedDish(plan, sat9, chili);
+    await ben.sync.syncNow();
+
+    final remote = 'u-ben/${cover.split('/').last}';
+    expect(server.photos[remote], bytes);
+    final data = server.row('recipes', chili)!['data']! as Map;
+    expect((data['recipe']! as Map)['coverPhoto'], remote);
+
+    await sam.sync.syncNow();
+    final onSam = await (sam.db.select(
+      sam.db.recipes,
+    )..where((r) => r.id.equals(chili))).getSingle();
+    expect(onSam.coverPhoto, cover);
+    expect(sam.files.photos.file(cover).readAsBytesSync(), bytes);
+
+    // A change to the recipe sends it again, but not the photo.
+    await ben.recipes.setFavorite(chili, true);
+    expect(await ben.outboxCount(), 1);
+    await ben.sync.syncNow();
+    expect(server.photoUploads, [('u-ben', remote)]);
+    await sam.sync.syncNow();
+    expect(sam.files.photos.file(cover).readAsBytesSync(), bytes);
+  });
+
+  test('a photo goes only into your own folder; someone else\'s data '
+      'can\'t name a file outside the photos folder', () async {
+    await expectLater(
+      sam.backend.uploadPhoto(
+        'u-ben/x.jpg',
+        Uint8List(1),
+        contentType: 'image/jpeg',
+      ),
+      throwsA(isA<SyncRejected>()),
+    );
+    final plan = await gameNight();
+    final chili = await ben.recipe('Chili');
+    await ben.sharedDish(plan, sat9, chili);
+    await ben.sync.syncNow();
+    // A doctored row: its photo points up out of the folder.
+    final row = server.row('recipes', chili)!;
+    (row['data']! as Map)['recipe'] = <String, Object?>{
+      ...((row['data']! as Map)['recipe']! as Map),
+      'coverPhoto': r'u-ben/..\..\evil.jpg',
+    };
+    server.photos[r'u-ben/..\..\evil.jpg'] = Uint8List(1);
+    await sam.sync.syncNow();
+    final onSam = await (sam.db.select(
+      sam.db.recipes,
+    )..where((r) => r.id.equals(chili))).getSingle();
+    expect(onSam.title, 'Chili');
+    expect(onSam.coverPhoto, isNull);
+    expect(
+      sam.docs.parent.listSync().whereType<File>().map((f) => f.path),
+      isNot(contains(endsWith('evil.jpg'))),
+    );
+    expect(sam.sync.status, SyncStatus.upToDate);
+  });
+
+  test('a recipe this phone can\'t read gets a stand-in: its dish still '
+      'arrives, and the pull goes on', () async {
+    final plan = await gameNight();
+    final chili = await ben.recipe('Chili');
+    final dish = await ben.sharedDish(plan, sat9, chili);
+    await ben.sync.syncNow();
+    server.row('recipes', chili)!['data'] = <String, Object?>{'format': 99};
+    await sam.sync.syncNow();
+    expect(sam.sync.status, SyncStatus.upToDate);
+    expect((await sam.meal(dish))!.recipeId, chili);
+  });
 }

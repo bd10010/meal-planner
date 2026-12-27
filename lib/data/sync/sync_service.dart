@@ -215,6 +215,73 @@ class SyncService {
     ]);
   }
 
+  /// The largest photo sent (the bucket's limit): a bigger one stays on
+  /// this phone, and the recipe goes up without it.
+  static const maxPhotoBytes = 10 * 1024 * 1024;
+
+  /// Sends the photo at [local] to [remote] in the bucket, once: a photo's
+  /// name is a new UUID whenever it changes, so one sent is never sent
+  /// again (remembered in `sync_state` as `photo:<remote>`). A photo the
+  /// server refuses is left out; offline stops the push (it's retried).
+  Future<void> _sendPhoto(String local, String remote) async {
+    final key = 'photo:$remote';
+    if (await _cursorOf(key) != null) return;
+    final file = _files.photos.file(local);
+    try {
+      await _backend.uploadPhoto(
+        remote,
+        file.readAsBytesSync(),
+        contentType: _contentType(local),
+      );
+    } on SyncRejected catch (e) {
+      debugPrint('Sync: the server refused photo $remote: $e');
+      return;
+    }
+    await _db
+        .into(_db.syncState)
+        .insertOnConflictUpdate(
+          SyncStateCompanion.insert(serverTable: key, cursor: 'sent'),
+        );
+  }
+
+  static String _contentType(String path) =>
+      switch (path.split('.').last.toLowerCase()) {
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'gif' => 'image/gif',
+        _ => 'image/jpeg',
+      };
+
+  /// Someone else's recipe's photos: each `<user>/<uuid>.jpg` in [sent]
+  /// is kept at `photos/<uuid>.jpg` on this phone, fetched once. Returns
+  /// the paths for `remoteDraft`; a photo that can't be fetched now is
+  /// left out (the next change to the recipe tries again).
+  Future<Map<String, String>> _fetchPhotos(SentRecipe sent) async {
+    final d = sent.draft;
+    final remote = {?d.coverPhoto, for (final s in d.steps) ?s.photo};
+    final paths = <String, String>{};
+    for (final r in remote) {
+      // Only a plain file name: nothing in someone else's data may point
+      // outside the photos folder.
+      final name = r.split('/').last;
+      if (!RegExp(r'^[A-Za-z0-9_-]+\.[A-Za-z0-9]+$').hasMatch(name)) continue;
+      final local = 'photos/$name';
+      if (!_files.photos.file(local).existsSync()) {
+        final Uint8List? bytes;
+        try {
+          bytes = await _backend.downloadPhoto(r);
+        } on SyncRejected catch (e) {
+          debugPrint('Sync: photo $r refused: $e');
+          continue;
+        }
+        if (bytes == null) continue;
+        _files.photos.writeAt(local, bytes);
+      }
+      paths[r] = local;
+    }
+    return paths;
+  }
+
   /// Removes outbox entries, unless they were queued again meanwhile.
   Future<void> _forget(List<SyncOutboxRow> rows) => _db.transaction(() async {
     for (final r in rows) {
@@ -237,7 +304,24 @@ class SyncService {
           _db.recipes,
         )..where((r) => r.id.equals(id))).getSingleOrNull();
         if (r == null || r.ownerId != me) return null;
-        final sent = await _files.sentRecipe(id);
+        // Its photos go up first, to the account's own folder in the
+        // bucket; `data` names them there (step 7, D-271).
+        final userId = await _myUserId();
+        final photos = <String, String>{};
+        final sent = await _files.sentRecipe(
+          id,
+          photo: (path) {
+            if (userId == null || r.deletedAt != null) return null;
+            final file = _files.photos.file(path);
+            if (!file.existsSync() || file.lengthSync() > maxPhotoBytes) {
+              return null;
+            }
+            return photos[path] = '$userId/${path.split('/').last}';
+          },
+        );
+        for (final e in photos.entries) {
+          await _sendPhoto(e.key, e.value);
+        }
         return {
           'id': r.id,
           'owner_id': r.ownerId,
@@ -596,8 +680,12 @@ class SyncService {
       if (owner == me) continue; // This phone is where yours come from.
       final deletedAt = _timeOrNull(r['deleted_at']);
       try {
-        final sent = recipeFromJson(r['data']);
-        final draft = await _files.remoteDraft(sent);
+        // Photos keep their names in the bucket, for [_fetchPhotos].
+        final sent = recipeFromJson(r['data'], photo: (name) => name);
+        final draft = await _files.remoteDraft(
+          sent,
+          photoPaths: await _fetchPhotos(sent),
+        );
         await _recipes.applyRemote(
           draft,
           id: id,
@@ -605,7 +693,10 @@ class SyncService {
           deletedAt: deletedAt,
         );
       } on RecipeFileError catch (e) {
+        // A stand-in, so its dishes still have a recipe to point at (one
+        // bad row must not stop the whole pull).
         debugPrint('Sync: recipe $id unreadable: $e');
+        await _placeholderRecipes({id});
       }
     }
   }
@@ -855,6 +946,11 @@ class SyncService {
           SyncStateCompanion.insert(serverTable: table, cursor: cursor),
         );
   }
+
+  /// The signed-in account's user id (the folder its photos go in).
+  Future<String?> _myUserId() async => (await (_db.select(
+    _db.profiles,
+  )..where((p) => p.isMe.equals(true))).getSingle()).userId;
 
   Future<String> _meId() async => (await (_db.select(
     _db.profiles,

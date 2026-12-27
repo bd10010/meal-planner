@@ -44,6 +44,10 @@ class RecipeFiles {
   final RecipeRepository _recipes;
   final PhotoStore _photos;
 
+  /// Where recipe photos are kept (the sync service sends and fetches
+  /// them, 5c-1).
+  PhotoStore get photos => _photos;
+
   /// The recipe [id] as a file, or null when it's gone.
   Future<RecipeFileOut?> write(String id) async {
     // Photos get short names of their own; a missing file is left out.

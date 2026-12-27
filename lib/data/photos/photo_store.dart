@@ -37,6 +37,15 @@ class PhotoStore {
     return 'photos/$name';
   }
 
+  /// Saves [bytes] at [relativePath] (`photos/<uuid>.jpg`): a photo that
+  /// keeps its name from another phone (5c-1). Synchronous, like
+  /// [saveBytes].
+  void writeAt(String relativePath, List<int> bytes) {
+    final f = file(relativePath);
+    f.parent.createSync(recursive: true);
+    f.writeAsBytesSync(bytes, flush: true);
+  }
+
   /// Synchronous inside, like [saveBytes], so widget tests can check it.
   Future<void> delete(String relativePath) async {
     final f = file(relativePath);

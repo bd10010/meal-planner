@@ -5,6 +5,8 @@
 /// between two phones (`test/fake_sync_server.dart`).
 library;
 
+import 'dart:typed_data';
+
 /// A server row.
 typedef ServerRow = Map<String, Object?>;
 
@@ -64,6 +66,17 @@ abstract class SyncBackend {
   /// Calls an RPC (`create_shared_plan`, `join_shared_plan`, …).
   Future<Object?> rpc(String name, Map<String, Object?> params);
 
+  /// Puts a photo at [path] in the `photos` bucket, replacing one there.
+  /// [path] starts with the account's user id (its own folder).
+  Future<void> uploadPhoto(
+    String path,
+    Uint8List bytes, {
+    required String contentType,
+  });
+
+  /// The photo at [path] in the `photos` bucket; null when it isn't there.
+  Future<Uint8List?> downloadPhoto(String path);
+
   /// Something changed on the server that this account may read (Realtime):
   /// time to pull.
   Stream<void> get nudges;
@@ -96,6 +109,17 @@ class NoSyncBackend implements SyncBackend {
 
   @override
   Future<Object?> rpc(String name, Map<String, Object?> params) async =>
+      throw const SyncOffline();
+
+  @override
+  Future<void> uploadPhoto(
+    String path,
+    Uint8List bytes, {
+    required String contentType,
+  }) async => throw const SyncOffline();
+
+  @override
+  Future<Uint8List?> downloadPhoto(String path) async =>
       throw const SyncOffline();
 
   @override

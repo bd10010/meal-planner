@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:meal_planner/data/sync/sync_backend.dart';
 
@@ -16,6 +17,11 @@ class FakeSyncServer {
 
   /// While true, every call fails as offline.
   bool offline = false;
+
+  /// The `photos` bucket (`20261228000000_photos_bucket.sql`): path →
+  /// bytes. Every upload, as (user id, path), in [photoUploads].
+  final photos = <String, Uint8List>{};
+  final photoUploads = <(String, String)>[];
 
   final _changes = StreamController<void>.broadcast();
 
@@ -331,6 +337,28 @@ class FakeSyncBackend implements SyncBackend {
     _online();
     final out = server._rpc(userId, name, params);
     return out is ServerRow ? _copy(out) : out;
+  }
+
+  @override
+  Future<void> uploadPhoto(
+    String path,
+    Uint8List bytes, {
+    required String contentType,
+  }) async {
+    _online();
+    // Each account writes only its own folder.
+    if (!path.startsWith('$userId/')) {
+      throw SyncRejected('permission', 'photos/$path');
+    }
+    if (bytes.length > 10485760) throw const SyncRejected('error', 'too big');
+    server.photoUploads.add((userId, path));
+    server.photos[path] = Uint8List.fromList(bytes);
+  }
+
+  @override
+  Future<Uint8List?> downloadPhoto(String path) async {
+    _online();
+    return server.photos[path];
   }
 
   @override

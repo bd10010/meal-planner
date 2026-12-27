@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -54,6 +55,32 @@ class SupabaseSyncBackend implements SyncBackend {
       _guard(() => _client.rpc(name, params: params));
 
   @override
+  Future<void> uploadPhoto(
+    String path,
+    Uint8List bytes, {
+    required String contentType,
+  }) => _guard(
+    () => _client.storage
+        .from('photos')
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: contentType, upsert: true),
+        ),
+  );
+
+  @override
+  Future<Uint8List?> downloadPhoto(String path) => _guard(() async {
+    try {
+      return await _client.storage.from('photos').download(path);
+    } on StorageException catch (e) {
+      // Not there (never uploaded, or too big to go up).
+      if (e.statusCode == '400' || e.statusCode == '404') return null;
+      rethrow;
+    }
+  });
+
+  @override
   Stream<void> get nudges {
     _channel ??= _subscribe();
     return _nudges.stream;
@@ -95,6 +122,11 @@ class SupabaseSyncBackend implements SyncBackend {
         throw SyncOffline(e);
       }
       throw SyncRejected('error', '${e.code}: ${e.message}');
+    } on StorageException catch (e) {
+      if (e.statusCode == '401' || e.statusCode == '403') {
+        throw SyncRejected('permission', e.message);
+      }
+      throw SyncRejected('error', '${e.statusCode}: ${e.message}');
     } on SocketException catch (e) {
       throw SyncOffline(e);
     } on ClientException catch (e) {
