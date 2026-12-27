@@ -6,6 +6,15 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-27 (session "Recipe file sending", part 3: on the phone)
+- **The owner:** "install" (part 2's next step 1).
+- **On the phone since 2026-12-27 14:15:11:** `install -r` of `app-arm64-v8a-release.apk` (built at `d13c4cf`; only docs changed since `9d46b88`), over `dc38a73`'s build. The installed `base.apk` SHA-1 `03ebd4e1…` matches the file; signer `fc952658…77de`; `firstInstallTime` 2026-12-15 00:26:57 kept; `primaryCpuAbi=arm64-v8a`. So the split arm64 APK is now on a real arm64 phone (L-281). **Any later build for the phone must contain this branch** (schema still v19).
+- Not opened on the phone by Claude (it's the owner's personal phone, L-031): the owner's first start is the first look.
+- **Next steps:**
+  1. **The owner's try:** a recipe → ⋮ → Send over WhatsApp or Messages, to themselves or a friend; open the file from the chat; Save. Ask for a screenshot if anything looks off. If the app misbehaves, `adb logcat` from the phone (only with Meal Planner in front).
+  2. Then the owner's OK to merge (after `combined-1w-1y-1z`; merge message in part 1).
+  3. Then 5b: the owner's one-time setup first (part "Collaborative app planning and database", next step 2), one click at a time.
+
 ## Status as of 2026-12-27 (session "Recipe file sending", part 2: the other-phone check, L-281, L-282)
 - **What:** D-274's check before a friend gets the app (next step 2 of part 1 below). No code change; docs only. The branch is still `9d46b88`'s code.
 - **Set up** (once; details in "How to check screens", item 11, and "Environment notes"):
