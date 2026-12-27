@@ -1789,3 +1789,18 @@ Entry format:
 **Why:** it's the shortest way past the refusal, it changes nothing in the app, and a few friends fit easily.
 **Rejected for now:** writing and hosting a privacy policy before the first sign-in works.
 **Revisit if:** a friend can't sign in ("Access blocked: app not verified" / "has not completed the Google verification process" means they aren't on the list), sessions expire after 7 days, or more than about 20 people need access.
+
+## D-277 (2026-12-27) 5b in two parts: the account now; the sync service with 5c's first shared table
+**Decision** (Claude's, on how to build; memory: process choices are Claude's):
+- **5b part 1 (built, `phase-5b-accounts`):** More → Account → Continue with Google (`google_sign_in` 7 → ID token → Supabase `signInWithIdToken`), who's signed in, Sign out; the More row says who or "Not signed in". The server's `profiles` (row-level security: own row only). **Schema v20 = `profiles.user_id` only.**
+- **Linking on sign-in** (`AccountRepository.link`):
+  - the account has no profile on the server: the phone's profile goes up with the phone's id;
+  - it has one (made on another phone): this phone takes that id and name; recipes, comments and likes move to it (insert the new row, move references, delete the old: foreign keys are on);
+  - the phone was linked to a different account before and this one has none: a new id, so two accounts never share one.
+  - The name: the phone's if changed from "Me", else Google's. If linking fails, the person is signed out again.
+  - `RecipeRepository.meId()` is no longer cached, as the id can change.
+- **The account code sits behind `AccountBackend`.** `SupabaseAccountBackend` starts in `main()`. Tests and a failed start get `NoAccountBackend` (the button is off, with a line saying so), so no test touches the network.
+- **Part 2, the sync service** (`sync_outbox`, `sync_state`, triggers, `space_id`; D-271), is built **with 5c**, when there's a shared table to sync and to check it on. So D-271's other v20 tables move to **5c's schema (v21)**, and **1d2 moves to v22**.
+- Not in part 1: changing your name, the Google photo on the phone (the server stores `photo_url`), sign-in sessions checked after 7 days (D-276).
+**Why:** a sync service with nothing to sync can't be checked for real. The account works and can go on the phone now.
+**Revisit if:** the owner wants something synced before 5c (for example an online backup, D-270).

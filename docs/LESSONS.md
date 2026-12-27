@@ -906,3 +906,11 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Root cause:** not found. On Android 11 a file the shell writes into shared storage seems not to be indexed by MediaStore, so Files can list it but can't act on it. It's a test-setup problem: a real app's download is indexed.
 **Fix:** deliver test files as a real download: serve the folder from the PC (`python -I -m http.server 8765 --bind 127.0.0.1`), open `http://10.0.2.2:8765/<name>` in the emulator's Chrome, and tap Open on the download bar. Chrome sent `VIEW content://media/external/downloads/N` with `application/octet-stream`, the way a messaging app's attachment arrives.
 **Rule:** on an older Android emulator, get a test file onto it through an app (Chrome's download), not `adb push`. If Files does nothing with a file, check that a media scan can read it before suspecting the app ("How to check screens", item 11).
+
+## L-283 (2026-12-27) The Supabase CLI: `--remote`, no database password, and no Node needed
+- `supabase db push` (CLI 3.x) targets **the local Docker stack by default** and fails with `ECONNREFUSED 127.0.0.1:54322`. Pass **`--remote`** for the linked project.
+- With `--remote` it needs **no database password**: it creates a temporary login role through the access token from `supabase login` ("Initialising login role..."). So Claude never reads `MealPlanner_Keys\supabase_db_password.txt`.
+- There's no Node on this PC, so `npx supabase` isn't an option. The CLI is the release binary at `B:\Personal\MealPlanner_Tools\supabase\supabase.exe` (checked against the release's `checksums.txt`).
+- `supabase projects api-keys -o json` prints the **secret** keys too. Filter for the publishable one before printing anything.
+- `supabase init` asks two questions on stdin, and `link` asks for a password (Enter skips it). Pipe answers in: `printf 'n\nn\n' | supabase init`, `printf '\n' | supabase link --project-ref …`.
+**Rule:** always `db push --remote --dry-run` first, then `--remote --yes`. Never print the output of `api-keys` unfiltered.
