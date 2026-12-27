@@ -6,6 +6,17 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-27 (session "Accounts and sync setup": everything merged into `main`; 5b's setup started)
+- **The owner** tried 5a on the phone: "looks good. ready for next steps".
+- **Merged:** `main` (it had stopped at 1c2, `126f2b0`) ← `phase-5a-send-recipe` with `--no-ff` (`5184b75`, pushed). That branch contains every finished branch (the combined builds), so `main`'s files are now exactly the phone's build (`git diff` with the branch: empty). Schema v19, 1011 tests. The old per-branch "merge after X" steps in the statuses below are all done by this one merge; don't redo them.
+- **Removed** the worktrees `B:\Personal\Meal-Plan_1f` and `_1h` (clean, merged; the old §1 step). The other worktrees are listed in CLAUDE.md's "Current phase"; all merged.
+- **CLAUDE.md's "Current phase"** is rewritten short; its old per-branch warnings ("never install a build without vN") are replaced by one rule: anything for the phone contains `main`.
+- **5b, the owner's one-time setup** (from "Collaborative app planning and database", next step 2), one step at a time:
+  1. **Supabase project** (asked of the owner 2026-12-27): supabase.com → Start your project → Continue with GitHub (or email; Google sign-in there wasn't confirmed) → an organization (Personal, Free) → New project `meal-planner`, "Generate a password", copied into `B:\Personal\MealPlanner_Keys\supabase_db_password.txt`, region East US (North Virginia) (they shop at Kroger and Publix), Create. **Waiting for the owner's "done".**
+  2. Then Google Cloud: a project "Meal Planner", the OAuth consent screen (External), an Android client (package `com.personal.meal_planner`, the release key's SHA-1 from `apksigner verify --print-certs` on a built APK: never read the keystore), a Web client whose ID and secret go into Supabase → Authentication → Providers → Google.
+  3. Then the Supabase CLI (`npx supabase`): the owner runs `supabase login` once; Claude runs `supabase link` and `supabase db push`. The project URL and publishable key go in the app; the service-role key stays in `MealPlanner_Keys` (D-271).
+- **Then 5b's code** on a new branch `phase-5b-accounts` from `main` (D-271, D-272): schema v20 (`sync_outbox`, `sync_state`, `profiles.user_id`, `space_id`), `lib/data/sync/`, More → Account → Continue with Google, `supabase/migrations/` with row-level security.
+
 ## Status as of 2026-12-27 (session "Recipe file sending", part 3: on the phone)
 - **The owner:** "install" (part 2's next step 1).
 - **On the phone since 2026-12-27 14:15:11:** `install -r` of `app-arm64-v8a-release.apk` (built at `d13c4cf`; only docs changed since `9d46b88`), over `dc38a73`'s build. The installed `base.apk` SHA-1 `03ebd4e1…` matches the file; signer `fc952658…77de`; `firstInstallTime` 2026-12-15 00:26:57 kept; `primaryCpuAbi=arm64-v8a`. So the split arm64 APK is now on a real arm64 phone (L-281). **Any later build for the phone must contain this branch** (schema still v19).
