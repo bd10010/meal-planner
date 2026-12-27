@@ -6,6 +6,19 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-27 (session "Accounts and sync setup", part 3: 5b part 1 merged; 5c designed by the owner, D-278, D-279)
+- **Merged:** `main` ← `phase-5b-accounts` (`f3ef868`, pushed): the phone's build (arm64 split APK, v20). The owner signed in; the server has their profile.
+- **5c asked** (D-273's four questions, then three follow-ups, as scenes). The answers and the design are in **D-278** and **D-279**, which replace D-273's "More → Plan together":
+  - Sharing lives in the Plan tab, with an owner (transfer, delete) and leaving.
+  - Mine | Shared views; "just me" meals; who's eating per meal; your portion of a shared meal.
+  - Claiming dishes puts them on your own list.
+  - Pantries are shared separately from plans, with a switch on the Pantry tab and a pantry picked for each plan.
+  - Selected list items can be sent as text.
+- **Next steps:**
+  1. **5c-1** on a new branch from `main` (`phase-5c-shared-plans`), in D-279's order. Start with the server tables and row-level security for a shared plan and its members (`supabase/migrations/`, `db push --remote --dry-run` first, L-283), then the sync service and schema v21 (D-271), then the Plan tab. Ask D-279's open question as a scene when the Mine view is built.
+  2. Any time: send selected list items (Shopping tab; no server).
+  3. Follow-up: Supabase's Email provider off (part 2).
+
 ## Status as of 2026-12-27 (session "Accounts and sync setup", part 2: 5b part 1 built, D-277, L-283, schema v20)
 - **Setup finished:**
   - step 2's Web client ID is in `lib/data/account/backend_config.dart`;

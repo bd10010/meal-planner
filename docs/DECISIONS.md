@@ -1818,3 +1818,23 @@ Entry format:
 - **Pantries are shared separately from plans.** The Pantry tab switches between pantries ("houses"), and a shared one is marked as shared. A shared plan doesn't share a pantry: a gathering shares meals but not ingredients.
 - **"Just me" meals** and **who's eating** (per meal, by person) as in answers 1 and 3.
 - Still open; asked next: how a shared plan sits beside your own week on the Plan tab, whose shopping list a shared plan's food goes on, and which pantry a list checks against.
+
+## D-279 (2026-12-27) 5c, the rest: two Plan views, claiming dishes, sending list items, a pantry per plan
+**The owner's answers** (scenes: a game night on Sat 9 Jan 2027 with 4 friends, an "Apartment" pantry with Sam):
+1. **Two views on the Plan tab:** "i want one view to show all my plan for the week, including shared (cause i still eat that) so i can continue tracking like nutrition. note that the shared plan will cook for multiple people, so it needs to say how many people its for and for how long so i know how much of it i will be eating for keeping track nutrition... and then i want a separate togglable view that shows just shared plans".
+2. **Shopping:** "people should be able to claim dishes on shared plan, and then it adds item to a lsit according to what that person claimed. separately, shopping lists should be able to be shared (whole lists, or just selected items on the list) and sent to other people (say i want to tell my dad to get certain items from the list)".
+3. **Pantry for a list:** pick one per plan.
+
+**Decision:**
+- **The Plan tab has a view switch:**
+  - **Mine** (the default): your own meals plus the shared plans' meals you're eating, in one calendar, so the day totals and food log keep counting them (D-240). A shared meal shows how many people it's for and how many days it lasts, and your portion (D-140), so the nutrition counts only your share.
+  - **Shared:** only the shared plans, each marked with who's in it.
+- **Claiming:** on a shared plan, a person taps "I'll make it" (claim) on a dish. Its ingredients go on **that person's** shopping list. An unclaimed dish is on nobody's list yet and is shown as unclaimed.
+- **Sending list items:** the Shopping tab's share sends the whole list as text, as now. New: select some items and send just those. It goes as text through the share sheet, so it works with someone without the app ("Dad"). A live shared list isn't part of this.
+- **A pantry per plan:** each plan (your own, and each shared one) is tied to one pantry, or none. Its shopping list's "You probably have" checks only that pantry.
+- **Build order** (Claude's, D-273's spirit; each part is tried on the phone before the next):
+  1. **5c-1:** the sync service (D-271, D-277; schema v21) and shared plans: share from the Plan tab, invite by link through the share sheet, owner / transfer / delete / leave, the Mine | Shared views, "just me" meals, who's eating, and your portion of a shared meal.
+  2. **5c-2:** claiming dishes onto your list.
+  3. **5c-3:** shared pantries: the Pantry tab's switch, "Shared with …", the pantry picked for each plan.
+  4. **Any time (no server):** send selected list items.
+- **Still to ask when building 5c-1** (as a scene): does "Mine" show every meal on a shared plan you're in, or only the ones you're ticked as eating (D-278's who's eating)? Default if not asked: only the ones you're eating.
