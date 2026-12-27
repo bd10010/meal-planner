@@ -1804,3 +1804,17 @@ Entry format:
 - Not in part 1: changing your name, the Google photo on the phone (the server stores `photo_url`), sign-in sessions checked after 7 days (D-276).
 **Why:** a sync service with nothing to sync can't be checked for real. The account works and can go on the phone now.
 **Revisit if:** the owner wants something synced before 5c (for example an online backup, D-270).
+
+## D-278 (2026-12-27) 5c as the owner wants it: shared plans live in the Plan tab, with an owner; pantries are shared on their own
+**The owner's answers** (asked as scenes with "Sam" and the week Mon 4 – Sun 10 Jan 2027, L-046):
+1. **A meal can be "just me":** everything on a shared plan is shared, except a meal marked "just me". That one stays on your phone, off the others' plan and shopping list.
+2. **Pantry:** "add option to share pantry with others (like roomates or family for ex). independent of shared mealplan, which could be for a gathering where igredeints are not shared but meals are. btw, shared pantry should still be in pantry tab. pantry tab needs to be able to toggle between pantires of different houses. should show somewhere that a given pantry is shared."
+3. **Who's eating:** each meal shows the people on the plan; tap someone off (Sam is out Thursday), and the amounts and the shopping list shrink to match.
+4. **Where it lives:** "it should not be a new page in more. it should still be part of plan tab. will show somewhere that a plan is being shared between people. one person is owner (default person who created and shared. can be transferred). owner can delete plan. others can leave plan."
+
+**Decision:**
+- **Sharing a plan is done from the Plan tab**, not More (this replaces D-273's "More → Plan together"). A shared plan shows that it's shared, and with whom.
+- **Each shared plan has an owner:** whoever created and shared it, and the role can be handed to someone else. The owner can delete the plan; the others can leave it (and keep a copy, D-273).
+- **Pantries are shared separately from plans.** The Pantry tab switches between pantries ("houses"), and a shared one is marked as shared. A shared plan doesn't share a pantry: a gathering shares meals but not ingredients.
+- **"Just me" meals** and **who's eating** (per meal, by person) as in answers 1 and 3.
+- Still open; asked next: how a shared plan sits beside your own week on the Plan tab, whose shopping list a shared plan's food goes on, and which pantry a list checks against.
