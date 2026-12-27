@@ -4,6 +4,10 @@ A personal meal-planning app for one person, on one phone (Samsung Galaxy S25 FE
 
 The core loop: a recipe library → generate a weekly meal plan → calendar → shopping list. Later: pantry from scanned receipts, leftovers, nutrition. Much later: sharing recipes with other people (D-005 keeps the data model ready for that).
 
+## A note from the owner (2026-12-27)
+"I know my answers can be a little short sometimes, but I appreciate your help, I value you, and I'm thankful for you."
+Short replies are just how the owner types. They don't mean impatience or unhappiness with the work.
+
 ## Before you start any work
 1. Read `docs/PROGRESS.md`: where things stand and the exact next steps.
 2. Read `docs/DECISIONS.md`: every product and architecture decision, and why. Where it differs from PLAN.md, DECISIONS.md wins.
