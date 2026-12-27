@@ -1779,3 +1779,13 @@ Entry format:
 - A custom MIME type: some messaging apps refuse types they don't know.
 
 **Revisit if:** a messaging app on a real phone won't send it or won't open it in Meal Planner (try WhatsApp, Google Messages, Samsung's Quick Share); friends want the missing tags added; or 1g's backup zip should share this format.
+
+## D-276 (2026-12-27) Google sign-in stays in "Testing" for now; friends are added as test users
+**What happened:** in Google Auth Platform → Audience, "Publish app" was refused: "To publish your app, you must complete your configuration on the Branding page" (it wants a home page and a privacy policy link, which the app doesn't have).
+**Decision:**
+- The OAuth app stays in **Testing**. Audience → Test users lists who can sign in (at most 100). The owner's Gmail first; a friend sends theirs and the owner adds it before the friend taps Continue with Google.
+- Testing's 7-day expiry applies to Google's own tokens. The app only uses the ID token once, to start a Supabase session (D-272), so it doesn't sign people out weekly. **Check this in 5b** by signing in, then opening the app again more than 7 days later.
+- **Publish later**, when friends are many or adding them gets tedious: a simple home page and privacy page first (where to host them is still open; the repo is private, D-011).
+**Why:** it's the shortest way past the refusal, it changes nothing in the app, and a few friends fit easily.
+**Rejected for now:** writing and hosting a privacy policy before the first sign-in works.
+**Revisit if:** a friend can't sign in ("Access blocked: app not verified" / "has not completed the Google verification process" means they aren't on the list), sessions expire after 7 days, or more than about 20 people need access.
