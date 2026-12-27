@@ -17,7 +17,19 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **Next steps:**
   1. **5c-1** on a new branch from `main` (`phase-5c-shared-plans`), in D-279's order. Start with the server tables and row-level security for a shared plan and its members (`supabase/migrations/`, `db push --remote --dry-run` first, L-283), then the sync service and schema v21 (D-271), then the Plan tab. Ask D-279's open question as a scene when the Mine view is built.
   2. Any time: send selected list items (Shopping tab; no server).
-  3. Follow-up: Supabase's Email provider off (part 2).
+  3. Follow-up: Supabase's Email provider off (part 2). Asked of the owner 2026-12-27; not confirmed done.
+- **Not answered yet:** whether to start with 5c-1 or with "send selected list items" (asked at the end of the session; the owner asked for the hand-off instead). Ask in one line; if there's no preference, 5c-1.
+- **How to continue (what a new session needs):**
+  - **State:** `b:\Personal\Meal-Plan_Repo` on `main` at the hand-off commit, clean, pushed. Phone: `main`'s code at `f3ef868` (only docs after it), arm64 split APK, versionCode 2001, schema v20, signed in. Emulator `emulator-5554`: the universal APK (code 1), v20, left on More → Account.
+  - **Code to build on:**
+    - `lib/data/account/`: `BackendConfig` (URL, publishable key, Web client ID), `AccountBackend` (the interface), `SupabaseAccountBackend` (started in `main.dart`), `NoAccountBackend` (tests, and a failed start).
+    - `lib/data/repositories/account_repository.dart`: linking the phone's profile on sign-in.
+    - `accountUserProvider` and `meProfileProvider` in `lib/data/providers.dart`.
+    - Tests: `test/fake_account_backend.dart` (override `accountBackendProvider` in `pumpApp`), `test/data/account_repository_test.dart`, `test/features/account_test.dart`.
+  - **The server:** `supabase/migrations/` (so far only `20261227200000_profiles.sql`: the `set_server_updated_at()` trigger function to reuse, and the row-level security pattern). CLI commands, and what never to print: L-283. Read-only checks: `supabase db query --remote --read-only "…"`.
+  - **Building for the phone:** split APKs only (L-284). Ask the owner before installing. A schema bump (v21) means only v21+ builds go on afterwards.
+  - **The sync design:** D-271 (outbox triggers, `server_updated_at`, last write wins, Realtime), as amended by D-277 (built with 5c-1, schema v21) and D-278/D-279 (what 5c is).
+  - **Ask product questions as scenes with real dates** (L-046, memory). The owner leaves process and bookkeeping to Claude.
 
 ## Status as of 2026-12-27 (session "Accounts and sync setup", part 2: 5b part 1 built, D-277, L-283, schema v20)
 - **Setup finished:**
