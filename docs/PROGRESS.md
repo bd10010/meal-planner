@@ -23,7 +23,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
   - **The emulator has v20 now: never install a build without v20 there.**
 - **Not checked:** a real sign-in (needs the owner's Google account on their phone), the profile row on the server, and staying signed in after a restart.
 - **Next steps:**
-  1. **Ask the owner** to install this build on the phone (schema v20: afterwards only builds with v20 go on). Then: More → Account → Continue with Google → their account. The page should show their name and Gmail. Close the app fully, open it again: still signed in. Then Claude checks the server (`supabase` CLI, or the dashboard's Table Editor through the owner) for one `profiles` row whose id equals the phone's me profile.
+  1. ✅ **On the phone since 2026-12-27 15:58:23** (the owner plugged the phone in after being asked). The universal APK was refused as a downgrade (L-284), so it got `app-arm64-v8a-release.apk` (versionCode 2001, SHA-1 `0018091c…`, matching the installed `base.apk`; signer `fc952658…77de`; `firstInstallTime` 2026-12-15 00:26:57 kept). **The owner's try:** More → Account → Continue with Google → their account. The page should show their name and Gmail. Close the app fully, open it again: still signed in. Then Claude checks the server (`supabase` CLI, or the dashboard's Table Editor through the owner) for one `profiles` row whose id equals the phone's me profile.
      - If Google says "Access blocked", their Gmail isn't a test user (D-276).
      - If the picker closes at once with an error, check the SHA-1 against the APK's signer.
   2. Then the merge (below), and 5c: ask D-273's four questions as scenes first. The sync service (D-271) is built with it (D-277): schema v21.

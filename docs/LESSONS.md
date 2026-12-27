@@ -914,3 +914,10 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 - `supabase projects api-keys -o json` prints the **secret** keys too. Filter for the publishable one before printing anything.
 - `supabase init` asks two questions on stdin, and `link` asks for a password (Enter skips it). Pipe answers in: `printf 'n\nn\n' | supabase init`, `printf '\n' | supabase link --project-ref …`.
 **Rule:** always `db push --remote --dry-run` first, then `--remote --yes`. Never print the output of `api-keys` unfiltered.
+
+## L-284 (2026-12-27) Split APKs raise the version code: the phone now takes only split (arm64) builds
+- `flutter build apk --split-per-abi` gives each APK `versionCode` = ABI × 1000 + the build number: armeabi-v7a 1001, **arm64-v8a 2001**, x86_64 4001. The universal APK (`flutter build apk --release`, `flutter run --release`) stays at **1**.
+- 5a put the arm64 split APK on the phone (2001). Then 5b's universal APK failed with `INSTALL_FAILED_VERSION_DOWNGRADE: Update version code 1 is older than current 2001`. Nothing changed on the phone; the split build installed fine.
+- **Rule:** for the phone (and for friends), always `flutter build apk --release --split-per-abi` and `adb install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. Never `flutter run --release` or the universal APK on the phone again. Never uninstall to get round the error: that wipes the owner's data (D-003).
+- The S25 FE emulator still has a universal build (code 1). The x86_64 split APK (4001) installs over it, but afterwards only split builds go there too.
+- If `pubspec.yaml`'s version ever changes, the codes go up together (build number + ABI × 1000).
