@@ -305,6 +305,103 @@ class PlannedMeals extends Table with SyncedRow {
   /// The generated plan this meal came from; null for one added by hand.
   TextColumn get planId => text().nullable().references(MealPlans, #id)();
   TextColumn get note => text().nullable()();
+
+  // Added in schema v21 (5c-1, D-280, D-281).
+
+  /// The shared plan this dish is on; null: one of your own. A shared
+  /// dish's [people] and [servings] are worked out on the phone from who's
+  /// eating, [guests] and [extraServings] (D-281); its [portion] is yours.
+  TextColumn get sharedPlanId =>
+      text().nullable().references(SharedPlans, #id)();
+
+  /// The profile that tapped "I'll make it": the dish is on their list.
+  TextColumn get claimedBy => text().nullable()();
+
+  /// People eating a shared dish who aren't in the app.
+  IntColumn get guests => integer().withDefault(const Constant(0))();
+
+  /// Servings the cook adds to a shared dish's worked-out ones.
+  IntColumn get extraServings => integer().withDefault(const Constant(0))();
+}
+
+/// A plan shared with other people (5c-1, D-278 to D-281). Written only by
+/// the sync service, from the server (whose RPCs make and change plans).
+@DataClassName('SharedPlanRow')
+class SharedPlans extends Table with SyncedRow {
+  TextColumn get name => text()();
+  TextColumn get startDay => text().map(const DayConverter())();
+  TextColumn get endDay => text().map(const DayConverter())();
+
+  /// The owner's profile. No foreign key: profiles of other people arrive
+  /// in their own pull, and readers skip what's missing.
+  TextColumn get ownerId => text()();
+
+  /// 8 characters, shown as `K7QM-4X2P`.
+  TextColumn get inviteCode => text()();
+}
+
+/// Someone in a shared plan ([deletedAt]: they left). Written only by the
+/// sync service.
+@DataClassName('PlanMemberRow')
+class PlanMembers extends Table with SyncedRow {
+  TextColumn get planId => text().references(SharedPlans, #id)();
+
+  /// No foreign key, as for [SharedPlans.ownerId].
+  TextColumn get profileId => text()();
+}
+
+/// Who's eating a shared dish: no row = eating (D-278, D-281). The id is a
+/// UUIDv5 of the dish and the person, so every phone makes the same one.
+@DataClassName('MealEaterRow')
+class MealEaters extends Table with SyncedRow {
+  TextColumn get mealId => text().references(PlannedMeals, #id)();
+  TextColumn get profileId => text()();
+  BoolColumn get eating => boolean().withDefault(const Constant(true))();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {mealId, profileId},
+  ];
+}
+
+/// Rows waiting to go up to the server (D-271). Filled by the triggers in
+/// `sync.drift`, never by Dart code. [version] goes up each time the row
+/// is queued again, so a push removes the entry only if it wasn't queued
+/// again while sending.
+@DataClassName('SyncOutboxRow')
+class SyncOutbox extends Table {
+  /// The table's name (`planned_meals`, `meal_eaters`, `recipes`).
+  TextColumn get rowTable => text()();
+  TextColumn get rowId => text()();
+  IntColumn get version => integer().withDefault(const Constant(1))();
+  TextColumn get queuedAt => text()();
+
+  @override
+  Set<Column> get primaryKey => {rowTable, rowId};
+}
+
+/// The last `server_updated_at` the phone has pulled, per server table
+/// (D-271).
+@DataClassName('SyncStateRow')
+class SyncState extends Table {
+  /// The server table's name.
+  TextColumn get serverTable => text()();
+
+  /// The server's timestamp, as it sent it (ISO 8601).
+  TextColumn get cursor => text()();
+
+  @override
+  Set<Column> get primaryKey => {serverTable};
+}
+
+/// A row here while the sync service applies server rows, so the
+/// triggers don't queue them back up (D-271).
+@DataClassName('SyncApplyingRow')
+class SyncApplying extends Table {
+  IntColumn get id => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }
 
 /// A shopping period (D-040): the days from [startDay] to [endDay], both

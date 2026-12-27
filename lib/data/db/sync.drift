@@ -1,0 +1,103 @@
+-- The sync outbox's triggers (5c-1, D-271, D-281): every change to a
+-- shared row queues (table, row id), so no repository can forget one.
+-- None fires while the sync service applies server rows (a row in
+-- sync_applying). Upgrade step 21 in database.dart has the same SQL: keep
+-- the two in step (the generated migration test compares them).
+--
+-- Repositories never set a shared dish's shared_plan_id back to null
+-- (the server's column is NOT NULL): taking a dish off a plan ("Just me",
+-- leaving) soft-deletes it and makes a copy of your own.
+import 'tables.dart';
+
+-- A dish added to a shared plan, and its recipe if it's yours.
+CREATE TRIGGER planned_meals_sync_insert AFTER INSERT ON planned_meals
+WHEN new.shared_plan_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM sync_applying)
+BEGIN
+  INSERT INTO sync_outbox (row_table, row_id, version, queued_at)
+  VALUES ('planned_meals', new.id, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  ON CONFLICT (row_table, row_id) DO UPDATE
+  SET version = version + 1, queued_at = excluded.queued_at;
+  INSERT INTO sync_outbox (row_table, row_id, version, queued_at)
+  SELECT 'recipes', r.id, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  FROM recipes r
+  WHERE r.id = new.recipe_id
+    AND r.owner_id IN (SELECT p.id FROM profiles p WHERE p.is_me = 1)
+  ON CONFLICT (row_table, row_id) DO UPDATE
+  SET version = version + 1, queued_at = excluded.queued_at;
+END;
+
+-- A change to a shared dish's shared columns. Not people, servings,
+-- portion, locked or plan_id: those are each phone's own.
+CREATE TRIGGER planned_meals_sync_update AFTER UPDATE ON planned_meals
+WHEN new.shared_plan_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM sync_applying)
+  AND (old.day IS NOT new.day OR old.slot IS NOT new.slot
+    OR old.position IS NOT new.position OR old.mode IS NOT new.mode
+    OR old.recipe_id IS NOT new.recipe_id
+    OR old.variant_id IS NOT new.variant_id OR old.title IS NOT new.title
+    OR old.status IS NOT new.status
+    OR old.leftover_of_id IS NOT new.leftover_of_id
+    OR old.note IS NOT new.note OR old.deleted_at IS NOT new.deleted_at
+    OR old.shared_plan_id IS NOT new.shared_plan_id
+    OR old.claimed_by IS NOT new.claimed_by OR old.guests IS NOT new.guests
+    OR old.extra_servings IS NOT new.extra_servings)
+BEGIN
+  INSERT INTO sync_outbox (row_table, row_id, version, queued_at)
+  VALUES ('planned_meals', new.id, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  ON CONFLICT (row_table, row_id) DO UPDATE
+  SET version = version + 1, queued_at = excluded.queued_at;
+END;
+
+-- A shared dish that now has another recipe (or just became shared):
+-- that recipe goes up too, if it's yours.
+CREATE TRIGGER planned_meals_sync_recipe AFTER UPDATE ON planned_meals
+WHEN new.shared_plan_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM sync_applying)
+  AND (old.recipe_id IS NOT new.recipe_id
+    OR old.shared_plan_id IS NOT new.shared_plan_id)
+BEGIN
+  INSERT INTO sync_outbox (row_table, row_id, version, queued_at)
+  SELECT 'recipes', r.id, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  FROM recipes r
+  WHERE r.id = new.recipe_id
+    AND r.owner_id IN (SELECT p.id FROM profiles p WHERE p.is_me = 1)
+  ON CONFLICT (row_table, row_id) DO UPDATE
+  SET version = version + 1, queued_at = excluded.queued_at;
+END;
+
+CREATE TRIGGER meal_eaters_sync_insert AFTER INSERT ON meal_eaters
+WHEN NOT EXISTS (SELECT 1 FROM sync_applying)
+BEGIN
+  INSERT INTO sync_outbox (row_table, row_id, version, queued_at)
+  VALUES ('meal_eaters', new.id, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  ON CONFLICT (row_table, row_id) DO UPDATE
+  SET version = version + 1, queued_at = excluded.queued_at;
+END;
+
+CREATE TRIGGER meal_eaters_sync_update AFTER UPDATE ON meal_eaters
+WHEN NOT EXISTS (SELECT 1 FROM sync_applying)
+  AND (old.eating IS NOT new.eating OR old.deleted_at IS NOT new.deleted_at)
+BEGIN
+  INSERT INTO sync_outbox (row_table, row_id, version, queued_at)
+  VALUES ('meal_eaters', new.id, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  ON CONFLICT (row_table, row_id) DO UPDATE
+  SET version = version + 1, queued_at = excluded.queued_at;
+END;
+
+-- Your recipe, edited while a live shared dish uses it. saveRecipe always
+-- updates the recipe's row, so a change to its parts (D-018) lands here.
+CREATE TRIGGER recipes_sync_update AFTER UPDATE ON recipes
+WHEN NOT EXISTS (SELECT 1 FROM sync_applying)
+  AND new.owner_id IN (SELECT p.id FROM profiles p WHERE p.is_me = 1)
+  AND EXISTS (
+    SELECT 1 FROM planned_meals pm
+    WHERE pm.recipe_id = new.id AND pm.shared_plan_id IS NOT NULL
+      AND pm.deleted_at IS NULL
+  )
+BEGIN
+  INSERT INTO sync_outbox (row_table, row_id, version, queued_at)
+  VALUES ('recipes', new.id, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  ON CONFLICT (row_table, row_id) DO UPDATE
+  SET version = version + 1, queued_at = excluded.queued_at;
+END;
