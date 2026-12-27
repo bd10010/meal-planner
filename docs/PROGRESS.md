@@ -6,6 +6,31 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-27 (session "Recipe file sending": 5a built, D-275, L-280)
+- **The owner:** "start building step 1, sending a recipe as a file" (D-273's 5a).
+- **Where:** worktree `B:\Personal\Meal-Plan_share`, branch `phase-5a-send-recipe` (pushed). The design session agreed by message that this session takes the worktree, D-275–D-279 and L-280–L-284; it keeps L-285–L-289.
+- **Built** (`1d62e52`, then `9d46b88`). No schema change: still v19.
+  - **Send:** recipe page ⋮ → Send (after Cook mode). The app makes `<Title>.mealplan` and opens Android's share sheet as `application/zip`, through a `FileProvider` for `cache/sent/` only. Meal Planner is left off the sheet.
+  - **The file:** `lib/domain/recipes/recipe_file.dart`, a zip of `recipe.json` plus `photos/N.ext`. Tags, a variant's method and "Goes with" go by name. `readRecipeFile` is lenient about fields and strict about photo paths and size (40 MB).
+  - **Open:** VIEW or SEND of zip or octet-stream, or a VIEW of any type whose path ends in `.mealplan` (`AndroidManifest.xml`). `MainActivity.readFile` reads the bytes off the main thread and hands them to `ShareReceiver.onFile`. That opens `/recipe/received` (`ReceivedRecipeScreen`): the editor filled in, with a card naming tags and sides this phone doesn't have.
+  - **Matching** (`lib/data/sharing/recipe_files.dart`, `RecipeFiles`): this phone's tags by kind and name, and side recipes by name. New ids for every part. Photos go into the photo store; the editor deletes them on discard (its `_newPhotos` now covers step photos too). Its new `sideNames` parameter names the sides.
+  - Package `archive` 3.6.1 (pure Dart, already in the pub cache).
+- **Tests:** 1011 (22 new: `test/domain/recipe_file_test.dart`, `test/data/recipe_files_test.dart` with two in-memory "phones", `test/features/send_recipe_test.dart` through the real app with a fake Android channel). Analyze and format clean. Mutation-checked: 9 of 9 caught (L-210).
+- **Emulator** (12:51–12:59, `install -r` over 1w-1y-1z's v19 build, data kept, signer `fc952658…77de`):
+  - ⋮ → Send on BEST Hummus showed the share sheet with "BEST Hummus.mealplan" (Quick Share, Drive, Bluetooth, Gmail).
+  - A file made with `writeRecipeFile` ("Sam's Garlic Noodles": photo, Italian, Dinner, the unknown tag "Dorm food", the sides "Best hummus" and "Kimchi slaw") was pushed to Download and opened from Files → Meal Planner → Just once.
+  - **First try: "Page Not Found"** (L-280; fixed in `9d46b88` by turning Flutter's deep linking off).
+  - Then, with the app closed: the editor filled in, with the card "…Not added, as you don't have them: the tag Dorm food; the side Kimchi slaw.", the photo, 2 servings, 5 + 10 min, Dinner and Italian ticked, "Goes with" BEST Hummus. Save → the recipe page with ingredients, steps and the 9 min timer.
+  - With the app running: the same editor, plus "You already have Sam's Garlic Noodles. Add this as its version B?" (D-230). Discard went back to the saved page.
+  - Then the test recipe was deleted in the app and the file removed from Download. The Reminders sessions' files there are theirs.
+  - **The emulator has this build now** (v19).
+- **Not checked:** a real messaging app. The emulator has no Messages or WhatsApp, and Gmail wasn't signed in. Also not checked: the file arriving on another phone, Quick Share, or receiving by SEND (only covered in tests). The owner's phone is the first real check.
+- **Next steps:**
+  1. **Ask the owner** to install this build on their phone (the phone has `dc38a73`, v19, and this branch contains it). Then: send a recipe to themselves or a friend over WhatsApp or Messages, open it, and Save. Ask for a screenshot if it looks off (L-031).
+  2. **Before a friend gets the app** (D-274): an emulator image other than the S25 FE's (a Pixel, an older Android version), `flutter build apk --release --split-per-abi`, and `app-arm64-v8a-release.apk` installed fresh. Look at each tab, the timer ring and the scanner, and open a `.mealplan` there.
+  3. Then 5b (the owner's one-time setup first; the steps are in the status below).
+- **Merge into `main`:** after `combined-1w-1y-1z`. Merge message: "5a: send a recipe as a file (D-273, D-275, L-280); Phase 5 designed (D-270 to D-274). No schema change."
+
 ## Status as of 2026-12-27 (session "Collaborative app planning and database": Phase 5 designed, D-270 to D-274, docs only)
 - **The owner:** "lets start planning for how we are gonna make this app collaborative. right now, other people will download the app from a file i send them … i guess user data will have to be stored in some sort of database... this will probably be free".
 - **Their answers:**
