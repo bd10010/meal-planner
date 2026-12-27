@@ -1838,3 +1838,25 @@ Entry format:
   3. **5c-3:** shared pantries: the Pantry tab's switch, "Shared with …", the pantry picked for each plan.
   4. **Any time (no server):** send selected list items.
 - **Still to ask when building 5c-1** (as a scene): does "Mine" show every meal on a shared plan you're in, or only the ones you're ticked as eating (D-278's who's eating)? Default if not asked: only the ones you're eating.
+- **Answered 2026-12-27 (D-280):** only the ones you're eating.
+
+## D-280 (2026-12-27) 5c-1: the owner's answers on views, claiming and deleted plans
+**The owner's answers** (session "Accounts and sync setup", part 4; scenes with Game night on Sat 9 Jan 2027, Sam and Alex):
+1. **Mine shows only the shared dishes you're eating.** A dish you tapped yourself off is only in the Shared view. (D-279's open question.)
+2. **A dish on a shared plan is on nobody's shopping list until someone taps "I'll make it".** This holds even for a week you share from your own plan: its meals go on the shared plan unclaimed.
+3. **If the owner deletes a shared plan, its meals disappear from everyone's plan.** Leaving a plan yourself still keeps a copy of what you were eating (D-273).
+4. **Mine | Shared are tabs under the title**: "shared should still have period and month view". So both tabs have List | Month. (The owner turned down a third "Shared" button beside List | Month.)
+5. **Shared → List steps through one shared plan at a time** (‹ Game night · Sat 9 Jan ›), the way Mine → List steps through shopping periods. Shared → Month shows every shared plan's dishes together.
+**Revisit if:** the owner, after trying it, wants unclaimed dishes on someone's list, or a different frame for Shared → List.
+
+## D-281 (2026-12-27) 5c-1 as designed: claiming included, invite codes, worked-out servings, hidden recipes of others
+**Decision** (Claude's; memory: design details and process are Claude's; the owner approved the plan). The full plan, with the screens drawn out, is **`docs/PLAN_5c1.md`**: follow it.
+- **Claiming moves into 5c-1** (it was 5c-2 in D-279). With D-280's "nobody's list", a shared plan's food would otherwise be on no list with no way to change it. 5c-2 is now empty; 5c-3 (shared pantries) follows.
+- **Invites use a code** (8 characters without look-alikes, shown as `K7QM-4X2P`), sent as text through the share sheet. Join is Plan → Shared → ▾ → Join with a code. A link can't work: the app owns no web address for an Android App Link, and messaging apps don't make custom-scheme links tappable.
+- **Servings to cook a shared dish are worked out:** 1 per person eating (members not tapped off, plus guests), plus the eaters of its leftovers, plus the cook's "extra". Each person's portion stays on their phone (local `portion`) and changes only their own nutrition.
+- **Others' recipes come down** (the dish needs them) **but stay out of the Library and the planner**; their page shows "Sam's recipe" and Save to my recipes.
+- **No generating on a shared plan in 5c-1.** Dishes are added by hand, or brought along by "Share these days…".
+- **Sync:** plans and members are written on the server only through RPCs (security definer); dishes, who's eating and recipes are pushed from phones through an outbox filled by SQLite triggers. Pulls overlap by 5 s, because commit order doesn't follow `server_updated_at` order. A row still waiting in the outbox isn't overwritten by a pull.
+- **Photos** of recipes on shared plans go to a Storage bucket `photos` that signed-in users can read (paths are random UUIDs). Revisit in 5d, when recipes have "Who can see it".
+**Why:** the owner's answers (D-280) and D-271's design; each choice keeps 5c-1 usable on its own when tried with a friend.
+**Revisit if:** a tappable invite link becomes possible (a web address the app owns), or the photo bucket needs tighter reading rules.

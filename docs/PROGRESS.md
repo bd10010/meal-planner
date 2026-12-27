@@ -6,6 +6,20 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-27 (session "Accounts and sync setup", part 4: 5c-1 planned, D-280, D-281, docs only)
+- **The owner** chose 5c-1, then asked for a plan first (screens included, "concise, smooth, visually nice"), approved it, and asked for a hand-off before any code.
+- **Their answers** (D-280): Mine shows only shared dishes you're eating; a shared dish is on nobody's list until claimed (even a shared week); a deleted plan's meals disappear (leaving keeps copies); Mine | Shared are **tabs under the title**, each with List | Month; Shared → List steps through one shared plan at a time.
+- **The approved plan: `docs/PLAN_5c1.md`** (screens drawn out, server, schema v21, sync, the "mine" filters, build order, checks). D-281 records Claude's choices in it: claiming is part of 5c-1, invite codes not links, worked-out servings, others' recipes hidden.
+- **Nothing built yet.** No branch (the next session makes `phase-5c-shared-plans` from `main`). No server change.
+- **Next steps:** `docs/PLAN_5c1.md`, "Build order", from step 1's code part (D-280/D-281 and PLAN.md are done):
+  1. Branch `phase-5c-shared-plans` from `main`.
+  2. Server migration `supabase/migrations/20261227230000_shared_plans.sql` (or a later timestamp): `db push --remote --dry-run`, then `--yes` (L-283), advisors, the row-level security check.
+  3. Schema v21 (tables, `lib/data/db/sync.drift` triggers, plain-SQL upgrade step, dumps, migration test).
+  4. Sync engine with a fake server and two-phone tests. 5. `SharedPlanRepository` and the "mine" filters. 6. Screens. 7. Photos. 8. Format, analyze, test, mutation check. 9. Docs, push; emulator (x86_64 split, L-281/L-284); the owner's OK before the phone.
+  - Commit and update this file after each step: it's more than one session of work.
+- **Still open:** the Email provider follow-up (part 3, step 3). A second Google account for the emulator is asked only when the screens are ready (plan, "Verification").
+- **State:** `main`, clean and pushed after this commit. Phone and emulator unchanged (v20; see part 3).
+
 ## Status as of 2026-12-27 (session "Accounts and sync setup", part 3: 5b part 1 merged; 5c designed by the owner, D-278, D-279)
 - **Merged:** `main` ← `phase-5b-accounts` (`f3ef868`, pushed): the phone's build (arm64 split APK, v20). The owner signed in; the server has their profile.
 - **5c asked** (D-273's four questions, then three follow-ups, as scenes). The answers and the design are in **D-278** and **D-279**, which replace D-273's "More → Plan together":
