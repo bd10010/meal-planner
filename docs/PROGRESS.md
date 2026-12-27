@@ -6,6 +6,21 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-27 (session "Shared plans build": 5c-1 under way on `phase-5c-shared-plans`)
+- **Branch `phase-5c-shared-plans`** from `main` at `cef77f2`, in `b:\Personal\Meal-Plan_Repo`. `docs/PLAN_5c1.md`'s build order; step 1 (docs) was done before.
+- **Step 2, the server: done and applied** (`db push --remote`, L-283):
+  - `supabase/migrations/20261227230000_shared_plans.sql`: `shared_plans`, `plan_members`, `planned_meals` (shared columns only, plus `claimed_by`, `guests`, `extra_servings`; no foreign keys on `recipe_id`, `variant_id`, `leftover_of_id`, so a phone can't get stuck pushing), `meal_eaters` (no row = eating), `recipes` (`data` jsonb = 5a's encoding). `server_updated_at` now from `clock_timestamp()`. Row-level security, the seven RPCs, Realtime on all six tables (profiles too). `profiles` lost the truncate/trigger rights Supabase's defaults had given `authenticated`.
+  - `20261227233000_private_helpers.sql`: the helpers moved to schema `private` after `db advisors` (L-285); one read policy on `profiles`.
+  - **RPCs** (all `security definer`; errors are a bare key in the message): `create_shared_plan(p_id, p_name, p_start_day, p_end_day)` → the plan row with `invite_code` (8 of `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`); `join_shared_plan(p_code)` (ignores case, dashes, spaces; joining twice is fine; rejoining after leaving undeletes the member row) → the plan row; `leave_shared_plan(p_plan)` (clears your claims, soft-deletes your eater rows); `make_plan_owner(p_plan, p_profile)`; `update_shared_plan(p_plan, p_name, p_start_day, p_end_day)`; `delete_shared_plan` / `restore_shared_plan(p_plan)`. Keys: `no_profile`, `no_plan`, `not_member`, `not_owner`, `owner_cannot_leave`.
+  - `db advisors`: only the seven RPCs (meant to be callable) and the old password note.
+  - **Row-level security checked:** `supabase/checks/shared_plans_rls.sql` (A creates, B joins, C is a stranger, anon), run with `db query --remote --yes -f …`: "ROLLED BACK: all 36 checks passed". Afterwards the server still has only the owner's account and profile, and no plans.
+- **For step 4 (sync), found while writing the server:**
+  - Row-level security hides rows until you're in the plan, so cursors alone miss old rows: **after joining (or on seeing a new plan), pull that plan's members, dishes and eaters in full** (by `plan_id`, no cursor).
+  - A recipe becomes readable only once a dish uses it, and a member's profile only once they share a plan, both with an old `server_updated_at`: **after applying dishes and members, fetch by id any recipe or profile the phone lacks.**
+  - Creating a plan needs the server (it makes the code): offline, "Share" says so; nothing is queued.
+- **Next:** step 3, schema v21 (tables, `lib/data/db/sync.drift` triggers, the plain-SQL step, dumps, migration test). Then steps 4 to 9 as in the plan. Commit and update this section after each.
+- **Doc numbers used:** L-285. Next free: D-282, L-286.
+
 ## Status as of 2026-12-27 (session "Accounts and sync setup", part 4: 5c-1 planned, D-280, D-281, docs only)
 - **The owner** chose 5c-1, then asked for a plan first (screens included, "concise, smooth, visually nice"), approved it, and asked for a hand-off before any code.
 - **Their answers** (D-280): Mine shows only shared dishes you're eating; a shared dish is on nobody's list until claimed (even a shared week); a deleted plan's meals disappear (leaving keeps copies); Mine | Shared are **tabs under the title**, each with List | Month; Shared → List steps through one shared plan at a time.
