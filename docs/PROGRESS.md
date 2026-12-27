@@ -24,7 +24,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
   - With the app running: the same editor, plus "You already have Sam's Garlic Noodles. Add this as its version B?" (D-230). Discard went back to the saved page.
   - Then the test recipe was deleted in the app and the file removed from Download. The Reminders sessions' files there are theirs.
   - **The emulator has this build now** (v19).
-  - **Afterwards (13:05) a Reminders session ("Secure folder for sensitive pages") borrowed the emulator and set a screen-lock PIN, 1234,** for Android's PIN prompt. If the lock screen shows, unlock with `adb shell input text 1234` then `adb shell input keyevent 66`. Asked to remove it afterwards; check `adb shell locksettings get-disabled` or simply look.
+  - A Reminders session borrowed the emulator afterwards (13:05) and removed its screen-lock PIN again: no lock (`locksettings get-disabled` → true), Meal Planner untouched and in front.
 - **Not checked:** a real messaging app. The emulator has no Messages or WhatsApp, and Gmail wasn't signed in. Also not checked: the file arriving on another phone, Quick Share, or receiving by SEND (only covered in tests). The owner's phone is the first real check.
 - **Next steps:**
   1. **Ask the owner** to install this build on their phone (the phone has `dc38a73`, v19, and this branch contains it). Then: send a recipe to themselves or a friend over WhatsApp or Messages, open it, and Save. Ask for a screenshot if it looks off (L-031).
