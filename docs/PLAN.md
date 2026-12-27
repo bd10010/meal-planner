@@ -116,7 +116,7 @@ test/          mirrors domain/ and importers/, with fixtures
 ```
 Data flows one way: UI → Riverpod providers → repositories → Drift. The planner and the parsers are plain Dart functions, so they can be tested exhaustively and could later run on a server.
 
-**Ready for social and sync from day 1 (no extra cost now):** UUID keys, `createdAt`/`updatedAt`, soft delete (`deletedAt`), plus `ownerId` (a local "me" profile) and `visibility` (private/public) on recipes. Comments and likes are their own tables with an `authorId`. Adding a backend later (for example Supabase) then means syncing tables, not migrating every row.
+**Ready for social and sync from day 1 (no extra cost now):** UUID keys, `createdAt`/`updatedAt`, soft delete (`deletedAt`), plus `ownerId` (a local "me" profile) and `visibility` (private/public) on recipes. Comments and likes are their own tables with an `authorId`. Adding a backend later (Supabase, D-271) then means syncing tables, not migrating every row. Only what's shared goes online; everything else stays on the phone (D-270).
 
 ## Data model (core)
 - **recipes:** title, description, cover photo, base servings, prep/cook/total minutes, effort (easy/medium/hard), `leadTimeHours` + advance-prep notes (marinate, thaw, soak), fridge days, freezer days, freezing instructions, reheating instructions, cost per serving (manual now, automatic from Phase 2), rating 1–5, favorite, times cooked, last cooked, source type (manual/url/photo), source URL, macros per serving (Phase 4), owner/visibility/timestamps.
@@ -257,14 +257,19 @@ From Phase 2, it subtracts what's in the pantry at the chosen location, labels i
 - **Display:** calories/protein/fat/carbs per serving on recipe pages, and daily totals on the calendar. All are labeled as estimates, and you can override them per recipe.
 - **Planner:** optional macro targets.
 
-### Phase 5 and later (not designed in detail yet)
+### Phase 5: Sharing (D-270 to D-274, designed 2026-12-27)
+*Signed out, the app works as before. Only what other phones must reach goes online: a group's calendar and list, and recipes and plans set to Friends or Everyone. "Only me" data, the food log and weight stay on the phone (D-270). The backend is Supabase's free plan; Drift stays the app's database, with a sync service under the repositories (D-271). Sign-in is Continue with Google (D-272). The order is D-273's.*
+- **5a. Send a recipe** (no account, nothing online, no schema change): recipe page ⋮ → Send makes a `.mealplan` file (recipe and photos) for the share sheet. On the other phone, tapping it opens the recipe editor filled in, ready for "Save to my recipes". It's also the first build for friends, so it comes with the first check on other phones (D-274).
+- **5b. Accounts and sync:** More → Account → Continue with Google. The sync service (outbox triggers, push and pull, Realtime while open), schema v20 (1d2 moves to v21), and the server's tables and row-level security in `supabase/migrations/`. Before it, the owner's one-time setup (PROGRESS has the steps).
+- **5c. Plan and shop together** (the owner's first pick): More → Plan together → Invite. Members share the shopping periods, planned meals, the list's ticks and hand-added items, staples, and the recipes on the plan. Settings, targets, portions, the food log, weight and the pantry stay each person's. D-273 lists the questions to ask before building it.
+- **5d. Friends and browsing:** "Who can see it" on recipes (Only me / Friends / Everyone), friends by invite, a profile page with their recipes in a photo grid and "Save to my recipes", and their plan if they share it.
+- **5e and later:** likes and comments (the tables exist), a feed, recommendations, discussion boards, an online backup (ask first), and "Update available" in the app.
+- **Getting it to friends** (D-274): an APK file the owner sends, always with the same app ID and key; the arm64 APK from `--split-per-abi`; Google's developer verification in 2027 (a free account for up to 20 devices); no iPhone.
+
+### Later (not designed yet)
 - An AI parser for receipts and photos (an on-device model, or a cloud API with your own key).
 - Tracking exercise beyond steps (what you eat, your weight and the graphs moved to Phase 3b/3c, D-063).
 - Choosing a store, and coupons.
-- Accounts and a sync backend.
-- Public/private recipe profiles and a feed; sharing, likes and comments from others; recommendations.
-- Shared and jointly made meal plans, a shared library others can add recipes to, and a shared calendar with family events, showing how many people each day feeds (the owner's note, D-033).
-- Discussion boards.
 
 ## Verification
 - **Unit tests** (`flutter test`, pure Dart):

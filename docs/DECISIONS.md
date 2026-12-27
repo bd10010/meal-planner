@@ -23,6 +23,7 @@ Entry format:
 **Revisit if:** a needed Android feature has no workable Flutter plugin.
 
 ## D-002 (2026-12-14) Local-first: everything stored on the phone
+**Superseded in part by D-270:** what's shared (a group's calendar and list, recipes and plans for friends or everyone) goes online through Supabase (D-271); everything else stays on the phone.
 **Decision:** All data lives in a local SQLite database (Drift) on the phone, with photos as files in the app folder. No server, account or sync in this version. Backups are an exported zip (DB + photos). The only network use is fetching recipe pages the owner pastes in (and, later, an optional AI parser: D-004).
 **Why:** The owner asked for a completely local first version. No cost, no login, works offline, private.
 **Rejected:** a cloud backend from day 1 (much more work before anything is usable).
@@ -1596,3 +1597,152 @@ Entry format:
 **Why:** the owner's choice; the table is where the editor, the planner, the shopping list and the pantry already look, and it knows cup and piece weights. Adding foods there means a recipe typed from scratch counts with no typing, and My foods stays the owner's own list.
 **Rejected:** seeding own foods (hundreds of rows to manage, and "1 cup" of an own food is a guess); a brand per food (D-089: names say what the food is; a few brand phrases are kept where people say the brand for the food, like "velveeta", "spam", "oreo", "gatorade", but none that's a company name before many foods, like "kraft" or "jiffy", which would keep brands in receipt names); a Food field for the group (other branches change `Food`; a separate list doesn't touch it).
 **Revisit if:** the owner wants to hide the built-in list, edit a built-in food in place, or wants foods that are still missing (add them to `foods.py` and build, README); the matching changes a real recipe badly (dump it as L-260 says).
+
+## D-270 (2026-12-27) Sharing (Phase 5): what goes online and why; Only me, Friends, Everyone
+**The owner** (session "Collaborative app planning and database"): "lets start planning for how we are gonna make this app collaborative. right now, other people will download the app from a file i send them … i guess user data will have to be stored in some sort of database... since there wont be many users, this will probably be free". Their answers (AskUserQuestion, scenes with a roommate "Sam"):
+- First big piece: **plan and shop together** (one calendar for Mon 4 – Sun 10 Jan; either adds Tue dinner; one shopping list, whose ticks reach both phones).
+- Sign-in: **Continue with Google** (D-272).
+- The order otherwise: "i dont care what comes first. you pick what makes most sense for you" (D-273).
+- Asked what of theirs should be kept online, they asked back: "why do i need online stuff? is this necessary for sharing?", then "what happens if i want to share like a recipe with someone?", then: "in future, i want maybe like an instagram style interface where people can, assuming they are freinds or accounts are public, to be able to browse other people's recipes or maybe look at their plan too (for collaboration for instance). so would that need certain things to be online already?"
+
+**Decision:**
+- **Sending a recipe needs nothing online** (5a, D-273). It goes as a file through Messages or WhatsApp, and the other phone saves its own copy.
+- **Online holds only what other phones must reach while yours may be off:**
+  - what two phones keep changing (a shared calendar and shopping list, 5c);
+  - what friends, or anyone, browse (recipes and plans set to Friends or Everyone, 5d).
+- **"Who can see it"** on each recipe, and a switch for the plan:
+  - **Only me:** stays on the phone, as now.
+  - **Friends.**
+  - **Everyone.**
+  - `RecipeVisibility` gets a `friends` value (enums are stored by name, so no migration, D-020). What's in a shared group (5c) is seen by its members.
+- **Never online:** the food log and weight (D-063), receipts and their text, the pantry (until the owner asks for a shared one, 5c), the phone's settings (`app_settings`), timers.
+- **No online backup of "Only me" data for now.** The owner didn't choose one: ask again once accounts exist (5e). 1g's zip is the offline backup.
+- **Signed out, the app works as now.** An account is needed only to share with a group or friends.
+
+**Why:** the owner's answers. Phones can't reach each other directly over the internet: they have no fixed address and are often not online at the same time. So something both phones reach has to hold what's shared. Holding only that keeps D-002's "private, on the phone" for everything else.
+**Rejected:**
+- Everything online as a backup: asked, but the owner hadn't yet seen why anything had to be online. Offered later instead.
+- Phone to phone over Bluetooth or Wi-Fi: it only works in the same room, so a tick at the store wouldn't reach home.
+- No online part at all: no shared list, and no browsing.
+
+**Revisit if:** the owner wants an online backup, a shared pantry, or anything here kept off the server.
+
+## D-271 (2026-12-27) The backend: Supabase's free plan; the app stays local-first with a sync service
+**Decision:**
+- **Supabase, free plan:** Postgres, Auth (Google, D-272), Storage (photos), row-level security and Realtime. One project, on the owner's account.
+  - Free limits, checked 2026-12-27 on supabase.com/pricing: 500 MB database, 1 GB files, 5 GB transfer a month, 2 projects.
+  - **A project with no use for 7 days is paused.** The data is kept and the project can be restored from the dashboard. The app keeps working meanwhile and syncs once the project is back.
+- **Drift stays the app's database.** Screens and repositories read and write it as now. A sync service in `lib/data/sync/` copies shared rows up and down. It sits under the repositories and is never called by screens. Offline, everything works, and changes go up once online.
+- **Changes to send:**
+  - SQLite triggers on each shared table write `(table, row id)` into `sync_outbox` on insert and update, so no repository can forget a change.
+  - A recipe's parts (`RecipeChild`, D-018) queue their recipe.
+  - Rows applied from the server don't queue again: the triggers' `WHEN` checks a one-row flag that the sync service sets while applying.
+- **Push:** outbox rows are upserted in batches.
+  - **A recipe goes up as one row**, with its parts as JSONB (D-018: the recipe is the unit that changes).
+  - Photos go to a Storage bucket at the same `photos/<uuid>.jpg` paths (D-020), shrunk first (about 1600 px, JPEG).
+- **Pull:**
+  - Each server table has a `server_updated_at` column, set by a trigger from the server's clock.
+  - The phone keeps the last value it saw for each table (`sync_state`) and asks only for newer rows, so phone clocks don't matter.
+- **Conflicts:**
+  - The last change to reach the server wins, per row.
+  - Deletes travel as `deletedAt` (soft delete, D-005).
+  - Two ticks on the same item agree anyway. If two people edit one recipe at once, the later save wins (D-018's "revisit if").
+- **Live updates:** while the app is open, Supabase Realtime reports its groups' changes, so a tick shows on the other phone in about a second. Otherwise it pulls on start, on resume and on pull-to-refresh.
+- **Server schema as code:**
+  - SQL files in `supabase/migrations/` in the repo, applied with the Supabase CLI (`supabase db push`).
+  - Row-level security on every table: a group's rows only for its members; a recipe by its visibility (its owner, friends, everyone).
+- **Keys:**
+  - The project URL and publishable (anon) key go in the app. That's safe: row-level security decides what each user can reach.
+  - The service-role key and the database password stay in `B:/Personal/MealPlanner_Keys/`, never in the repo, like the signing key (D-003).
+- **Schema v20 is 5b's:** `sync_outbox`, `sync_state`, `profiles.user_id`, and `space_id` on the shared tables. **1d2 moves to v21.**
+
+**Why:**
+- D-005 planned for it.
+- It's relational like Drift, so the tables map one to one.
+- It's free at this size.
+- Google sign-in, storage and live updates come in one place, and row-level security keeps the access rules on the server.
+
+**Rejected:**
+- Firebase/Firestore: a second, non-relational database beside Drift, with an offline cache that duplicates Drift.
+- PowerSync or ElectricSQL: sync engines that take over the local SQLite, so all 19 schema versions and every query would be redone.
+- Self-hosted PocketBase: needs a server that's always on, and the PC isn't.
+- A paid plan: not needed at this size.
+
+**Revisit if:** the free limits get close (500 MB holds many thousands of recipes; photos fill the 1 GB first), the pause causes trouble, or Supabase's free plan changes.
+
+## D-272 (2026-12-27) Sign-in: Continue with Google
+**Decision:**
+- More → Account → **Continue with Google**. Android's account picker takes one tap. `google_sign_in` gets an ID token and Supabase signs in with it (`signInWithIdToken`).
+- The name and photo come from Google and can be changed.
+- The local "me" profile (`Profiles.isMe`) is linked to the account (`profiles.user_id`). On a new phone, signing in adopts the server's profile id, and the owner ids on that phone's recipes move with it.
+- **Setup it needs:** a Google Cloud project with two OAuth clients.
+  - An Android client: package `com.personal.meal_planner` plus the release key's SHA-1. Every build is signed with that one key (D-003), so one client covers them all.
+  - A Web client, for Supabase.
+  - Get the SHA-1 with `apksigner verify --print-certs` on a built APK, never by reading the keystore.
+
+**Why:** the owner's choice. Nothing to type or remember, and every Android phone with Play services has a Google account.
+**Rejected:**
+- Email with a code: Supabase's free email only sends to the project's own team members, 2 an hour. It needs a separate mail service set up first.
+- No account, only a code: uninstalling the app or breaking the phone loses the person and their place in the group.
+
+**Revisit if:** a friend has no Google account, or someone wants an iPhone version (D-274).
+
+## D-273 (2026-12-27) Phase 5's order: send a recipe, accounts and sync, plan and shop together, friends and browsing
+**The owner** left the order to Claude ("you pick what makes most sense for you"), with plan and shop together as the first big piece (D-270).
+**Decision:**
+- **5a. Send a recipe.** No account, nothing online, no schema change.
+  - Recipe page ⋮ → **Send** makes a `.mealplan` file (a zip: `recipe.json` and its photos) and opens Android's share sheet.
+  - Tapping the file on another phone opens Meal Planner on the recipe editor, filled in. "Save to my recipes" saves it; nothing is saved before that (D-004).
+  - It takes the same path as imports (`RecipeDraft`, `RecipeRepository.saveRecipe`, `lib/app/share_receiver.dart`), with an intent filter for the file.
+  - Tags and ingredients match by name, and D-027's same-name check applies. A "Goes with" side recipe matches by title, or is left out.
+  - It's the first build friends get, so it's also the first check on other phones (D-274).
+- **5b. Accounts and sync** (D-271, D-272): the Account page, the sync service, schema v20, and the server's tables and rules. Nothing is shared yet except the profile.
+- **5c. Plan and shop together.**
+  - More → **Plan together** → Invite sends a link or code through the share sheet. The friend signs in and joins.
+  - **Shared:** shopping periods, the planned meals and plans (the calendar), the shopping list's ticks and items added by hand, staples (`shopping_prefs`), and the recipes on the shared plan (the other phone needs them to show the meal and build the list).
+  - The list itself is still worked out from the meals (D-036), so it needs no new logic.
+  - **Each person's own:** Adjust's settings and presets, targets and portions (D-140), the food log, weight, the pantry.
+  - Leaving a group keeps a copy on the phone.
+  - **Ask the owner when building** (as scenes with real dates, L-046):
+    - Does joining share the whole calendar, or are there meals only you see?
+    - Is the pantry shared (one fridge)?
+    - Does each meal show who's eating it (people fed per day, D-033)?
+    - What's the group called (plain words, D-150)?
+- **5d. Friends and browsing** (the owner's "instagram style"):
+  - "Who can see it" on recipes (D-270).
+  - Friends by invite, accepted by both sides.
+  - A profile page with a photo grid of their visible recipes (the Library's grid) and "Save to my recipes", plus their plan if they let friends see it.
+- **5e and later:** likes and comments (the tables exist, D-005), a feed, recommendations, discussion boards, an online backup (ask first, D-270), and "Update available" in the app (D-274).
+
+**Why:**
+- 5a is useful on its own, needs no setup by the owner, and puts the app on friends' phones early.
+- 5b is what 5c and 5d both build on.
+- 5c is the owner's first pick.
+- 5d needs 5b's profiles.
+
+**Revisit if:** the owner wants 5d before 5c, or a different piece first.
+
+## D-274 (2026-12-27) Getting the app to friends: an APK file, one key, Google's 2027 rules
+**Decision:**
+- **An APK file the owner sends**, as they said.
+  - Always the same `applicationId` and signing key (D-003), so a new file installs over the old one and keeps the data.
+  - A friend allows "Install unknown apps" once, for the app they open the file from.
+- **Size:** today's release APK is 104 MB, with every ABI in it. For friends, build with `flutter build apk --release --split-per-abi` and send `app-arm64-v8a-release.apk`, which fits nearly every phone sold in recent years.
+- **Updates:** at first, a new file each time. Later, an "Update available" line in the app (5e) that reads the newest version from the server.
+- **Google's developer verification:**
+  - Sideloaded apps on certified Android phones will need a registered developer. Google says this goes global in 2027.
+  - Google offers a free "limited distribution" account for students and hobbyists (an email address, up to 20 devices).
+  - Before the rule applies, register the package name and the key there. The owner signs up, and Claude gives the steps. Check developer.android.com/developer-verification for the rules at that time.
+- **iPhones can't install it.** iOS needs a Mac, Apple's developer program ($99 a year) and TestFlight. Out of scope (D-001).
+- **Other phones:** before the first file goes to a friend (with 5a):
+  - an emulator image other than the S25 FE's (a Pixel, and an older Android version);
+  - the arm64 APK installed fresh;
+  - a quick look at each tab, the timer ring (D-100) and the scanner (Play services).
+
+**Why:** free, no store review, and what the owner asked for.
+**Rejected:**
+- The Play Store: a fee, review and privacy forms. Maybe later, for many users.
+- Firebase App Distribution: one more account, plus a tester app for each friend.
+- GitHub Releases: the repo is private (D-011).
+
+**Revisit if:** Google's rules change, there are more than 20 friends, or someone has an iPhone.

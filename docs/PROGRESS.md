@@ -6,6 +6,40 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-27 (session "Collaborative app planning and database": Phase 5 designed, D-270 to D-274, docs only)
+- **The owner:** "lets start planning for how we are gonna make this app collaborative. right now, other people will download the app from a file i send them … i guess user data will have to be stored in some sort of database... this will probably be free".
+- **Their answers:**
+  - First: plan and shop together.
+  - Sign-in: Continue with Google.
+  - The order: Claude's pick.
+  - They asked why anything has to be online. Their wish for "instagram style" browsing of friends' or public recipes and plans settled it: only what's shared goes online.
+  - The answers and the design are in **D-270** (what goes online; Only me / Friends / Everyone; food log and weight never), **D-271** (Supabase free plan; Drift stays; the sync service), **D-272** (Google sign-in), **D-273** (order 5a → 5e, and the questions to ask before 5c) and **D-274** (the APK for friends, split-per-abi, Google's 2027 verification, no iPhone). **D-002 is marked superseded in part.** PLAN.md's Phase 5 is rewritten.
+- **Where:** worktree **`B:\Personal\Meal-Plan_share`**, branch **`phase-5a-send-recipe`** (pushed), from `combined-1w-1y-1z` at `045e4ff` (the phone's build, schema v19).
+  - A worktree, because the 1z session ("Period view macros and cost per day") may still have `b:\Personal\Meal-Plan_Repo` on `phase-1z-day-totals` (L-132).
+  - Builds here need no copied files: the signing passwords are read from `B:/Personal/MealPlanner_Keys/key.properties` (D-131), and `flutter pub get` writes `android/local.properties`.
+  - Docs only: no code, no build, nothing installed.
+- **Doc numbers:** this session D-270–D-279 and **L-280–L-289** (L-270–L-279 belong to 1ab's session). Used: D-270 to D-274.
+- **Schema:** v20 is 5b's; **1d2 moves to v21.**
+- **Next steps:**
+  1. **5a, send a recipe** (D-273), on this branch:
+     - ⋮ → Send on the recipe page: write `recipe.json` (the `RecipeDraft`) and its photos into a `.mealplan` zip, then open the share sheet.
+     - A VIEW/SEND intent filter for the file. `share_receiver.dart` hands it to the editor, filled in, for "Save to my recipes".
+     - Match tags and ingredients by name; D-027's name check applies; sides by title.
+     - Tests: a recipe written and read back gives the same draft, photos included (unit); opening a file lands on the filled-in editor (widget).
+     - Emulator: Send → Files → open → Save.
+     - Other phones (D-274): a Pixel image and an older Android version, with the arm64 APK (`--split-per-abi`) installed fresh.
+     - Then the owner's OK to install on the phone, and a friend's phone.
+  2. **The owner's one-time setup before 5b** (about 15 minutes; give it to them as clicks, one step at a time):
+     1. supabase.com → sign in with Google → New project, free plan, the region nearest them. They save its database password in `B:\Personal\MealPlanner_Keys\` (never in the repo).
+     2. console.cloud.google.com → a new project "Meal Planner" → the OAuth consent screen (External; app name; their email) → Clients:
+        - an **Android** client: package `com.personal.meal_planner`, and the SHA-1 of the release key (get it with `apksigner verify --print-certs` on a built APK; never read the keystore);
+        - a **Web** client, whose client ID and secret go into Supabase → Authentication → Providers → Google. The app needs that Web client ID too.
+     3. The Supabase CLI (Claude installs it, or runs it with `npx supabase`). The owner runs `supabase login` once (a browser click), then Claude runs `supabase link` and `supabase db push`.
+  3. **5b**, accounts and sync (D-271, D-272).
+  4. **5c**, plan and shop together. Ask D-273's four questions first, as scenes.
+  5. **5d**, friends and browsing.
+- **Merge into `main`:** after `combined-1w-1y-1z` (this branch carries it). The merge message, once 5a is built, starts: "5a: send a recipe as a file (D-273); Phase 5 designed (D-270 to D-274)."
+
 ## Status as of 2026-12-22 (session "Period view macros and cost per day", part 3: every finished branch on the phone)
 - **The owner** asked whether all changes were installed (no: 1w's last fix, 1x, 1ab and 1aa weren't), then said "yes" to combining them.
 - **`combined-1w-1y-1z`** (pushed; the name stays, though it now holds more) at `dc38a73`: the build below, plus merges of `origin/phase-1w-drink-items` (`5390631`'s fix: "Another drink" works, a drink is a dish again; and D-210, L-220 and 1w's status, which 1y's merge had left out), `phase-1x-sides-search` (D-220), `phase-1ab-item-amount` (D-260; both sides' new tests kept in `plan_test.dart`) and `phase-1aa-more-foods` (D-250; one doc comment in `estimate.dart`). Only docs conflicted otherwise. **No schema change (v19). 989 tests**, analyze and format clean. Those sessions' later commits (each merging the earlier combined build into its own branch) add no code beyond this: checked by a trial merge.
