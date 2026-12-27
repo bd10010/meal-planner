@@ -5,6 +5,7 @@ import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/recipes/recipe_file.dart';
 import '../../domain/recipes/recipe_names.dart';
 import '../db/database.dart';
+import '../sharing/shared_meals.dart';
 import '../photos/photo_store.dart';
 import '../repositories/recipe_repository.dart';
 
@@ -205,7 +206,10 @@ class RecipeFiles {
     // Side recipes by name: a Library recipe before a single item's.
     final recipes =
         await (_db.select(_db.recipes)
-              ..where((r) => r.deletedAt.isNull())
+              // Your own: others' recipes from shared plans are hidden.
+              ..where(
+                (r) => r.deletedAt.isNull() & r.ownerId.isInQuery(meQuery(_db)),
+              )
               ..orderBy([
                 (r) => OrderingTerm(
                   expression: r.ownFoodId.isNotNull(),

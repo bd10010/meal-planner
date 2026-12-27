@@ -7,6 +7,7 @@ import '../../domain/shopping/aisles.dart';
 import '../../domain/shopping/shopping_key.dart';
 import '../../domain/shopping/shopping_list.dart';
 import '../db/database.dart';
+import '../sharing/shared_meals.dart';
 
 /// The shopping list (1d, D-036): what the planned meals need, and what
 /// the owner ticks, adds and chooses. Only the owner's actions are stored;
@@ -31,7 +32,9 @@ class ShoppingRepository {
                 r.deletedAt.isNull() &
                 m.day.isBetweenValues(period.start.iso, period.end.iso) &
                 m.mode.equalsValue(MealMode.cook) &
-                m.status.equalsValue(MealStatus.skipped).not(),
+                m.status.equalsValue(MealStatus.skipped).not() &
+                // A shared dish only once you've said you'll make it (D-280).
+                onMyList(_db),
           )
           ..orderBy([
             OrderingTerm.asc(m.day),

@@ -141,10 +141,14 @@ class PeriodRepository {
     for (final m in await _meals(period.start, period.end)) m.day,
   ];
 
+  /// Your own dishes: changing or clearing a period never touches a
+  /// shared plan's (PLAN_5c1).
   Future<List<PlannedMeal>> _meals(Day from, Day to) =>
       (_db.select(_db.plannedMeals)..where(
             (m) =>
-                m.deletedAt.isNull() & m.day.isBetweenValues(from.iso, to.iso),
+                m.deletedAt.isNull() &
+                m.day.isBetweenValues(from.iso, to.iso) &
+                m.sharedPlanId.isNull(),
           ))
           .get();
 

@@ -1,11 +1,14 @@
+import 'dart:math';
+
 import 'package:drift/drift.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../domain/planner/aim.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../db/database.dart';
 import '../sharing/shared_meals.dart';
+
+export '../sharing/shared_meals.dart' show eaterId;
 import '../sync/sync_backend.dart';
 import '../sync/sync_service.dart';
 
@@ -17,14 +20,6 @@ class SharedPlanException implements Exception {
   @override
   String toString() => message;
 }
-
-/// The id of [profileId]'s who's-eating row for the dish [mealId]: the
-/// same on every phone (a UUIDv5), so two phones tapping the same person
-/// write one row.
-String eaterId(String mealId, String profileId) =>
-    const Uuid().v5(_eaterNamespace, '$mealId/$profileId');
-
-const _eaterNamespace = '6f1d3c5e-9a7b-4c2d-8e1f-5a6b7c8d9e0f';
 
 /// Shared plans (5c-1, D-278 to D-281): making, joining, leaving and
 /// owning them. Plans and members change only on the server (its RPCs);
@@ -110,6 +105,309 @@ class SharedPlanRepository {
     });
     await _sync.syncNow();
   }
+
+  // -------------------------------------------------------------------
+  // What the Shared tab shows.
+
+  /// The live shared plans you're in, by first day.
+  Stream<List<SharedPlanRow>> watchPlans() =>
+      (_db.select(_db.sharedPlans)
+            ..where(
+              (p) => p.id.isInQuery(myPlansQuery(_db)) & p.deletedAt.isNull(),
+            )
+            ..orderBy([
+              (p) => OrderingTerm.asc(p.startDay),
+              (p) => OrderingTerm.asc(p.name),
+            ]))
+          .watch();
+
+  /// [planId]'s people, you first, then by name.
+  Stream<List<PlanPerson>> watchPeople(String planId) {
+    final m = _db.planMembers, p = _db.profiles;
+    final q = _db.select(m).join([
+      leftOuterJoin(p, p.id.equalsExp(m.profileId)),
+    ])..where(m.planId.equals(planId) & m.deletedAt.isNull());
+    return q.watch().map((rows) {
+      final people = [
+        for (final row in rows)
+          PlanPerson(
+            profileId: row.readTable(m).profileId,
+            name: row.readTableOrNull(p)?.displayName ?? '',
+            isMe: row.readTableOrNull(p)?.isMe ?? false,
+          ),
+      ];
+      return people..sort(
+        (a, b) => a.isMe != b.isMe
+            ? (a.isMe ? -1 : 1)
+            : a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
+    });
+  }
+
+  /// Who's tapped off each dish of [planId]: dish id → profile ids.
+  Stream<Map<String, Set<String>>> watchOff(String planId) {
+    final e = _db.mealEaters, m = _db.plannedMeals;
+    final q = _db.select(e).join([innerJoin(m, m.id.equalsExp(e.mealId))])
+      ..where(
+        m.sharedPlanId.equals(planId) &
+            e.eating.equals(false) &
+            e.deletedAt.isNull(),
+      );
+    return q.watch().map((rows) {
+      final off = <String, Set<String>>{};
+      for (final row in rows) {
+        final r = row.readTable(e);
+        off.putIfAbsent(r.mealId, () => {}).add(r.profileId);
+      }
+      return off;
+    });
+  }
+
+  // -------------------------------------------------------------------
+  // Dishes on a shared plan.
+
+  /// Adds a dish to [planId] by hand, unclaimed, after the slot's other
+  /// dishes. Returns its id.
+  Future<String> addDish({
+    required String planId,
+    required Day day,
+    required MealSlot slot,
+    MealMode mode = MealMode.cook,
+    String? recipeId,
+    String? variantId,
+    String? title,
+  }) => _db.transaction(() async {
+    final now = DateTime.now();
+    final last =
+        await (_db.selectOnly(_db.plannedMeals)
+              ..addColumns([_db.plannedMeals.position.max()])
+              ..where(
+                _db.plannedMeals.day.equalsValue(day) &
+                    _db.plannedMeals.slot.equalsValue(slot) &
+                    _db.plannedMeals.deletedAt.isNull(),
+              ))
+            .map((r) => r.read(_db.plannedMeals.position.max()))
+            .getSingle();
+    final id = newId();
+    await _db
+        .into(_db.plannedMeals)
+        .insert(
+          PlannedMealsCompanion.insert(
+            id: Value(id),
+            day: day,
+            slot: slot,
+            position: Value(last == null ? 0 : last + 1),
+            mode: mode,
+            recipeId: Value(recipeId),
+            variantId: Value(variantId),
+            title: Value(title),
+            servings: 1,
+            people: 1,
+            sharedPlanId: Value(planId),
+            createdAt: Value(now),
+            updatedAt: Value(now),
+          ),
+        );
+    await refreshSharedServings(_db, [planId]);
+    return id;
+  });
+
+  /// Whether [profileId] eats the dish [mealId] (D-278).
+  Future<void> setEating(String mealId, String profileId, bool eating) =>
+      setEatingOf(_db, mealId, profileId, eating);
+
+  /// People eating [mealId] who aren't in the app.
+  Future<void> setGuests(String mealId, int guests) => _writeShared(
+    mealId,
+    PlannedMealsCompanion(guests: Value(max(0, guests))),
+  );
+
+  /// Servings the cook adds on top of the worked-out ones (D-281). The
+  /// total never goes below 1.
+  Future<void> setExtraServings(String mealId, int extra) => _writeShared(
+    mealId,
+    PlannedMealsCompanion(extraServings: Value(extra.clamp(-99, 99))),
+  );
+
+  /// "I'll make it" on each of [mealIds]: their food goes on your list
+  /// (D-279).
+  Future<void> claim(Iterable<String> mealIds) async {
+    final me = await _meId();
+    await _db.transaction(() async {
+      for (final id in mealIds) {
+        await _writeShared(id, PlannedMealsCompanion(claimedBy: Value(me)));
+      }
+    });
+  }
+
+  /// "Not me": the dish is nobody's again (only if it was yours).
+  Future<void> unclaim(String mealId) async {
+    final me = await _meId();
+    final meal = await _meal(mealId);
+    if (meal?.claimedBy != me) return;
+    await _writeShared(
+      mealId,
+      const PlannedMealsCompanion(claimedBy: Value(null)),
+    );
+  }
+
+  /// "Just me": the dish leaves the shared plan (for everyone) and stays
+  /// on your own plan as a copy. Returns the copy's id, for [undoJustMe].
+  Future<String> justMe(String mealId) => _db.transaction(() async {
+    final meal = (await _meal(mealId))!;
+    final copy = await _ownCopy(meal);
+    await _softDelete([mealId]);
+    await refreshSharedServings(_db, [meal.sharedPlanId!]);
+    return copy;
+  });
+
+  Future<void> undoJustMe(String mealId, String copyId) =>
+      _db.transaction(() async {
+        await _restore([mealId]);
+        await (_db.update(_db.plannedMeals)..where((m) => m.id.equals(copyId)))
+            .write(PlannedMealsCompanion(deletedAt: Value(DateTime.now())));
+        final plan = (await _meal(mealId))?.sharedPlanId;
+        if (plan != null) await refreshSharedServings(_db, [plan]);
+      });
+
+  /// "Put on Game night": your own dish [mealId] moves onto [planId],
+  /// unclaimed (as a new row; your own goes). Returns the new id, for
+  /// [undoPutOn].
+  Future<String> putOn(String mealId, String planId) =>
+      _db.transaction(() async {
+        final meal = (await _meal(mealId))!;
+        final now = DateTime.now();
+        final id = newId();
+        await _db
+            .into(_db.plannedMeals)
+            .insert(
+              PlannedMealsCompanion.insert(
+                id: Value(id),
+                day: meal.day,
+                slot: meal.slot,
+                position: Value(meal.position),
+                mode: meal.mode,
+                recipeId: Value(meal.recipeId),
+                variantId: Value(meal.variantId),
+                title: Value(meal.title),
+                servings: 1,
+                people: 1,
+                portion: Value(meal.portion),
+                status: Value(meal.status),
+                note: Value(meal.note),
+                sharedPlanId: Value(planId),
+                createdAt: Value(now),
+                updatedAt: Value(now),
+              ),
+            );
+        await (_db.update(_db.plannedMeals)..where((m) => m.id.equals(mealId)))
+            .write(PlannedMealsCompanion(deletedAt: Value(now)));
+        await refreshSharedServings(_db, [planId]);
+        return id;
+      });
+
+  Future<void> undoPutOn(String ownId, String sharedId) =>
+      _db.transaction(() async {
+        await _softDelete([sharedId]);
+        await (_db.update(_db.plannedMeals)..where((m) => m.id.equals(ownId)))
+            .write(const PlannedMealsCompanion(deletedAt: Value(null)));
+        final plan = (await _meal(sharedId))?.sharedPlanId;
+        if (plan != null) await refreshSharedServings(_db, [plan]);
+      });
+
+  /// "Delete for everyone": the dishes [ids] and their leftovers go from
+  /// the shared plan. Returns every id deleted, for [restoreDishes].
+  Future<List<String>> deleteDishes(Iterable<String> ids) =>
+      _db.transaction(() async {
+        final leftovers =
+            await (_db.select(_db.plannedMeals)..where(
+                  (m) =>
+                      m.leftoverOfId.isIn(ids) &
+                      m.sharedPlanId.isNotNull() &
+                      m.deletedAt.isNull(),
+                ))
+                .get();
+        final all = {...ids, for (final m in leftovers) m.id}.toList();
+        await _softDelete(all);
+        await _refreshPlansOf(all);
+        return all;
+      });
+
+  Future<void> restoreDishes(List<String> ids) => _db.transaction(() async {
+    await _restore(ids);
+    await _refreshPlansOf(ids);
+  });
+
+  Future<void> _writeShared(String mealId, PlannedMealsCompanion c) =>
+      _db.transaction(() async {
+        await (_db.update(_db.plannedMeals)
+              ..where((m) => m.id.equals(mealId) & m.sharedPlanId.isNotNull()))
+            .write(c.copyWith(updatedAt: Value(DateTime.now())));
+        await _refreshPlansOf([mealId]);
+      });
+
+  Future<void> _refreshPlansOf(List<String> mealIds) async {
+    final plans = {
+      for (final m in await (_db.select(
+        _db.plannedMeals,
+      )..where((m) => m.id.isIn(mealIds))).get())
+        ?m.sharedPlanId,
+    };
+    await refreshSharedServings(_db, plans);
+  }
+
+  Future<void> _softDelete(List<String> ids) async {
+    final now = DateTime.now();
+    await (_db.update(_db.plannedMeals)..where((m) => m.id.isIn(ids))).write(
+      PlannedMealsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+    );
+  }
+
+  Future<void> _restore(List<String> ids) =>
+      (_db.update(_db.plannedMeals)..where((m) => m.id.isIn(ids))).write(
+        PlannedMealsCompanion(
+          deletedAt: const Value(null),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  /// A copy of the shared dish [m] as your own: for you alone, your
+  /// portion kept.
+  Future<String> _ownCopy(PlannedMeal m, {String? leftoverOfId}) async {
+    final id = newId();
+    final now = DateTime.now();
+    await _db
+        .into(_db.plannedMeals)
+        .insert(
+          PlannedMealsCompanion.insert(
+            id: Value(id),
+            day: m.day,
+            slot: m.slot,
+            position: Value(m.position),
+            mode: m.mode,
+            recipeId: Value(m.recipeId),
+            variantId: Value(m.variantId),
+            title: Value(m.title),
+            servings: wholeServings(eaters(1, m.portion)),
+            portion: Value(m.portion),
+            people: 1,
+            status: Value(m.status),
+            leftoverOfId: Value(leftoverOfId),
+            note: Value(m.note),
+            createdAt: Value(now),
+            updatedAt: Value(now),
+          ),
+        );
+    return id;
+  }
+
+  Future<PlannedMeal?> _meal(String id) => (_db.select(
+    _db.plannedMeals,
+  )..where((m) => m.id.equals(id))).getSingleOrNull();
+
+  Future<String> _meId() async => (await (_db.select(
+    _db.profiles,
+  )..where((p) => p.isMe.equals(true))).getSingle()).id;
 
   /// Your own live dishes from [start] to [end] go onto [planId],
   /// unclaimed. The triggers queue them and their recipes.
@@ -251,4 +549,19 @@ class SharedPlanRepository {
     'Nov',
     'Dec',
   ];
+}
+
+/// Someone on a shared plan, for the people strip and sheet.
+class PlanPerson {
+  const PlanPerson({
+    required this.profileId,
+    required this.name,
+    required this.isMe,
+  });
+
+  final String profileId;
+
+  /// Empty while the server hasn't shown their profile yet.
+  final String name;
+  final bool isMe;
 }
