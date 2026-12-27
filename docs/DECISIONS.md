@@ -1746,3 +1746,36 @@ Entry format:
 - GitHub Releases: the repo is private (D-011).
 
 **Revisit if:** Google's rules change, there are more than 20 friends, or someone has an iPhone.
+
+## D-275 (2026-12-27) 5a as built: the `.mealplan` file, what travels in it, and how it opens
+**The owner:** "start building step 1, sending a recipe as a file" (D-273's 5a). The details below were Claude's to decide (memory: process choices are Claude's); none changes what D-273 promised.
+**Decision:**
+- **Sending:** recipe page ⋮ → **Send** (after Cook mode). The app writes `<Title>.mealplan` (`recipeFileName`: no `/ \ : * ? " < > |`, at most 60 characters) and opens Android's share sheet without Meal Planner on it. The subject is the recipe's title.
+  - Sent as **`application/zip`**: messaging apps take it as a document. A custom type risked apps refusing it.
+  - Android writes it into `cache/sent/` (emptied first, so only the last one stays) and hands it over through a `FileProvider` (`${applicationId}.files`, `res/xml/shared_files.xml`), which can reach only that folder.
+- **The file:** a zip with `recipe.json` (`"format": "meal-planner-recipe"`, `"version": 1`) and `photos/1.jpg`, `photos/2.png`, … (`lib/domain/recipes/recipe_file.dart`).
+  - **In it:** everything the editor has: name, description, photos (the cover and each step's), servings, times, effort, advance prep, storage, cost, nutrition and its source, "don't auto-plan", the source link, notes, ingredients (raw line and parsed parts), steps with groups and timers, variants, tools, tags, sides.
+  - **By name, not id:** tags (`{name, kind}`), a variant's cooking method, "Goes with" (a side recipe by its name; a side tag as `{name, kind}`).
+  - **Not in it:** rating, favorite, comments, cooking history, versions (D-230), owner and visibility. They're the sender's own. On the other phone, the editor's same-dish check (D-230) offers to make it a version of theirs.
+- **Opening:** a tap on the file in Messages, WhatsApp or Files (VIEW), or Share → Meal Planner (SEND). The intent filters take `application/zip`, `application/x-zip-compressed` and `application/octet-stream`, plus a VIEW of any type whose path ends in `.mealplan`.
+  - So Meal Planner also shows in the "Open with" list for other zip files. If one is opened with it, the app says "This file isn't a recipe from Meal Planner."
+  - Android reads the file off the main thread and gives Dart the bytes, at most 40 MB (`maxRecipeFileBytes`, `MAX_FILE_BYTES`).
+  - Flutter's own deep linking is off (`flutter_deeplinking_enabled` false). It took the file's `content://` address for a page (L-280). The app has no deep links.
+  - `/recipe/received` (`ReceivedRecipeScreen`) shows "Opening the recipe…", then the **recipe editor, filled in**, with the card "Sent from Meal Planner. Check it over, then Save." Nothing is saved before Save (D-004). A discard deletes its photos too.
+- **The Save button stays "Save"**, not D-273's "Save to my recipes": the app bar has no room for it, and imports already work that way ("Check it over, then Save").
+- **Matching on the other phone** (`RecipeFiles.open`, `lib/data/sharing/recipe_files.dart`):
+  - Tags by kind and name, ignoring case and spaces. As with imports, a received recipe never makes tags.
+  - A side recipe by its name (`recipeNameKey`): a Library recipe before a single item's.
+  - Tags and sides the phone doesn't have are left out. The card names them: "Not added, as you don't have them: the tag Street food; the side Kimchi slaw."
+  - Every variant, step and ingredient gets a new id, so the same file can be opened twice, or a recipe sent back, without clashing.
+  - A sample recipe there is an ordinary one here ("Remove the samples" mustn't take it).
+- **Reading is lenient:** a field of the wrong type or an enum value this app doesn't know (a newer app's) is skipped, not an error. A file without the format marker, a title or a readable `recipe.json` is "not a recipe". Photos are read only from `photos/`, by a plain name with an image extension.
+
+**Why:** the owner asked for 5a as designed. Names travel because ids mean nothing on another phone. Leaving out unknown tags keeps the receiver's tag list theirs (importers do the same). Bytes go over the method channel, so Dart never deals with another app's file paths or permissions.
+**Rejected:**
+- `share_plus` and `receive_sharing_intent`: one more native plugin each, against the app's own share channel that already works (`MainActivity.kt`).
+- JSON with photos in base64: a third bigger, and D-273 named a zip.
+- Making the missing tags on Save: the editor has no "new tag" waiting state, and a tag the owner never picked would clutter their list.
+- A custom MIME type: some messaging apps refuse types they don't know.
+
+**Revisit if:** a messaging app on a real phone won't send it or won't open it in Meal Planner (try WhatsApp, Google Messages, Samsung's Quick Share); friends want the missing tags added; or 1g's backup zip should share this format.

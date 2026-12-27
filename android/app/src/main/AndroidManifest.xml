@@ -29,6 +29,13 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- The app has no deep links. On, Flutter hands a VIEW
+                 intent's address (a recipe file's content:// link, D-275)
+                 to the router as a page, which shows "Page Not Found"
+                 (L-280). Files reach Dart through MainActivity instead. -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
