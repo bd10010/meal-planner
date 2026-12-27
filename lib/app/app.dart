@@ -11,6 +11,7 @@ import '../data/seed/starter_items.dart';
 import '../features/calendar/reminder_providers.dart';
 import '../features/common/snack.dart';
 import '../features/import/import_screen.dart';
+import '../features/import/received_recipe_screen.dart';
 import '../features/timers/timer_providers.dart';
 import '../features/timers/timer_widgets.dart';
 import '../features/weight/weight_providers.dart';
@@ -40,8 +41,13 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
 
   /// A shared link opens the import (1b); a recipe's shared text opens
-  /// the editor, filled in (D-026).
+  /// the editor, filled in (D-026); so does a recipe file another phone
+  /// sent (D-275).
   late final _share = ShareReceiver(
+    onFile: (bytes, error) {
+      final ReceivedFile file = (bytes: bytes, error: error);
+      _router.push(Paths.receivedRecipe, extra: file);
+    },
     onShared: (text, subject) {
       final shared = readSharedText(text, subject: subject);
       if (!openShared(_router, shared)) {

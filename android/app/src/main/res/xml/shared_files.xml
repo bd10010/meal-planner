@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the FileProvider may hand to other apps: only the recipe file
+     being sent (MainActivity.shareFile, D-275), never the app's data. -->
+<paths>
+    <cache-path name="sent" path="sent/" />
+</paths>

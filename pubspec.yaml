@@ -59,6 +59,7 @@ dependencies:
     path: packages/timer_ring
   google_mlkit_text_recognition: ^0.16.0
   google_mlkit_document_scanner: ^0.5.0
+  archive: 3.6.1
 
 dev_dependencies:
   flutter_test:

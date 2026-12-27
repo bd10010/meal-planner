@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/calendar/meal_times_screen.dart';
 import '../features/import/import_screen.dart';
+import '../features/import/received_recipe_screen.dart';
 import '../features/library/library_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/pantry/pantry_screen.dart';
@@ -70,6 +71,10 @@ abstract final class Paths {
 
   /// Push with the `ImportedRecipe` as `extra`.
   static const pasteRecipe = '/recipe/paste';
+
+  /// A recipe file from another phone (D-275); push with a `ReceivedFile`
+  /// as `extra`.
+  static const receivedRecipe = '/recipe/received';
   static String pasteVersion(String of) =>
       Uri(path: pasteRecipe, queryParameters: {'versionOf': of}).toString();
   static String recipe(String id) => '/recipe/$id';
@@ -150,6 +155,11 @@ GoRouter buildRouter() => GoRouter(
         url: state.uri.queryParameters['url'] ?? '',
         versionOf: state.uri.queryParameters['versionOf'],
       ),
+    ),
+    GoRoute(
+      path: Paths.receivedRecipe,
+      builder: (context, state) =>
+          ReceivedRecipeScreen(file: state.extra as ReceivedFile?),
     ),
     GoRoute(
       path: Paths.pasteRecipe,

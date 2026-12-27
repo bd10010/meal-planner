@@ -21,6 +21,7 @@ import 'repositories/settings_repository.dart';
 import 'repositories/shopping_repository.dart';
 import 'repositories/tag_repository.dart';
 import 'repositories/weight_repository.dart';
+import 'sharing/recipe_files.dart';
 
 export 'db/database.dart';
 export 'repositories/food_log_repository.dart';
@@ -71,6 +72,15 @@ final recipeRepositoryProvider = Provider<RecipeRepository>(
 
 final tagRepositoryProvider = Provider<TagRepository>(
   (ref) => TagRepository(ref.watch(databaseProvider)),
+);
+
+/// Recipes sent and received as files (5a, D-275).
+final recipeFilesProvider = Provider<RecipeFiles>(
+  (ref) => RecipeFiles(
+    ref.watch(databaseProvider),
+    ref.watch(recipeRepositoryProvider),
+    ref.watch(photoStoreProvider),
+  ),
 );
 
 /// What time it is. Widget tests override it, so "today" is a known day.

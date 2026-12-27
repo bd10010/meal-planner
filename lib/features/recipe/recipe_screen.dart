@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
+import '../../app/share_receiver.dart';
 import '../../data/providers.dart';
 import '../../domain/format/durations.dart';
 import '../../domain/ingredients/scaler.dart';
@@ -187,6 +188,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                 hasVersions: hasVersions,
                 onEdit: () => context.push(Paths.editRecipe(r.id)),
                 onCook: () => _cook(d, variant?.id, servings),
+                onSend: () => _send(r.id, r.title),
                 onAddVersion: () => showAddVersionSheet(context, ref, r.id),
                 onVersionOf: () => makeVersionOf(context, ref, r.id),
                 onOwnRecipe: () => leaveVersions(context, ref, r.id),
@@ -444,6 +446,25 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
     );
   }
 
+  /// Sends the recipe as a file through Android's share sheet: Messages,
+  /// WhatsApp, Quick Share, email (5a, D-275). The other phone opens it
+  /// in its own Meal Planner.
+  Future<void> _send(String id, String title) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final file = await ref.read(recipeFilesProvider).write(id);
+      if (file == null) return;
+      final shared = await ShareReceiver.shareFile(
+        file.bytes,
+        name: file.name,
+        subject: title,
+      );
+      if (!shared) showSnackOn(messenger, "Couldn't send the recipe");
+    } catch (e) {
+      showSnackOn(messenger, "Couldn't send the recipe ($e)");
+    }
+  }
+
   /// Deletes at once and offers Undo: no "are you sure?" (CLAUDE.md:
   /// removing things must take no effort).
   Future<void> _delete(String id) async {
@@ -460,13 +481,14 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
   }
 }
 
-enum _MenuAction { edit, cook, addVersion, versionOf, ownRecipe, delete }
+enum _MenuAction { edit, cook, send, addVersion, versionOf, ownRecipe, delete }
 
 class _RecipeMenu extends StatelessWidget {
   const _RecipeMenu({
     required this.hasVersions,
     required this.onEdit,
     required this.onCook,
+    required this.onSend,
     required this.onAddVersion,
     required this.onVersionOf,
     required this.onOwnRecipe,
@@ -478,6 +500,7 @@ class _RecipeMenu extends StatelessWidget {
   final bool hasVersions;
   final VoidCallback onEdit;
   final VoidCallback onCook;
+  final VoidCallback onSend;
   final VoidCallback onAddVersion;
   final VoidCallback onVersionOf;
   final VoidCallback onOwnRecipe;
@@ -489,6 +512,7 @@ class _RecipeMenu extends StatelessWidget {
       onSelected: (a) => switch (a) {
         _MenuAction.edit => onEdit(),
         _MenuAction.cook => onCook(),
+        _MenuAction.send => onSend(),
         _MenuAction.addVersion => onAddVersion(),
         _MenuAction.versionOf => onVersionOf(),
         _MenuAction.ownRecipe => onOwnRecipe(),
@@ -505,6 +529,10 @@ class _RecipeMenu extends StatelessWidget {
             leading: Icon(Icons.play_arrow),
             title: Text('Cook mode'),
           ),
+        ),
+        const PopupMenuItem(
+          value: _MenuAction.send,
+          child: ListTile(leading: Icon(Icons.send), title: Text('Send')),
         ),
         const PopupMenuItem(
           value: _MenuAction.addVersion,

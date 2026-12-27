@@ -38,6 +38,7 @@ class RecipeEditorScreen extends ConsumerStatefulWidget {
     this.draft,
     this.notice,
     this.versionOf,
+    this.sideNames,
   });
 
   final String? recipeId;
@@ -53,6 +54,10 @@ class RecipeEditorScreen extends ConsumerStatefulWidget {
   /// A new recipe saved as another version of this recipe's dish (the
   /// recipe page's "Add version", D-230).
   final String? versionOf;
+
+  /// The names of [draft]'s "Goes with" lines (a recipe sent from another
+  /// phone, D-275).
+  final Map<SideDraft, String>? sideNames;
 
   @override
   ConsumerState<RecipeEditorScreen> createState() => _RecipeEditorState();
@@ -174,11 +179,16 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     final id = widget.recipeId;
     if (id == null) {
       final draft = widget.draft;
-      _fill(draft ?? const RecipeDraft(title: ''));
+      _fill(draft ?? const RecipeDraft(title: ''), sideNames: widget.sideNames);
       if (widget.versionOf case final of?) _setVersionOf(of);
       if (_prefilled) {
         _savedSnapshot = '';
-        if (draft!.coverPhoto case final photo?) _newPhotos.add(photo);
+        // An import's photo, or a sent recipe's (D-275): gone again if
+        // it's not saved.
+        _newPhotos.addAll({
+          ?draft!.coverPhoto,
+          for (final s in draft.steps) ?s.photo,
+        });
         _checkName();
       }
     } else {
