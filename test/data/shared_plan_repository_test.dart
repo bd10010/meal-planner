@@ -5,6 +5,8 @@ import 'package:meal_planner/data/sharing/shared_meals.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/planner/plan_settings.dart';
+import 'package:meal_planner/domain/recipes/ingredient_text.dart';
+import 'package:meal_planner/domain/recipes/recipe_draft.dart';
 
 import '../fake_sync_server.dart';
 import '../sync_phone.dart';
@@ -229,5 +231,57 @@ void main() {
     await ben.sync.syncNow();
     await sam.sync.syncNow();
     expect((await sam.meal(chili))!.deletedAt, isNull);
+  });
+
+  test(
+    'a shared dish moves only within its plan\'s days, for everyone',
+    () async {
+      await sam.plans.moveMeal(chili, sat9.add(3), MealSlot.lunch);
+      final moved = (await sam.meal(chili))!;
+      expect((moved.day, moved.slot), (sat9, MealSlot.lunch));
+    },
+  );
+
+  test('marking past meals made leaves shared dishes alone: each phone '
+      'says for itself', () async {
+    final soup = await sam.recipe('Soup');
+    final own = await sam.plans.addMeal(
+      day: sat9,
+      slot: MealSlot.lunch,
+      recipeId: soup,
+      servings: 1,
+      people: 1,
+    );
+    await SettingsRepository(sam.db).setAutoMadeSince(Day(2027, 1, 1));
+    final later = PlanRepository(sam.db, now: () => DateTime(2027, 1, 11));
+    await later.markPastMealsMade();
+    expect((await sam.meal(own))!.status, MealStatus.made);
+    expect((await sam.meal(chili))!.status, MealStatus.planned);
+  });
+
+  test('Made takes a shared dish\'s food only from the pantry of whoever '
+      'makes it', () async {
+    final tacos = await ben.recipes.saveRecipe(
+      RecipeDraft(
+        title: 'Tacos',
+        servings: 2,
+        ingredients: ingredientDraftsFromText('1 lb ground beef', newId: newId),
+      ),
+    );
+    final dish = await ben.sharedDish(plan, sat9, tacos);
+    await ben.sync.syncNow();
+    await sam.sync.syncNow();
+    final pantry = PantryRepository(sam.db);
+    final beef = (await pantry.add('2 lb ground beef'))!;
+    Future<double> left() async => (await (sam.db.select(
+      sam.db.pantryItems,
+    )..where((i) => i.id.equals(beef))).getSingle()).shareLeft;
+
+    await sam.plans.setStatus(dish, MealStatus.made);
+    expect(await left(), 1, reason: 'nobody claimed it');
+    await sam.plans.setStatus(dish, MealStatus.planned);
+    await sam.shared.claim([dish]);
+    await sam.plans.setStatus(dish, MealStatus.made);
+    expect(await left(), lessThan(1), reason: 'Sam makes it');
   });
 }

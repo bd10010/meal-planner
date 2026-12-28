@@ -55,7 +55,8 @@ enough on their own: you shouldn't need an earlier session's transcript.
   - Pull: someone else's recipe's photos are fetched once into `photos/<uuid>.jpg` (`PhotoStore.writeAt`); only a plain file name is accepted, so no row can write outside the photos folder (the mutation check proved it would). No shrinking (D-271 said ~1600 px): the editor's picker already gives 1600 px, imports aren't resized, and the bucket refuses over 10 MB.
   - **Bug found and fixed:** a recipe row the phone can't read made the whole pull fail (its dish then broke a foreign key). It now gets a stand-in recipe, and the pull goes on.
   - `RecipeFiles.photos` getter. Tests: 3 more in `sync_service_test.dart` (photo up once and down under its name; own folder only and a doctored path refused; an unreadable recipe). **1060 tests**, analyze clean. Mutation spot-check: 2 of 2 caught.
-- **Next:** step 8 (format, analyze, test, a wider mutation check) and step 9 (docs: D-282 "5c-1 as built", CLAUDE.md, merge message, hand-off), then the emulator (x86_64 split APK) and the owner's OK before the phone.
+- **Step 8, the finish check: done.** `dart format` (0 changed), `flutter analyze` clean, **1063 tests** pass. A wider mutation sweep over the "mine" rules found three with no test that caught a break (a shared dish moving outside its plan's days, past-meal marking touching shared dishes, the pantry rule for unclaimed dishes); 3 tests added to `shared_plan_repository_test.dart`, and all three mutations are caught now (each checked as applied, L-210). Period operations were already caught. Every step's own mutations are in its entry above.
+- **Next:** step 9 (docs: D-282 "5c-1 as built", CLAUDE.md, merge message, hand-off), then the emulator (x86_64 split APK) and the owner's OK before the phone.
 - **Doc numbers used:** L-285, L-286. Next free: D-282, L-287.
 
 ## Status as of 2026-12-27 (session "Accounts and sync setup", part 4: 5c-1 planned, D-280, D-281, docs only)
