@@ -19,6 +19,7 @@ import 'pantry_repository.dart';
 import 'recipe_models.dart';
 import 'recipe_repository.dart' show versionLetters;
 import 'settings_repository.dart';
+import 'shopping_repository.dart';
 
 /// A meal on the calendar with what's needed to show it.
 class MealView {
@@ -432,6 +433,7 @@ class PlanRepository {
               endDay: gap.end,
             ),
           );
+      await ShoppingRepository(_db).takeOverShared(gap);
     }
 
     final json = jsonEncode(settings.toJson());

@@ -7,6 +7,7 @@ import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+import 'package:meal_planner/domain/shopping/shopping_list.dart';
 
 import '../fake_sync_server.dart';
 import '../sync_phone.dart';
@@ -97,6 +98,119 @@ void main() {
     expect(await onList(sam), isEmpty);
     await ben.shared.unclaim(chili); // not Ben's: nothing happens
     expect((await sam.meal(chili))!.claimedBy, isNull);
+  });
+
+  group('a dish you said you\'d make, with no shopping period (D-283)', () {
+    final thu7 = Day(2027, 1, 7);
+    late ShoppingRepository list;
+    late PeriodRepository periods;
+    setUp(() async {
+      list = ShoppingRepository(sam.db);
+      periods = PeriodRepository(sam.db, sam.plans);
+      await sam.shared.claim([chili]);
+    });
+    Future<List<String>> keys(Future<List<ShoppingSource>> sources) async => [
+      for (final l in buildShoppingLines(await sources)) l.key,
+    ];
+    Future<Set<String>> ticked(Day end, {String? sharedPlanId}) async => {
+      for (final i
+          in await list.watchItems(end, sharedPlanId: sharedPlanId).first)
+        if (i.name == null && i.checkedAt != null) i.itemKey,
+    };
+
+    test('is on the shared plan\'s own list, only yours and only until its '
+        'day; a period that covers it takes it over', () async {
+      final trip = (await list.watchSharedTrips(thu7).first).single;
+      expect(trip.sharedPlanId, plan);
+      expect(trip.name, 'Game night');
+      expect(trip.range, PlanPeriod(sat9, sat9));
+      expect(trip.shoppingDay, thu7);
+      final sources = await list.watchSharedSources(plan, thu7).first;
+      expect([for (final s in sources) s.name], ['1 lb beef', '1 onion']);
+
+      expect(await list.watchSharedTrips(sat9).first, hasLength(1));
+      expect(await list.watchSharedTrips(sat9.add(1)).first, isEmpty);
+      await sam.sync.syncNow();
+      await ben.sync.syncNow();
+      expect(
+        await ShoppingRepository(ben.db).watchSharedTrips(thu7).first,
+        isEmpty,
+      );
+
+      // A period next to it changes nothing; making one was never automatic.
+      expect(await periods.periods(), isEmpty);
+      final p = await periods.addPeriod(thu7, thu7.add(1));
+      expect(await list.watchSharedTrips(thu7).first, hasLength(1));
+      await periods.changeDates(p.id, thu7, sat9);
+      expect(await list.watchSharedTrips(thu7).first, isEmpty);
+      expect(await list.watchSharedSources(plan, thu7).first, isEmpty);
+      expect(await onList(sam), ['1 lb beef', '1 onion']);
+
+      await periods.deletePeriod(p.id);
+      expect(await list.watchSharedTrips(thu7).first, hasLength(1));
+      await sam.shared.unclaim(chili);
+      expect(await list.watchSharedTrips(thu7).first, isEmpty);
+    });
+
+    test('keeps its ticks and hand-added items when a period takes it over, '
+        'and unticking there stays unticked', () async {
+      final [beef, onion] = await keys(
+        list.watchSharedSources(plan, thu7).first,
+      );
+      await list.setTicked(sat9, beef, true, sharedPlanId: plan);
+      await list.setTicked(sat9, 'not in the chili', true, sharedPlanId: plan);
+      await list.addItem(sat9, 'paper towels');
+      expect(await ticked(sat9, sharedPlanId: plan), contains(beef));
+
+      final p = await periods.addPeriod(thu7, sat9);
+      expect(await ticked(sat9), {beef});
+      expect(onion, isNot(beef));
+      final added = await list.watchItems(sat9).first;
+      expect([for (final i in added) ?i.name], ['paper towels']);
+
+      await list.setTicked(sat9, beef, false);
+      await periods.changeDates(p.id, thu7.add(1), sat9);
+      expect(await ticked(sat9), isEmpty);
+    });
+
+    test('a period ending on the plan\'s last day has ticks of its own; '
+        'Untick all on one leaves the other\'s', () async {
+      final [beef, _] = await keys(list.watchSharedSources(plan, thu7).first);
+      await list.setTicked(sat9, beef, true, sharedPlanId: plan);
+      expect(await ticked(sat9), isEmpty);
+      await list.setTicked(sat9, 'milk', true);
+      expect(await ticked(sat9, sharedPlanId: plan), {beef});
+
+      final undo = await list.untickAll(sat9, sharedPlanId: plan);
+      expect(undo, hasLength(1));
+      expect(await ticked(sat9, sharedPlanId: plan), isEmpty);
+      expect(await ticked(sat9), {'milk'});
+      await list.retick(undo);
+      expect(await ticked(sat9, sharedPlanId: plan), {beef});
+    });
+
+    test('hand-added items come along to a period that ends before the '
+        'plan does', () async {
+      final trip = await sam.shared.create(
+        name: 'Trip',
+        start: Day(2027, 1, 12),
+        end: Day(2027, 1, 20),
+      );
+      final soup = await sam.sharedDish(
+        trip,
+        Day(2027, 1, 13),
+        await sam.recipe('Soup', lines: ['1 leek']),
+      );
+      await sam.shared.claim([soup]);
+      expect(
+        [for (final t in await list.watchSharedTrips(thu7).first) t.name],
+        ['Game night', 'Trip'],
+      );
+      await list.addItem(Day(2027, 1, 20), 'ice');
+      await periods.addPeriod(Day(2027, 1, 11), Day(2027, 1, 15));
+      final items = await list.watchItems(Day(2027, 1, 15)).first;
+      expect([for (final i in items) i.name], ['ice']);
+    });
   });
 
   test('your portion is yours: your day shows it, and the servings and the '

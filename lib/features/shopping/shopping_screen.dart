@@ -10,7 +10,7 @@ import '../../domain/pantry/pantry.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/shopping/aisles.dart';
 import '../../domain/shopping/shopping_list.dart';
-import '../../domain/planner/periods.dart';
+import '../../domain/shopping/shopping_trip.dart';
 import '../common/money.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
@@ -41,6 +41,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
       onResume: () {
         if (!mounted) return;
         ref.invalidate(shoppingTripsProvider);
+        ref.invalidate(sharedTripsProvider);
         // The pantry's dates count from today (D-065).
         ref.invalidate(shoppingRowsProvider);
         setState(() {});
@@ -98,8 +99,8 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
   }
 
   Widget _list(
-    List<ShoppingPeriod> trips,
-    ShoppingPeriod trip,
+    List<ShoppingTrip> trips,
+    ShoppingTrip trip,
     Day today,
     ShoppingRows? rows,
   ) => ListView(
@@ -151,27 +152,34 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     final messenger = ScaffoldMessenger.of(context);
     ref.invalidate(periodsProvider);
     ref.invalidate(shoppingTripsProvider);
+    ref.invalidate(sharedTripsProvider);
     ref.invalidate(shoppingSourcesProvider);
+    ref.invalidate(tripSourcesProvider);
     ref.invalidate(shoppingItemsProvider);
     ref.invalidate(shoppingPrefsProvider);
     setState(() {});
     final trip = ref.read(shownTripProvider);
     if (trip != null) {
       await Future.wait([
-        ref.read(shoppingSourcesProvider(trip.range).future),
-        ref.read(shoppingItemsProvider(trip.end).future),
+        ref.read(tripSourcesProvider(trip).future),
+        ref.read(shoppingItemsProvider(trip).future),
       ]);
     }
     showSnackOn(messenger, 'The list matches the plan');
   }
 
-  void _toggle(ShoppingPeriod trip, ShoppingRow row) {
+  void _toggle(ShoppingTrip trip, ShoppingRow row) {
     final repo = ref.read(shoppingRepositoryProvider);
     final end = trip.end;
     if (row.added case final item?) {
       repo.setItemTicked(item.id, !row.ticked, tripEnd: end);
     } else {
-      repo.setTicked(end, row.key, !row.ticked);
+      repo.setTicked(
+        end,
+        row.key,
+        !row.ticked,
+        sharedPlanId: trip.sharedPlanId,
+      );
     }
   }
 
@@ -237,23 +245,23 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
 
   /// Android's share sheet with what's left to buy; without one, the
   /// clipboard.
-  Future<void> _share(ShoppingPeriod trip, ShoppingRows rows) async {
+  Future<void> _share(ShoppingTrip trip, ShoppingRows rows) async {
     final messenger = ScaffoldMessenger.of(context);
-    final text = rows.shareText(trip.range);
+    final text = rows.shareText(trip);
     final shared = await ShareReceiver.shareText(
       text,
-      subject: 'Shopping list · ${periodRange(trip.range)}',
+      subject: 'Shopping list · ${tripTitle(trip)}',
     );
     if (shared) return;
     await Clipboard.setData(ClipboardData(text: text));
     showSnackOn(messenger, 'Copied the list');
   }
 
-  Future<void> _untickAll(ShoppingPeriod trip, ShoppingRows rows) async {
+  Future<void> _untickAll(ShoppingTrip trip, ShoppingRows rows) async {
     final messenger = ScaffoldMessenger.of(context);
     final repo = ref.read(shoppingRepositoryProvider);
     final count = rows.ticked;
-    final ids = await repo.untickAll(trip.end);
+    final ids = await repo.untickAll(trip.end, sharedPlanId: trip.sharedPlanId);
     showSnackOn(
       messenger,
       'Unticked ${plural(count, 'item')}',
@@ -284,7 +292,7 @@ class ShoppingFab extends ConsumerWidget {
 Future<void> _addItem(
   BuildContext context,
   ShoppingRepository repo,
-  ShoppingPeriod trip,
+  ShoppingTrip trip,
 ) async {
   final text = await askText(
     context,
@@ -314,8 +322,8 @@ class _Header extends ConsumerWidget {
   });
 
   /// The trips to offer, [shown] among them.
-  final List<ShoppingPeriod> trips;
-  final ShoppingPeriod shown;
+  final List<ShoppingTrip> trips;
+  final ShoppingTrip shown;
   final Day today;
   final ShoppingRows? rows;
 
@@ -324,6 +332,10 @@ class _Header extends ConsumerWidget {
     final theme = Theme.of(context);
     final shop = shown.shoppingDay;
     final day = switch (shop.difference(today)) {
+      // No period says when you shop (D-283): the days it's for.
+      _ when shown.isShared =>
+        'For ${shown.range.length == 1 ? dayChip(shown.range.start, today) : periodRange(shown.range)}'
+            ' · no shopping period yet',
       0 => 'Shopping day: today',
       1 => 'Shopping day: tomorrow',
       < 0 => 'Shopping day was ${dayChip(shop, today)}',
@@ -346,10 +358,7 @@ class _Header extends ConsumerWidget {
         if (trips.length < 2)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              periodRange(shown.range),
-              style: theme.textTheme.titleMedium,
-            ),
+            child: Text(tripTitle(shown), style: theme.textTheme.titleMedium),
           )
         else
           Wrap(
@@ -357,10 +366,10 @@ class _Header extends ConsumerWidget {
             children: [
               for (final t in trips)
                 ChoiceChip(
-                  label: Text(periodRange(t.range)),
+                  label: Text(tripTitle(t)),
                   selected: t == shown,
                   onSelected: (_) =>
-                      ref.read(pickedTripProvider.notifier).pick(t.shoppingDay),
+                      ref.read(pickedTripProvider.notifier).pickTrip(t),
                 ),
             ],
           ),

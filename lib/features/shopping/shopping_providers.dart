@@ -8,6 +8,7 @@ import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/shopping/aisles.dart';
 import '../../domain/shopping/shopping_list.dart';
+import '../../domain/shopping/shopping_trip.dart';
 import '../pantry/pantry_format.dart';
 import '../pantry/pantry_providers.dart';
 import '../plan/plan_format.dart';
@@ -30,11 +31,30 @@ final shoppingSourcesProvider = StreamProvider.autoDispose
           ref.watch(shoppingRepositoryProvider).watchSources(period),
     );
 
-/// Ticks and hand-added items of the period ending on a day.
+/// The shared plans with a list of their own: dishes you said you'd make
+/// on days no period covers (D-283).
+final sharedTripsProvider = StreamProvider.autoDispose<List<ShoppingTrip>>(
+  (ref) => ref
+      .watch(shoppingRepositoryProvider)
+      .watchSharedTrips(Day.of(ref.watch(clockProvider)())),
+);
+
+/// What a list's meals need: a period's, or a shared plan's own.
+final tripSourcesProvider = StreamProvider.autoDispose
+    .family<List<ShoppingSource>, ShoppingTrip>((ref, trip) {
+      final repo = ref.watch(shoppingRepositoryProvider);
+      return switch (trip.sharedPlanId) {
+        null => repo.watchSources(trip.range),
+        final id => repo.watchSharedSources(id, trip.shoppingDay),
+      };
+    });
+
+/// A list's ticks and hand-added items.
 final shoppingItemsProvider = StreamProvider.autoDispose
-    .family<List<ShoppingItem>, Day>(
-      (ref, tripEnd) =>
-          ref.watch(shoppingRepositoryProvider).watchItems(tripEnd),
+    .family<List<ShoppingItem>, ShoppingTrip>(
+      (ref, trip) => ref
+          .watch(shoppingRepositoryProvider)
+          .watchItems(trip.end, sharedPlanId: trip.sharedPlanId),
     );
 
 final shoppingPrefsProvider =
@@ -42,75 +62,100 @@ final shoppingPrefsProvider =
       (ref) => ref.watch(shoppingRepositoryProvider).watchPrefs(),
     );
 
-/// The shopping day (first day) of the period the owner picked, with the
-/// chips or a period's 🛒 on the calendar (D-038); null: the usual
-/// choice. A day rather than a period, so the calendar can ask for a
-/// day's shopping without looking the period up.
-final pickedTripProvider = NotifierProvider<PickedTrip, Day?>(PickedTrip.new);
+/// The list the owner picked with the chips, or with a period's 🛒 on the
+/// calendar (D-038): a period by its shopping day (its first), so the
+/// calendar can ask for a day's shopping without looking the period up, or
+/// a shared plan by its id (D-283). Null: the usual choice.
+final pickedTripProvider =
+    NotifierProvider<PickedTrip, ({Day? day, String? sharedPlanId})?>(
+      PickedTrip.new,
+    );
 
-class PickedTrip extends Notifier<Day?> {
+class PickedTrip extends Notifier<({Day? day, String? sharedPlanId})?> {
   @override
-  Day? build() => null;
+  ({Day? day, String? sharedPlanId})? build() => null;
 
-  void pick(Day? shoppingDay) => state = shoppingDay;
+  void pick(Day shoppingDay) => state = (day: shoppingDay, sharedPlanId: null);
+
+  void pickTrip(ShoppingTrip trip) => state = trip.isShared
+      ? (day: null, sharedPlanId: trip.sharedPlanId)
+      : (day: trip.shoppingDay, sharedPlanId: null);
 }
 
-/// The periods the chips offer: the one under way and the next, and
-/// another opened from its 🛒 on the calendar (D-038, D-040). Empty when
-/// there are neither; null while loading.
-final tripChoicesProvider = Provider.autoDispose<List<ShoppingPeriod>?>((ref) {
+/// The lists the chips offer: the period under way and the next, another
+/// opened from its 🛒 on the calendar (D-038, D-040), then the shared
+/// plans with a list of their own (D-283). Empty when there are none;
+/// null while loading.
+final tripChoicesProvider = Provider.autoDispose<List<ShoppingTrip>?>((ref) {
   final periods = ref.watch(periodsProvider).value;
   final trips = ref.watch(shoppingTripsProvider);
-  if (periods == null || trips == null) return null;
+  final shared = ref.watch(sharedTripsProvider).value;
+  if (periods == null || trips == null || shared == null) return null;
   final usual = [?trips.current, ?trips.next];
-  final picked = ref.watch(pickedTripProvider);
-  if (picked == null || usual.any((p) => p.shoppingDay == picked)) {
-    return usual;
-  }
-  final other = periods.where((p) => p.shoppingDay == picked).firstOrNull;
-  if (other == null) return usual;
-  return [...usual, other]..sort((a, b) => a.start.compareTo(b.start));
+  final picked = ref.watch(pickedTripProvider)?.day;
+  final other = picked == null || usual.any((p) => p.shoppingDay == picked)
+      ? null
+      : periods.where((p) => p.shoppingDay == picked).firstOrNull;
+  final shown = [...usual, ?other]..sort((a, b) => a.start.compareTo(b.start));
+  return [for (final p in shown) ShoppingTrip.period(p), ...shared];
 });
 
 /// The period the list shows: the one picked; else the one under way on
 /// its own shopping day; else the next, unless nothing is planned in it
-/// yet and the one under way has meals (D-036). Null while loading, and
-/// when there's no period to show.
-final shownTripProvider = Provider.autoDispose<ShoppingPeriod?>((ref) {
+/// yet and the one under way has meals (D-036). With no period under way,
+/// a shared plan's own list comes before a period that starts later than
+/// its first dish (D-283). Null while loading, and when there's no list
+/// to show.
+final shownTripProvider = Provider.autoDispose<ShoppingTrip?>((ref) {
   final trips = ref.watch(shoppingTripsProvider);
   final choices = ref.watch(tripChoicesProvider);
   if (trips == null || choices == null || choices.isEmpty) return null;
   final picked = ref.watch(pickedTripProvider);
-  for (final p in choices) {
-    if (p.shoppingDay == picked) return p;
+  if (picked != null) {
+    for (final t in choices) {
+      if (t.isShared
+          ? t.sharedPlanId == picked.sharedPlanId
+          : t.shoppingDay == picked.day) {
+        return t;
+      }
+    }
   }
   final (:current, :next) = trips;
-  if (current == null || next == null) return current ?? next;
+  if (current == null) {
+    final shared = choices.where((t) => t.isShared).firstOrNull;
+    if (next == null) return shared;
+    return shared != null && shared.range.start.isBefore(next.start)
+        ? shared
+        : ShoppingTrip.period(next);
+  }
+  if (next == null) return ShoppingTrip.period(current);
   final today = Day.of(ref.watch(clockProvider)());
-  if (current.shoppingDay == today) return current;
+  if (current.shoppingDay == today) return ShoppingTrip.period(current);
   final nextNeeds = ref.watch(shoppingSourcesProvider(next.range)).value;
   final currentNeeds = ref.watch(shoppingSourcesProvider(current.range)).value;
   if (nextNeeds == null || currentNeeds == null) return null;
-  return nextNeeds.isEmpty && currentNeeds.isNotEmpty ? current : next;
+  return ShoppingTrip.period(
+    nextNeeds.isEmpty && currentNeeds.isNotEmpty ? current : next,
+  );
 });
 
-/// A period's list, ready to show; null while loading.
+/// A list, ready to show; null while loading.
 ///
 /// What the pantry has moves to "You probably have" (D-065): for a period
 /// that starts after today, the meals before its shopping day use the
 /// pantry first.
 final shoppingRowsProvider = Provider.autoDispose
-    .family<ShoppingRows?, ShoppingPeriod>((ref, trip) {
-      final sources = ref.watch(shoppingSourcesProvider(trip.range)).value;
-      final items = ref.watch(shoppingItemsProvider(trip.end)).value;
+    .family<ShoppingRows?, ShoppingTrip>((ref, trip) {
+      final sources = ref.watch(tripSourcesProvider(trip)).value;
+      final items = ref.watch(shoppingItemsProvider(trip)).value;
       final prefs = ref.watch(shoppingPrefsProvider).value;
       final pantry = ref.watch(pantryItemsProvider).value;
       final today = Day.of(ref.watch(clockProvider)());
-      final before = today.isBefore(trip.start)
+      final before = today.isBefore(trip.range.start)
           ? ref
                 .watch(
                   shoppingSourcesProvider(
-                    PlanPeriod(today, trip.start.add(-1)),
+                    PlanPeriod(today, trip.range.start.add(-1)),
                   ),
                 )
                 .value
@@ -152,6 +197,10 @@ final shoppingRowsProvider = Provider.autoDispose
       ]);
     });
 
+/// "Tue 15 – Sun 20" for a period's list, "Game night" for a shared
+/// plan's.
+String tripTitle(ShoppingTrip trip) => trip.name ?? periodRange(trip.range);
+
 /// One row of the list: an item the planned meals need ([line]), or one
 /// the owner added by hand ([added]).
 class ShoppingRow {
@@ -182,7 +231,7 @@ class ShoppingRow {
   /// What the pantry has of it (D-065): planned items only, not staples.
   final PantryCover cover;
 
-  /// The period's shopping day (its first day), for a planned item.
+  /// The list's shopping day (a period's first day), for a planned item.
   final Day? shoppingDay;
 
   /// The days of the meals it must be frozen for when you shop (D-048).
@@ -350,8 +399,8 @@ class ShoppingRows {
 
   /// The list as text to send: what's left to buy, by aisle, staples left
   /// out.
-  String shareText(PlanPeriod period) {
-    final out = StringBuffer('Shopping list · ${periodRange(period)}');
+  String shareText(ShoppingTrip trip) {
+    final out = StringBuffer('Shopping list · ${tripTitle(trip)}');
     Aisle? aisle;
     for (final r in toBuy) {
       if (r.ticked) continue;

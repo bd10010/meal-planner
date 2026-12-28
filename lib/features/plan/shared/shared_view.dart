@@ -146,6 +146,7 @@ class SharedPlanBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final title = planTitle(shown);
+    final dates = planDates(shown);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
@@ -163,17 +164,37 @@ class SharedPlanBar extends StatelessWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(20),
                 onTap: onList,
-                child: SizedBox(
-                  height: 40,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 40),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Flexible(
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium,
+                        // The dates on their own line: next to the name,
+                        // "Test plan · Mon 28 Dec – Sun 3 J…" was cut off.
+                        // The bar is 48 dp high: two lines fit up to 1.2.
+                        child: MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: 1.2,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                shown.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium,
+                              ),
+                              if (shown.name != dates)
+                                Text(
+                                  dates,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                       const Icon(Icons.arrow_drop_down),

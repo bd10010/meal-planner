@@ -1,10 +1,11 @@
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/features/plan/shared/shared_format.dart';
+import 'package:meal_planner/features/plan/shared/shared_view.dart';
 
 import '../fake_account_backend.dart';
 import '../fake_sync_server.dart';
@@ -31,6 +32,7 @@ void main() {
     WidgetTester tester, {
     bool signedIn = true,
     bool joined = false,
+    bool period = true,
   }) async {
     server = FakeSyncServer()..addProfile('p-sam', 'user-sam', 'Sam Lee');
     final account = FakeAccountBackend(next: sam)
@@ -57,10 +59,12 @@ void main() {
     }
 
     final db = testDatabase();
-    await PeriodRepository(
-      db,
-      PlanRepository(db),
-    ).addPeriod(Day(2027, 1, 7), Day(2027, 1, 13));
+    if (period) {
+      await PeriodRepository(
+        db,
+        PlanRepository(db),
+      ).addPeriod(Day(2027, 1, 7), Day(2027, 1, 13));
+    }
     if (signedIn) await AccountRepository(db, account).signIn();
     await pumpApp(
       tester,
@@ -110,7 +114,8 @@ void main() {
     expect(find.text('Made Game night'), findsOneWidget);
     await settle(tester);
 
-    expect(find.text('Game night · Thu 7 – Wed 13 Jan'), findsOneWidget);
+    expect(find.text('Game night'), findsOneWidget);
+    expect(find.text('Thu 7 – Wed 13 Jan'), findsOneWidget);
     expect(find.text('Just you so far'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Invite'), findsOneWidget);
     expect(find.text('Nothing planned yet'), findsOneWidget);
@@ -139,7 +144,14 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Join'));
     await settle(tester);
 
-    expect(find.text('Game night · Sat 9 Jan'), findsOneWidget);
+    expect(find.text('Game night'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SharedPlanBar),
+        matching: find.text('Sat 9 Jan'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('You and Ben'), findsOneWidget);
     expect(find.textContaining("Ben's plan"), findsOneWidget);
     expect(find.text('Chili'), findsOneWidget);
@@ -178,6 +190,44 @@ void main() {
     await ben.sync.syncNow();
     expect((await ben.meal(dish))!.claimedBy, 'p-sam');
     expect((await ben.meal(dish))!.people, 1);
+  });
+
+  testWidgets('with no shopping period, "I\'ll make it" puts the food on '
+      'Shopping under the plan\'s name, and makes no period; a period made '
+      'later has it, ticks kept (D-283)', (tester) async {
+    final w = await pumpSam(tester, joined: true, period: false);
+    final shopping = find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text('Shopping'),
+    );
+    await tester.tap(shopping);
+    await tester.pumpAndSettle();
+    expect(find.text('No shopping period yet'), findsOneWidget);
+
+    await tester.runAsync(
+      () => (w.db.update(w.db.plannedMeals)..where((m) => m.id.equals(w.dish)))
+          .write(const PlannedMealsCompanion(claimedBy: Value('p-sam'))),
+    );
+    await settle(tester);
+    expect(find.text('Game night'), findsOneWidget);
+    expect(
+      find.text('For Sat 9 · no shopping period yet · 1 to buy'),
+      findsOneWidget,
+    );
+    expect(find.byType(ChoiceChip), findsNothing);
+    await tester.tap(find.byType(Checkbox).first);
+    await settle(tester);
+    expect(find.textContaining('all ticked'), findsOneWidget);
+
+    final periods = PeriodRepository(w.db, PlanRepository(w.db));
+    expect(await tester.runAsync(periods.periods), isEmpty);
+    await tester.runAsync(
+      () => periods.addPeriod(Day(2027, 1, 7), Day(2027, 1, 13)),
+    );
+    await settle(tester);
+    expect(find.text('Game night'), findsNothing);
+    expect(find.text('Thu 7 – Wed 13'), findsOneWidget);
+    expect(find.textContaining('all ticked'), findsOneWidget);
   });
 
   testWidgets('Mine shows the shared dish with its badge and plan; "Not '
