@@ -6,6 +6,17 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-28 (session "Phone and emulator install testing": 5c-1 is on the phone; one-person try passed, two-person try still open)
+- **Installed** `phase-5c-shared-plans` (code as at `98d5e36`; only docs after it), split APKs:
+  - Phone: `lastUpdateTime` 2026-12-28 17:44:35, code 2001, SHA-1 `13eb0823…082e` (matches the build), signer `fc952658…77de`, `firstInstallTime` 2026-12-15 00:26:57 kept. **Schema v21 now: never install a build without it.** The v20 -> v21 upgrade kept the owner's plan, and they're still signed in.
+  - Emulator `emulator-5554`: code 4001, signed out, no Google account on it. Cold-booted and left running for a sign-in.
+- **Tried on the phone, signed in, against the real server** (Claude over adb; each step also read on the server with `--read-only`): new shared plan "Test plan" (Mon 28 Dec - Sun 3 Jan), a dish from a recipe with a photo (dish, recipe and photo went up), claim, one guest (servings 1 -> 2), Shared -> List and Month, Mine -> Month (the shared dish is there), delete. No error in logcat. The test plan is soft-deleted; its dish, recipe and photo (47 kB) rows stay on the server.
+- **Found:**
+  1. **"You're making it · on your list" isn't true when no shopping period covers the day.** `ShoppingRepository.watchSources` only reads a period's days. The owner's last period ended Sun 27, so the claimed dish on Tue 29 was on no list (Shopping: "No shopping period yet"). The snack after "I'll make these" (`plan_screen.dart`) says the same. Asked the owner what should happen; not fixed.
+  2. The plan bar cuts off a title whose dates cross a month: "Test plan · Mon 28 Dec – Sun 3 J…" (`planTitle`, `shared_view.dart`). Not fixed.
+- **Not checked on a device:** a claimed dish inside a shopping period reaching the list, Invite's share sheet, Undo of a delete, and everything with two people (join, live updates, who's eating, leaving, the other person's recipe and photo).
+- **Next steps:** the owner's answer on finding 1, then fix 1 and 2 with tests; the two-person try (a second Google account on the emulator, added as a test user first, D-276; the owner signs in themselves); then the merge (steps and message in the entry below).
+
 ## Status as of 2026-12-27 (session "Shared plans build": 5c-1 built on `phase-5c-shared-plans`, waiting for the owner's try)
 - **Branch `phase-5c-shared-plans`** from `main` at `cef77f2`, in `b:\Personal\Meal-Plan_Repo`. `docs/PLAN_5c1.md`'s build order; step 1 (docs) was done before.
 - **Step 2, the server: done and applied** (`db push --remote`, L-283):
