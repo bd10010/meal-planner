@@ -6,7 +6,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-27 (session "Shared plans build": 5c-1 under way on `phase-5c-shared-plans`)
+## Status as of 2026-12-27 (session "Shared plans build": 5c-1 built on `phase-5c-shared-plans`, waiting for the owner's try)
 - **Branch `phase-5c-shared-plans`** from `main` at `cef77f2`, in `b:\Personal\Meal-Plan_Repo`. `docs/PLAN_5c1.md`'s build order; step 1 (docs) was done before.
 - **Step 2, the server: done and applied** (`db push --remote`, L-283):
   - `supabase/migrations/20261227230000_shared_plans.sql`: `shared_plans`, `plan_members`, `planned_meals` (shared columns only, plus `claimed_by`, `guests`, `extra_servings`; no foreign keys on `recipe_id`, `variant_id`, `leftover_of_id`, so a phone can't get stuck pushing), `meal_eaters` (no row = eating), `recipes` (`data` jsonb = 5a's encoding). `server_updated_at` now from `clock_timestamp()`. Row-level security, the seven RPCs, Realtime on all six tables (profiles too). `profiles` lost the truncate/trigger rights Supabase's defaults had given `authenticated`.
@@ -56,8 +56,44 @@ enough on their own: you shouldn't need an earlier session's transcript.
   - **Bug found and fixed:** a recipe row the phone can't read made the whole pull fail (its dish then broke a foreign key). It now gets a stand-in recipe, and the pull goes on.
   - `RecipeFiles.photos` getter. Tests: 3 more in `sync_service_test.dart` (photo up once and down under its name; own folder only and a doctored path refused; an unreadable recipe). **1060 tests**, analyze clean. Mutation spot-check: 2 of 2 caught.
 - **Step 8, the finish check: done.** `dart format` (0 changed), `flutter analyze` clean, **1063 tests** pass. A wider mutation sweep over the "mine" rules found three with no test that caught a break (a shared dish moving outside its plan's days, past-meal marking touching shared dishes, the pantry rule for unclaimed dishes); 3 tests added to `shared_plan_repository_test.dart`, and all three mutations are caught now (each checked as applied, L-210). Period operations were already caught. Every step's own mutations are in its entry above.
-- **Next:** step 9 (docs: D-282 "5c-1 as built", CLAUDE.md, merge message, hand-off), then the emulator (x86_64 split APK) and the owner's OK before the phone.
-- **Doc numbers used:** L-285, L-286. Next free: D-282, L-287.
+- **Step 9, docs and hand-off: done.** D-282 ("5c-1 as built": what the plan left open), CLAUDE.md's "Current phase", this entry, the merge message below. Pushed.
+- **Emulator check (signed out): passed.** `flutter build apk --release --split-per-abi` (at `98d5e36`), `app-x86_64-release.apk` installed on `emulator-5554` with `install -r` over the universal v20 build (code 1 → **4001**; the v20 → v21 upgrade ran on its real data; `firstInstallTime` 2026-12-14 kept). Screenshots at 1080×2340: Plan → Mine → List (the Mine | Shared tab row fits under the title; the day list as before), Shared → List (the "Plan together" card with Continue with Google; no Plan meals button), Shared → Month (calendar, "No shared plan that day."), Mine → Month (as before), Library and an own recipe with a photo (unchanged: favourite, stars, Add to plan). No error in logcat. Left on Plan → Mine → List.
+  - The emulator's screen falls asleep within seconds between adb commands here: send `input keyevent KEYCODE_WAKEUP` in the same command as the tap, or the tap is lost and the screenshot is black.
+  - **Not checked on a device:** anything signed in (a plan, joining, claiming, sync with the real server, photos through Storage). That needs a second Google account on the emulator, added as a test user (D-276), or a friend's phone. Only the tests cover it so far (1063).
+- **Next steps:**
+  1. Ask the owner whether to install on the phone: `flutter build apk --release --split-per-abi`, then `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (versionCode 2001 → 2001 is fine with `-r`). The phone is signed in, so after installing, its first sync sends nothing (no shared plans) and pulls nothing; check the server still has 1 user and no plans.
+  2. The owner's try (scene for them): Plan → Shared → New shared plan "Game night", Sat 9 – Sun 10 Jan, add Chili on Sat dinner, tap it → "I'll make it" → Shopping shows chili's items. Invite → the code. Then, to try it with someone: a friend's Gmail must be a test user first (D-276; Claude can't add it: the owner does it in Google Cloud console → OAuth consent screen → Test users), or a second Google account on the emulator.
+  3. Once the owner says it works: `git checkout main && git merge --no-ff phase-5c-shared-plans -F scratch/merge_msg.txt` with the message below, `git push origin main`, and update CLAUDE.md's "Current phase".
+  4. After that: 5c-3 (shared pantries), "send selected list items", or 1d2 (now v22). Ask the owner.
+- **Still open:** ask the owner to turn Supabase's Email provider off (part 2).
+- **Merge message for `phase-5c-shared-plans`** (put it in `scratch/merge_msg.txt`):
+  ```
+  Merge phase-5c-shared-plans: shared meal plans with claiming (5c-1)
+
+  Plan → Mine | Shared. A shared plan is a few days that friends or
+  housemates plan together: everyone sees the same dishes, taps who's
+  eating, and claims what they'll make. Only what you claim goes on your
+  shopping list; only what you eat shows on Mine (D-280, D-281, D-282).
+
+  - Server: shared_plans, plan_members, planned_meals, meal_eaters and
+    recipes tables with row-level security, seven RPCs (create, join by
+    code, leave, make owner, update, delete, restore), Realtime, and a
+    private photos bucket. Checks: 36 + 6 rolled-back RLS checks.
+  - Schema v21: SharedPlans, PlanMembers, MealEaters, SyncOutbox,
+    SyncState, SyncApplying; shared columns on planned_meals; SQLite
+    triggers queue changes to shared rows.
+  - Sync engine: outbox push, cursor pull, backfill on join, gap fill
+    for recipes and profiles, photos once each, Realtime nudges.
+  - SharedPlanRepository and the "mine" filters (plan, planner, food
+    log, shopping, pantry, periods, library).
+  - Screens: Shared tab (plan bar, people, list and month), shared meal
+    sheet (claim, who's eating, guests, servings), plan sheets (new,
+    share these days, join, invite, people, leave, delete), "Put on"
+    and "Save to my recipes".
+  - 1063 tests (two-phone sync tests against an in-memory fake server).
+  ```
+- **State:** `phase-5c-shared-plans` pushed. Phone: unchanged (`main` at `f3ef868`, v20, arm64 code 2001, signed in). Emulator `emulator-5554`: this branch at `98d5e36`, **v21, x86_64 split, code 4001**: from now on it takes only split builds (a universal APK, code 1, is refused as a downgrade there too), and never a build without v21.
+- **Doc numbers used:** D-282, L-285, L-286. Next free: D-283, L-287.
 
 ## Status as of 2026-12-27 (session "Accounts and sync setup", part 4: 5c-1 planned, D-280, D-281, docs only)
 - **The owner** chose 5c-1, then asked for a plan first (screens included, "concise, smooth, visually nice"), approved it, and asked for a hand-off before any code.
@@ -1719,7 +1755,7 @@ Each sub-phase's merge into `main` carries what a PR description would have (D-0
    - `adb shell wm density 450`
    - `adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton`
    - `adb shell settings put secure stylus_handwriting_enabled 0` (L-011)
-4. Build and install: `flutter build apk --release`, then `adb -s emulator-5554 install -r build/app/outputs/flutter-apk/app-release.apk`.
+4. Build and install: `flutter build apk --release --split-per-abi`, then `adb -s emulator-5554 install -r build/app/outputs/flutter-apk/app-x86_64-release.apk` (since 2026-12-27 the emulator has a split build, code 4001; the universal `app-release.apk`, code 1, is refused there now, L-284). If its screen is asleep (black screenshots, lost taps), send `input keyevent KEYCODE_WAKEUP` in the same command as the tap.
 5. Launch: `adb shell monkey -p com.personal.meal_planner -c android.intent.category.LAUNCHER 1`.
 6. Screenshot: `adb exec-out screencap -p > scratch/shot.png` (`scratch/` is git-ignored). To take two in one device-side command (a choice, then its snack's Undo, L-041): `adb shell "input tap X Y; sleep 1.2; screencap -p /sdcard/d1.png; …"`, then `adb pull`. **In Git Bash, start the command with `export MSYS_NO_PATHCONV=1;`** (L-069): otherwise every unquoted `/sdcard/d1.png` (`adb pull`, `adb shell rm`, `adb shell screencap -p /sdcard/…`) is rewritten to `C:/Program Files/Git/sdcard/d1.png` (paths inside a quoted `adb shell "…"` string are left alone).
 7. Drive it:

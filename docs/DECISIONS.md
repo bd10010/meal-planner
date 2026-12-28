@@ -1860,3 +1860,18 @@ Entry format:
 - **Photos** of recipes on shared plans go to a Storage bucket `photos` that signed-in users can read (paths are random UUIDs). Revisit in 5d, when recipes have "Who can see it".
 **Why:** the owner's answers (D-280) and D-271's design; each choice keeps 5c-1 usable on its own when tried with a friend.
 **Revisit if:** a tappable invite link becomes possible (a web address the app owns), or the photo bucket needs tighter reading rules.
+
+## D-282 (2026-12-27) 5c-1 as built: the details the plan left open
+**Decision** (Claude's, while building D-280/D-281 on `phase-5c-shared-plans`; the owner hasn't tried it yet). Where these differ from `docs/PLAN_5c1.md`, this wins.
+- **The owner can't leave** (the server refuses: `owner_cannot_leave`), so the owner's menus show Delete plan instead of Leave plan; to leave, they make someone else the owner first (People → ⋮ → Make owner, which asks).
+- **Anyone in a plan can add, move, swap and delete its dishes** ("Delete for everyone", with Undo), not only the owner: it's a shared list among friends. Only the plan itself (name, dates, delete, owner) is the owner's.
+- **"+" on a shared day adds a recipe** (your own, from the picker); sides and single items aren't offered there yet. A shared plan is at most 31 days.
+- **Mine → List shows shopping-period days only**, as before, so a shared dish on a day no period covers appears on Mine → Month and on Shared, not on Mine → List.
+- **Moving a shared dish** (drag or Move) is limited to its plan's days; the repository clamps too.
+- **Put on Game night** (your own dish's sheet, when a shared plan covers its day) moves it there unclaimed as a new row; Undo brings yours back. **Just me** does the reverse.
+- **Your own recipe used on a shared plan goes up with it** (and again when you change it). Someone else's recipe is read only on your phone: no favourite, rating, versions or Add to plan; **Save to my recipes** makes your own copy (new ids, its own photo file), refused if you have one of that name (D-027).
+- **Photos aren't shrunk before upload** (D-271 said ~1600 px): the editor's picker already gives 1600 px, and the bucket refuses files over 10 MB (those stay on the phone and the recipe goes without them). A photo goes up once (its name is a new UUID when it changes). A downloaded photo keeps its name in `photos/`; a name that isn't a plain file name is refused.
+- **A recipe row the phone can't read gets a stand-in** ("Recipe") instead of stopping the pull.
+- **Invite with no share sheet** (widget tests) copies the invite to the clipboard instead.
+**Why:** each keeps the feature small and safe to try with a friend; none changes what the owner decided in D-280.
+**Revisit if:** the owner wants owner-only dish edits, sides on shared days, or shared dishes on Mine → List outside shopping periods.
