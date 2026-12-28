@@ -334,7 +334,12 @@ class _Header extends ConsumerWidget {
     final day = switch (shop.difference(today)) {
       // No period says when you shop (D-283): the days it's for.
       _ when shown.isShared =>
-        'For ${shown.range.length == 1 ? dayChip(shown.range.start, today) : periodRange(shown.range)}'
+        'For ${switch (shown.range) {
+              PlanPeriod(length: > 1) => periodRange(shown.range),
+              PlanPeriod(:final start) when start == today => 'today',
+              PlanPeriod(:final start) when start == today.add(1) => 'tomorrow',
+              PlanPeriod(:final start) => dayChip(start, today),
+            }}'
             ' · no shopping period yet',
       0 => 'Shopping day: today',
       1 => 'Shopping day: tomorrow',

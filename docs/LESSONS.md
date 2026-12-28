@@ -928,6 +928,12 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 - Two permissive policies for the same action and role are flagged too: merge them with `or`.
 **Rule:** run a server check that writes as **one `DO` block that always ends in `raise exception`** (`supabase/checks/shared_plans_rls.sql`): Postgres then rolls back every write whatever the CLI does with transactions, and success reads "ROLLED BACK: all N checks passed". Act as a user inside it with `set_config('role', 'authenticated', true)` and `set_config('request.jwt.claims', '{"sub": …}', true)`. Afterwards, count the rows read-only to confirm nothing stayed. Put row-level security helpers in `private`, never `public`.
 
+## L-287 (2026-12-28) The emulator's Android crashed by itself, and its window opened above the screen
+**Symptom:** the owner couldn't see the emulator (window at y = -990), then couldn't click it. adb still answered, but `service check activity` said not found.
+**Root cause:** `system_server` died with `Invalid @IntRange(from = -1): -40485` in `AttributedOp.finishOrPause`: the guest's clock had jumped backwards (it runs up to a minute behind the PC when memory is short). Zygote then restarted in a loop. Nothing to do with the app.
+**Fix:** `emu kill`, then a cold boot (`-no-snapshot-load`); the app's data stays. The window: `SetWindowPos` from PowerShell to (200, 20), 960 px high. `svc power stayon true` keeps the screen awake.
+**Rule:** when the emulator doesn't respond, run `adb shell service check activity` first. If it's not found, cold-boot. Don't build or run the full test suite while the owner uses the emulator.
+
 ## L-286 (2026-12-27) A drift `watch().first` never completes inside a widget test, so the screen code that awaited it did nothing
 - Shared plans' "Made Game night · Invite" snack and Leave plan's snack never showed in widget tests, and one test hung for minutes: each awaited `repo.watchPlans().first` (or `watchSources(…).first`) while the app was running. Under `testWidgets`' fake clock the drift stream's first value never arrived, so the rest of the flow (the snack) silently never ran. Repository tests (plain `test`, real clock) didn't show it.
 - The plan tab's new 40 dp tab row also pushed dishes below the fold in older plan tests: a `tap` on an off-screen "Meal options" only warns ("would not hit test") and taps nothing, so the next `expect` fails far from the cause.

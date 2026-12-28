@@ -6,6 +6,12 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-28, evening (same session: D-283 built and installed; the two-person try is ready to start)
+- **Both findings below are fixed** (`3fab54e`): D-283 (claimed dishes on Shopping without a period), and the plan bar shows the dates on a second line. **1068 tests** (5 new) pass; 3 of 3 mutations caught. Then a wording fix ("For tomorrow"), committed but not installed yet.
+- **Installed** `3fab54e` on the phone (18:56:58) and the emulator. The emulator is signed in with the owner's second Google account (a test user).
+- **Checked on the emulator, real server:** a new "Test plan" (Mon 28 Dec - Sun 3 Jan, **still there**), BEST Hummus for Tue 29's dinner, claimed: Shopping lists its 6 items under "Test plan", and no period was made.
+- **Next:** the two-person try with the phone (join with the code, live updates, who's eating, claims, the other person's recipe and photo, leave, delete), when the owner isn't using it. Delete "Test plan" at the end.
+
 ## Status as of 2026-12-28 (session "Phone and emulator install testing": 5c-1 is on the phone; one-person try passed, two-person try still open)
 - **Installed** `phase-5c-shared-plans` (code as at `98d5e36`; only docs after it), split APKs:
   - Phone: `lastUpdateTime` 2026-12-28 17:44:35, code 2001, SHA-1 `13eb0823…082e` (matches the build), signer `fc952658…77de`, `firstInstallTime` 2026-12-15 00:26:57 kept. **Schema v21 now: never install a build without it.** The v20 -> v21 upgrade kept the owner's plan, and they're still signed in.

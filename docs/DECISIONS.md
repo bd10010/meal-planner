@@ -1875,3 +1875,12 @@ Entry format:
 - **Invite with no share sheet** (widget tests) copies the invite to the clipboard instead.
 **Why:** each keeps the feature small and safe to try with a friend; none changes what the owner decided in D-280.
 **Revisit if:** the owner wants owner-only dish edits, sides on shared days, or shared dishes on Mine → List outside shopping periods.
+
+## D-283 (2026-12-28) A dish you said you'd make is on Shopping even without a shopping period
+**The owner's words:** "if no period yet and say will make something, does not create shopping period, but ingredients do show up in shopping anyway. if a period is made that includes the ill make it meal, then that meal shows up as normal."
+**As built** (the details are Claude's):
+- Each shared plan with claimed dishes from today on, on days no period covers, has **a list of its own** on Shopping, under the plan's name ("For tomorrow · no shopping period yet · 6 to buy"). It's a chip after the periods' when there are any. `ShoppingTrip` (`lib/domain/shopping/shopping_trip.dart`) is a period's list or a shared plan's.
+- It opens first when no period is under way and its first dish is before the next period; else the periods' rules stay (D-036, D-040).
+- **No period is ever made by claiming.** When a period comes to cover the dish (New period, Change dates, saving a plan), the dish leaves that list and is on the period's: `ShoppingRepository.takeOverShared` copies the ticks of that dish's items and moves unticked hand-added items, so nothing bought is bought twice. A tick the period already has wins.
+- Its ticks are `shopping_items` rows under day 1970-01-01 with keys `plan:<id>/<key>`, so a period ending on the plan's last day never shares them. No schema change (still v21).
+**Revisit if:** the owner wants own dishes on days without a period on Shopping too, or one list for all shared plans.
