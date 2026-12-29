@@ -17,6 +17,7 @@ import '../common/snack.dart';
 import '../pantry/pantry_format.dart';
 import '../plan/plan_format.dart';
 import '../plan/plan_providers.dart';
+import 'chosen_recipes.dart';
 import 'shopping_providers.dart';
 
 /// The Shopping tab (D-036): everything the next shopping period's meals
@@ -113,7 +114,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
       if (rows == null)
         const SizedBox.shrink()
       else if (rows.isEmpty)
-        _Empty(period: trip.range)
+        _Empty(trip: trip)
       else ...[
         if (rows.nothingPlanned) const _NoMeals(),
         for (final (aisle, list) in rows.byAisle)
@@ -157,6 +158,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     ref.invalidate(tripSourcesProvider);
     ref.invalidate(shoppingItemsProvider);
     ref.invalidate(shoppingPrefsProvider);
+    ref.invalidate(chosenRecipesProvider);
     setState(() {});
     final trip = ref.read(shownTripProvider);
     if (trip != null) {
@@ -174,11 +176,13 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     if (row.added case final item?) {
       repo.setItemTicked(item.id, !row.ticked, tripEnd: end);
     } else {
-      repo.setTicked(
+      repo.tick(
         end,
         row.key,
         !row.ticked,
         sharedPlanId: trip.sharedPlanId,
+        planned: row.forMeals,
+        chosen: row.chosenIds,
       );
     }
   }
@@ -261,12 +265,18 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final repo = ref.read(shoppingRepositoryProvider);
     final count = rows.ticked;
+    final chosen = ref.read(chosenRecipeRepositoryProvider);
+    final onList = ref.read(tripChosenProvider(trip)) ?? const [];
     final ids = await repo.untickAll(trip.end, sharedPlanId: trip.sharedPlanId);
+    final bought = await chosen.clearBought([for (final c in onList) c.id]);
     showSnackOn(
       messenger,
       'Unticked ${plural(count, 'item')}',
       actionLabel: 'Undo',
-      onAction: () => repo.retick(ids),
+      onAction: () async {
+        await repo.retick(ids);
+        await chosen.restoreBought(bought);
+      },
     );
   }
 }
@@ -332,6 +342,7 @@ class _Header extends ConsumerWidget {
     final theme = Theme.of(context);
     final shop = shown.shoppingDay;
     final day = switch (shop.difference(today)) {
+      _ when shown.isChosen => 'No shopping period yet',
       // No period says when you shop (D-283): the days it's for.
       _ when shown.isShared =>
         'For ${switch (shown.range) {
@@ -381,6 +392,7 @@ class _Header extends ConsumerWidget {
         const SizedBox(height: 4),
         Text(summary, style: muted),
         if (cost != null) Text(cost, style: muted),
+        ChosenRecipesRow(trip: shown, rows: rows),
       ],
     );
   }
@@ -402,9 +414,9 @@ String? costSummary(ShoppingRows rows) {
 
 /// Nothing planned for the trip, and nothing added by hand.
 class _Empty extends StatelessWidget {
-  const _Empty({required this.period});
+  const _Empty({required this.trip});
 
-  final PlanPeriod period;
+  final ShoppingTrip trip;
 
   @override
   Widget build(BuildContext context) {
@@ -419,8 +431,10 @@ class _Empty extends StatelessWidget {
           Text('Nothing to buy yet', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
           Text(
-            'Plan the meals for ${periodRange(period)} and everything they '
-            'need shows up here, by aisle.',
+            trip.isChosen
+                ? "The recipes you picked don't list any ingredients."
+                : 'Plan the meals for ${periodRange(trip.range)} and '
+                      'everything they need shows up here, by aisle.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
@@ -453,7 +467,9 @@ class _NoPeriods extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'Make one on the Plan tab: the days one shop is for. What their '
-            'meals need shows up here, by aisle.',
+            'meals need shows up here, by aisle.\n\nOr shop for a few recipes '
+            'without planning them: press and hold one in the Library, then '
+            'tap the cart.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
@@ -686,26 +702,26 @@ class _ItemSheet extends StatelessWidget {
     );
     final heading = theme.textTheme.titleSmall;
     void close(_Choice c) => Navigator.pop(context, c);
-    final line = row.line;
+    final whole = row.whole;
 
     return SheetScaffold(
       title: row.name,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (line == null)
+          if (whole == null)
             Text('Added by you', style: muted)
           else ...[
             // Every meal below, made ones too (the row may leave them out).
-            if (line.sources.length > 1 && line.amountText.isNotEmpty)
+            if (whole.sources.length > 1 && whole.amountText.isNotEmpty)
               Text(
-                '${line.amountText} in all',
+                '${whole.amountText} in all',
                 style: theme.textTheme.bodyLarge,
               ),
             const SizedBox(height: 8),
             Text('For', style: heading),
             const SizedBox(height: 4),
-            for (final s in line.sources)
+            for (final s in whole.sources)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Text(_sourceText(s), style: muted),
@@ -755,7 +771,7 @@ class _ItemSheet extends StatelessWidget {
                 ),
             ],
           ),
-          if (line == null) ...[
+          if (whole == null) ...[
             const Divider(height: 24),
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -779,16 +795,18 @@ class _ItemSheet extends StatelessWidget {
   ].join(' · ');
 
   /// "Mon 21 · Chili · 2 cups", "Today · Tacos · 1 (optional)", "Sat 26 ·
-  /// Salmon · 2 · freeze it", "Today · Fried rice · 2 · made".
+  /// Salmon · 2 · freeze it", "Today · Fried rice · 2 · made"; a chosen
+  /// recipe has no day (D-300): "Chili · 2 cups · bought".
   String _sourceText(ShoppingSource s) {
     final amount = s.amountText;
     final text = [
-      dayChip(s.day, today),
+      if (s.chosenId == null) dayChip(s.day, today),
       s.recipeTitle,
       if (amount.isNotEmpty) amount,
     ].join(' · ');
     final optional = s.optional ? '$text (optional)' : text;
     if (s.made) return '$optional · made';
+    if (row.boughtFor(s)) return '$optional · bought';
     return row.freezes(s) ? '$optional · freeze it' : optional;
   }
 }

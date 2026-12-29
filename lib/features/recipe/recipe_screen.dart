@@ -20,6 +20,7 @@ import '../ingredients/own_food_sheet.dart';
 import '../plan/add_meal.dart';
 import '../plan/shared/shared_format.dart' show firstName;
 import '../plan/shared/shared_providers.dart';
+import '../shopping/chosen_recipes.dart';
 import '../timers/timer_providers.dart';
 import '../timers/timer_widgets.dart';
 import 'nutrition_parts.dart';
@@ -396,8 +397,16 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                   ),
                 if (d.ingredients.isEmpty)
                   const MutedText('No ingredients yet.')
-                else
+                else ...[
                   IngredientList(ingredients: d.ingredients, factor: factor),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.shopping_cart_outlined),
+                    label: const Text('Shopping list'),
+                    onPressed: () =>
+                        showRecipeShoppingSheet(context, d, servings),
+                  ),
+                ],
                 const Divider(height: 32),
                 Text('Steps', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),

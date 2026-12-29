@@ -9,6 +9,7 @@ import '../../domain/shopping/shopping_list.dart';
 import '../../domain/shopping/shopping_trip.dart';
 import '../db/database.dart';
 import '../sharing/shared_meals.dart';
+import 'chosen_recipe_repository.dart';
 
 /// The shopping list (1d, D-036): what the planned meals need, and what
 /// the owner ticks, adds and chooses. Only the owner's actions are stored;
@@ -187,6 +188,23 @@ class ShoppingRepository {
             t.tripEnd.equals(day.iso) &
             t.itemKey.like('$prefix%'));
   }
+
+  /// Ticks or unticks the item for [key]: for the planned meals that need
+  /// it ([planned]), and for the recipes [chosen] (D-300), which keep what
+  /// was bought for them themselves.
+  Future<void> tick(
+    Day tripEnd,
+    String key,
+    bool ticked, {
+    String? sharedPlanId,
+    bool planned = true,
+    Set<String> chosen = const {},
+  }) => _db.transaction(() async {
+    if (planned) {
+      await setTicked(tripEnd, key, ticked, sharedPlanId: sharedPlanId);
+    }
+    await ChosenRecipeRepository(_db).setBought(chosen, key, ticked);
+  });
 
   /// Ticks or unticks the item for [key] from the planned meals.
   Future<void> setTicked(

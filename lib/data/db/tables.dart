@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
@@ -446,6 +448,33 @@ class ShoppingPrefs extends Table with SyncedRow {
 
   /// The aisle the owner moved it to; null: guessed from the name.
   TextColumn get aisle => textEnum<Aisle>().nullable()();
+}
+
+/// A set of words as a JSON list, in order, so equal sets read the same.
+class WordSetConverter extends TypeConverter<Set<String>, String> {
+  const WordSetConverter();
+
+  @override
+  Set<String> fromSql(String fromDb) => {
+    ...(jsonDecode(fromDb) as List).cast<String>(),
+  };
+
+  @override
+  String toSql(Set<String> value) => jsonEncode(value.toList()..sort());
+}
+
+/// A recipe to shop for without planning it on a day (1d2, D-300). It
+/// stays on the shopping list until the owner removes it.
+@DataClassName('ChosenRecipeRow')
+class ChosenRecipes extends Table with SyncedRow {
+  TextColumn get recipeId => text().references(Recipes, #id)();
+  IntColumn get servings => integer()();
+
+  /// The shopping keys already bought for it. Kept here and not as a
+  /// period's ticks ([ShoppingItems]): it's on no period of its own, and
+  /// what was bought for it says nothing about a planned meal's share.
+  TextColumn get bought =>
+      text().map(const WordSetConverter()).withDefault(const Constant('[]'))();
 }
 
 /// A pantry shared with other people (5c-3, schema v22, D-290, D-291):
