@@ -1,13 +1,15 @@
 import '../recipes/recipe_enums.dart';
 import 'social.dart';
 
-/// What someone's recipes are narrowed down to on their page (D-306), by
-/// the same rules as the Library's own filter (`LibraryFilter`).
+/// What recipes are narrowed down to on someone's page (D-306) and under
+/// Explore (D-311), by the same rules as the Library's own filter
+/// (`LibraryFilter`).
 class BrowseFilter {
   const BrowseFilter({
     this.search = '',
     this.tags = const {},
     this.maxMinutes,
+    this.maxCents,
     this.likedOnly = false,
   });
 
@@ -20,6 +22,9 @@ class BrowseFilter {
   /// Only recipes whose time is known and at most this.
   final int? maxMinutes;
 
+  /// Only recipes whose cost per serving is known and at most this.
+  final int? maxCents;
+
   /// Only the ones you like: Favorites are for your own recipes.
   final bool likedOnly;
 
@@ -27,17 +32,20 @@ class BrowseFilter {
       search.trim().isEmpty &&
       tags.values.every((s) => s.isEmpty) &&
       maxMinutes == null &&
+      maxCents == null &&
       !likedOnly;
 
   BrowseFilter copyWith({
     String? search,
     Map<TagKind, Set<String>>? tags,
     int? Function()? maxMinutes,
+    int? Function()? maxCents,
     bool? likedOnly,
   }) => BrowseFilter(
     search: search ?? this.search,
     tags: tags ?? this.tags,
     maxMinutes: maxMinutes == null ? this.maxMinutes : maxMinutes(),
+    maxCents: maxCents == null ? this.maxCents : maxCents(),
     likedOnly: likedOnly ?? this.likedOnly,
   );
 
@@ -57,6 +65,9 @@ class BrowseFilter {
   bool matches(OtherRecipe r, {required bool liked}) {
     if (likedOnly && !liked) return false;
     if (maxMinutes case final max? when (r.minutes ?? max + 1) > max) {
+      return false;
+    }
+    if (maxCents case final max? when (r.cost?.cents ?? max + 1) > max) {
       return false;
     }
     for (final picked in tags.values) {

@@ -20,6 +20,13 @@ class SocialException implements Exception {
   String toString() => message;
 }
 
+/// Everyone's recipes, the ones picked for you, and when they were fetched.
+typedef BrowsedRecipes = ({
+  List<OtherRecipe> all,
+  List<OtherRecipe> forYou,
+  DateTime at,
+});
+
 /// Friends, and looking through other people's recipes (5d, D-301,
 /// D-302). Everything here asks the server and needs to be online; only
 /// a recipe you open, or save, is kept on the phone.
@@ -41,16 +48,28 @@ class SocialRepository {
 
   // Recipes
 
-  /// Home: everyone's recipes you may see, the likeliest to please first.
-  Future<List<OtherRecipe>> forYou() async => recommend(
-    _recipes(await _call('browse_recipes', {'p_friends': false})),
-    mine: await _taste(),
-    now: _now(),
-  );
+  /// Everyone's recipes you may see, newest first ([BrowsedRecipes.all]),
+  /// and the ones likeliest to please, which leaves out what you have.
+  Future<BrowsedRecipes> browse() async {
+    final all = _recipes(
+      await _call('browse_recipes', {'p_friends': false, 'p_limit': 300}),
+    );
+    final now = _now();
+    return (
+      all: oncePerName(all),
+      forYou: recommend(all, mine: await _taste(), now: now),
+      at: now,
+    );
+  }
+
+  /// Home: [browse]'s picks alone.
+  Future<List<OtherRecipe>> forYou() async => (await browse()).forYou;
 
   /// Everyone's recipes with [query] in the name or an ingredient.
   Future<List<OtherRecipe>> searchRecipes(String query) async => oncePerName(
-    _recipes(await _call('search_recipes', {'p_query': query.trim()})),
+    _recipes(
+      await _call('search_recipes', {'p_query': query.trim(), 'p_limit': 100}),
+    ),
   );
 
   Future<PersonPage> personPage(String profileId) async => PersonPage.fromJson(
@@ -73,14 +92,63 @@ class SocialRepository {
     }
   }
 
-  Future<RecipeLikes> likesOf(String recipeId) async => RecipeLikes.fromJson(
-    _map(await _call('recipe_likes_of', {'p_recipe': recipeId})),
+  /// The numbers on a recipe's page.
+  Future<RecipeSocial> socialOf(String recipeId) async => RecipeSocial.fromJson(
+    _map(await _call('recipe_social', {'p_recipe': recipeId})),
   );
 
   Future<RecipeLikes> like(String recipeId, {required bool on}) async =>
       RecipeLikes.fromJson(
         _map(await _call('like_recipe', {'p_recipe': recipeId, 'p_on': on})),
       );
+
+  // Comments (5e, D-310)
+
+  /// Oldest first.
+  Future<List<SocialComment>> comments(String recipeId) async => [
+    for (final c in _list(await _call('comments_of', {'p_recipe': recipeId})))
+      SocialComment.fromJson(c),
+  ];
+
+  /// An id for a comment about to be sent. Trying again with the same one
+  /// never says it twice.
+  String newCommentId() => newId();
+
+  Future<SocialComment> addComment(
+    String recipeId,
+    String body, {
+    required String id,
+  }) async => SocialComment.fromJson(
+    _map(
+      await _call('add_comment', {
+        'p_id': id,
+        'p_recipe': recipeId,
+        'p_body': body,
+      }),
+    ),
+  );
+
+  Future<void> removeComment(String id) =>
+      _call('remove_comment', {'p_id': id});
+
+  /// Undoes your [removeComment].
+  Future<void> restoreComment(String id) =>
+      _call('restore_comment', {'p_id': id});
+
+  // The bell
+
+  Future<List<Activity>> activity() async => [
+    for (final a in _list(await _call('my_activity', const {})))
+      ?Activity.tryJson(a),
+  ];
+
+  /// How many lines of the bell are new.
+  Future<int> activityCount() async =>
+      (await _call('activity_count', const {}) as num?)?.toInt() ?? 0;
+
+  /// The bell was looked at, up to its newest line's time.
+  Future<void> markActivitySeen(DateTime until) =>
+      _call('mark_activity_seen', {'p_until': until.toUtc().toIso8601String()});
 
   // People
 
@@ -185,6 +253,8 @@ class SocialRepository {
   static String _words(SyncRejected e) => switch (e.key) {
     'no_recipe' => "You can't see this recipe any more.",
     'no_person' => 'This person is gone.',
+    'no_comment' => 'This comment is gone.',
+    'bad_comment' => 'A comment can have up to 1,000 characters.',
     'no_friend_code' => 'Nobody has that friend code.',
     'username_taken' => 'Someone else has that one.',
     'bad_username' => 'Use 3 to 20 letters and numbers, a letter first.',

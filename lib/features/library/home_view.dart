@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,45 +9,12 @@ import 'social_parts.dart';
 import 'social_providers.dart';
 
 /// Library → Home (5d, D-301): recipes from other people, the ones most
-/// like yours first, and a search through all of them.
-class LibraryHomeView extends ConsumerStatefulWidget {
+/// like yours first. Searching them is Explore's (5e, D-311).
+class LibraryHomeView extends ConsumerWidget {
   const LibraryHomeView({super.key});
 
   @override
-  ConsumerState<LibraryHomeView> createState() => _LibraryHomeViewState();
-}
-
-class _LibraryHomeViewState extends ConsumerState<LibraryHomeView> {
-  final _search = TextEditingController();
-  Timer? _debounce;
-
-  /// What was asked for last: the box, half a second after typing stops.
-  String _query = '';
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    _search.dispose();
-    super.dispose();
-  }
-
-  void _onSearch(String text) {
-    setState(() {}); // the clear button
-    _debounce?.cancel();
-    final query = text.trim();
-    if (query.length < 2) {
-      setState(() => _query = '');
-      return;
-    }
-    _debounce = Timer(const Duration(milliseconds: 500), () {
-      if (mounted) setState(() => _query = query);
-    });
-  }
-
-  void _show(LibraryTab tab) => ref.read(libraryTabProvider.notifier).set(tab);
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(socialRepositoryProvider) == null) {
       return const SocialSignIn(
         title: 'See what others cook',
@@ -58,56 +23,23 @@ class _LibraryHomeViewState extends ConsumerState<LibraryHomeView> {
             'the ones most like yours first. Save any of them to your own.',
       );
     }
-    final searching = _query.isNotEmpty;
     return RefreshIndicator(
-      onRefresh: () => searching
-          ? pullAgain(ref, recipeSearchProvider(_query).future)
-          : pullAgain(ref, forYouProvider.future),
+      onRefresh: () => pullAgain(ref, browsedProvider.future),
       child: CustomScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: SocialSearchField(
-                controller: _search,
-                hint: "Search everyone's recipes",
-                onChanged: _onSearch,
-              ),
-            ),
-          ),
-          ...searching ? _results() : _forYou(),
-        ],
+        slivers: _forYou(context, ref),
       ),
     );
   }
 
-  List<Widget> _results() {
-    final async = ref.watch(recipeSearchProvider(_query));
-    return [
-      switch (async) {
-        AsyncValue(value: final found?) when found.isEmpty => SocialMessage(
-          icon: Icons.search_off,
-          title: 'No recipes match "$_query"',
-        ),
-        AsyncValue(value: final found?) => OtherRecipeGrid(recipes: found),
-        AsyncValue(:final error?) => SocialMessage.failed(
-          error,
-          onRetry: () => ref.invalidate(recipeSearchProvider(_query)),
-        ),
-        _ => socialLoading,
-      },
-    ];
-  }
-
-  List<Widget> _forYou() {
+  List<Widget> _forYou(BuildContext context, WidgetRef ref) {
+    void show(LibraryTab tab) => ref.read(libraryTabProvider.notifier).set(tab);
     final theme = Theme.of(context);
-    final async = ref.watch(forYouProvider);
+    final async = ref.watch(browsedProvider);
     return [
       const SliverToBoxAdapter(child: _SeenByOthersCard()),
       ...switch (async) {
-        AsyncValue(value: final page?) when page.recipes.isEmpty => [
+        AsyncValue(value: final page?) when page.forYou.isEmpty => [
           SocialMessage(
             icon: Icons.restaurant_menu,
             title: 'Nothing new here yet',
@@ -116,10 +48,10 @@ class _LibraryHomeViewState extends ConsumerState<LibraryHomeView> {
               FilledButton.icon(
                 icon: const Icon(Icons.person_add_alt),
                 label: const Text('Add friends'),
-                onPressed: () => _show(LibraryTab.friends),
+                onPressed: () => show(LibraryTab.friends),
               ),
               OutlinedButton(
-                onPressed: () => _show(LibraryTab.mine),
+                onPressed: () => show(LibraryTab.mine),
                 child: const Text('My recipes'),
               ),
             ],
@@ -132,15 +64,15 @@ class _LibraryHomeViewState extends ConsumerState<LibraryHomeView> {
               child: Text('For you', style: theme.textTheme.titleMedium),
             ),
           ),
-          OtherRecipeGrid(recipes: page.recipes),
+          OtherRecipeGrid(recipes: page.forYou),
         ],
         AsyncValue(:final error?) => [
           SocialMessage.failed(
             error,
-            onRetry: () => ref.invalidate(forYouProvider),
+            onRetry: () => ref.invalidate(browsedProvider),
             actions: [
               FilledButton(
-                onPressed: () => _show(LibraryTab.mine),
+                onPressed: () => show(LibraryTab.mine),
                 child: const Text('My recipes'),
               ),
             ],

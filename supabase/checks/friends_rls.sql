@@ -204,16 +204,17 @@ begin
   if n <> 0 then raise exception 'FAIL C saw a photo through a plan'; end if;
   checks := checks + 2;
 
-  -- B likes: counted once, and never says who.
+  -- B likes: counted once, and says who only to friends (D-310); A and B
+  -- aren't yet.
   perform set_config('request.jwt.claims', as_b, true);
   perform public.like_recipe(r_all, true);
   answer := public.like_recipe(r_all, true);
-  if answer <> '{"likes": 1, "liked": true}'::jsonb then
+  if answer <> '{"likes": 1, "liked": true, "liked_by": []}'::jsonb then
     raise exception 'FAIL like: %', answer;
   end if;
   perform set_config('request.jwt.claims', as_a, true);
   answer := public.recipe_likes_of(r_all);
-  if answer <> '{"likes": 1, "liked": false}'::jsonb then
+  if answer <> '{"likes": 1, "liked": false, "liked_by": []}'::jsonb then
     raise exception 'FAIL A''s view of the like: %', answer;
   end if;
   checks := checks + 2;

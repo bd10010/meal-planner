@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/misc.dart' show Refreshable;
 
 import '../../data/providers.dart';
 import '../../domain/recipes/recipe_names.dart';
+import '../../domain/sharing/browse_filter.dart';
+import '../../domain/sharing/explore.dart';
 import '../../domain/sharing/social.dart';
 
-/// The Library's tabs (5d, D-301): other people's recipes, your own, and
-/// people.
-enum LibraryTab { home, mine, friends }
+/// The Library's tabs (5d, D-301; Explore: 5e, D-311): other people's
+/// recipes picked for you, all of them, your own, and people.
+enum LibraryTab { home, explore, mine, friends }
 
 /// The tab picked, kept while the app runs; null: the usual one
 /// ([libraryTabOf]).
@@ -37,17 +39,40 @@ LibraryTab libraryTabOf(WidgetRef ref) {
 /// button.
 Duration? _noRetry(int count, Object error) => null;
 
-/// Home's "For you", and when it was fetched.
-final forYouProvider =
-    FutureProvider<({List<OtherRecipe> recipes, DateTime at})>(
-      retry: _noRetry,
-      (ref) async {
-        final repo = ref.watch(socialRepositoryProvider);
-        final now = ref.watch(clockProvider);
-        if (repo == null) return (recipes: const <OtherRecipe>[], at: now());
-        return (recipes: await repo.forYou(), at: now());
-      },
+/// Everyone's recipes, for Home and Explore: fetched once for both.
+final browsedProvider = FutureProvider<BrowsedRecipes>(retry: _noRetry, (
+  ref,
+) async {
+  final repo = ref.watch(socialRepositoryProvider);
+  final now = ref.watch(clockProvider);
+  if (repo == null) {
+    return (
+      all: const <OtherRecipe>[],
+      forYou: const <OtherRecipe>[],
+      at: now(),
     );
+  }
+  return repo.browse();
+});
+
+/// Explore's filters and sorting, kept while the app runs, as Mine's are.
+/// The search box isn't in it: the server searches.
+final exploreProvider =
+    NotifierProvider<ExploreChoices, ({BrowseFilter filter, ExploreSort sort})>(
+      ExploreChoices.new,
+    );
+
+class ExploreChoices
+    extends Notifier<({BrowseFilter filter, ExploreSort sort})> {
+  @override
+  ({BrowseFilter filter, ExploreSort sort}) build() =>
+      (filter: const BrowseFilter(), sort: ExploreSort.forYou);
+
+  void setFilter(BrowseFilter filter) =>
+      state = (filter: filter, sort: state.sort);
+
+  void setSort(ExploreSort sort) => state = (filter: state.filter, sort: sort);
+}
 
 /// Your friends, requests, code and private switch; null signed out.
 final myFriendsProvider = FutureProvider<MyFriends?>(
@@ -77,18 +102,46 @@ final peopleSearchProvider = FutureProvider.autoDispose
           const [],
     );
 
-/// A recipe's likes as the server has them; null when it won't say (a
-/// recipe you know only from a shared plan).
-final recipeLikesProvider = FutureProvider.autoDispose
-    .family<RecipeLikes?, String>(retry: _noRetry, (ref, id) async {
+/// A recipe's likes, comments and views as the server has them; null when
+/// it won't say (offline, Only me, or one you know only from a shared
+/// plan).
+final recipeSocialProvider = FutureProvider.autoDispose
+    .family<RecipeSocial?, String>(retry: _noRetry, (ref, id) async {
       final repo = ref.watch(socialRepositoryProvider);
       if (repo == null) return null;
       try {
-        return await repo.likesOf(id);
+        return await repo.socialOf(id);
       } on SocialException {
         return null;
       }
     });
+
+/// A recipe's comments, oldest first.
+final commentsProvider = FutureProvider.autoDispose
+    .family<List<SocialComment>, String>(
+      retry: _noRetry,
+      (ref, id) async =>
+          await ref.watch(socialRepositoryProvider)?.comments(id) ?? const [],
+    );
+
+/// The bell's lines.
+final activityProvider = FutureProvider.autoDispose<List<Activity>>(
+  retry: _noRetry,
+  (ref) async =>
+      await ref.watch(socialRepositoryProvider)?.activity() ?? const [],
+);
+
+/// How many of them are new; 0 signed out and when the server can't be
+/// asked: a number that may be wrong is worse than none.
+final activityCountProvider = FutureProvider<int>(retry: _noRetry, (ref) async {
+  final repo = ref.watch(socialRepositoryProvider);
+  if (repo == null) return 0;
+  try {
+    return await repo.activityCount();
+  } on SocialException {
+    return 0;
+  }
+});
 
 /// Likes given or taken back since the lists were fetched, so every tile
 /// shows them at once.
@@ -105,6 +158,24 @@ class LikeChanges extends Notifier<Map<String, RecipeLikes>> {
 
   void put(String recipeId, RecipeLikes likes) =>
       state = {...state, recipeId: likes};
+}
+
+/// How many comments recipes have, where that changed since the lists were
+/// fetched.
+final commentCountsProvider = NotifierProvider<CommentCounts, Map<String, int>>(
+  CommentCounts.new,
+);
+
+class CommentCounts extends Notifier<Map<String, int>> {
+  @override
+  Map<String, int> build() {
+    ref.watch(socialRepositoryProvider);
+    return const {};
+  }
+
+  void put(String recipeId, int count) {
+    if (state[recipeId] != count) state = {...state, recipeId: count};
+  }
 }
 
 /// A bucket photo's path on this phone, fetched the first time.
@@ -146,22 +217,24 @@ void askFriendsAgain(WidgetRef ref) {
   ref.invalidate(myFriendsProvider);
 }
 
-/// Back in the app: requests are asked for again, and after ten minutes or
-/// more Home too, when it's next looked at.
+/// Back in the app: requests and the bell's number are asked for again, and
+/// after ten minutes or more Home and Explore too, when they're next looked
+/// at.
 void refreshSocialIfOld(WidgetRef ref) {
   askFriendsAgain(ref);
-  if (!ref.exists(forYouProvider)) return;
-  final at = ref.read(forYouProvider).value?.at;
+  if (ref.exists(activityCountProvider)) ref.invalidate(activityCountProvider);
+  if (!ref.exists(browsedProvider)) return;
+  final at = ref.read(browsedProvider).value?.at;
   final now = ref.read(clockProvider)();
   if (at != null && now.difference(at) < const Duration(minutes: 10)) return;
-  ref.invalidate(forYouProvider);
+  ref.invalidate(browsedProvider);
 }
 
 /// Friendships changed: what depends on them is asked for again.
 void refreshFriends(WidgetRef ref) {
   ref
     ..invalidate(myFriendsProvider)
-    ..invalidate(forYouProvider)
+    ..invalidate(browsedProvider)
     ..invalidate(personPageProvider)
     ..invalidate(peopleSearchProvider);
 }

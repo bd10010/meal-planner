@@ -311,6 +311,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     onChanged: (v) => repo.setRating(r.id, v),
                   ),
                 ],
+                RecipeSocialRow(recipeId: r.id),
                 if (d.tags.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Wrap(
@@ -457,6 +458,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
           SliverList.list(
             children: [
               ..._moreSections(d),
+              RecipeCommentsSection(recipeId: r.id),
               const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -468,7 +470,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     await repo.deleteComment(c.id);
                     showSnackOn(
                       messenger,
-                      'Comment deleted',
+                      'Note deleted',
                       actionLabel: 'Undo',
                       onAction: () => repo.restoreComment(c.id),
                     );

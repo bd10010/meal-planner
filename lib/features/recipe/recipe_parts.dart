@@ -366,8 +366,9 @@ class InfoSection extends StatelessWidget {
   }
 }
 
-/// The owner's own comments on a recipe ("less salt next time"), with a box
-/// to add one. Each can be deleted (with Undo).
+/// The owner's own notes on a recipe ("less salt next time"), with a box to
+/// add one. Each can be deleted (with Undo). They stay on this phone; what
+/// others see are `RecipeCommentsSection`'s (D-310).
 class CommentsSection extends StatefulWidget {
   const CommentsSection({
     super.key,
@@ -407,14 +408,20 @@ class _CommentsSectionState extends State<CommentsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Comments', style: theme.textTheme.titleMedium),
+        Text('My notes', style: theme.textTheme.titleMedium),
+        Text(
+          'Only you see these',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
         for (final c in widget.comments)
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(c.body),
             subtitle: Text(dates.format(c.createdAt)),
             trailing: IconButton(
-              tooltip: 'Delete comment',
+              tooltip: 'Delete note',
               icon: const Icon(Icons.delete_outline),
               onPressed: () => widget.onDelete(c),
             ),
@@ -429,10 +436,10 @@ class _CommentsSectionState extends State<CommentsSection> {
           textCapitalization: TextCapitalization.sentences,
           onSubmitted: (_) => _add(),
           decoration: InputDecoration(
-            hintText: 'Add a comment ("less salt next time")',
+            hintText: 'Add a note ("less salt next time")',
             border: const OutlineInputBorder(),
             suffixIcon: IconButton(
-              tooltip: 'Add comment',
+              tooltip: 'Add note',
               icon: const Icon(Icons.send),
               onPressed: _add,
             ),

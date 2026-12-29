@@ -9,10 +9,13 @@ import '../../data/providers.dart';
 import '../../domain/format/durations.dart';
 import '../../domain/recipes/recipe_names.dart';
 import '../../domain/sharing/social.dart';
+import '../common/money.dart';
 import '../common/recipe_photo.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../plan/shared/shared_format.dart';
+import 'comments_sheet.dart';
+import 'social_format.dart';
 import 'social_providers.dart';
 
 /// Parts the Home and Friends tabs and people's pages share (5d).
@@ -110,10 +113,15 @@ class OtherRecipeGrid extends StatelessWidget {
     return SliverLayoutBuilder(
       builder: (context, box) {
         final tileWidth = (box.crossAxisExtent - side * 2 - gap) / 2;
-        // As the Library's own tiles: photo, 2-line title, two short lines
-        // next to the button.
+        // Photo, 2-line title, then up to three short lines (whose, time
+        // and cost, likes and so on) next to the button.
+        final lines = showOwner ? 3 : 2;
         final extent =
-            tileWidth + 6 + text.scale(40) + math.max(40, text.scale(34)) + 4;
+            tileWidth +
+            6 +
+            text.scale(40) +
+            math.max(40, text.scale(17.0 * lines) + 2) +
+            4;
         return SliverPadding(
           padding: const EdgeInsets.fromLTRB(side, 4, side, 96),
           sliver: SliverGrid.builder(
@@ -162,10 +170,9 @@ class _OtherTile extends ConsumerWidget {
             .value
             ?.contains(recipeNameKey(r.title)) ??
         false;
-    final facts2 = [
-      if (r.minutes case final m?) formatMinutes(m),
-      if (likes.count > 0) '♥ ${likes.count}',
-    ].join(' · ');
+    final comments =
+        ref.watch(commentCountsProvider.select((c) => c[r.id])) ?? r.comments;
+    final facts2 = recipeFactsText(r);
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: () {
@@ -213,6 +220,11 @@ class _OtherTile extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: facts,
                       ),
+                    SocialCounts(
+                      likes: likes.count,
+                      comments: comments,
+                      views: r.views,
+                    ),
                   ],
                 ),
               ),
@@ -230,6 +242,184 @@ class _OtherTile extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// "45 min · ≈ \$2.10", what's known of it. The cost is per serving, as on
+/// the recipe's page (D-082, D-084).
+String recipeFactsText(OtherRecipe r) => [
+  if (r.minutes case final m?) formatMinutes(m),
+  if (r.cost case (:final cents, :final estimated))
+    estimated ? approxMoney(cents.toDouble()) : formatCents(cents),
+].join(' · ');
+
+/// Small hearts, comments and views with their numbers (5e); the ones at 0
+/// are left out.
+class SocialCounts extends StatelessWidget {
+  const SocialCounts({
+    super.key,
+    required this.likes,
+    required this.comments,
+    required this.views,
+  });
+
+  final int likes;
+  final int comments;
+  final int views;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    final style = theme.textTheme.bodySmall?.copyWith(color: color);
+    String said(int n, String one, String many) => '$n ${n == 1 ? one : many}';
+    return Semantics(
+      label: [
+        if (likes > 0) said(likes, 'like', 'likes'),
+        if (comments > 0) said(comments, 'comment', 'comments'),
+        if (views > 0) said(views, 'view', 'views'),
+      ].join(', '),
+      excludeSemantics: true,
+      // One line, cut off rather than wrapped on a narrow tile.
+      child: ClipRect(
+        child: Text.rich(
+          TextSpan(
+            children: [
+              for (final (icon, n) in [
+                (Icons.favorite, likes),
+                (Icons.chat_bubble_outline, comments),
+                (Icons.visibility_outlined, views),
+              ])
+                if (n > 0) ...[
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Icon(
+                      icon,
+                      size: MediaQuery.textScalerOf(context).scale(13),
+                      color: color,
+                    ),
+                  ),
+                  TextSpan(text: '\u00a0${shortCount(n)}  '),
+                ],
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.clip,
+          softWrap: false,
+          style: style,
+        ),
+      ),
+    );
+  }
+}
+
+/// Under a recipe's name on its page (5e, D-310): who likes it, its
+/// comments, and how many people opened it. Nothing when the server won't
+/// say: signed out, offline, or Only me.
+class RecipeSocialRow extends ConsumerWidget {
+  const RecipeSocialRow({super.key, required this.recipeId});
+
+  final String recipeId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final social = ref.watch(recipeSocialProvider(recipeId)).value;
+    if (social == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final style = theme.textTheme.bodyMedium?.copyWith(color: muted);
+    final likes =
+        ref.watch(likeChangesProvider.select((l) => l[recipeId])) ??
+        social.likes;
+    final comments =
+        ref.watch(commentCountsProvider.select((c) => c[recipeId])) ??
+        social.comments;
+    Widget part(IconData icon, String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 18, color: muted),
+        const SizedBox(width: 4),
+        Flexible(child: Text(text, style: style)),
+      ],
+    );
+    return Wrap(
+      spacing: 16,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (likes.count > 0) part(Icons.favorite, likesText(likes)),
+        InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => showComments(context, recipeId: recipeId),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: part(Icons.chat_bubble_outline, switch (comments) {
+              0 => 'Comment',
+              1 => '1 comment',
+              final n => '$n comments',
+            }),
+          ),
+        ),
+        if (social.views > 0)
+          part(
+            Icons.visibility_outlined,
+            social.views == 1 ? '1 view' : '${social.views} views',
+          ),
+      ],
+    );
+  }
+}
+
+/// The latest comments near the end of a recipe's page, and a way to the
+/// rest. Nothing when the server won't say.
+class RecipeCommentsSection extends ConsumerWidget {
+  const RecipeCommentsSection({super.key, required this.recipeId});
+
+  final String recipeId;
+
+  static const _shown = 3;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(recipeSocialProvider(recipeId)).value == null) {
+      return const SizedBox.shrink();
+    }
+    final all = ref.watch(commentsProvider(recipeId)).value;
+    if (all == null) return const SizedBox.shrink();
+    void open({bool write = false}) =>
+        showComments(context, recipeId: recipeId, write: write);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Comments', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 4),
+              for (final c in all.skip(math.max(0, all.length - _shown)))
+                CommentLine(comment: c),
+              Wrap(
+                spacing: 8,
+                children: [
+                  if (all.length > _shown)
+                    TextButton(
+                      onPressed: open,
+                      child: Text('See all ${all.length}'),
+                    ),
+                  TextButton.icon(
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: const Text('Write a comment'),
+                    onPressed: () => open(write: true),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -270,7 +460,10 @@ class _LikeButtonState extends ConsumerState<LikeButton> {
 
   @override
   Widget build(BuildContext context) {
-    final fetched = ref.watch(recipeLikesProvider(widget.recipeId)).value;
+    final fetched = ref
+        .watch(recipeSocialProvider(widget.recipeId))
+        .value
+        ?.likes;
     final likes =
         ref.watch(likeChangesProvider.select((l) => l[widget.recipeId])) ??
         fetched;

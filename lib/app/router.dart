@@ -5,6 +5,7 @@ import '../features/account/account_screen.dart';
 import '../features/calendar/meal_times_screen.dart';
 import '../features/import/import_screen.dart';
 import '../features/import/received_recipe_screen.dart';
+import '../features/library/activity_screen.dart';
 import '../features/library/library_screen.dart';
 import '../features/library/person_screen.dart';
 import '../features/more/more_screen.dart';
@@ -87,6 +88,9 @@ abstract final class Paths {
   /// Someone else's recipe, fetched first (5d).
   static String browse(String id) => '/browse/$id';
 
+  /// The Library's bell: comments, likes, friend requests (5e).
+  static const activity = '/activity';
+
   /// Someone's page with their recipes, by profile id (5d).
   static String person(String id) => '/person/$id';
   static String editRecipe(String id) => '/recipe/$id/edit';
@@ -161,6 +165,10 @@ GoRouter buildRouter() => GoRouter(
       path: '/browse/:id',
       builder: (context, state) =>
           BrowsedRecipeScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: Paths.activity,
+      builder: (context, state) => const ActivityScreen(),
     ),
     GoRoute(
       path: '/person/:id',
