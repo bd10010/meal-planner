@@ -278,6 +278,10 @@ void main() {
     expect(find.text('Just you so far'), findsOneWidget);
     await menu(tester, 'Stop sharing');
     await settle(tester);
+    expect(
+      find.text('Stopped sharing Apartment. The food is in My pantry.'),
+      findsOneWidget,
+    );
     expect(visibleTitle('Pantry'), findsOneWidget);
     expect(find.text('Milk'), findsOneWidget);
     expect((await w.pantry.items()).every((i) => i.pantryId == null), isTrue);

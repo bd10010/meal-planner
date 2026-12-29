@@ -698,7 +698,7 @@ Future<void> stopSharingInteractive(
       messenger,
       moved.isEmpty
           ? 'Stopped sharing ${p.name}'
-          : '${p.name} is yours alone: the food is in My pantry',
+          : 'Stopped sharing ${p.name}. The food is in My pantry.',
       actionLabel: 'Undo',
       onAction: () => _try(messenger, () => repo.undoStopSharing(p.id, moved)),
     );
