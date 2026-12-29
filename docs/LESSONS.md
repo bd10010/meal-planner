@@ -928,6 +928,16 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 - Two permissive policies for the same action and role are flagged too: merge them with `or`.
 **Rule:** run a server check that writes as **one `DO` block that always ends in `raise exception`** (`supabase/checks/shared_plans_rls.sql`): Postgres then rolls back every write whatever the CLI does with transactions, and success reads "ROLLED BACK: all N checks passed". Act as a user inside it with `set_config('role', 'authenticated', true)` and `set_config('request.jwt.claims', '{"sub": …}', true)`. Afterwards, count the rows read-only to confirm nothing stayed. Put row-level security helpers in `private`, never `public`.
 
+## L-296 (2026-12-28) A mutation "caught" for the wrong reason, and other traps while building in a worktree
+- **A mutation run counted three breaks as caught that weren't:** once the test file's name was wrong (`flutter test` fails on a missing file), once the unchanged tests were already failing. **Rule:** before a mutation run, run exactly the same test command on the unchanged code and see it pass; only then does a failure mean "caught".
+- **The Supabase CLI in a worktree isn't linked** (`supabase/.temp` is only in the main folder): pass `--remote=<project ref>` (the ref is in the app's Supabase URL).
+- **`dart analyze` can crash inside a lint** ("Missing a visit method for a node of type NullAwareElementImpl", `use_build_context_synchronously`, on `?x` list elements) and then reports nothing useful. **Rule:** use `flutter analyze` and look for "No issues found!"; anything else isn't clean.
+
+## L-295 (2026-12-28) Moving food out of My pantry did nothing: `NOT (NULL = x)` isn't true in SQL
+**Symptom:** `PantryRepository.move` from My pantry (`shared_pantry_id` null) to a shared one moved nothing, without an error.
+**Root cause:** the query asked for rows whose pantry isn't the target with `sharedPantryId.equals(to).not()`. For a null column that is NULL, not true, so the row is left out.
+**Rule:** on a nullable column, "isn't x" is written `col.isNull() | col.equals(x).not()`, and gets a test with a null row.
+
 ## L-288 (2026-12-28) Slow checks on a PC short of memory, and scripted edits that didn't apply
 **What cost time:** `flutter test` in two halves took 7½ minutes next to the emulator (2.4 GB free); in three parts with the emulator shut down, about 5. A build next to the emulator took 3 minutes and left 1 GB free. A one-off Python replace failed because the file had CRLF line endings, so a whole test run went to a test that hadn't been fixed.
 **Rule:**

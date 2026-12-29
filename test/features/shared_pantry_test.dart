@@ -369,6 +369,48 @@ void main() {
     expect(picks.own, PantryChoice.shared(w.flat));
   });
 
+  testWidgets('changes that come in while another tab is open are there when '
+      'you come back', (tester) async {
+    final w = await pumpSam(tester, flat: true, mine: ['rice']);
+    await switchTo(tester, 'Apartment');
+    for (final tab in ['Shopping', 'Plan']) {
+      await tester.tap(navTab(tab));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await ben.pantry.add('butter $tab', pantryId: w.flat);
+        await ben.pantries.rename(w.flat, 'Flat $tab');
+        await ben.sync.syncNow();
+      });
+      await w.pantry.add('beans $tab');
+      await w.pantry.pick(
+        null,
+        tab == 'Plan' ? PantryChoice.none : PantryChoice.shared(w.flat),
+      );
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      await tester.tap(navTab('Pantry'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(visibleTitle('Flat $tab'), findsOneWidget);
+      expect(find.text('Butter $tab'), findsOneWidget);
+      expect(find.text('Beans $tab'), findsNothing);
+    }
+    // Sam leaves it on another phone, with this tab closed.
+    await tester.tap(navTab('Plan'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await server.as('user-sam').rpc('leave_shared_pantry', {
+        'p_pantry': w.flat,
+      });
+    });
+    await settle(tester);
+    await tester.tap(navTab('Pantry'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(visibleTitle('Pantry'), findsOneWidget);
+    expect(find.text('Rice'), findsOneWidget);
+  });
+
   testWidgets('offline, making one says so and keeps what was typed', (
     tester,
   ) async {

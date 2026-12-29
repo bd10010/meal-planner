@@ -6,6 +6,29 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-28, night (session "Shared pantries": 5c-3 built, waiting for the owner's try; D-290, D-291)
+- **Where:** branch **`phase-5c-shared-pantries`** (pushed), worktree **`B:\Personal\Meal-Plan_pantry`**, from `main` at `7eec10c`. **Schema v22.** Plan and build order: `docs/PLAN_5c3.md`, all steps done except the owner's try.
+- **Code:** `lib/features/pantry/shared_pantry.dart` (title switch, strip, sheets, `pickPantryFor`), `pantry_providers.dart` (`shownPantryProvider`), `lib/domain/pantry/pantry_choice.dart`, `shared_pantry_repository.dart`, `PantryRepository.move/pick/takeFor`, `sync_service.dart`.
+- **Server: applied** to the owner's Supabase with their OK: `supabase/migrations/20261228220000_shared_pantries.sql`. `supabase/checks/shared_pantries_rls.sql`: "all 29 checks passed" (rolled back); the plans check still passes its 36. `db advisors`: only the app's own functions, and the known password note. The builds from `main` don't use the new tables and aren't affected.
+- **Tests: 1093** pass, analyze and format clean. 8 mutations of the screens: 6 caught at first, 2 more after new tests (L-296).
+- **Emulator, real server, the owner's second account:** v21 → v22 on real data; New shared pantry with its 8 items; the switch; an item's sheet; "Pantry it checks" (chickpeas in the shared pantry: 5 to buy with it, 6 with My pantry); dark mode; Stop sharing. Left behind: one soft-deleted "Test pantry" on the server, and Chickpeas in the emulator's pantry.
+- **Not checked on a device:** everything with two people (join, live updates, leaving), and Invite's share sheet. Only the tests with two fake phones cover those.
+- **The emulator has v23 since then** (1d2's build). A build without step 23 can't go on it.
+- **The phone is unchanged** (v21, `3fab54e`). Its build of this branch is ready: `B:\Personal\Meal-Plan_pantry\build\app\outputs\flutter-apk\app-arm64-v8a-release.apk` (SHA-1 `ce12301c…6867`; code of this branch, only a test and docs after it). **Once v22 is on the phone, no v21 build (`main`, `phase-5c-send-items`) can go on it**; a 1d2 build (v23) can. If 1d2's build goes on first, this branch needs step 23 merged in before it can be installed.
+- **Next steps:**
+  1. Ask the owner, then install on the phone (`install -r`, L-284).
+  2. The owner's try: Pantry → ⋮ → New shared pantry "Apartment"; then a second person joins with the code. (The emulator can be that person after a build with v23.)
+  3. Merge into `main` once they say it works. `phase-5c-send-items` conflicts with this branch in one place, `shopping_screen.dart`'s ⋮ menu: keep both entries. 1d2 is built on this branch's schema commit `9675a57`, not on its screens.
+- **Merge message:**
+  ```
+  Merge phase-5c-shared-pantries: shared pantries (5c-3)
+
+  A pantry can be shared with the people you live with: the Pantry tab's
+  title switches between it and My pantry, and everyone in it sees and
+  changes the same food. Your own meals and each shared plan pick the
+  pantry their shopping list checks. Schema v22. D-290, D-291.
+  ```
+
 ## Status as of 2026-12-28, evening (session "Phone and emulator install testing", part 2: 5c-1 tried by two people and merged; D-283)
 - **Both findings of part 1 (below) are fixed** (`3fab54e`): D-283 (claimed dishes on Shopping without a period), and the plan bar shows the dates on a second line. **1068 tests** (5 new) pass; 3 of 3 mutations caught. Then a wording fix ("For tomorrow").
 - **Installed** `3fab54e` on the phone (18:56:58) and the emulator. The emulator is signed in with the owner's second Google account (a test user).
