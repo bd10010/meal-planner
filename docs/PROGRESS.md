@@ -6,6 +6,24 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, evening (session "List plan view nutrition information": 1ac, a day's numbers in columns; D-304; merged with 5d, neither confirmed by the owner yet)
+- **Merged into `main` with 5d** (`phase-5d-friends`, then this branch) and pushed, 2026-12-29. The owner, asked how Friends looks: "merge both. will confirm better working later". **So the owner's tries below and in 5d's section are still open**: ask how both work, and fix on a new branch from `main`.
+- **Where:** branch **`phase-1ac-day-totals-look`** (pushed), worktree `B:\Personal\Meal-Plan_totals`, from `phase-5d-friends` at `907740f`, **not from `main`**: the phone has 5d (v24). No schema change.
+- **Built (D-304):** `lib/features/plan/day_totals.dart` (`DayTotalsRow`, `dayNumbers`, the sheet `showDayTotals`), in `_DaySection` in place of the wrapped line. `dayTotalsText` stays as what TalkBack reads.
+- **Checked:** **1177 tests** (6 new) pass; analyze (in pieces, L-310) and format clean. Rendered with real fonts at 384×832 dp, light and dark, and the sheet; at font size 2× nothing overflows. **Not seen on the emulator or the phone** (another session had the emulator; the phone wasn't plugged in).
+- **Next steps:**
+  1. The owner's OK (asked 2026-12-29), then the phone, once plugged in. The build is ready in the worktree (18:17, code of `d2c724f`, SHA-1 `64ac1fb9…8e5f56`, the phone's signer): `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (v24, as the phone has).
+  2. The owner's try: Plan → List; tap a day's numbers. Then offer the same look for the result screen after Generate (`dayTargetText`).
+  3. ✅ Merged (above). **`phase-5d-usernames` and `phase-5d-people-list` don't have this:** they take `main` in before a phone build, or it drops this change. `docs/DECISIONS.md`, PROGRESS and CLAUDE.md conflict: keep both sides.
+- **Merge message:**
+  ```
+  Merge phase-1ac-day-totals-look: a day's nutrition in columns (1ac)
+
+  Plan > List shows each day's calories, protein, fat, carbs and cost side
+  by side with thin target bars, instead of a wrapped sentence. A tap
+  shows the targets and the food not counted. No schema change. D-304.
+  ```
+
 ## Status as of 2026-12-29 (session "Friends and recipe browsing": 5d built, server applied, tried on two devices; waiting for the owner's try; D-301 to D-303)
 - **Where:** branch **`phase-5d-friends`** (pushed), in the main folder, from `main` at `4426576`. **Schema v24.** What it does and how: `docs/PLAN_5d.md`.
 - **Code:** `lib/features/library/` (`home_view.dart`, `friends_view.dart`, `person_screen.dart`, `who_can_see.dart`, `social_parts.dart`, `social_providers.dart`), `lib/domain/sharing/social.dart` and `recommend.dart`, `lib/data/repositories/social_repository.dart`, `lib/data/photos/remote_photos.dart`, `SyncService._dropUnusedPhotos`.
@@ -21,7 +39,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **Next steps:**
   1. ✅ Installed, with the fixes (above).
   2. The owner's try: Library → Home, Friends → the panel → Send my code; hold recipes under Mine → the eye. The emulator can be the friend.
-  3. When they say it works, merge into `main` and push.
+  3. ✅ Merged into `main` (the section above), before the owner confirmed it works: they'll say later.
   4. Then ask what's next: 5d-2 (friends see your week) or something else in PLAN.md.
 - **Another session** builds unique usernames on `phase-5d-usernames` (worktree `B:\Personal\Meal-Plan_usernames`, from this branch); it takes D-305 and L-312 on.
 - **For real friends:** each one's Gmail must be a Google test user first (D-276).

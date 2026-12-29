@@ -998,3 +998,9 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Root cause:** a `ListTile` sets the color of every `IconButton` inside it, `IconButton.filled` too, whose own icon color (`onPrimary`) then loses.
 **Fix:** the button gets its `foregroundColor` in its own `style`; the test compares the icon's color with `onPrimary`.
 **Rule:** a filled icon button inside a `ListTile` needs its own `foregroundColor`. Look at every new button in a real screenshot, not only in tests.
+
+## L-310 (2026-12-29) `flutter analyze` crashed or hung for minutes, with nothing wrong in the code
+**Symptom:** `dart analyze lib test` ended in "An unexpected error was encountered by the Analysis Server" (`UseBuildContextSynchronously … Missing a visit method for a node of type NullAwareElementImpl`), and `flutter analyze` twice ran into its time limit (115 s, 240 s) without a result, while two other sessions ran their test suites.
+**Root cause:** not found. No file crashed it a second time: `recipe_screen.dart`, whose `for … if … ?x` inside a call fits the trace, is clean on its own, and so was every piece below. Rewriting the new `?totals` line didn't help, so that wasn't it.
+**Fix:** the project in four pieces, two at a time, about 10 s each: `dart analyze lib/features`, `test`, `lib/domain lib/importers lib/services lib/main.dart`, `lib/data lib/app`. All "No issues found!".
+**Rule:** an analyzer crash or time-out is not a finding, and not a pass either. Run the pieces, and count it as clean only when each says "No issues found!".
