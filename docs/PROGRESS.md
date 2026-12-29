@@ -14,7 +14,9 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **D-283's hand-over tried on the emulator:** cheddar ticked on the shared plan's list, then New period Mon 28 - Sun 3: the dish is on the period's list, cheddar still ticked.
 - All test plans are deleted (3 soft-deleted plans on the server, with their dishes, recipes and photos). The emulator keeps a hummus copy on Tue 29 and the period Mon 28 - Sun 3. It's shut down.
 - **Not tried on a device:** Invite's share sheet, two phones offline at once.
-- **Next:** the owner's OK to merge (steps and message in the entry "Shared plans build" below; add D-283 and 1068 tests to the message), then a build from `main` on the phone for the wording fix. The first findings are closed.
+- **Merged** into `main` with the owner's OK (`fefc5f1`, pushed). On the merged code: analyze clean, 1068 tests pass.
+- **The phone still has `3fab54e`** (the same app but for the "For tomorrow" wording): it was unplugged when the merged build was ready. That build is `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (19:06, SHA-1 `bd59275a…5ea4`); the owner said yes to installing it. Any later build from `main` does as well.
+- **Next:** install that when the phone is plugged in. Then ask the owner what's next: 5c-3 (shared pantries), "send selected list items", or 1d2 (schema v22).
 
 ## Status as of 2026-12-28 (session "Phone and emulator install testing": 5c-1 is on the phone; one-person try passed, two-person try still open)
 - **Installed** `phase-5c-shared-plans` (code as at `98d5e36`; only docs after it), split APKs:
