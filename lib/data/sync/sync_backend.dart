@@ -82,11 +82,11 @@ abstract class SyncBackend {
   Future<Uint8List?> downloadPhoto(String path);
 
   /// Something changed on the server that this account may read (Realtime):
-  /// time to pull.
+  /// time to pull. Connected while someone listens.
   Stream<void> get nudges;
 
-  /// Stops [nudges].
-  Future<void> close();
+  /// The app is in front again: if [nudges] lost its connection, try now.
+  void wake();
 }
 
 /// No server: signed out, or accounts unavailable. Every call is offline.
@@ -130,5 +130,5 @@ class NoSyncBackend implements SyncBackend {
   Stream<void> get nudges => const Stream.empty();
 
   @override
-  Future<void> close() async {}
+  void wake() {}
 }

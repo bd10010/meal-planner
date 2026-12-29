@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'live_updates.dart';
 import 'sync_backend.dart';
 
 /// The real [SyncBackend]: PostgREST for rows and RPCs, Realtime for
@@ -15,8 +17,8 @@ class SupabaseSyncBackend implements SyncBackend {
   SupabaseSyncBackend(this._client);
 
   final SupabaseClient _client;
-  RealtimeChannel? _channel;
-  final _nudges = StreamController<void>.broadcast();
+  late final _live = LiveUpdates(_openChannel);
+  int _channels = 0;
 
   /// A request that takes longer is treated as offline.
   static const _timeout = Duration(seconds: 20);
@@ -81,31 +83,42 @@ class SupabaseSyncBackend implements SyncBackend {
   });
 
   @override
-  Stream<void> get nudges {
-    _channel ??= _subscribe();
-    return _nudges.stream;
-  }
+  Stream<void> get nudges => _live.nudges;
+
+  @override
+  void wake() => _live.wake();
 
   /// One channel for every synced table. Row-level security decides
-  /// which changes this account hears about.
-  RealtimeChannel _subscribe() {
-    var channel = _client.channel('sync');
+  /// which changes this account hears about. Its status matters: joined
+  /// with an expired sign-in, it says "subscribed", then an error, and
+  /// stays silent after that (L-298).
+  CloseLive _openChannel({
+    required void Function() onChange,
+    required void Function() onUp,
+    required void Function() onDown,
+  }) {
+    // Its own name each time, so leaving an old one can't end a new one.
+    var channel = _client.channel('sync-${_channels++}');
     for (final table in syncedTables) {
       channel = channel.onPostgresChanges(
         event: PostgresChangeEvent.all,
         schema: 'public',
         table: table,
-        callback: (_) => _nudges.add(null),
+        callback: (_) => onChange(),
       );
     }
-    return channel.subscribe();
-  }
-
-  @override
-  Future<void> close() async {
-    final channel = _channel;
-    _channel = null;
-    if (channel != null) await _client.removeChannel(channel);
+    channel.subscribe((status, error) {
+      if (status == RealtimeSubscribeStatus.subscribed) return onUp();
+      debugPrint('Live updates: ${status.name} ${error ?? ''}');
+      onDown();
+    });
+    return () async {
+      try {
+        await _client.removeChannel(channel);
+      } on Object catch (e) {
+        debugPrint("Live updates: couldn't close: $e");
+      }
+    };
   }
 
   static Future<T> _guard<T>(Future<T> Function() call) async {

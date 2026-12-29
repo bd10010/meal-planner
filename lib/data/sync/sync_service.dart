@@ -116,7 +116,6 @@ class SyncService {
     await _outbox?.cancel();
     await _nudges?.cancel();
     await _running;
-    await _backend.close();
     _set(SyncStatus.idle);
   }
 
@@ -125,6 +124,13 @@ class SyncService {
     if (_stopped) return;
     _timer?.cancel();
     _timer = Timer(debounce, () => unawaited(syncNow()));
+  }
+
+  /// The app is in front again: whatever changed while it was away.
+  void wake() {
+    if (_stopped) return;
+    _backend.wake();
+    schedule();
   }
 
   Future<void>? _running;

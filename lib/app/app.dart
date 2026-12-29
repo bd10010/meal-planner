@@ -64,7 +64,7 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
   late final _life = AppLifecycleListener(
     onResume: () {
       // Shared plans: whatever changed while the app was away (5c-1).
-      ref.read(syncServiceProvider)?.schedule();
+      ref.read(syncServiceProvider)?.wake();
       _refreshTimers();
       _countPastMeals();
       ref.read(reminderTickProvider.notifier).bump();

@@ -453,5 +453,5 @@ class FakeSyncBackend implements SyncBackend {
   Stream<void> get nudges => server._changes.stream;
 
   @override
-  Future<void> close() async {}
+  void wake() {}
 }
