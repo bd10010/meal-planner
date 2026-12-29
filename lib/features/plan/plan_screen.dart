@@ -27,6 +27,7 @@ import '../common/snack.dart';
 import '../pantry/shared_pantry.dart';
 import '../shopping/shopping_providers.dart';
 import 'add_meal.dart';
+import 'day_totals.dart';
 import 'meal_sheet.dart';
 import 'period_sheets.dart';
 import 'plan_format.dart';
@@ -680,7 +681,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       day: day,
       today: today,
       meals: byDay[day] ?? const [],
-      totals: logs?[day] == null ? null : dayTotalsText(logs![day]!, targets),
+      totals: switch (logs?[day]) {
+        null => null,
+        final log => DayTotalsRow(
+          log: log,
+          targets: targets,
+          today: today,
+          enabled: selection.isEmpty,
+        ),
+      },
       shopping: day == shown.shoppingDay,
       // The list of what that day's shop buys (D-038).
       onShopping: () {
@@ -1426,8 +1435,8 @@ class _DaySection extends StatelessWidget {
   final Day today;
   final List<MealView> meals;
 
-  /// What the day's food comes to ([dayTotalsText]); null: nothing yet.
-  final String? totals;
+  /// What the day's food comes to; null while loading.
+  final Widget? totals;
   final bool shopping;
   final VoidCallback onShopping;
 
@@ -1544,16 +1553,7 @@ class _DaySection extends StatelessWidget {
                       ),
                   ],
                 ),
-                if (totals case final line?)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-                    child: Text(
-                      line,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: isToday ? colors.onPrimaryContainer : muted,
-                      ),
-                    ),
-                  ),
+                ?totals,
                 for (final run in _runs(_bySlot(meals)))
                   if (run case [
                     (final slot, final dishes),

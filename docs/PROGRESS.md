@@ -6,6 +6,23 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, evening (session "List plan view nutrition information": 1ac, a day's numbers in columns; D-304; waiting for the owner's try)
+- **Where:** branch **`phase-1ac-day-totals-look`** (pushed), worktree `B:\Personal\Meal-Plan_totals`, from `phase-5d-friends` at `907740f`, **not from `main`**: the phone has 5d (v24). No schema change.
+- **Built (D-304):** `lib/features/plan/day_totals.dart` (`DayTotalsRow`, `dayNumbers`, the sheet `showDayTotals`), in `_DaySection` in place of the wrapped line. `dayTotalsText` stays as what TalkBack reads.
+- **Checked:** **1177 tests** (6 new) pass; analyze (in pieces, L-310) and format clean. Rendered with real fonts at 384×832 dp, light and dark, and the sheet; at font size 2× nothing overflows. **Not seen on the emulator or the phone** (another session had the emulator; the phone wasn't plugged in).
+- **Next steps:**
+  1. The owner's OK, then the phone, once plugged in: `flutter build apk --release --split-per-abi --target-platform android-arm64` in the worktree, then `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (v24, as the phone has).
+  2. The owner's try: Plan → List; tap a day's numbers. Then offer the same look for the result screen after Generate (`dayTargetText`).
+  3. When they say it works: merge after 5d (this branch contains it). **`phase-5d-usernames` doesn't have this:** the build that has both needs the two merged first, or one undoes the other on the phone.
+- **Merge message:**
+  ```
+  Merge phase-1ac-day-totals-look: a day's nutrition in columns (1ac)
+
+  Plan > List shows each day's calories, protein, fat, carbs and cost side
+  by side with thin target bars, instead of a wrapped sentence. A tap
+  shows the targets and the food not counted. No schema change. D-304.
+  ```
+
 ## Status as of 2026-12-29 (session "Friends and recipe browsing": 5d built, server applied, tried on two devices; waiting for the owner's try; D-301 to D-303)
 - **Where:** branch **`phase-5d-friends`** (pushed), in the main folder, from `main` at `4426576`. **Schema v24.** What it does and how: `docs/PLAN_5d.md`.
 - **Code:** `lib/features/library/` (`home_view.dart`, `friends_view.dart`, `person_screen.dart`, `who_can_see.dart`, `social_parts.dart`, `social_providers.dart`), `lib/domain/sharing/social.dart` and `recommend.dart`, `lib/data/repositories/social_repository.dart`, `lib/data/photos/remote_photos.dart`, `SyncService._dropUnusedPhotos`.
