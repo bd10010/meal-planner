@@ -12,6 +12,7 @@ import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/planner/plan_settings.dart';
 import 'package:meal_planner/domain/planner/planner.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+import 'package:meal_planner/features/plan/day_totals.dart';
 import 'package:meal_planner/features/plan/plan_format.dart';
 import 'package:meal_planner/features/plan/plan_screen.dart';
 import 'package:meal_planner/features/recipe/recipe_screen.dart';
@@ -48,6 +49,25 @@ Finder dayRow(String heading) =>
 /// A day's section: its heading, badges and dishes.
 Finder dayColumn(String heading) =>
     find.ancestor(of: find.text(heading), matching: find.byType(Column)).first;
+
+/// The day [heading]'s row of numbers as shown: "Calories 600 · Protein
+/// 40 g"; null without one (D-304).
+String? dayNumbersShown(WidgetTester tester, String heading) {
+  final row = find.descendant(
+    of: dayColumn(heading),
+    matching: find.byType(DayTotalsRow),
+  );
+  final texts = [
+    for (final t in tester.widgetList<Text>(
+      find.descendant(of: row, matching: find.byType(Text)),
+    ))
+      t.data!,
+  ];
+  if (texts.length < 2) return texts.firstOrNull;
+  return [
+    for (var i = 0; i < texts.length; i += 2) '${texts[i]} ${texts[i + 1]}',
+  ].join(' · ');
+}
 
 /// [text] in the day [heading]'s section.
 Finder inDay(String heading, String text) =>
@@ -557,7 +577,8 @@ void main() {
   });
 
   testWidgets("each day shows what its food comes to, and it follows every "
-      'dish added; a dish with no calories is named (D-240)', (tester) async {
+      'dish added; a dish with no numbers shows as a "+", and a tap names it '
+      '(D-240, D-304)', (tester) async {
     final db = await pumpPlan(tester);
     await addPeriod(db, 14, 20);
     final recipes = RecipeRepository(db);
@@ -590,13 +611,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    String? line(String heading) => tester
-        .widgetList<Text>(
-          find.descendant(of: dayColumn(heading), matching: find.byType(Text)),
-        )
-        .map((t) => t.data?.replaceAll('\u00a0', ' '))
-        .where((t) => t != null && t.contains(' · ') && t.contains('kcal'))
-        .firstOrNull;
+    String? line(String heading) => dayNumbersShown(tester, heading);
 
     const tomorrow = 'Tomorrow · Wed 16 Dec';
     await tester.pumpAndSettle();
@@ -604,23 +619,40 @@ void main() {
     await add(stew, today.add(1));
     expect(
       line(tomorrow),
-      '≈ 600 kcal · 40 g protein · 20 g fat · 50 g carbs · ≈ \$3.50',
+      'Calories 600 · Protein 40 g · Fat 20 g · Carbs 50 g · Cost \$3.50',
     );
     // Another dish: the line follows at once.
     await add(toast, today.add(1));
     expect(
       line(tomorrow),
-      '≈ 800 kcal · 46 g protein · 24 g fat · 80 g carbs · ≈ \$3.90',
+      'Calories 800 · Protein 46 g · Fat 24 g · Carbs 80 g · Cost \$3.90',
     );
-    // A dish with no numbers isn't 0: it's named.
+    // A dish with no numbers isn't 0: the totals say there's more.
     await add(mystery, today.add(1));
     expect(
       line(tomorrow),
-      '≈ 800 kcal · 46 g protein · 24 g fat · 80 g carbs · ≈ \$3.90 · '
-      'no calories for Mystery soup · no price for Mystery soup',
+      'Calories 800+ · Protein 46+ g · Fat 24+ g · Carbs 80+ g · '
+      'Cost \$3.90+',
     );
     // Other days keep their own.
     expect(line('Today · Tue 15 Dec'), isNull);
+
+    // A tap says what's missing.
+    await tester.tap(
+      find.descendant(
+        of: dayColumn(tomorrow),
+        matching: find.byType(DayTotalsRow),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Finder inSheet(String text) => find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text(text),
+    );
+    expect(inSheet(tomorrow), findsOneWidget);
+    expect(inSheet('46 g'), findsOneWidget);
+    expect(inSheet('No calories for Mystery soup'), findsOneWidget);
+    expect(inSheet('No price for Mystery soup'), findsOneWidget);
   });
 
   testWidgets("a single item whose numbers were left blank is named on its "
@@ -651,7 +683,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      inDay('Tomorrow · Wed 16 Dec', 'no calories for Grandma cookies'),
+      inDay('Tomorrow · Wed 16 Dec', 'No calories for Grandma cookies'),
       findsOneWidget,
     );
   });
@@ -711,18 +743,7 @@ void main() {
     expect(await portion(), 0.5);
     expect(row(), startsWith('½ medium (59 g) · '));
     // The day's line counts the half.
-    expect(
-      tester
-          .widgetList<Text>(
-            find.descendant(
-              of: dayColumn(todayHeading),
-              matching: find.byType(Text),
-            ),
-          )
-          .map((t) => t.data?.replaceAll('\u00a0', ' '))
-          .any((t) => t != null && t.startsWith('≈ 50 kcal')),
-      isTrue,
-    );
+    expect(dayNumbersShown(tester, todayHeading), startsWith('Calories 50 · '));
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
