@@ -6,7 +6,14 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-29 (session "Shared pantries", part 2: one build with 5c-3, 1d2 and D-284; on the phone, waiting for the owner's try)
+## Status as of 2026-12-29 (session "Shared pantries", part 3: tried on two devices; live updates fixed, L-298)
+- **On the phone since 2026-12-29 10:56:35:** `combined-5c3-1d2` at `1af6fd8` (only docs after it), v23, SHA-1 `f6b24bc2…7375`, `firstInstallTime` kept. The emulator has the same code (x86_64). **1129 tests** pass, analyze clean.
+- **Tried by Claude at the owner's request, phone + emulator (their second account), real server, all passed:** make "Test flat", join with the code, "You and Ben", food added and used up both ways (about 3 s), "added by Ben", Invite's share sheet, leaving (the food stays), Stop sharing; two of the owner's recipes through the cart with no shopping period, ticking, Send some items up to the share sheet (nothing was sent). Test data removed; the owner's own "Test Plan 1" left alone.
+- **Found and fixed:** live updates were dead after opening the app with an expired sign-in, for shared plans too (L-298). Checked on the emulator with a sign-in 98 s past its end: the error, then connected 2 s later; away: disconnected, no retries; back: connected. On the phone the final build is installed, but its live connection wasn't checked there (the phone was locked).
+- **Not tried on a device:** two phones offline at once; "Add to shopping list" on a recipe's page; a shared plan with its own pantry.
+- **Next:** when the owner says it works, merge `combined-5c3-1d2` into `main` with the message in part 2 (tests: 1129; add "live updates come back by themselves, L-298").
+
+## Status as of 2026-12-29 (session "Shared pantries", part 2: one build with 5c-3, 1d2 and D-284; see part 3)
 - **The owner** wants one install with everything ("are all merged so when i install it installs all?"), and said "go" to: combine, build, check on the emulator, then install on the phone once it's plugged in.
 - **Branch `combined-5c3-1d2`** (pushed), worktree `B:\Personal\Meal-Plan_pantry`: `phase-5c-shared-pantries` (`6011e40`) with `phase-1d2-shop-recipes` (`658671f`, which has `phase-5c-send-items`) merged in (`96346cc`). It contains `main` (`7eec10c`). **Schema v23.** This replaces the three branches' own install and merge steps below.
 - **Two bugs from the merge, fixed with a test** (L-297): the recipe page's Shopping list sheet counted every pantry; the pantry picker was named after the chosen recipes' list.
