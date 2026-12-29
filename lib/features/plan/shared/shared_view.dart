@@ -7,7 +7,6 @@ import '../../../domain/planner/day.dart';
 import '../../../domain/planner/plan_enums.dart';
 import '../../calendar/calendar_providers.dart' show Month;
 import '../../common/recipe_photo.dart';
-import '../../common/snack.dart';
 import '../plan_format.dart';
 import 'shared_format.dart';
 import 'shared_meal_sheet.dart';
@@ -21,37 +20,16 @@ import 'shared_sheets.dart';
 
 /// Signed out: what shared plans are, and Continue with Google right
 /// there. Signed in with no plans: New shared plan and Join with a code.
-class SharedStart extends ConsumerStatefulWidget {
+class SharedStart extends ConsumerWidget {
   const SharedStart({super.key, required this.onNew, required this.onJoin});
 
   final VoidCallback onNew;
   final VoidCallback onJoin;
 
   @override
-  ConsumerState<SharedStart> createState() => _SharedStartState();
-}
-
-class _SharedStartState extends ConsumerState<SharedStart> {
-  bool _busy = false;
-
-  Future<void> _signIn() async {
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy = true);
-    try {
-      await ref.read(accountRepositoryProvider).signIn();
-    } on AccountException catch (e) {
-      showSnackOn(messenger, e.message);
-    } catch (e) {
-      showSnackOn(messenger, 'Something went wrong ($e). Try again.');
-    }
-    if (mounted) setState(() => _busy = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final account = ref.watch(accountRepositoryProvider);
     final signedIn = ref.watch(sharedPlanRepositoryProvider) != null;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
@@ -81,24 +59,9 @@ class _SharedStartState extends ConsumerState<SharedStart> {
                   style: theme.textTheme.bodyMedium?.copyWith(color: muted),
                 ),
                 const SizedBox(height: 12),
-                if (!signedIn) ...[
-                  FilledButton.icon(
-                    icon: const Icon(Icons.login),
-                    label: const Text('Continue with Google'),
-                    onPressed: _busy || !account.available ? null : _signIn,
-                  ),
-                  if (_busy) ...[
-                    const SizedBox(height: 12),
-                    const LinearProgressIndicator(),
-                  ],
-                  if (!account.available) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      "Accounts aren't available right now.",
-                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                    ),
-                  ],
-                ] else
+                if (!signedIn)
+                  const ContinueWithGoogle()
+                else
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -106,12 +69,12 @@ class _SharedStartState extends ConsumerState<SharedStart> {
                       FilledButton.icon(
                         icon: const Icon(Icons.add),
                         label: const Text('New shared plan'),
-                        onPressed: widget.onNew,
+                        onPressed: onNew,
                       ),
                       OutlinedButton.icon(
                         icon: const Icon(Icons.login),
                         label: const Text('Join with a code'),
-                        onPressed: widget.onJoin,
+                        onPressed: onJoin,
                       ),
                     ],
                   ),

@@ -24,6 +24,7 @@ import '../calendar/calendar_screen.dart';
 import '../common/amount_parts.dart';
 import '../common/recipe_photo.dart';
 import '../common/snack.dart';
+import '../pantry/shared_pantry.dart';
 import '../shopping/shopping_providers.dart';
 import 'add_meal.dart';
 import 'meal_sheet.dart';
@@ -538,6 +539,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                         onTap: () =>
                             showPeopleSheet(context, repo: repo, plan: shown),
                         child: const Text('People'),
+                      ),
+                      PopupMenuItem(
+                        onTap: () => pickPantryFor(
+                          context,
+                          sharedPlanId: shown.id,
+                          planName: shown.name,
+                        ),
+                        child: const Text('Pantry for this plan'),
                       ),
                       if (owner)
                         PopupMenuItem(

@@ -1,6 +1,64 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/providers.dart';
+import '../../common/snack.dart';
 import 'shared_format.dart';
+
+/// Continue with Google, right where signing in is needed (Plan → Shared,
+/// sharing a pantry). Says why when it can't.
+class ContinueWithGoogle extends ConsumerStatefulWidget {
+  const ContinueWithGoogle({super.key});
+
+  @override
+  ConsumerState<ContinueWithGoogle> createState() => _ContinueWithGoogleState();
+}
+
+class _ContinueWithGoogleState extends ConsumerState<ContinueWithGoogle> {
+  bool _busy = false;
+
+  Future<void> _signIn() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await ref.read(accountRepositoryProvider).signIn();
+    } on AccountException catch (e) {
+      showSnackOn(messenger, e.message);
+    } catch (e) {
+      showSnackOn(messenger, 'Something went wrong ($e). Try again.');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final account = ref.watch(accountRepositoryProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FilledButton.icon(
+          icon: const Icon(Icons.login),
+          label: const Text('Continue with Google'),
+          onPressed: _busy || !account.available ? null : _signIn,
+        ),
+        if (_busy) ...[
+          const SizedBox(height: 12),
+          const LinearProgressIndicator(),
+        ],
+        if (!account.available) ...[
+          const SizedBox(height: 8),
+          Text(
+            "Accounts aren't available right now.",
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
 
 /// A person's initial in a circle, in their own colour (PLAN_5c1).
 class PersonAvatar extends StatelessWidget {

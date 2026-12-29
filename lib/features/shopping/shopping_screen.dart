@@ -15,6 +15,8 @@ import '../common/money.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../pantry/pantry_format.dart';
+import '../pantry/pantry_providers.dart';
+import '../pantry/shared_pantry.dart';
 import '../plan/plan_format.dart';
 import '../plan/plan_providers.dart';
 import 'shopping_providers.dart';
@@ -61,6 +63,8 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     final trips = ref.watch(tripChoicesProvider);
     final trip = ref.watch(shownTripProvider);
     final rows = trip == null ? null : ref.watch(shoppingRowsProvider(trip));
+    final hasSharedPantry =
+        ref.watch(sharedPantriesProvider).value?.isNotEmpty ?? false;
 
     return Scaffold(
       appBar: AppBar(
@@ -83,6 +87,15 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                 onTap: () => _untickAll(trip!, rows!),
                 child: const Text('Untick all'),
               ),
+              if (trip != null && (trip.isShared || hasSharedPantry))
+                PopupMenuItem(
+                  onTap: () => pickPantryFor(
+                    context,
+                    sharedPlanId: trip.sharedPlanId,
+                    planName: trip.name,
+                  ),
+                  child: const Text('Pantry it checks'),
+                ),
             ],
           ),
         ],

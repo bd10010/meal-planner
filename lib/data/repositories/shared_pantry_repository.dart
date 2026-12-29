@@ -107,6 +107,12 @@ class SharedPantryRepository {
     await _pantry.undoMove(moved);
   }
 
+  /// The pantry [pantryId], or null when it's gone from this phone.
+  Future<SharedPantryRow?> pantry(String pantryId) =>
+      (_db.select(_db.sharedPantries)
+            ..where((p) => p.id.equals(pantryId) & p.deletedAt.isNull()))
+          .getSingleOrNull();
+
   /// The pantry [pantryId]'s people, you first, then by name.
   Stream<List<PlanPerson>> watchPeople(String pantryId) {
     final m = _db.pantryMembers, p = _db.profiles;

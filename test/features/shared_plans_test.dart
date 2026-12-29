@@ -361,11 +361,3 @@ void main() {
     expect(live.single.sharedPlanId, isNull);
   });
 }
-
-/// Lets the sync service run: its half-second wait, then the server.
-Future<void> settle(WidgetTester tester) async {
-  for (var i = 0; i < 3; i++) {
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pumpAndSettle();
-  }
-}

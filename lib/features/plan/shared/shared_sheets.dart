@@ -289,19 +289,23 @@ Future<String?> joinSharedPlanInteractive(
 }) => showAppSheet<String>(
   context,
   scrollControlled: true,
-  builder: (ctx) => _JoinSheet(repo: repo),
+  builder: (ctx) => JoinCodeSheet(join: repo.join),
 );
 
-class _JoinSheet extends StatefulWidget {
-  const _JoinSheet({required this.repo});
+/// The code box with Paste and Join, for a shared plan or a shared pantry
+/// (5c-3), whose own switches go under it ([extra]).
+class JoinCodeSheet extends StatefulWidget {
+  const JoinCodeSheet({super.key, required this.join, this.extra = const []});
 
-  final SharedPlanRepository repo;
+  /// Joins with the code; returns the id. Throws [SharedPlanException].
+  final Future<String> Function(String code) join;
+  final List<Widget> extra;
 
   @override
-  State<_JoinSheet> createState() => _JoinSheetState();
+  State<JoinCodeSheet> createState() => _JoinCodeSheetState();
 }
 
-class _JoinSheetState extends State<_JoinSheet> {
+class _JoinCodeSheetState extends State<JoinCodeSheet> {
   final _code = TextEditingController();
   bool _busy = false;
   String? _error;
@@ -339,7 +343,7 @@ class _JoinSheetState extends State<_JoinSheet> {
       _error = null;
     });
     try {
-      final id = await widget.repo.join(_code.text);
+      final id = await widget.join(_code.text);
       if (mounted) Navigator.pop(context, id);
     } on SharedPlanException catch (e) {
       if (mounted) {
@@ -403,6 +407,7 @@ class _JoinSheetState extends State<_JoinSheet> {
               ),
             ),
           ),
+          ...widget.extra,
         ],
       ),
     );
