@@ -981,3 +981,8 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Root cause:** `_running[path] = work().whenComplete(() => _running.remove(path))`. `Map.remove` returns the value it removes, here the future itself, and `whenComplete` waits for a future its callback returns. So it waited for itself.
 **Fix:** a block body, `() { _running.remove(path); }`.
 **Rule:** give `whenComplete` a block body whenever the callback touches a map or list of futures. An arrow returns the value, and a returned future is awaited.
+
+## L-307 (2026-12-29) A server check that unfriended and looked in the same SQL statement still saw the friend
+**Symptom:** `friends_rls.sql` failed at "unfriending" on the real server, though the fake server's tests passed.
+**Root cause:** the check, not the rule. `if remove_friend(x) ... or browse_recipes(true) ...` is one statement, and a `stable` function reads the data as it was when the statement calling it began. As separate statements it passes (64 checks).
+**Rule:** in a server check, a call that changes something gets its own statement, and what it changed is looked at in the next one. Give each condition its own message with the answer in it, so a failure says which part.

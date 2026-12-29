@@ -292,12 +292,25 @@ begin
   checks := checks + 5;
 
   -- Not friends any more: like a stranger again.
-  if public.remove_friend(pa) ->> 'status' <> 'none'
-    or jsonb_array_length(public.browse_recipes(true)) <> 0
-    or jsonb_array_length(public.person_page(pa) -> 'recipes') <> 0 then
-    raise exception 'FAIL unfriending';
+  -- Its own statement: a `stable` function sees the data as it was when
+  -- the statement calling it began, so looking in the same one would still
+  -- show them as friends. (The app's calls are always separate.)
+  answer := public.remove_friend(pa);
+  if answer ->> 'status' <> 'none' then
+    raise exception 'FAIL unfriending: %', answer;
   end if;
-  checks := checks + 1;
+  answer := public.browse_recipes(true);
+  if jsonb_array_length(answer) <> 0 then
+    raise exception 'FAIL browsing after unfriending: %', answer;
+  end if;
+  answer := public.person_page(pa);
+  if jsonb_array_length(answer -> 'recipes') <> 0 then
+    raise exception 'FAIL the page after unfriending: %', answer;
+  end if;
+  select count(*) into n from storage.objects
+  where bucket_id = 'photos' and split_part(name, '/', 1) = ua::text;
+  if n <> 0 then raise exception 'FAIL % photos after unfriending', n; end if;
+  checks := checks + 4;
 
   -- Codes: typed any way, friends at once; a new one ends the old one.
   perform set_config('request.jwt.claims', as_a, true);
