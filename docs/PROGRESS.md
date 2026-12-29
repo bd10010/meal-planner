@@ -14,9 +14,9 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **Emulator (12:15 to 12:21, real server, the owner's second account):** v23 to v24 on real data; its 29 recipes went up for everyone; Home's empty state and card; Friends, the panel, searching people, a person's page, My page; Only me (the server's row emptied) and back to Everyone; the Account switch; dark mode. No errors in logcat. Shut down since.
 - **Not seen on a device, only in widget tests and the server check:** other people's recipes on Home, opening, liking and saving one, requests, codes, someone else's photos. They need a second account with recipes online: the owner's phone, once it has this build.
 - **The emulator has v24 now** (x86_64 split, SHA-1 `4825ff09…4760`): no older build can go on it.
-- **The phone is unchanged** (v23, `1af6fd8`). Its build is ready: `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (SHA-1 `d7b422dc…0db5`). Once it's on, no v23 build (`main` until the merge) can go back on, and the owner's recipes go online for everyone at the first sync.
+- **On the phone since 2026-12-29 13:36:17** (the owner: "yes install"; `install -r` over `1af6fd8`, `firstInstallTime` kept): `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (SHA-1 `d7b422dc…0db5`, the same on the phone), v24. **Not opened by Claude** (Reminders was in front), so the v23 to v24 step hasn't been seen on the phone. Once it has been opened, no v23 build (`main` until the merge) can go back on, and the owner's recipes go online for everyone at the first sync.
 - **Next steps:**
-  1. Ask the owner, then install on the phone (`adb -s R5GL40DL5CR install -r`, L-284).
+  1. ✅ Installed (above).
   2. The owner's try: Library → Home, Friends → the panel → Send my code; hold recipes under Mine → the eye. The emulator can be the friend.
   3. When they say it works, merge into `main` and push.
   4. Then ask what's next: 5d-2 (friends see your week) or something else in PLAN.md.
