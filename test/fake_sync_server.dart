@@ -5,7 +5,8 @@ import 'package:meal_planner/data/sync/sync_backend.dart';
 
 /// The server for sync tests (5c-1): the tables of
 /// `supabase/migrations/20261227230000_shared_plans.sql` and
-/// `20261228220000_shared_pantries.sql` (5c-3), with the same
+/// `20261228220000_shared_pantries.sql` (5c-3), and the friends and
+/// browsing of `20261229200000_friends.sql` (5d), with the same
 /// row-level security and RPCs, in memory. Each phone talks to it through
 /// [as], acting as one account. `server_updated_at` comes from a clock
 /// that moves 1 ms per write, so the 5 s overlap re-reads rows (as it
@@ -23,6 +24,15 @@ class FakeSyncServer {
   /// bytes. Every upload, as (user id, path), in [photoUploads].
   final photos = <String, Uint8List>{};
   final photoUploads = <(String, String)>[];
+
+  /// `friend_links`: who asked whom, and whether it was accepted.
+  final friendLinks = <({String from, String to, bool accepted})>[];
+
+  /// `friend_codes`, by profile id.
+  final friendCodes = <String, String>{};
+
+  /// `recipe_likes`, as (recipe id, profile id).
+  final likes = <(String, String)>{};
 
   final _changes = StreamController<void>.broadcast();
 
@@ -111,13 +121,254 @@ class FakeSyncServer {
     'plan_members' => r['user_id'] == user || _isMember(user, r['plan_id']),
     'planned_meals' => _isMember(user, r['plan_id']),
     'meal_eaters' => _isMealMember(user, r['meal_id']),
-    'recipes' =>
-      r['owner_id'] == _profileOf(user) ||
-          tables['planned_meals']!.values.any(
-            (m) => m['recipe_id'] == r['id'] && _isMember(user, m['plan_id']),
-          ),
+    'recipes' => r['owner_id'] == _profileOf(user) || _canReadRecipe(user, r),
     _ => false,
   };
+
+  /// A dish on a plan you're in uses it, and its owner is or was there.
+  bool _canReadRecipe(String user, ServerRow r) =>
+      tables['planned_meals']!.values.any(
+        (m) =>
+            m['recipe_id'] == r['id'] &&
+            _isMember(user, m['plan_id']) &&
+            tables['plan_members']!.values.any(
+              (o) =>
+                  o['plan_id'] == m['plan_id'] &&
+                  o['profile_id'] == r['owner_id'],
+            ),
+      );
+
+  // Friends and browsing (5d).
+
+  static bool _pair(({String from, String to, bool accepted}) l, a, b) =>
+      (l.from == a && l.to == b) || (l.from == b && l.to == a);
+
+  bool _areFriends(Object? a, Object? b) =>
+      friendLinks.any((l) => l.accepted && _pair(l, a, b));
+
+  bool canBrowse(String user, ServerRow r) {
+    final me = _profileOf(user);
+    final visibility = r['visibility'];
+    if (me == null || r['deleted_at'] != null || visibility == 'private') {
+      return false;
+    }
+    final owner = r['owner_id'];
+    return owner == me ||
+        (visibility == 'public' &&
+            tables['profiles']![owner]!['is_private'] != true) ||
+        _areFriends(owner, me);
+  }
+
+  static Map _recipeOf(ServerRow r) => (r['data']! as Map)['recipe'] as Map;
+
+  static Set<Object?> _photosOf(ServerRow r) => {
+    ?_recipeOf(r)['coverPhoto'],
+    for (final s in _recipeOf(r)['steps'] as List? ?? const [])
+      ?(s as Map)['photo'],
+  };
+
+  bool _canSeePhoto(String user, String path) =>
+      path.startsWith('$user/') ||
+      tables['recipes']!.values.any(
+        (r) =>
+            _photosOf(r).contains(path) &&
+            path.split('/').first ==
+                tables['profiles']![r['owner_id']]!['user_id'] &&
+            (canBrowse(user, r) || _canReadRecipe(user, r)),
+      );
+
+  Map<String, Object?> _likesOf(Object? recipe, String me) => {
+    'likes': likes.where((l) => l.$1 == recipe).length,
+    'liked': likes.contains((recipe, me)),
+  };
+
+  Map<String, Object?> _recipeCard(ServerRow r, String me) {
+    final d = _recipeOf(r);
+    return {
+      'id': r['id'],
+      'owner_id': r['owner_id'],
+      'owner_name': tables['profiles']![r['owner_id']]!['display_name'],
+      'friend': _areFriends(r['owner_id'], me),
+      'title': r['title'],
+      'cover': d['coverPhoto'],
+      'total_minutes': d['totalMinutes'],
+      'prep_minutes': d['prepMinutes'],
+      'cook_minutes': d['cookMinutes'],
+      'tags': d['tags'] ?? const [],
+      'ingredients': [
+        for (final i in d['ingredients'] as List? ?? const [])
+          (i as Map)['name'],
+      ],
+      'created_at': r['created_at'],
+      ..._likesOf(r['id'], me),
+    };
+  }
+
+  Map<String, Object?> _personCard(Object? person, String me) {
+    final p = tables['profiles']![person]!;
+    final link = friendLinks.where((l) => _pair(l, person, me)).firstOrNull;
+    return {
+      'id': p['id'],
+      'name': p['display_name'],
+      'is_private': p['is_private'] == true,
+      'status': person == me
+          ? 'me'
+          : link == null
+          ? 'none'
+          : link.accepted
+          ? 'friend'
+          : link.from == me
+          ? 'sent'
+          : 'received',
+    };
+  }
+
+  static const _socialRpcs = {
+    'browse_recipes',
+    'search_recipes',
+    'person_page',
+    'open_recipe',
+    'recipe_likes_of',
+    'like_recipe',
+    'my_friends',
+    'new_friend_code',
+    'search_people',
+    'add_friend_by_code',
+    'request_friend',
+    'accept_friend',
+    'remove_friend',
+    'set_account_private',
+  };
+
+  Object? _socialRpc(String user, String name, Map<String, Object?> p) {
+    final me = _profileOf(user);
+    if (me == null) throw const SyncRejected('no_profile');
+    List<ServerRow> newest(bool Function(ServerRow) where) => [
+      for (final r in rows('recipes'))
+        if (canBrowse(user, r) && where(r)) r,
+    ]..sort((a, b) => '${b['created_at']}'.compareTo('${a['created_at']}'));
+    List<Object?> cards(Iterable<ServerRow> rows) => [
+      for (final r in rows) _recipeCard(r, me),
+    ];
+    bool has(Object? text, String query) =>
+        '$text'.toLowerCase().contains(query.toLowerCase());
+    ServerRow recipe() {
+      final r = tables['recipes']![p['p_recipe']];
+      if (r == null || !canBrowse(user, r)) {
+        throw const SyncRejected('no_recipe');
+      }
+      return r;
+    }
+
+    void link(String other, {required bool accept}) {
+      final at = friendLinks.indexWhere((l) => _pair(l, me, other));
+      if (at < 0) {
+        friendLinks.add((from: me, to: other, accepted: accept));
+      } else if (accept || friendLinks[at].to == me) {
+        final l = friendLinks[at];
+        friendLinks[at] = (from: l.from, to: l.to, accepted: true);
+      }
+    }
+
+    final other = p['p_profile'] as String?;
+    switch (name) {
+      case 'browse_recipes':
+        return cards(
+          newest(
+            (r) =>
+                r['owner_id'] != me &&
+                (p['p_friends'] != true || _areFriends(r['owner_id'], me)),
+          ),
+        );
+      case 'search_recipes':
+        final q = p['p_query']! as String;
+        if (q.length < 2) return const <Object?>[];
+        return cards(
+          newest(
+            (r) =>
+                r['owner_id'] != me &&
+                (has(r['title'], q) ||
+                    (_recipeCard(r, me)['ingredients']! as List).any(
+                      (i) => has(i, q),
+                    )),
+          ),
+        );
+      case 'person_page':
+        if (tables['profiles']![other] == null) {
+          throw const SyncRejected('no_person');
+        }
+        return {
+          ..._personCard(other, me),
+          'recipes': cards(newest((r) => r['owner_id'] == other)),
+        };
+      case 'open_recipe':
+        final r = recipe();
+        return {
+          'recipe': {...r},
+          'owner_name': tables['profiles']![r['owner_id']]!['display_name'],
+        };
+      case 'recipe_likes_of':
+        return _likesOf(recipe()['id'], me);
+      case 'like_recipe':
+        final r = recipe();
+        if (r['owner_id'] == me) throw const SyncRejected('own_recipe');
+        final like = (r['id']! as String, me);
+        p['p_on'] == true ? likes.add(like) : likes.remove(like);
+        return _likesOf(r['id'], me);
+      case 'my_friends':
+        final people = [
+          for (final l in friendLinks)
+            if (l.from == me || l.to == me)
+              _personCard(l.from == me ? l.to : l.from, me),
+        ]..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
+        return {
+          'code': friendCodes[me] ??= _nextCode(),
+          'is_private': tables['profiles']![me]!['is_private'] == true,
+          'people': people,
+        };
+      case 'new_friend_code':
+        return friendCodes[me] = _nextCode();
+      case 'search_people':
+        final q = p['p_query']! as String;
+        return [
+          if (q.length >= 2)
+            for (final r in rows('profiles'))
+              if (r['id'] != me && has(r['display_name'], q))
+                _personCard(r['id'], me),
+        ];
+      case 'add_friend_by_code':
+        final code = (p['p_code']! as String)
+            .replaceAll(RegExp('[^A-Za-z0-9]'), '')
+            .toUpperCase();
+        final found = friendCodes.entries
+            .where((e) => e.value == code)
+            .firstOrNull
+            ?.key;
+        if (found == null) throw const SyncRejected('no_friend_code');
+        if (found == me) throw const SyncRejected('own_code');
+        link(found, accept: true);
+        return _personCard(found, me);
+      case 'request_friend':
+        if (other == me || tables['profiles']![other] == null) {
+          throw const SyncRejected('no_person');
+        }
+        link(other!, accept: false);
+        return _personCard(other, me);
+      case 'accept_friend':
+        final at = friendLinks.indexWhere(
+          (l) => l.from == other && l.to == me && !l.accepted,
+        );
+        if (at >= 0) link(other!, accept: true);
+        return _personCard(other, me);
+      case 'remove_friend':
+        friendLinks.removeWhere((l) => _pair(l, me, other));
+        return _personCard(other, me);
+      case 'set_account_private':
+        _write('profiles', {'id': me, 'is_private': p['p_private']});
+        return null;
+    }
+    throw SyncRejected('error', 'no RPC $name');
+  }
 
   bool _canWrite(String user, String table, ServerRow row) {
     final old = tables[table]![row['id']];
@@ -228,6 +479,7 @@ class FakeSyncServer {
 
   Object? _rpc(String user, String name, Map<String, Object?> p) {
     if (name.endsWith('_shared_pantry')) return _pantryRpc(user, name, p);
+    if (_socialRpcs.contains(name)) return _socialRpc(user, name, p);
     final me = _profileOf(user);
     ServerRow plan(Object? id) => tables['shared_plans']![id]!;
     void owner(Object? planId) {
@@ -446,7 +698,16 @@ class FakeSyncBackend implements SyncBackend {
   @override
   Future<Uint8List?> downloadPhoto(String path) async {
     _online();
-    return server.photos[path];
+    // Storage says "not found" for one you may not read.
+    return server._canSeePhoto(userId, path) ? server.photos[path] : null;
+  }
+
+  @override
+  Future<void> deletePhotos(List<String> paths) async {
+    _online();
+    for (final path in paths) {
+      if (path.startsWith('$userId/')) server.photos.remove(path);
+    }
   }
 
   @override

@@ -8,6 +8,7 @@ import '../../domain/pantry/pantry.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/recipes/recipe_draft.dart';
+import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/recipes/recipe_file.dart';
 import '../db/database.dart';
 import '../repositories/recipe_repository.dart';
@@ -50,6 +51,10 @@ enum SyncStatus {
 ///
 /// A shared pantry (5c-3, D-291) works the same way: its people come down
 /// as a plan's do, and its food goes both ways as dishes do.
+///
+/// Your recipes go up unless they're Only me (5d, D-301). Other people's
+/// come down only with a shared plan, or one at a time when you open one
+/// ([applyBrowsed]): looking through them is `SocialRepository`'s.
 class SyncService {
   SyncService(
     this._db,
@@ -231,6 +236,66 @@ class SyncService {
       for (final q in queued)
         if (!_pushOrder.contains(q.rowTable)) q,
     ]);
+    if (queued.any((q) => q.rowTable == 'recipes')) {
+      await _dropUnusedPhotos(me);
+    }
+  }
+
+  /// The recipes of yours a shared plan uses, or ever used: people there
+  /// may still need them (someone who left kept a copy of the dish).
+  Future<Set<String>> _onSharedPlans() async {
+    final m = _db.plannedMeals;
+    final q = _db.selectOnly(m, distinct: true)
+      ..addColumns([m.recipeId])
+      ..where(m.sharedPlanId.isNotNull() & m.recipeId.isNotNull());
+    return {for (final r in await q.get()) r.read(m.recipeId)!};
+  }
+
+  /// Takes this account's photos that no recipe online needs any more out
+  /// of the bucket: a recipe became Only me or was deleted, or its photo
+  /// was changed. Only photos this phone sent (`sync_state` has them). If
+  /// the server can't be reached, the next push with a recipe tries again.
+  Future<void> _dropUnusedPhotos(String me) async {
+    final userId = await _myUserId();
+    if (userId == null) return;
+    final prefix = 'photo:$userId/';
+    final sent = {
+      for (final s in await (_db.select(
+        _db.syncState,
+      )..where((s) => s.serverTable.like('$prefix%'))).get())
+        s.serverTable.substring(prefix.length),
+    };
+    if (sent.isEmpty) return;
+    final shared = await _onSharedPlans();
+    final online = {
+      for (final r in await (_db.select(
+        _db.recipes,
+      )..where((r) => r.ownerId.equals(me) & r.deletedAt.isNull())).get())
+        if (r.visibility != RecipeVisibility.private || shared.contains(r.id))
+          r.id: r.coverPhoto,
+    };
+    String nameOf(String path) => path.split('/').last;
+    final used = {for (final c in online.values) ?c}.map(nameOf).toSet();
+    final steps = await (_db.select(
+      _db.recipeSteps,
+    )..where((s) => s.photo.isNotNull())).get();
+    for (final s in steps) {
+      if (online.containsKey(s.recipeId)) used.add(nameOf(s.photo!));
+    }
+    final unused = [...sent.difference(used)];
+    for (var i = 0; i < unused.length; i += _batch) {
+      final names = unused.sublist(i, min(i + _batch, unused.length));
+      try {
+        await _backend.deletePhotos([for (final n in names) '$userId/$n']);
+      } on SyncRejected catch (e) {
+        debugPrint("Sync: photos couldn't be removed: $e");
+        continue;
+      }
+      // Forgotten, so a photo that's needed again goes up again.
+      await (_db.delete(
+        _db.syncState,
+      )..where((s) => s.serverTable.isIn(names.map((n) => '$prefix$n')))).go();
+    }
   }
 
   /// The largest photo sent (the bucket's limit): a bigger one stays on
@@ -322,6 +387,21 @@ class SyncService {
           _db.recipes,
         )..where((r) => r.id.equals(id))).getSingleOrNull();
         if (r == null || r.ownerId != me) return null;
+        // Only me, or deleted, and no shared plan ever used it: what the
+        // server has of it is emptied, its name too (D-302).
+        if ((r.visibility == RecipeVisibility.private || r.deletedAt != null) &&
+            !(await _onSharedPlans()).contains(id)) {
+          return {
+            'id': r.id,
+            'owner_id': r.ownerId,
+            'title': 'Recipe',
+            'data': recipeToJson(
+              const SentRecipe(draft: RecipeDraft(title: 'Recipe')),
+            ),
+            'visibility': RecipeVisibility.private.name,
+            ..._times(r.createdAt, r.updatedAt, r.deletedAt),
+          };
+        }
         // Its photos go up first, to the account's own folder in the
         // bucket; `data` names them there (step 7, D-271).
         final userId = await _myUserId();
@@ -474,6 +554,29 @@ class SyncService {
     await _applyRows('shared_pantries', [pantry], me, backfill);
     backfill.pantries.add(pantry['id']! as String);
     await _backfillAll(backfill, me);
+  }
+
+  /// Someone else's recipe, opened while looking through theirs (5d): the
+  /// server's [recipe] row, and its owner's name. It's kept on this phone
+  /// as a shared plan's recipes are, hidden from the Library and the
+  /// planner, so the recipe page can show it.
+  Future<void> applyBrowsed(ServerRow recipe, String ownerName) async {
+    final me = await _meId();
+    final owner = recipe['owner_id']! as String;
+    if (owner == me) return;
+    await _applying(() async {
+      // The server shows a stranger's profile only through the RPCs, so
+      // [_fetchNeeds] couldn't find their name.
+      await _db
+          .into(_db.profiles)
+          .insert(
+            ProfilesCompanion.insert(id: Value(owner), displayName: ownerName),
+            onConflict: DoUpdate(
+              (_) => ProfilesCompanion(displayName: Value(ownerName)),
+            ),
+          );
+    });
+    await _applyRows('recipes', [recipe], me, _Backfill());
   }
 
   /// After leaving [pantryId], or deleting it (the server already knows):

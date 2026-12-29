@@ -36,7 +36,8 @@ class SyncOffline implements Exception {
 
 /// The server said no: [key] is an RPC's error (`no_plan`, `not_owner`,
 /// `not_member`, `owner_cannot_leave`, `no_profile`, and a pantry's
-/// `no_pantry`, `last_member`, `not_alone`), or `permission` for
+/// `no_pantry`, `last_member`, `not_alone`; friends' and recipes', 5d, are
+/// in `SocialRepository`), or `permission` for
 /// row-level security, or `error` for anything else ([detail] says what).
 class SyncRejected implements Exception {
   const SyncRejected(this.key, [this.detail]);
@@ -80,6 +81,10 @@ abstract class SyncBackend {
 
   /// The photo at [path] in the `photos` bucket; null when it isn't there.
   Future<Uint8List?> downloadPhoto(String path);
+
+  /// Removes the photos at [paths] (the account's own folder) from the
+  /// `photos` bucket; ones that aren't there are fine.
+  Future<void> deletePhotos(List<String> paths);
 
   /// Something changed on the server that this account may read (Realtime):
   /// time to pull. Connected while someone listens.
@@ -127,6 +132,10 @@ class NoSyncBackend implements SyncBackend {
 
   @override
   Future<Uint8List?> downloadPhoto(String path) async =>
+      throw const SyncOffline();
+
+  @override
+  Future<void> deletePhotos(List<String> paths) async =>
       throw const SyncOffline();
 
   @override

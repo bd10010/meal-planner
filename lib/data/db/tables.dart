@@ -53,6 +53,10 @@ class Profiles extends Table with SyncedRow {
 
 class Recipes extends Table with SyncedRow {
   TextColumn get ownerId => text().references(Profiles, #id)();
+
+  /// Who can see it (D-301). The column's own default is Only me, so a row
+  /// nobody thought about is never shown: `RecipeRepository` sets Everyone
+  /// on a new recipe of yours.
   TextColumn get visibility => textEnum<RecipeVisibility>().withDefault(
     Constant(RecipeVisibility.private.name),
   )();

@@ -23,6 +23,7 @@ class Phone {
     backend = server.as(userId);
     sync = SyncService(db, backend, recipes, files);
     shared = SharedPlanRepository(db, backend, sync);
+    social = SocialRepository(db, backend, sync);
     pantry = PantryRepository(db);
     pantries = SharedPantryRepository(db, backend, sync, pantry);
   }
@@ -38,6 +39,7 @@ class Phone {
   late final FakeSyncBackend backend;
   late final SyncService sync;
   late final SharedPlanRepository shared;
+  late final SocialRepository social;
   late final PantryRepository pantry;
   late final SharedPantryRepository pantries;
 

@@ -369,8 +369,12 @@ void main() {
     expect(onSam.coverPhoto, cover);
     expect(sam.files.photos.file(cover).readAsBytesSync(), bytes);
 
-    // A change to the recipe sends it again, but not the photo.
+    // A change to the recipe sends it again, but not the photo. (Making it
+    // a favorite sends nothing: that's Ben's alone, D-302.)
     await ben.recipes.setFavorite(chili, true);
+    expect(await ben.outboxCount(), 0);
+    await (ben.db.update(ben.db.recipes)..where((r) => r.id.equals(chili)))
+        .write(const RecipesCompanion(notes: Value('More beans')));
     expect(await ben.outboxCount(), 1);
     await ben.sync.syncNow();
     expect(server.photoUploads, [('u-ben', remote)]);

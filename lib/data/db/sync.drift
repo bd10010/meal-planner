@@ -1,7 +1,7 @@
 -- The sync outbox's triggers (5c-1, D-271, D-281): every change to a
 -- shared row queues (table, row id), so no repository can forget one.
 -- None fires while the sync service applies server rows (a row in
--- sync_applying). Upgrade steps 21 and 22 in database.dart have the same
+-- sync_applying). Upgrade steps 21, 22 and 24 in database.dart have the same
 -- SQL: keep them in step (the generated migration test compares them).
 --
 -- Repositories never set a shared dish's shared_plan_id back to null
@@ -85,16 +85,38 @@ BEGIN
   SET version = version + 1, queued_at = excluded.queued_at;
 END;
 
--- Your recipe, edited while a live shared dish uses it. saveRecipe always
--- updates the recipe's row, so a change to its parts (D-018) lands here.
+-- Your recipe, new: it goes up unless it's Only me (5d, D-301). Single
+-- items (own_food_id) aren't recipes to show anyone.
+CREATE TRIGGER recipes_sync_insert AFTER INSERT ON recipes
+WHEN NOT EXISTS (SELECT 1 FROM sync_applying)
+  AND new.own_food_id IS NULL AND new.visibility <> 'private'
+  AND new.deleted_at IS NULL
+  AND new.owner_id IN (SELECT p.id FROM profiles p WHERE p.is_me = 1)
+BEGIN
+  INSERT INTO sync_outbox (row_table, row_id, version, queued_at)
+  VALUES ('recipes', new.id, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  ON CONFLICT (row_table, row_id) DO UPDATE
+  SET version = version + 1, queued_at = excluded.queued_at;
+END;
+
+-- Your recipe, changed, while others can see it, or could until now (it
+-- just became Only me), or while a live shared dish uses it. saveRecipe
+-- always updates the recipe's row, so a change to its parts (D-018) lands
+-- here. Rating it, making it a favorite or cooking it is yours alone and
+-- sends nothing.
 CREATE TRIGGER recipes_sync_update AFTER UPDATE ON recipes
 WHEN NOT EXISTS (SELECT 1 FROM sync_applying)
+  AND new.rating IS old.rating AND new.is_favorite IS old.is_favorite
+  AND new.times_cooked IS old.times_cooked
+  AND new.last_cooked_at IS old.last_cooked_at
   AND new.owner_id IN (SELECT p.id FROM profiles p WHERE p.is_me = 1)
-  AND EXISTS (
-    SELECT 1 FROM planned_meals pm
-    WHERE pm.recipe_id = new.id AND pm.shared_plan_id IS NOT NULL
-      AND pm.deleted_at IS NULL
-  )
+  AND ((new.own_food_id IS NULL
+      AND (new.visibility <> 'private' OR old.visibility <> 'private'))
+    OR EXISTS (
+      SELECT 1 FROM planned_meals pm
+      WHERE pm.recipe_id = new.id AND pm.shared_plan_id IS NOT NULL
+        AND pm.deleted_at IS NULL
+    ))
 BEGIN
   INSERT INTO sync_outbox (row_table, row_id, version, queued_at)
   VALUES ('recipes', new.id, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))

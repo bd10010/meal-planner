@@ -1432,6 +1432,10 @@ class Recipe extends DataClass implements Insertable<Recipe> {
   final DateTime updatedAt;
   final DateTime? deletedAt;
   final String ownerId;
+
+  /// Who can see it (D-301). The column's own default is Only me, so a row
+  /// nobody thought about is never shown: `RecipeRepository` sets Everyone
+  /// on a new recipe of yours.
   final RecipeVisibility visibility;
   final String title;
   final String? description;
@@ -20711,8 +20715,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'CREATE TRIGGER meal_eaters_sync_update AFTER UPDATE ON meal_eaters WHEN NOT EXISTS (SELECT 1 FROM sync_applying) AND(old.eating IS NOT new.eating OR old.deleted_at IS NOT new.deleted_at)BEGIN INSERT INTO sync_outbox (row_table, row_id, version, queued_at) VALUES (\'meal_eaters\', new.id, 1, strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\')) ON CONFLICT (row_table, row_id) DO UPDATE SET version = version + 1, queued_at = excluded.queued_at;END',
     'meal_eaters_sync_update',
   );
+  late final Trigger recipesSyncInsert = Trigger(
+    'CREATE TRIGGER recipes_sync_insert AFTER INSERT ON recipes WHEN NOT EXISTS (SELECT 1 FROM sync_applying) AND new.own_food_id IS NULL AND new.visibility <> \'private\' AND new.deleted_at IS NULL AND new.owner_id IN (SELECT p.id FROM profiles AS p WHERE p.is_me = 1) BEGIN INSERT INTO sync_outbox (row_table, row_id, version, queued_at) VALUES (\'recipes\', new.id, 1, strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\')) ON CONFLICT (row_table, row_id) DO UPDATE SET version = version + 1, queued_at = excluded.queued_at;END',
+    'recipes_sync_insert',
+  );
   late final Trigger recipesSyncUpdate = Trigger(
-    'CREATE TRIGGER recipes_sync_update AFTER UPDATE ON recipes WHEN NOT EXISTS (SELECT 1 FROM sync_applying) AND new.owner_id IN (SELECT p.id FROM profiles AS p WHERE p.is_me = 1) AND EXISTS (SELECT 1 FROM planned_meals AS pm WHERE pm.recipe_id = new.id AND pm.shared_plan_id IS NOT NULL AND pm.deleted_at IS NULL) BEGIN INSERT INTO sync_outbox (row_table, row_id, version, queued_at) VALUES (\'recipes\', new.id, 1, strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\')) ON CONFLICT (row_table, row_id) DO UPDATE SET version = version + 1, queued_at = excluded.queued_at;END',
+    'CREATE TRIGGER recipes_sync_update AFTER UPDATE ON recipes WHEN NOT EXISTS (SELECT 1 FROM sync_applying) AND new.rating IS old.rating AND new.is_favorite IS old.is_favorite AND new.times_cooked IS old.times_cooked AND new.last_cooked_at IS old.last_cooked_at AND new.owner_id IN (SELECT p.id FROM profiles AS p WHERE p.is_me = 1) AND((new.own_food_id IS NULL AND(new.visibility <> \'private\' OR old.visibility <> \'private\'))OR EXISTS (SELECT 1 FROM planned_meals AS pm WHERE pm.recipe_id = new.id AND pm.shared_plan_id IS NOT NULL AND pm.deleted_at IS NULL))BEGIN INSERT INTO sync_outbox (row_table, row_id, version, queued_at) VALUES (\'recipes\', new.id, 1, strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\')) ON CONFLICT (row_table, row_id) DO UPDATE SET version = version + 1, queued_at = excluded.queued_at;END',
     'recipes_sync_update',
   );
   late final $SharedPantriesTable sharedPantries = $SharedPantriesTable(this);
@@ -20805,6 +20813,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     mealEaters,
     mealEatersSyncInsert,
     mealEatersSyncUpdate,
+    recipesSyncInsert,
     recipesSyncUpdate,
     sharedPantries,
     pantryItems,
@@ -20879,6 +20888,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       on: TableUpdateQuery.onTableName(
         'meal_eaters',
         limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('sync_outbox', kind: UpdateKind.insert)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'recipes',
+        limitUpdateKind: UpdateKind.insert,
       ),
       result: [TableUpdate('sync_outbox', kind: UpdateKind.insert)],
     ),

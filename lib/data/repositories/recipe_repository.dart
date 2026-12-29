@@ -718,10 +718,14 @@ class RecipeRepository {
   ///
   /// [versionOf]: the recipe joins that recipe's dish as its last version
   /// (D-230), and may have its name.
+  ///
+  /// [visibility]: who can see a new recipe (D-301). A single item is
+  /// always Only me; an edit keeps what it had ([setVisibility]).
   Future<String> saveRecipe(
     RecipeDraft d, {
     String? ownFoodId,
     String? versionOf,
+    RecipeVisibility visibility = RecipeVisibility.public,
   }) => _db.transaction(() async {
     if (ownFoodId == null) {
       if (await sameNameAs(d.title, exceptId: d.id, versionOf: versionOf)
@@ -730,7 +734,13 @@ class RecipeRepository {
       }
     }
     final id = d.id ?? newId();
-    await _writeRecipe(d, id: id, isNew: d.id == null, ownFoodId: ownFoodId);
+    await _writeRecipe(
+      d,
+      id: id,
+      isNew: d.id == null,
+      ownFoodId: ownFoodId,
+      visibility: ownFoodId == null ? visibility : RecipeVisibility.private,
+    );
     if (versionOf != null) await _join(id, versionOf);
     return id;
   });
@@ -767,6 +777,7 @@ class RecipeRepository {
     required bool isNew,
     String? ownFoodId,
     String? ownerId,
+    RecipeVisibility visibility = RecipeVisibility.private,
     Value<DateTime?> deletedAt = const Value.absent(),
   }) async {
     final now = DateTime.now();
@@ -815,6 +826,7 @@ class RecipeRepository {
             fields.copyWith(
               id: Value(id),
               ownerId: Value(ownerId ?? await meId()),
+              visibility: Value(visibility),
               createdAt: Value(now),
             ),
           );
@@ -977,6 +989,42 @@ class RecipeRepository {
 
   Future<void> setRating(String id, int? rating) =>
       _update(id, RecipesCompanion(rating: Value(rating)));
+
+  /// Who can see [ids] from now on (D-301), with every version of their
+  /// dishes (a Library tile stands for them all, D-230). Returns what each
+  /// was, for [restoreVisibility].
+  Future<Map<String, RecipeVisibility>> setVisibility(
+    Iterable<String> ids,
+    RecipeVisibility visibility,
+  ) => _db.transaction(() async {
+    final all = {for (final id in ids) ...await _dishMates(id), ...ids};
+    final rows =
+        await (_db.select(_db.recipes)..where(
+              (r) =>
+                  r.id.isIn(all) &
+                  r.deletedAt.isNull() &
+                  r.ownFoodId.isNull() &
+                  r.ownerId.isInQuery(meQuery(_db)) &
+                  r.visibility.equalsValue(visibility).not(),
+            ))
+            .get();
+    await (_db.update(
+      _db.recipes,
+    )..where((r) => r.id.isIn([for (final r in rows) r.id]))).write(
+      RecipesCompanion(
+        visibility: Value(visibility),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+    return {for (final r in rows) r.id: r.visibility};
+  });
+
+  Future<void> restoreVisibility(Map<String, RecipeVisibility> was) =>
+      _db.transaction(() async {
+        for (final MapEntry(:key, :value) in was.entries) {
+          await _update(key, RecipesCompanion(visibility: Value(value)));
+        }
+      });
 
   /// Soft delete; [restore] undoes it.
   Future<void> delete(String id) =>

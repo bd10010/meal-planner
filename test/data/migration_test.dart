@@ -36,6 +36,7 @@ import '../generated_migrations/schema_v19.dart' as v19;
 import '../generated_migrations/schema_v20.dart' as v20;
 import '../generated_migrations/schema_v21.dart' as v21;
 import '../generated_migrations/schema_v22.dart' as v22;
+import '../generated_migrations/schema_v23.dart' as v23;
 import 'sync_trigger_checks.dart';
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
@@ -1149,6 +1150,60 @@ void main() {
     final chili = (await chosen.watch().first).single;
     expect((chili.title, chili.servings), ('Chili', 6));
     expect(chili.bought, isEmpty);
+    await db.close();
+  });
+
+  test('v23 → v24: your recipes become Everyone and wait to go up; single '
+      'items, deleted ones and other people\'s stay as they were, and the '
+      'triggers work (5d, D-301)', () async {
+    final schema = await verifier.schemaAt(23);
+    final old = v23.DatabaseAtV23(schema.newConnection());
+    const at = "'2026-12-29T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
+      "VALUES ('me', $at, $at, 'Ben', 1), ('sam', $at, $at, 'Sam', 0)",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, deleted_at, owner_id, '
+      'title, own_food_id, rating) VALUES '
+      "('r1', $at, $at, NULL, 'me', 'Chili', NULL, 5), "
+      "('old', $at, $at, $at, 'me', 'Old soup', NULL, NULL), "
+      "('item1', $at, $at, NULL, 'me', 'Chips', 'f1', NULL), "
+      "('samsR', $at, $at, NULL, 'sam', 'Brownies', NULL, NULL)",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 24);
+    final rows = await db
+        .customSelect('SELECT id, visibility, rating FROM recipes ORDER BY id')
+        .get();
+    expect(
+      {
+        for (final r in rows)
+          r.read<String>('id'): r.read<String>('visibility'),
+      },
+      {
+        'item1': 'private',
+        'old': 'private',
+        'r1': 'public',
+        'samsR': 'private',
+      },
+    );
+    expect(
+      rows.singleWhere((r) => r.read<String>('id') == 'r1').read<int>('rating'),
+      5,
+    );
+    expect(await outbox(db), {'recipes:r1': 1});
+    await checkRecipeTriggers(db);
+    // The rule for shared dishes still holds. (Its recipes are Only me.)
+    await db.customStatement(
+      "UPDATE recipes SET visibility = 'private' WHERE id = 'r1'",
+    );
+    await db.customStatement("DELETE FROM recipes WHERE id = 'samsR'");
+    await db.customStatement("DELETE FROM profiles WHERE id = 'sam'");
+    await checkSyncTriggers(db);
     await db.close();
   });
 }
