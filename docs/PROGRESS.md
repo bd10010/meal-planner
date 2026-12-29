@@ -6,20 +6,24 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-29 (session "Friends and recipe browsing": 5d built, server applied, seen on the emulator; waiting for the owner's try; D-301, D-302)
+## Status as of 2026-12-29 (session "Friends and recipe browsing": 5d built, server applied, tried on two devices; waiting for the owner's try; D-301 to D-303)
 - **Where:** branch **`phase-5d-friends`** (pushed), in the main folder, from `main` at `4426576`. **Schema v24.** What it does and how: `docs/PLAN_5d.md`.
 - **Code:** `lib/features/library/` (`home_view.dart`, `friends_view.dart`, `person_screen.dart`, `who_can_see.dart`, `social_parts.dart`, `social_providers.dart`), `lib/domain/sharing/social.dart` and `recommend.dart`, `lib/data/repositories/social_repository.dart`, `lib/data/photos/remote_photos.dart`, `SyncService._dropUnusedPhotos`.
 - **Server: applied** to the owner's Supabase with their OK: `supabase/migrations/20261229200000_friends.sql`. Checks, all rolled back: `friends_rls.sql` 64, `photos_rls.sql` 7 (rewritten: a photo needs a recipe you may see), `shared_plans_rls.sql` 36, `shared_pantries_rls.sql` 29. No made-up rows left. `db advisors`: only the app's own functions and the known password note.
-- **Tests:** **1167** pass, analyze and format clean. 12 mutations: 11 caught (3 only after new tests; one of those showed that no test covered a hidden recipe's photo leaving the server). The 12th, the heart filling before the server answers, can't be told apart with a fake server that answers at once.
+- **Tests:** **1171** pass, analyze and format clean. 12 mutations: 11 caught (3 only after new tests; one of those showed that no test covered a hidden recipe's photo leaving the server). The 12th, the heart filling before the server answers, can't be told apart with a fake server that answers at once.
 - **Emulator (12:15 to 12:21, real server, the owner's second account):** v23 to v24 on real data; its 29 recipes went up for everyone; Home's empty state and card; Friends, the panel, searching people, a person's page, My page; Only me (the server's row emptied) and back to Everyone; the Account switch; dark mode. No errors in logcat. Shut down since.
-- **Not seen on a device, only in widget tests and the server check:** other people's recipes on Home, opening, liking and saving one, requests, codes, someone else's photos. They need a second account with recipes online: the owner's phone, once it has this build.
+- **Tried by Claude with two accounts, phone + emulator, real server (17:07 to 17:11, the owner's OK), on the 13:36 build:** v23 to v24 on the phone's real data (8 recipes, the plan there); its 8 recipes went up for everyone; Ben's recipes on Home; finding Ben by name (no email), Add, the request with its badge, Accept, both sides see each other's recipes with photos; opening one, liking and taking it back, saving (Only me, not on the server) and deleting the copy; live updates reconnected after an expired sign-in. **The two accounts are friends now**, left so; no likes or copies left. Home's information card on the phone was left for the owner.
+- **Found and fixed after it (D-303, L-309), seen only in tests:** new requests showed only after pulling down; the Accept tick was dark on dark; "Search" opened the panel without the keyboard; "Pick sides" and "Save to my recipes" (after saving) on someone else's recipe.
+- **Not tried on a device:** adding by code, Send my code's share sheet, Friends / Only me seen from the other side.
 - **The emulator has v24 now** (x86_64 split, SHA-1 `4825ff09…4760`): no older build can go on it.
-- **On the phone since 2026-12-29 13:36:17** (the owner: "yes install"; `install -r` over `1af6fd8`, `firstInstallTime` kept): `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (SHA-1 `d7b422dc…0db5`, the same on the phone), v24. **Not opened by Claude** (Reminders was in front), so the v23 to v24 step hasn't been seen on the phone. Once it has been opened, no v23 build (`main` until the merge) can go back on, and the owner's recipes go online for everyone at the first sync.
+- **On the phone since 2026-12-29 13:36:17** (the owner: "yes install"; `install -r` over `1af6fd8`, `firstInstallTime` kept): `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (SHA-1 `d7b422dc…0db5`, the same on the phone), v24. Opened at 17:07, so no v23 build (`main` until the merge) can go back on.
+- **On the phone since 2026-12-29 17:31:04: the build with the fixes** (the owner: "yes install it"; code of `3e10946`, `firstInstallTime` kept): the same path, SHA-1 `ae7eca87…b43a`. It starts without errors; the fixes themselves weren't looked at there. The emulator still has the build without them (the new one: x86_64 `fd3e3c33…e173`).
 - **Next steps:**
-  1. ✅ Installed (above).
+  1. ✅ Installed, with the fixes (above).
   2. The owner's try: Library → Home, Friends → the panel → Send my code; hold recipes under Mine → the eye. The emulator can be the friend.
   3. When they say it works, merge into `main` and push.
   4. Then ask what's next: 5d-2 (friends see your week) or something else in PLAN.md.
+- **Another session** builds unique usernames on `phase-5d-usernames` (worktree `B:\Personal\Meal-Plan_usernames`, from this branch); it takes D-305 and L-312 on.
 - **For real friends:** each one's Gmail must be a Google test user first (D-276).
 - **Merge message:**
   ```
@@ -29,7 +33,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
   search), Mine, and Friends with a side panel: friend codes, requests,
   searching people. Recipes can be liked and saved. Each recipe is for
   Everyone, Friends or Only me, and an account can be private. Browsing is
-  online only, through server functions. Schema v24. D-301, D-302.
+  online only, through server functions. Schema v24. D-301 to D-303.
   ```
 
 ## Status as of 2026-12-29 (session "Shared pantries", part 3: tried on two devices; live updates fixed, L-298)

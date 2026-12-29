@@ -378,15 +378,18 @@ class SocialSearchField extends StatelessWidget {
     required this.controller,
     required this.hint,
     required this.onChanged,
+    this.autofocus = false,
   });
 
   final TextEditingController controller;
   final String hint;
+  final bool autofocus;
   final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
+    autofocus: autofocus,
     onChanged: onChanged,
     textInputAction: TextInputAction.search,
     decoration: InputDecoration(

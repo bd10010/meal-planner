@@ -18,6 +18,7 @@ import '../common/screen_awake.dart';
 import '../common/snack.dart';
 import '../ingredients/own_food_sheet.dart';
 import '../library/social_parts.dart';
+import '../library/social_providers.dart';
 import '../library/who_can_see.dart';
 import '../plan/add_meal.dart';
 import '../plan/shared/shared_format.dart' show firstName;
@@ -169,6 +170,14 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
     final ownerName = theirs
         ? firstName(ref.watch(profileNamesProvider).value?[r.ownerId] ?? '')
         : null;
+    // One of yours has its name: saving would be refused (D-027).
+    final saved =
+        theirs &&
+        (ref
+                .watch(myRecipeNamesProvider)
+                .value
+                ?.contains(recipeNameKey(r.title)) ??
+            false);
     final hasVersions =
         (ref.watch(recipeVersionsProvider(_id)).value ?? const []).isNotEmpty;
 
@@ -279,11 +288,18 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                           ),
                         ),
                       ),
-                      FilledButton.tonalIcon(
-                        icon: const Icon(Icons.bookmark_add_outlined),
-                        label: const Text('Save to my recipes'),
-                        onPressed: () => _saveAsMine(r.id),
-                      ),
+                      if (saved)
+                        FilledButton.tonalIcon(
+                          icon: const Icon(Icons.bookmark),
+                          label: const Text('In your recipes'),
+                          onPressed: null,
+                        )
+                      else
+                        FilledButton.tonalIcon(
+                          icon: const Icon(Icons.bookmark_add_outlined),
+                          label: const Text('Save to my recipes'),
+                          onPressed: () => _saveAsMine(r.id),
+                        ),
                     ],
                   ),
                 ] else ...[
@@ -391,7 +407,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     ),
                   ],
                 ),
-                if (showsGoesWith(d)) GoesWithSection(detail: d),
+                if (!theirs && showsGoesWith(d)) GoesWithSection(detail: d),
                 const Divider(height: 32),
                 Row(
                   children: [

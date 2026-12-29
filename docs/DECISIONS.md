@@ -1959,6 +1959,11 @@ Entry format:
 **Rejected:** showing who liked a recipe; the server ranking by your ratings (they'd have to be uploaded).
 **Revisit if:** the server's 1 GB fills up (photos go up unshrunk), or "For you" gets slow with hundreds of recipes (it fetches the 200 newest and the 100 most liked).
 
+## D-303 (2026-12-29) When Friends asks the server again (Claude's choice, after the two-device try; amends D-302)
+- **Friend requests are asked for again** when the Friends tab is tapped, when its panel opens, and each time the app comes back. Before: only by pulling down, or after 10 minutes away, so a request could sit unseen behind an open panel. Home and the friends' recipes keep the 10 minutes.
+- **Someone else's recipe page:** no "Goes with" (it's read only, D-281), and "In your recipes" in place of "Save to my recipes" when one of yours has its name.
+**Rejected for now:** live updates for requests (one more thing on the live connection for something rare).
+
 ## D-305 (2026-12-29) Usernames: @samlee tells two Sam Lees apart (server only, no schema change)
 The owner asked whether names are unique "so can search for people and distinguish between people with same name", and said "add usernames" to the proposal below.
 - **Everyone has one, made for them** from their name when they first sign in: samlee, then samlee2 for the next Sam Lee. Accents are dropped (José → jose). A name with nothing to use ("Me", another alphabet) gives cook, cook2; a two-letter one gets _cook. **Never from the email.**

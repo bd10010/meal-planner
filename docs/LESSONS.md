@@ -992,3 +992,9 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Root cause:** right after a release build, every `flutter test` copies `native_assets.json` into `build/unit_test_assets/`. Three started in the same second collided. A plain `wait` returns 0 whatever the jobs did.
 **Fix:** start the shards 12 s apart (L-288's command, with a `sleep 12` between them), and `echo` each one's exit code.
 **Rule:** the suite passed only when every shard says "All tests passed!" and the counts add up to about the last total. Delete the `flutter_01.log` a crash leaves in the repo's folder.
+
+## L-309 (2026-12-29) The Accept tick was dark on a dark button
+**Symptom:** on the emulator, the tick in the friend request's filled Accept button could hardly be seen. The tests passed: they only tapped it.
+**Root cause:** a `ListTile` sets the color of every `IconButton` inside it, `IconButton.filled` too, whose own icon color (`onPrimary`) then loses.
+**Fix:** the button gets its `foregroundColor` in its own `style`; the test compares the icon's color with `onPrimary`.
+**Rule:** a filled icon button inside a `ListTile` needs its own `foregroundColor`. Look at every new button in a real screenshot, not only in tests.
