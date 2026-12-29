@@ -7,6 +7,7 @@ import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../db/database.dart';
+import '../sharing/shared_meals.dart';
 import 'pantry_repository.dart' show typedAmount;
 import 'plan_repository.dart';
 import 'recipe_models.dart';
@@ -146,7 +147,9 @@ class FoodLogRepository {
                   m.day.isSmallerThanValue(today.iso) &
                   m.status.equalsValue(MealStatus.skipped).not() &
                   m.mode.equalsValue(MealMode.skip).not() &
-                  m.id.isNotInQuery(kept),
+                  m.id.isNotInQuery(kept) &
+                  // Shared dishes count only if you ate them (D-280).
+                  eatenByMe(_db),
             ))
             .get();
     if (meals.isEmpty) return 0;

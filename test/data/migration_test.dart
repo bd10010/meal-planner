@@ -32,6 +32,8 @@ import '../generated_migrations/schema_v15.dart' as v15;
 import '../generated_migrations/schema_v16.dart' as v16;
 import '../generated_migrations/schema_v17.dart' as v17;
 import '../generated_migrations/schema_v19.dart' as v19;
+import '../generated_migrations/schema_v20.dart' as v20;
+import 'sync_trigger_checks.dart';
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
 /// After a schema change: bump `schemaVersion`, add the step, then
@@ -764,16 +766,27 @@ void main() {
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(db, 15);
 
-    final meal = await db.select(db.plannedMeals).getSingle();
+    // Plain SQL: v21 added columns to planned_meals (L-125).
+    Future<QueryRow> meal() => db
+        .customSelect(
+          'SELECT recipe_id, servings, people, portion FROM planned_meals',
+        )
+        .getSingle();
+    final m = await meal();
     expect(
-      (meal.recipeId, meal.servings, meal.people, meal.portion),
+      (
+        m.read<String>('recipe_id'),
+        m.read<int>('servings'),
+        m.read<int>('people'),
+        m.read<double>('portion'),
+      ),
       ('r1', 2, 2, 1.0),
     );
     // A half takes.
-    await (db.update(db.plannedMeals)..where((m) => m.id.equals('m1'))).write(
-      const PlannedMealsCompanion(portion: Value(1.5)),
+    await db.customStatement(
+      "UPDATE planned_meals SET portion = 1.5 WHERE id = 'm1'",
     );
-    expect((await db.select(db.plannedMeals).getSingle()).portion, 1.5);
+    expect((await meal()).read<double>('portion'), 1.5);
     await db.close();
   });
 
@@ -995,13 +1008,64 @@ void main() {
 
     final db = AppDatabase(schema.newConnection());
     await verifier.migrateAndValidate(db, 20);
-    final me = await db.select(db.profiles).getSingle();
+    // Plain SQL: only the newest version's test reads with row classes
+    // (L-125).
+    final me = await db
+        .customSelect('SELECT id, display_name, is_me, user_id FROM profiles')
+        .getSingle();
     expect(
-      (me.id, me.displayName, me.isMe, me.userId),
+      (
+        me.read<String>('id'),
+        me.read<String>('display_name'),
+        me.read<bool>('is_me'),
+        me.readNullable<String>('user_id'),
+      ),
       ('me', 'Me', true, null),
     );
-    final chili = await db.select(db.recipes).getSingle();
-    expect((chili.title, chili.ownerId), ('Chili', 'me'));
+    final chili = await db
+        .customSelect('SELECT title, owner_id FROM recipes')
+        .getSingle();
+    expect(
+      (chili.read<String>('title'), chili.read<String>('owner_id')),
+      ('Chili', 'me'),
+    );
+    await db.close();
+  });
+
+  test('v20 → v21: shared plans and the outbox; every dish stays your own, '
+      'nothing is queued, and the triggers work (5c-1, D-281)', () async {
+    final schema = await verifier.schemaAt(20);
+    final old = v20.DatabaseAtV20(schema.newConnection());
+    const at = "'2027-01-02T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me, '
+      "user_id) VALUES ('me', $at, $at, 'Ben', 1, 'u1')",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, owner_id, title) '
+      "VALUES ('r1', $at, $at, 'me', 'Tacos')",
+    );
+    await sql(
+      'INSERT INTO planned_meals (id, created_at, updated_at, day, slot, mode, '
+      'recipe_id, servings, people, portion) VALUES '
+      "('m1', $at, $at, '2027-01-03', 'dinner', 'cook', 'r1', 4, 2, 1.5)",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 21);
+    expect(await sharedColumnsOf(db, 'm1'), [null, null, 0, 0]);
+    final m1 = await db.select(db.plannedMeals).getSingle();
+    expect(
+      (m1.recipeId, m1.servings, m1.people, m1.portion, m1.sharedPlanId),
+      ('r1', 4, 2, 1.5, null),
+    );
+    expect(await outbox(db), isEmpty);
+    expect(await db.select(db.sharedPlans).get(), isEmpty);
+    expect(await db.select(db.syncState).get(), isEmpty);
+    expect(await db.select(db.syncApplying).get(), isEmpty);
+    await checkSyncTriggers(db);
     await db.close();
   });
 }

@@ -15,7 +15,8 @@ import 'plan_providers.dart';
 /// Asks which day and which meal, in one sheet. Used to add a meal, move
 /// one, and by "Add to plan" on a recipe. The days are those of shopping
 /// periods from today on (D-040), plus [day] (where it starts); "New
-/// shopping period…" makes another one there and then.
+/// shopping period…" makes another one there and then. With [days] (a
+/// shared plan's, 5c-1), only those are offered.
 Future<MealKey?> pickMealTime(
   BuildContext context, {
   required Day today,
@@ -23,6 +24,7 @@ Future<MealKey?> pickMealTime(
   required String action,
   Day? day,
   MealSlot slot = MealSlot.dinner,
+  List<Day>? days,
 }) => showAppSheet<MealKey>(
   context,
   scrollControlled: true,
@@ -32,6 +34,7 @@ Future<MealKey?> pickMealTime(
     action: action,
     day: day,
     slot: slot,
+    days: days,
   ),
 );
 
@@ -42,6 +45,7 @@ class _MealTimeSheet extends ConsumerStatefulWidget {
     required this.action,
     required this.day,
     required this.slot,
+    this.days,
   });
 
   final Day today;
@@ -49,6 +53,7 @@ class _MealTimeSheet extends ConsumerStatefulWidget {
   final String action;
   final Day? day;
   final MealSlot slot;
+  final List<Day>? days;
 
   @override
   ConsumerState<_MealTimeSheet> createState() => _MealTimeSheetState();
@@ -87,17 +92,21 @@ class _MealTimeSheetState extends ConsumerState<_MealTimeSheet> {
     final theme = Theme.of(context);
     final today = widget.today, start = widget.day;
     final periods = ref.watch(periodsProvider).value ?? const [];
-    final groups = [
-      for (final p in periods)
-        if (!p.end.isBefore(today) || (start != null && p.contains(start)))
-          (
-            p,
-            [
-              for (final d in p.days)
-                if (!d.isBefore(today) || d == start) d,
-            ],
-          ),
-    ];
+    final fixed = widget.days;
+    final List<(String?, List<Day>)> groups = fixed != null
+        ? [(null, fixed)]
+        : [
+            for (final p in periods)
+              if (!p.end.isBefore(today) ||
+                  (start != null && p.contains(start)))
+                (
+                  periodRange(p.range),
+                  [
+                    for (final d in p.days)
+                      if (!d.isBefore(today) || d == start) d,
+                  ],
+                ),
+          ];
     final day = _dayIn([for (final (_, days) in groups) ...days]);
 
     return SheetScaffold(
@@ -123,12 +132,12 @@ class _MealTimeSheetState extends ConsumerState<_MealTimeSheet> {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-          for (final (period, days) in groups) ...[
-            if (groups.length > 1)
+          for (final (label, days) in groups) ...[
+            if (groups.length > 1 && label != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 6),
                 child: Text(
-                  periodRange(period.range),
+                  label,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -147,14 +156,17 @@ class _MealTimeSheetState extends ConsumerState<_MealTimeSheet> {
               ],
             ),
           ],
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: _newPeriod,
-              icon: const Icon(Icons.add),
-              label: const Text('New shopping period…'),
-            ),
-          ),
+          if (fixed == null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: _newPeriod,
+                icon: const Icon(Icons.add),
+                label: const Text('New shopping period…'),
+              ),
+            )
+          else
+            const SizedBox(height: 8),
           const SizedBox(height: 8),
           Text('Meal', style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),

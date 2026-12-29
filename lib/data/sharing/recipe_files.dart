@@ -5,6 +5,7 @@ import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/recipes/recipe_file.dart';
 import '../../domain/recipes/recipe_names.dart';
 import '../db/database.dart';
+import '../sharing/shared_meals.dart';
 import '../photos/photo_store.dart';
 import '../repositories/recipe_repository.dart';
 
@@ -43,17 +44,16 @@ class RecipeFiles {
   final RecipeRepository _recipes;
   final PhotoStore _photos;
 
+  /// Where recipe photos are kept (the sync service sends and fetches
+  /// them, 5c-1).
+  PhotoStore get photos => _photos;
+
   /// The recipe [id] as a file, or null when it's gone.
   Future<RecipeFileOut?> write(String id) async {
-    final detail = await _recipes.loadRecipe(id);
-    if (detail == null) return null;
-    final draft = detail.toDraft();
-
     // Photos get short names of their own; a missing file is left out.
     final photos = <String, Uint8List>{};
     final names = <String, String>{};
-    String? photo(String? path) {
-      if (path == null) return null;
+    String? photo(String path) {
       if (names[path] case final name?) return name;
       final file = _photos.file(path);
       if (!file.existsSync()) return null;
@@ -62,6 +62,37 @@ class RecipeFiles {
       names[path] = name;
       return name;
     }
+
+    final out = await sentRecipe(id, photo: photo);
+    if (out == null) return null;
+    return (
+      name: '${recipeFileName(out.draft.title)}$recipeFileExtension',
+      bytes: writeRecipeFile(
+        SentRecipe(
+          draft: out.draft,
+          tags: out.tags,
+          methodTags: out.methodTags,
+          sides: out.sides,
+          photos: photos,
+        ),
+      ),
+    );
+  }
+
+  /// The recipe [id] as another phone can read it (a file, 5a; a synced
+  /// recipe's `data`, 5c-1), or null when it's gone. [photo] gives each
+  /// photo's path on this phone the name it travels under, or null to
+  /// leave it out (the default). Ids of variants, steps and ingredients
+  /// are kept: a synced dish's `variant_id` must mean the same there.
+  Future<SentRecipe?> sentRecipe(
+    String id, {
+    String? Function(String path)? photo,
+  }) async {
+    final detail = await _recipes.loadRecipe(id);
+    if (detail == null) return null;
+    final draft = detail.toDraft();
+    String? photoOf(String? path) =>
+        path == null || photo == null ? null : photo(path);
 
     final tagsById = {
       for (final t in await (_db.select(
@@ -74,11 +105,11 @@ class RecipeFiles {
       null => null,
     };
 
-    final out = SentRecipe(
+    return SentRecipe(
       draft: RecipeDraft(
         title: draft.title,
         description: draft.description,
-        coverPhoto: photo(draft.coverPhoto),
+        coverPhoto: photoOf(draft.coverPhoto),
         servings: draft.servings,
         prepMinutes: draft.prepMinutes,
         cookMinutes: draft.cookMinutes,
@@ -104,7 +135,7 @@ class RecipeFiles {
               id: s.id,
               text: s.text,
               groupName: s.groupName,
-              photo: photo(s.photo),
+              photo: photoOf(s.photo),
               timerSeconds: s.timerSeconds,
               variantId: s.variantId,
             ),
@@ -129,11 +160,6 @@ class RecipeFiles {
           else
             SentSide.recipe(s.name),
       ],
-      photos: photos,
-    );
-    return (
-      name: '${recipeFileName(draft.title)}$recipeFileExtension',
-      bytes: writeRecipeFile(out),
     );
   }
 
@@ -141,8 +167,60 @@ class RecipeFiles {
   /// isn't a recipe.
   Future<ReceivedRecipe> open(List<int> bytes) async {
     final sent = readRecipeFile(bytes);
-    final d = sent.draft;
+    final m = await _match(sent);
+    final photoPaths = {
+      for (final e in sent.photos.entries)
+        e.key: _photos.saveBytes(e.value, photoExtension(e.key)),
+    };
+    return ReceivedRecipe(
+      draft: _draft(sent, m, photoPaths: photoPaths, keepIds: false),
+      sideNames: m.sideNames,
+      missingTags: m.missingTags,
+      missingSides: m.missingSides,
+    );
+  }
 
+  /// "Save to my recipes" on someone else's recipe (5c-1, D-281): a copy
+  /// of it as your own, with new ids and its own copy of the photo.
+  /// Returns the copy's id, or null when the recipe is gone. Throws
+  /// [DuplicateRecipeName] when you have one of that name (D-027).
+  Future<String?> saveAsMine(String id) async {
+    final sent = await sentRecipe(id, photo: (path) => path);
+    if (sent == null) return null;
+    // Before the photo is copied, so a refused name leaves no file behind.
+    if (await _recipes.sameNameAs(sent.draft.title) case final taken?) {
+      throw DuplicateRecipeName(taken);
+    }
+    final photoPaths = <String, String>{};
+    if (sent.draft.coverPhoto case final path?) {
+      final file = _photos.file(path);
+      if (file.existsSync()) {
+        photoPaths[path] = _photos.saveBytes(
+          file.readAsBytesSync(),
+          photoExtension(path),
+        );
+      }
+    }
+    final draft = _draft(
+      sent,
+      await _match(sent),
+      photoPaths: photoPaths,
+      keepIds: false,
+    );
+    return _recipes.saveRecipe(draft);
+  }
+
+  /// A recipe from the server (someone else's, on a shared plan, 5c-1),
+  /// matched to this phone's tags and sides like a file, but keeping its
+  /// ids. [photoPaths] maps its photos' names to paths on this phone.
+  Future<RecipeDraft> remoteDraft(
+    SentRecipe sent, {
+    Map<String, String> photoPaths = const {},
+  }) async =>
+      _draft(sent, await _match(sent), photoPaths: photoPaths, keepIds: true);
+
+  /// This phone's tags and side recipes for [sent]'s names.
+  Future<_Matched> _match(SentRecipe sent) async {
     final tags = await (_db.select(
       _db.tags,
     )..where((t) => t.deletedAt.isNull())).get();
@@ -162,7 +240,10 @@ class RecipeFiles {
     // Side recipes by name: a Library recipe before a single item's.
     final recipes =
         await (_db.select(_db.recipes)
-              ..where((r) => r.deletedAt.isNull())
+              // Your own: others' recipes from shared plans are hidden.
+              ..where(
+                (r) => r.deletedAt.isNull() & r.ownerId.isInQuery(meQuery(_db)),
+              )
               ..orderBy([
                 (r) => OrderingTerm(
                   expression: r.ownFoodId.isNotNull(),
@@ -201,15 +282,38 @@ class RecipeFiles {
       sides.add(side);
       sideNames[side] = name;
     }
+    return (
+      tagIds: tagIds,
+      tagFor: tagFor,
+      sides: sides,
+      sideNames: sideNames,
+      missingTags: missingTags,
+      missingSides: missingSides,
+    );
+  }
 
-    // New ids for every part: the same file opened twice (or a recipe
-    // sent back) must not reuse ids already in this phone's database.
-    final variantIds = {for (final v in d.variants) v.id: newId()};
-    final photoPaths = {
-      for (final e in sent.photos.entries)
-        e.key: _photos.saveBytes(e.value, photoExtension(e.key)),
-    };
-    final draft = RecipeDraft(
+  /// [sent] as a draft for this phone. [keepIds] false: new ids for every
+  /// part, as the same file opened twice (or a recipe sent back) must not
+  /// reuse ids already in this phone's database. True: a synced recipe,
+  /// the same one on every phone.
+  RecipeDraft _draft(
+    SentRecipe sent,
+    _Matched m, {
+    required Map<String, String> photoPaths,
+    required bool keepIds,
+  }) {
+    final d = sent.draft;
+    String idOf(String id) => keepIds ? id : newId();
+    final variantIds = {for (final v in d.variants) v.id: idOf(v.id)};
+    final (
+      :tagIds,
+      :tagFor,
+      :sides,
+      sideNames: _,
+      missingTags: _,
+      missingSides: _,
+    ) = m;
+    return RecipeDraft(
       title: d.title,
       description: d.description,
       coverPhoto: photoPaths[d.coverPhoto],
@@ -253,7 +357,7 @@ class RecipeFiles {
       steps: [
         for (final s in d.steps)
           StepDraft(
-            id: newId(),
+            id: idOf(s.id),
             text: s.text,
             groupName: s.groupName,
             photo: photoPaths[s.photo],
@@ -264,7 +368,7 @@ class RecipeFiles {
       ingredients: [
         for (final i in d.ingredients)
           IngredientDraft(
-            id: newId(),
+            id: idOf(i.id),
             rawText: i.rawText,
             name: i.name,
             groupName: i.groupName,
@@ -280,14 +384,17 @@ class RecipeFiles {
       onlyListedSides: d.onlyListedSides && sides.isNotEmpty,
       goesWith: sides,
     );
-    return ReceivedRecipe(
-      draft: draft,
-      sideNames: sideNames,
-      missingTags: missingTags,
-      missingSides: missingSides,
-    );
   }
 }
+
+typedef _Matched = ({
+  Set<String> tagIds,
+  Tag? Function(TagName) tagFor,
+  List<SideDraft> sides,
+  Map<SideDraft, String> sideNames,
+  List<String> missingTags,
+  List<String> missingSides,
+});
 
 /// A tag as matched across phones: its kind, and its name without case or
 /// extra spaces ("Main " = "main").

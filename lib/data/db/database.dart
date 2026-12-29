@@ -51,7 +51,14 @@ part 'database.g.dart';
     WeightLog,
     OwnFoods,
     RecipeSides,
+    SharedPlans,
+    PlanMembers,
+    MealEaters,
+    SyncOutbox,
+    SyncState,
+    SyncApplying,
   ],
+  include: {'sync.drift'},
 )
 class AppDatabase extends _$AppDatabase {
   /// The app's database file, or [executor] (tests use an in-memory one).
@@ -61,7 +68,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 21;
 
   /// v19's step (D-241): `own_foods` again with `kcal`, `protein`, `fat`
   /// and `carbs` nullable, every other column as it was; a food whose four
@@ -292,11 +299,118 @@ class AppDatabase extends _$AppDatabase {
           'ALTER TABLE profiles ADD COLUMN user_id TEXT NULL',
         );
       }
+      // v21 (5c-1, D-280, D-281): shared plans, their members, who's
+      // eating, and the sync service's outbox, cursors and flag; shared
+      // columns on planned meals; the outbox triggers. Plain SQL copied
+      // from drift's own (L-087), and the triggers as they were at v21
+      // ([_syncTriggersV21]), so a later change to `sync.drift` can't
+      // change this step.
+      if (step(21)) {
+        for (final sql in [
+          'CREATE TABLE "shared_plans" ("id" TEXT NOT NULL, '
+              '"created_at" TEXT NOT NULL, "updated_at" TEXT NOT NULL, '
+              '"deleted_at" TEXT NULL, "name" TEXT NOT NULL, '
+              '"start_day" TEXT NOT NULL, "end_day" TEXT NOT NULL, '
+              '"owner_id" TEXT NOT NULL, "invite_code" TEXT NOT NULL, '
+              'PRIMARY KEY(id))',
+          'CREATE TABLE "plan_members" ("id" TEXT NOT NULL, '
+              '"created_at" TEXT NOT NULL, "updated_at" TEXT NOT NULL, '
+              '"deleted_at" TEXT NULL, '
+              '"plan_id" TEXT NOT NULL REFERENCES shared_plans(id), '
+              '"profile_id" TEXT NOT NULL, PRIMARY KEY(id))',
+          'ALTER TABLE planned_meals ADD COLUMN shared_plan_id TEXT NULL '
+              'REFERENCES shared_plans(id)',
+          'ALTER TABLE planned_meals ADD COLUMN claimed_by TEXT NULL',
+          'ALTER TABLE planned_meals ADD COLUMN guests INTEGER NOT NULL '
+              'DEFAULT 0',
+          'ALTER TABLE planned_meals ADD COLUMN extra_servings INTEGER '
+              'NOT NULL DEFAULT 0',
+          'CREATE TABLE "meal_eaters" ("id" TEXT NOT NULL, '
+              '"created_at" TEXT NOT NULL, "updated_at" TEXT NOT NULL, '
+              '"deleted_at" TEXT NULL, '
+              '"meal_id" TEXT NOT NULL REFERENCES planned_meals(id), '
+              '"profile_id" TEXT NOT NULL, '
+              '"eating" INTEGER NOT NULL DEFAULT 1 CHECK (eating IN (0, 1)), '
+              'PRIMARY KEY(id), UNIQUE(meal_id, profile_id))',
+          'CREATE TABLE "sync_outbox" ("row_table" TEXT NOT NULL, '
+              '"row_id" TEXT NOT NULL, "version" INTEGER NOT NULL DEFAULT 1, '
+              '"queued_at" TEXT NOT NULL, PRIMARY KEY(row_table, row_id))',
+          'CREATE TABLE "sync_state" ("server_table" TEXT NOT NULL, '
+              '"cursor" TEXT NOT NULL, PRIMARY KEY(server_table))',
+          'CREATE TABLE "sync_applying" ("id" INTEGER NOT NULL, '
+              'PRIMARY KEY(id))',
+          ..._syncTriggersV21,
+        ]) {
+          await customStatement(sql);
+        }
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  /// The outbox triggers as `sync.drift` had them at v21: upgrade step 21
+  /// makes these (a new database gets `sync.drift`'s own).
+  static final _syncTriggersV21 = [
+    // Queues a row unless one is already waiting; then counts it again.
+    "CREATE TRIGGER planned_meals_sync_insert AFTER INSERT ON planned_meals "
+        "WHEN new.shared_plan_id IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM sync_applying) BEGIN "
+        "$_queueMealV21 "
+        "$_queueRecipeOfMealV21 END",
+    "CREATE TRIGGER planned_meals_sync_update AFTER UPDATE ON planned_meals "
+        "WHEN new.shared_plan_id IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM sync_applying) "
+        "AND (old.day IS NOT new.day OR old.slot IS NOT new.slot "
+        "OR old.position IS NOT new.position OR old.mode IS NOT new.mode "
+        "OR old.recipe_id IS NOT new.recipe_id "
+        "OR old.variant_id IS NOT new.variant_id "
+        "OR old.title IS NOT new.title OR old.status IS NOT new.status "
+        "OR old.leftover_of_id IS NOT new.leftover_of_id "
+        "OR old.note IS NOT new.note OR old.deleted_at IS NOT new.deleted_at "
+        "OR old.shared_plan_id IS NOT new.shared_plan_id "
+        "OR old.claimed_by IS NOT new.claimed_by "
+        "OR old.guests IS NOT new.guests "
+        "OR old.extra_servings IS NOT new.extra_servings) BEGIN "
+        "$_queueMealV21 END",
+    "CREATE TRIGGER planned_meals_sync_recipe AFTER UPDATE ON planned_meals "
+        "WHEN new.shared_plan_id IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM sync_applying) "
+        "AND (old.recipe_id IS NOT new.recipe_id "
+        "OR old.shared_plan_id IS NOT new.shared_plan_id) BEGIN "
+        "$_queueRecipeOfMealV21 END",
+    "CREATE TRIGGER meal_eaters_sync_insert AFTER INSERT ON meal_eaters "
+        "WHEN NOT EXISTS (SELECT 1 FROM sync_applying) BEGIN "
+        "${_queueV21('meal_eaters')} END",
+    "CREATE TRIGGER meal_eaters_sync_update AFTER UPDATE ON meal_eaters "
+        "WHEN NOT EXISTS (SELECT 1 FROM sync_applying) "
+        "AND (old.eating IS NOT new.eating "
+        "OR old.deleted_at IS NOT new.deleted_at) BEGIN "
+        "${_queueV21('meal_eaters')} END",
+    "CREATE TRIGGER recipes_sync_update AFTER UPDATE ON recipes "
+        "WHEN NOT EXISTS (SELECT 1 FROM sync_applying) "
+        "AND new.owner_id IN (SELECT p.id FROM profiles p WHERE p.is_me = 1) "
+        "AND EXISTS (SELECT 1 FROM planned_meals pm "
+        "WHERE pm.recipe_id = new.id AND pm.shared_plan_id IS NOT NULL "
+        "AND pm.deleted_at IS NULL) BEGIN "
+        "${_queueV21('recipes')} END",
+  ];
+
+  static const _queuedAtV21 = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+  static const _requeueV21 =
+      'ON CONFLICT (row_table, row_id) DO UPDATE '
+      'SET version = version + 1, queued_at = excluded.queued_at;';
+  static String _queueV21(String table) =>
+      'INSERT INTO sync_outbox (row_table, row_id, version, queued_at) '
+      "VALUES ('$table', new.id, 1, $_queuedAtV21) $_requeueV21";
+  static final _queueMealV21 = _queueV21('planned_meals');
+  static const _queueRecipeOfMealV21 =
+      'INSERT INTO sync_outbox (row_table, row_id, version, queued_at) '
+      "SELECT 'recipes', r.id, 1, $_queuedAtV21 FROM recipes r "
+      'WHERE r.id = new.recipe_id '
+      'AND r.owner_id IN (SELECT p.id FROM profiles p WHERE p.is_me = 1) '
+      '$_requeueV21';
 
   /// Fills the new shopping periods from the saved plans, the meals and
   /// the shopping list's items (D-040, `periodsFromHistory`). Reads with

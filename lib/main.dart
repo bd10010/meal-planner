@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'app/app.dart';
 import 'data/account/supabase_account_backend.dart';
+import 'data/sync/supabase_sync_backend.dart';
 import 'data/providers.dart';
 import 'features/calendar/reminder_providers.dart';
 import 'features/timers/timer_providers.dart';
@@ -50,8 +51,12 @@ Future<void> main() async {
   // anyway, the Account page says accounts aren't available and the rest
   // of the app works as before.
   AccountBackend account = const NoAccountBackend();
+  // Shared plans sync through the same client and session (5c-1).
+  SyncBackend sync = const NoSyncBackend();
   try {
-    account = await SupabaseAccountBackend.start();
+    final supabase = await SupabaseAccountBackend.start();
+    account = supabase;
+    sync = SupabaseSyncBackend(supabase.client);
   } catch (e, st) {
     debugPrint('Accounts unavailable: $e\n$st');
   }
@@ -60,6 +65,7 @@ Future<void> main() async {
     overrides: [
       documentsDirProvider.overrideWithValue(docs),
       accountBackendProvider.overrideWithValue(account),
+      syncBackendProvider.overrideWithValue(sync),
       timerAlertsProvider.overrideWithValue(alerts),
       mealAlertsProvider.overrideWithValue(meals),
       weighInAlertsProvider.overrideWithValue(weighIns),

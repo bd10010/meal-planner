@@ -202,6 +202,13 @@ class PantryRepository {
     if (meal == null || meal.mode != MealMode.cook || recipeId == null) {
       return;
     }
+    // A shared dish's food comes from the pantry of whoever makes it.
+    if (meal.sharedPlanId != null) {
+      final me = await (_db.select(
+        _db.profiles,
+      )..where((p) => p.isMe.equals(true))).getSingle();
+      if (meal.claimedBy != me.id) return;
+    }
     final recipe = await (_db.select(
       _db.recipes,
     )..where((r) => r.id.equals(recipeId))).getSingleOrNull();

@@ -14,10 +14,12 @@ import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/storage/shelf_life.dart';
 import '../db/database.dart';
+import '../sharing/shared_meals.dart';
 import 'pantry_repository.dart';
 import 'recipe_models.dart';
 import 'recipe_repository.dart' show versionLetters;
 import 'settings_repository.dart';
+import 'shopping_repository.dart';
 
 /// A meal on the calendar with what's needed to show it.
 class MealView {
@@ -92,9 +94,12 @@ class PlanRepository {
   /// The library as the planner sees it: recipes that aren't deleted,
   /// with their tags, ingredient names and ways to cook.
   Future<List<PlannerRecipe>> plannerRecipes() async {
-    final recipes = await (_db.select(
-      _db.recipes,
-    )..where((r) => r.deletedAt.isNull())).get();
+    // Your own: others' recipes on shared plans stay out (D-281).
+    final recipes =
+        await (_db.select(_db.recipes)..where(
+              (r) => r.deletedAt.isNull() & r.ownerId.isInQuery(meQuery(_db)),
+            ))
+            .get();
 
     final tagRows = await (_db.select(_db.recipeTags).join([
       innerJoin(_db.tags, _db.tags.id.equalsExp(_db.recipeTags.tagId)),
@@ -360,7 +365,10 @@ class PlanRepository {
   ];
 
   bool _kept(PlannedMeal m) =>
-      m.locked || m.status != MealStatus.planned || m.planId == null;
+      m.sharedPlanId != null ||
+      m.locked ||
+      m.status != MealStatus.planned ||
+      m.planId == null;
 
   /// (day, recipe id) of the meals in the [days] before [start], for the
   /// no-repeat window.
@@ -371,13 +379,14 @@ class PlanRepository {
           (m.day, m.recipeId!),
   ];
 
-  /// In day order.
+  /// Your week's dishes (shared ones you're eating too), in day order.
   Future<List<PlannedMeal>> _liveIn(Day from, Day to) =>
       (_db.select(_db.plannedMeals)
             ..where(
               (m) =>
                   m.deletedAt.isNull() &
-                  m.day.isBetweenValues(from.iso, to.iso),
+                  m.day.isBetweenValues(from.iso, to.iso) &
+                  eatenByMe(_db),
             )
             ..orderBy([(m) => OrderingTerm(expression: m.day)]))
           .get();
@@ -424,6 +433,7 @@ class PlanRepository {
               endDay: gap.end,
             ),
           );
+      await ShoppingRepository(_db).takeOverShared(gap);
     }
 
     final json = jsonEncode(settings.toJson());
@@ -493,10 +503,24 @@ class PlanRepository {
   // ---------------------------------------------------------------------
   // The calendar.
 
-  /// The meals of [from]…[to] in day, meal and position order. Meals of
-  /// a deleted recipe don't show (they come back if it's restored).
+  /// The meals of [from]…[to] in day, meal and position order: your own,
+  /// and the shared dishes you're eating (Mine, D-280). Meals of a deleted
+  /// recipe don't show (they come back if it's restored).
   Stream<List<MealView>> watchDays(Day from, Day to) => _watchViews(
-    _db.plannedMeals.day.isBetweenValues(from.iso, to.iso),
+    _db.plannedMeals.day.isBetweenValues(from.iso, to.iso) & eatenByMe(_db),
+  ).map((views) => views..sort(_byTime));
+
+  /// Every dish on the shared plan [planId] (Shared → List), eaten by you
+  /// or not.
+  Stream<List<MealView>> watchSharedDays(String planId) => _watchViews(
+    _db.plannedMeals.sharedPlanId.equals(planId),
+  ).map((views) => views..sort(_byTime));
+
+  /// Every dish of [from]…[to] on the live shared plans you're in
+  /// (Shared → Month).
+  Stream<List<MealView>> watchShared(Day from, Day to) => _watchViews(
+    _db.plannedMeals.day.isBetweenValues(from.iso, to.iso) &
+        _db.plannedMeals.sharedPlanId.isInQuery(myPlansQuery(_db)),
   ).map((views) => views..sort(_byTime));
 
   /// One meal, for its sheet; null once it's deleted.
@@ -622,6 +646,9 @@ class PlanRepository {
   ) => _db.transaction(() async {
     final meal = await _meal(id);
     final spots = [MealSpot.of(meal)];
+    // A shared dish stays on its plan's days (it moves for everyone).
+    final plan = await _sharedPlanOf(meal);
+    if (plan != null) day = _clamp(day, plan.startDay, plan.endDay);
     await _write(
       id,
       PlannedMealsCompanion(
@@ -642,6 +669,11 @@ class PlanRepository {
     )..where((p) => p.deletedAt.isNull())).get();
     for (final l in leftovers) {
       final to = l.day.add(shift);
+      if (plan != null &&
+          l.sharedPlanId == plan.id &&
+          _clamp(to, plan.startDay, plan.endDay) != to) {
+        continue;
+      }
       if (!periods.any(
         (p) => !to.isBefore(p.startDay) && !to.isAfter(p.endDay),
       )) {
@@ -722,6 +754,20 @@ class PlanRepository {
     );
   }
 
+  Future<String> _meId() async => (await (_db.select(
+    _db.profiles,
+  )..where((p) => p.isMe.equals(true))).getSingle()).id;
+
+  Future<SharedPlanRow?> _sharedPlanOf(PlannedMeal meal) async =>
+      meal.sharedPlanId == null
+      ? null
+      : await (_db.select(
+          _db.sharedPlans,
+        )..where((p) => p.id.equals(meal.sharedPlanId!))).getSingleOrNull();
+
+  static Day _clamp(Day day, Day first, Day last) =>
+      day.isBefore(first) ? first : (day.isAfter(last) ? last : day);
+
   Future<PlannedMeal> _meal(String id) =>
       (_db.select(_db.plannedMeals)..where((m) => m.id.equals(id))).getSingle();
 
@@ -742,6 +788,11 @@ class PlanRepository {
       _db.transaction(() async {
         final meal = await _meal(id);
         if (meal.portion == portion) return;
+        if (meal.sharedPlanId != null) {
+          // Yours alone: what's cooked follows who's eating (D-281).
+          await _write(id, PlannedMealsCompanion(portion: Value(portion)));
+          return;
+        }
         final by =
             wholeServings(eaters(meal.people, portion)) -
             wholeServings(eaters(meal.people, meal.portion));
@@ -834,7 +885,9 @@ class PlanRepository {
                     m.deletedAt.isNull() &
                     m.status.equalsValue(MealStatus.planned) &
                     m.mode.equalsValue(MealMode.skip).not() &
-                    m.day.isBetweenValues(since.iso, yesterday.iso),
+                    m.day.isBetweenValues(since.iso, yesterday.iso) &
+                    // A shared dish is made by whoever cooks it.
+                    m.sharedPlanId.isNull(),
               )
               ..orderBy([
                 (m) => OrderingTerm.asc(m.day),
@@ -857,10 +910,24 @@ class PlanRepository {
   /// days). Leftovers whose meal is deleted too don't change it.
   Future<List<String>> deleteMeals(Iterable<String> ids) =>
       _db.transaction(() async {
-        final chosen = await (_db.select(
+        final all0 = await (_db.select(
           _db.plannedMeals,
         )..where((m) => m.id.isIn(ids) & m.deletedAt.isNull())).get();
-        if (chosen.isEmpty) return const <String>[];
+        // On Mine, deleting a shared dish means you're not eating it
+        // (PLAN_5c1); it stays on the plan for the others.
+        final shared = [
+          for (final m in all0)
+            if (m.sharedPlanId != null) m.id,
+        ];
+        final me = await _meId();
+        for (final id in shared) {
+          await setEatingOf(_db, id, me, false);
+        }
+        final chosen = [
+          for (final m in all0)
+            if (m.sharedPlanId == null) m,
+        ];
+        if (chosen.isEmpty) return shared;
         final chosenIds = [for (final m in chosen) m.id];
         final leftovers =
             await (_db.select(_db.plannedMeals)..where(
@@ -877,12 +944,24 @@ class PlanRepository {
           }
         }
         await _softDelete(all, DateTime.now());
-        return all;
+        return [...shared, ...all];
       });
 
   /// Undoes [deleteMeal]: leftovers that come back alone make the meal
   /// they come from for more again.
   Future<void> restoreMeals(List<String> ids) => _db.transaction(() async {
+    // Shared dishes "deleted" on Mine: you're eating them again.
+    final shared = await (_db.select(
+      _db.plannedMeals,
+    )..where((m) => m.id.isIn(ids) & m.sharedPlanId.isNotNull())).get();
+    final me = await _meId();
+    for (final m in shared) {
+      await setEatingOf(_db, m.id, me, true);
+    }
+    ids = [
+      for (final id in ids)
+        if (!shared.any((m) => m.id == id)) id,
+    ];
     final meals = await (_db.select(
       _db.plannedMeals,
     )..where((m) => m.id.isIn(ids) & m.deletedAt.isNotNull())).get();

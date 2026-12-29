@@ -6,6 +6,7 @@ import '../features/library/library_screen.dart';
 import '../features/pantry/pantry_add.dart';
 import '../features/plan/plan_providers.dart';
 import '../features/plan/plan_week.dart';
+import '../features/plan/shared/shared_providers.dart';
 import '../features/shopping/shopping_screen.dart';
 import '../features/timers/timer_widgets.dart';
 
@@ -53,6 +54,9 @@ class HomeShell extends ConsumerWidget {
     final planDragging = onHomeTab && ref.watch(planDraggingProvider);
     final planMonth =
         onHomeTab && ref.watch(planViewProvider) == PlanView.month;
+    // Generating doesn't fill shared plans (D-281).
+    final planShared =
+        onHomeTab && ref.watch(planTabProvider) == PlanTab.shared;
     // Back leaves the app only from the Plan tab, and not while selecting.
     final leaves = onHomeTab && !planSelecting;
     return PopScope(
@@ -89,7 +93,7 @@ class HomeShell extends ConsumerWidget {
         floatingActionButton: switch (shell.currentIndex) {
           // Not over the month calendar: its "+" buttons sit at the
           // right edge, where this button would cover them (D-101).
-          0 when !planSelecting && !planDragging && !planMonth =>
+          0 when !planSelecting && !planDragging && !planMonth && !planShared =>
             const PlanFab(),
           1 when !selecting => const LibraryFab(),
           2 => const ShoppingFab(),

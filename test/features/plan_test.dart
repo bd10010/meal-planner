@@ -1015,7 +1015,9 @@ void main() {
       findsOneWidget,
     );
 
-    // Delete, then Undo.
+    // Delete, then Undo. (Thursday is below the fold now.)
+    await tester.ensureVisible(find.byTooltip('Meal options'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Meal options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
@@ -1209,6 +1211,8 @@ void main() {
       matching: find.byTooltip('Meal options'),
     );
     Future<void> sheetSays(String heading, String sentence) async {
+      await tester.ensureVisible(optionsIn(heading));
+      await tester.pumpAndSettle();
       await tester.tap(optionsIn(heading));
       await tester.pumpAndSettle();
       expect(find.text(sentence), findsOneWidget, reason: heading);
@@ -1689,8 +1693,9 @@ void main() {
     expect(outlined(last), isTrue);
     await g.up();
     await tester.pumpAndSettle();
+    // A day (not one of its meals) keeps the dish's own meal.
     expect(
-      find.text('Moved to ${mealName(last, MealSlot.dinner, today)}'),
+      find.text('Moved to ${mealName(last, slot ?? MealSlot.dinner, today)}'),
       findsOneWidget,
     );
     expect((await liveMeals(db))[cooked]!.day, last);
@@ -1759,6 +1764,8 @@ void main() {
     expect(find.text('1 selected'), findsOneWidget);
 
     // So does a tap on the day's heading.
+    await tester.ensureVisible(find.text('Thu 17 Dec', skipOffstage: false));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Thu 17 Dec'));
     await tester.pumpAndSettle();
     expect(find.text('2 selected'), findsOneWidget);

@@ -218,13 +218,13 @@ class _PeriodSheetState extends State<_PeriodSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _DateRow(
+          DateRow(
             label: 'First day',
             hint: 'You shop on this day',
             day: _start,
             onTap: _pickStart,
           ),
-          _DateRow(label: 'Last day', day: _end, onTap: _pickEnd),
+          DateRow(label: 'Last day', day: _end, onTap: _pickEnd),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -272,8 +272,9 @@ class _PeriodSheetState extends State<_PeriodSheet> {
 }
 
 /// "First day · You shop on this day … Sun 20 Dec", tap to pick.
-class _DateRow extends StatelessWidget {
-  const _DateRow({
+class DateRow extends StatelessWidget {
+  const DateRow({
+    super.key,
     required this.label,
     required this.day,
     required this.onTap,

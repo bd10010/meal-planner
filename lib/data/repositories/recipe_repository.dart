@@ -7,6 +7,7 @@ import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/recipes/recipe_names.dart';
 import '../../domain/recipes/versions.dart';
 import '../db/database.dart';
+import '../sharing/shared_meals.dart';
 import 'recipe_models.dart';
 
 export 'recipe_models.dart';
@@ -63,8 +64,14 @@ class RecipeRepository {
   Stream<List<RecipeCard>> watchLibrary(LibraryFilter filter) {
     final r = _db.recipes;
     final q = _db.select(r)
-      // Not the one-line recipes of single items (D-108).
-      ..where((r) => r.deletedAt.isNull() & r.ownFoodId.isNull())
+      // Not the one-line recipes of single items (D-108), nor others'
+      // recipes on shared plans (D-281).
+      ..where(
+        (r) =>
+            r.deletedAt.isNull() &
+            r.ownFoodId.isNull() &
+            r.ownerId.isInQuery(meQuery(_db)),
+      )
       ..orderBy([
         (r) => OrderingTerm.desc(r.createdAt),
         (r) => OrderingTerm.desc(r.rowId),
@@ -243,8 +250,8 @@ class RecipeRepository {
   Stream<int> watchCount() => _db
       .customSelect(
         'SELECT COUNT(DISTINCT COALESCE(dish_id, id)) AS n FROM recipes '
-        'WHERE deleted_at IS NULL AND own_food_id IS NULL',
-        readsFrom: {_db.recipes},
+        'WHERE deleted_at IS NULL AND own_food_id IS NULL AND $ownedByMeSql',
+        readsFrom: {_db.recipes, _db.profiles},
       )
       .watchSingle()
       .map((row) => row.read<int>('n'));
@@ -557,7 +564,9 @@ class RecipeRepository {
                     _db.recipes.id.equalsExp(_db.recipeTags.recipeId),
                   ),
                 ])..where(
-                  _db.tags.deletedAt.isNull() & _db.recipes.deletedAt.isNull(),
+                  _db.tags.deletedAt.isNull() &
+                      _db.recipes.deletedAt.isNull() &
+                      _db.recipes.ownerId.isInQuery(meQuery(_db)),
                 ))
                 .get();
         final tagsOf = <String, List<Tag>>{};
@@ -623,11 +632,13 @@ class RecipeRepository {
         'JOIN own_foods f ON f.id = r.own_food_id '
         "WHERE r.deleted_at IS NULL AND f.deleted_at IS NULL "
         "AND f.course = 'drink' AND f.bought != 'restaurant' "
+        'AND r.$ownedByMeSql '
         'UNION '
         'SELECT r.id, r.title FROM recipes r '
         'JOIN recipe_tags rt ON rt.recipe_id = r.id '
         'JOIN tags t ON t.id = rt.tag_id '
         'WHERE r.deleted_at IS NULL AND r.own_food_id IS NULL '
+        'AND r.$ownedByMeSql '
         "AND t.deleted_at IS NULL AND t.kind = 'course' "
         "AND lower(trim(t.name)) = 'drink'",
         readsFrom: {_db.recipes, _db.recipeTags, _db.tags, _db.ownFoods},
@@ -718,8 +729,47 @@ class RecipeRepository {
         throw DuplicateRecipeName(taken);
       }
     }
-    final now = DateTime.now();
     final id = d.id ?? newId();
+    await _writeRecipe(d, id: id, isNew: d.id == null, ownFoodId: ownFoodId);
+    if (versionOf != null) await _join(id, versionOf);
+    return id;
+  });
+
+  /// Someone else's recipe as the server has it (5c-1, D-281), saved with
+  /// its own [id] and [ownerId], added or replaced, with no name check: it
+  /// stays out of the Library and the planner (they show your own).
+  /// [deletedAt] as the server says. Call inside the sync service's
+  /// "applying" transaction, so nothing is queued back up.
+  Future<void> applyRemote(
+    RecipeDraft d, {
+    required String id,
+    required String ownerId,
+    DateTime? deletedAt,
+  }) => _db.transaction(() async {
+    final exists =
+        await (_db.select(
+          _db.recipes,
+        )..where((r) => r.id.equals(id))).getSingleOrNull() !=
+        null;
+    await _writeRecipe(
+      d,
+      id: id,
+      isNew: !exists,
+      ownerId: ownerId,
+      deletedAt: Value(deletedAt),
+    );
+  });
+
+  /// Writes the recipe's row and replaces its parts (D-018).
+  Future<void> _writeRecipe(
+    RecipeDraft d, {
+    required String id,
+    required bool isNew,
+    String? ownFoodId,
+    String? ownerId,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) async {
+    final now = DateTime.now();
     final fields = RecipesCompanion(
       title: Value(d.title.trim()),
       description: Value(_blankToNull(d.description)),
@@ -753,16 +803,18 @@ class RecipeRepository {
       sideCount: Value(d.sideCount.clamp(0, maxSides)),
       onlyListedSides: Value(d.onlyListedSides),
       ownFoodId: ownFoodId == null ? const Value.absent() : Value(ownFoodId),
+      ownerId: ownerId == null ? const Value.absent() : Value(ownerId),
+      deletedAt: deletedAt,
       updatedAt: Value(now),
     );
 
-    if (d.id == null) {
+    if (isNew) {
       await _db
           .into(_db.recipes)
           .insert(
             fields.copyWith(
               id: Value(id),
-              ownerId: Value(await meId()),
+              ownerId: Value(ownerId ?? await meId()),
               createdAt: Value(now),
             ),
           );
@@ -848,9 +900,7 @@ class RecipeRepository {
           ),
       ]);
     });
-    if (versionOf != null) await _join(id, versionOf);
-    return id;
-  });
+  }
 
   Future<void> _deleteParts(String recipeId) async {
     // Steps first: they point at variants.

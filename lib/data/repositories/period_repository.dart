@@ -4,6 +4,7 @@ import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../db/database.dart';
 import 'plan_repository.dart';
+import 'shopping_repository.dart';
 
 /// A period would share days with [other]: periods never overlap (D-040).
 class PeriodOverlap implements Exception {
@@ -60,6 +61,7 @@ class PeriodRepository {
             .insertReturning(
               ShoppingPeriodsCompanion.insert(startDay: start, endDay: end),
             );
+        await ShoppingRepository(_db).takeOverShared(PlanPeriod(start, end));
         return ShoppingPeriod(row.id, row.startDay, row.endDay);
       });
 
@@ -81,6 +83,7 @@ class PeriodRepository {
           ShoppingPeriodsCompanion(startDay: Value(start), endDay: Value(end)),
         );
         await _moveItems(before.end, end);
+        await ShoppingRepository(_db).takeOverShared(PlanPeriod(start, end));
         return PeriodEdit(before, deleted);
       });
 
@@ -141,10 +144,14 @@ class PeriodRepository {
     for (final m in await _meals(period.start, period.end)) m.day,
   ];
 
+  /// Your own dishes: changing or clearing a period never touches a
+  /// shared plan's (PLAN_5c1).
   Future<List<PlannedMeal>> _meals(Day from, Day to) =>
       (_db.select(_db.plannedMeals)..where(
             (m) =>
-                m.deletedAt.isNull() & m.day.isBetweenValues(from.iso, to.iso),
+                m.deletedAt.isNull() &
+                m.day.isBetweenValues(from.iso, to.iso) &
+                m.sharedPlanId.isNull(),
           ))
           .get();
 

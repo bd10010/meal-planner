@@ -12,11 +12,14 @@ import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
+import '../../domain/recipes/recipe_names.dart';
 import '../common/recipe_photo.dart';
 import '../common/screen_awake.dart';
 import '../common/snack.dart';
 import '../ingredients/own_food_sheet.dart';
 import '../plan/add_meal.dart';
+import '../plan/shared/shared_format.dart' show firstName;
+import '../plan/shared/shared_providers.dart';
 import '../timers/timer_providers.dart';
 import '../timers/timer_widgets.dart';
 import 'nutrition_parts.dart';
@@ -94,6 +97,24 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
     };
   }
 
+  /// "Save to my recipes" (5c-1): a copy as your own, with Open.
+  Future<void> _saveAsMine(String id) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    try {
+      final mine = await ref.read(recipeFilesProvider).saveAsMine(id);
+      if (mine == null) return;
+      showSnackOn(
+        messenger,
+        'Saved to your recipes',
+        actionLabel: 'Open',
+        onAction: () => router.push(Paths.recipe(mine)),
+      );
+    } on DuplicateRecipeName catch (e) {
+      showSnackOn(messenger, '$e. Rename yours first.');
+    }
+  }
+
   /// Shows the version [id] in place of this one, from its top.
   void _showVersion(String id) {
     if (id == _id) return;
@@ -138,6 +159,13 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
     final repo = ref.read(recipeRepositoryProvider);
     final anyTimers = ref.watch(timersProvider.select((t) => t.isNotEmpty));
     final estimate = ref.watch(recipeEstimateProvider(_id));
+    // Someone else's, from a shared plan (5c-1, D-281): read only, with
+    // "Save to my recipes".
+    final meId = ref.watch(meIdProvider);
+    final theirs = meId != null && r.ownerId != meId;
+    final ownerName = theirs
+        ? firstName(ref.watch(profileNamesProvider).value?[r.ownerId] ?? '')
+        : null;
     final hasVersions =
         (ref.watch(recipeVersionsProvider(_id)).value ?? const []).isNotEmpty;
 
@@ -175,25 +203,27 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                   )
                 : null,
             actions: [
-              IconButton(
-                tooltip: r.isFavorite
-                    ? 'Remove from favorites'
-                    : 'Add to favorites',
-                icon: Icon(
-                  r.isFavorite ? Icons.favorite : Icons.favorite_border,
+              if (!theirs) ...[
+                IconButton(
+                  tooltip: r.isFavorite
+                      ? 'Remove from favorites'
+                      : 'Add to favorites',
+                  icon: Icon(
+                    r.isFavorite ? Icons.favorite : Icons.favorite_border,
+                  ),
+                  onPressed: () => repo.setFavorite(r.id, !r.isFavorite),
                 ),
-                onPressed: () => repo.setFavorite(r.id, !r.isFavorite),
-              ),
-              _RecipeMenu(
-                hasVersions: hasVersions,
-                onEdit: () => context.push(Paths.editRecipe(r.id)),
-                onCook: () => _cook(d, variant?.id, servings),
-                onSend: () => _send(r.id, r.title),
-                onAddVersion: () => showAddVersionSheet(context, ref, r.id),
-                onVersionOf: () => makeVersionOf(context, ref, r.id),
-                onOwnRecipe: () => leaveVersions(context, ref, r.id),
-                onDelete: () => _delete(r.id),
-              ),
+                _RecipeMenu(
+                  hasVersions: hasVersions,
+                  onEdit: () => context.push(Paths.editRecipe(r.id)),
+                  onCook: () => _cook(d, variant?.id, servings),
+                  onSend: () => _send(r.id, r.title),
+                  onAddVersion: () => showAddVersionSheet(context, ref, r.id),
+                  onVersionOf: () => makeVersionOf(context, ref, r.id),
+                  onOwnRecipe: () => leaveVersions(context, ref, r.id),
+                  onDelete: () => _delete(r.id),
+                ),
+              ],
             ],
           ),
           SliverPadding(
@@ -210,13 +240,40 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     ),
                   ),
                 ],
-                // Chili A, B, C (D-230).
-                VersionsRow(recipeId: r.id, onSelected: _showVersion),
-                const SizedBox(height: 4),
-                RatingStars(
-                  rating: r.rating,
-                  onChanged: (v) => repo.setRating(r.id, v),
-                ),
+                if (ownerName != null) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.group_outlined,
+                        size: 18,
+                        color: theme.colorScheme.tertiary,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          "$ownerName's recipe",
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.tertiary,
+                          ),
+                        ),
+                      ),
+                      FilledButton.tonalIcon(
+                        icon: const Icon(Icons.bookmark_add_outlined),
+                        label: const Text('Save to my recipes'),
+                        onPressed: () => _saveAsMine(r.id),
+                      ),
+                    ],
+                  ),
+                ] else ...[
+                  // Chili A, B, C (D-230).
+                  VersionsRow(recipeId: r.id, onSelected: _showVersion),
+                  const SizedBox(height: 4),
+                  RatingStars(
+                    rating: r.rating,
+                    onChanged: (v) => repo.setRating(r.id, v),
+                  ),
+                ],
                 if (d.tags.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Wrap(
@@ -280,26 +337,30 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.event_outlined),
-                        label: const Text('Add to plan'),
-                        onPressed: () => addMealInteractive(
-                          context,
-                          repo: ref.read(planRepositoryProvider),
-                          today: Day.of(ref.read(clockProvider)()),
-                          slot: MealSlot.usual({
-                            for (final t in d.tags)
-                              if (t.kind == TagKind.mealType)
-                                ?MealSlot.fromTagName(t.name),
-                          }),
-                          recipeId: r.id,
-                          recipeTitle: r.title,
-                          variantId: d.variants.length > 1 ? variant?.id : null,
+                    if (!theirs) ...[
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.event_outlined),
+                          label: const Text('Add to plan'),
+                          onPressed: () => addMealInteractive(
+                            context,
+                            repo: ref.read(planRepositoryProvider),
+                            today: Day.of(ref.read(clockProvider)()),
+                            slot: MealSlot.usual({
+                              for (final t in d.tags)
+                                if (t.kind == TagKind.mealType)
+                                  ?MealSlot.fromTagName(t.name),
+                            }),
+                            recipeId: r.id,
+                            recipeTitle: r.title,
+                            variantId: d.variants.length > 1
+                                ? variant?.id
+                                : null,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
+                      const SizedBox(width: 8),
+                    ],
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.timer_outlined),
