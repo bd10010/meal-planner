@@ -6,15 +6,15 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-29 (session "Shared pantries", part 2: one build with 5c-3, 1d2 and D-284; to install on the phone)
+## Status as of 2026-12-29 (session "Shared pantries", part 2: one build with 5c-3, 1d2 and D-284; on the phone, waiting for the owner's try)
 - **The owner** wants one install with everything ("are all merged so when i install it installs all?"), and said "go" to: combine, build, check on the emulator, then install on the phone once it's plugged in.
 - **Branch `combined-5c3-1d2`** (pushed), worktree `B:\Personal\Meal-Plan_pantry`: `phase-5c-shared-pantries` (`6011e40`) with `phase-1d2-shop-recipes` (`658671f`, which has `phase-5c-send-items`) merged in (`96346cc`). It contains `main` (`7eec10c`). **Schema v23.** This replaces the three branches' own install and merge steps below.
 - **Two bugs from the merge, fixed with a test** (L-297): the recipe page's Shopping list sheet counted every pantry; the pantry picker was named after the chosen recipes' list.
 - **1122 tests** pass, analyze and format clean.
 - **Emulator (2026-12-29 09:32, over 1d2's v23 build):** the omelette chosen with the cart; 6 to buy with My pantry, 8 with an empty shared pantry; the ⋮ menu with both new entries; picking an item to send (not sent); Stop sharing. No errors in logcat. Test picks and pantry removed (one more soft-deleted pantry on the server). It's shut down.
-- **The phone is still at v21** (`3fab54e`); it wasn't plugged in. **The build to install:** `B:\Personal\Meal-Plan_pantry\build\app\outputs\flutter-apk\app-arm64-v8a-release.apk` (2026-12-29 09:31, SHA-1 `3646d72e…e29c`, code of `96346cc`). After that, never a build without v23 (`main` is v21 until the merge).
+- **On the phone since 2026-12-29 09:43:25** (the owner: "plugged in, install it"; `install -r` over `3fab54e`, SHA-1 matches the build, `firstInstallTime` kept), **schema v23**: `B:\Personal\Meal-Plan_pantry\build\app\outputs\flutter-apk\app-arm64-v8a-release.apk` (2026-12-29 09:31, SHA-1 `3646d72e…e29c`, code of `96346cc`). Never install a build without v23 there now (`main` is v21 until the merge).
 - **Next steps:**
-  1. Phone plugged in: `adb -s R5GL40DL5CR install -r <that APK>` (the owner said yes); check `firstInstallTime` is kept (2026-12-15 00:26:57).
+  1. ✅ Installed (above).
   2. The owner's try: Library → hold a recipe → the cart; Shopping → ⋮ → Send some items; Pantry → ⋮ → New shared pantry, then a second person joins with the code (the emulator, signed in to the owner's second account, can be that person). **Never tried on real devices:** two people in one pantry, Invite's share sheet.
   3. When they say it works, merge `combined-5c3-1d2` into `main` and push. Then the three `phase-*` branches are merged too.
 - **Merge message:**
