@@ -928,6 +928,14 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 - Two permissive policies for the same action and role are flagged too: merge them with `or`.
 **Rule:** run a server check that writes as **one `DO` block that always ends in `raise exception`** (`supabase/checks/shared_plans_rls.sql`): Postgres then rolls back every write whatever the CLI does with transactions, and success reads "ROLLED BACK: all N checks passed". Act as a user inside it with `set_config('role', 'authenticated', true)` and `set_config('request.jwt.claims', '{"sub": …}', true)`. Afterwards, count the rows read-only to confirm nothing stayed. Put row-level security helpers in `private`, never `public`.
 
+## L-288 (2026-12-28) Slow checks on a PC short of memory, and scripted edits that didn't apply
+**What cost time:** `flutter test` in two halves took 7½ minutes next to the emulator (2.4 GB free); in three parts with the emulator shut down, about 5. A build next to the emulator took 3 minutes and left 1 GB free. A one-off Python replace failed because the file had CRLF line endings, so a whole test run went to a test that hadn't been fixed.
+**Rule:**
+- The full suite in parts, at the same time: `flutter test --no-pub --total-shards 3 --shard-index N -j 3 -r failures-only > scratch/mN.txt 2>&1 &` for N = 0, 1, 2, then `wait`. Add the counts up: they should come to the usual total. While fixing something, run only the files it touches; the full suite once at the end.
+- Shut the emulator down (`emu kill`) before a build or the full suite. Build only what's needed: `--target-platform android-arm64` for the phone, `android-x64` for the emulator (still with `--split-per-abi`).
+- After a build, stop **its own** Gradle daemon by process id (it holds up to 3.8 GB): `~/.gradle/daemon/*/daemon-<pid>.out.log` names the folders it served (`currentDir=`, in either case: `B:` or `b:`). Other sessions have daemons too.
+- A scripted edit turns `\r\n` into `\n` first, checks that the old text occurs exactly once, writes the line endings back, and **stops the command if it fails** (`&&`, not a new line).
+
 ## L-287 (2026-12-28) The emulator's Android crashed by itself, and its window opened above the screen
 **Symptom:** the owner couldn't see the emulator (window at y = -990), then couldn't click it. adb still answered, but `service check activity` said not found.
 **Root cause:** `system_server` died with `Invalid @IntRange(from = -1): -40485` in `AttributedOp.finishOrPause`: the guest's clock had jumped backwards (it runs up to a minute behind the PC when memory is short). Zygote then restarted in a loop. Nothing to do with the app.

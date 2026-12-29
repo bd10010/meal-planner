@@ -1,5 +1,7 @@
 # 5c-1: shared plans (with claiming)
 
+**Status: built, tried by two people and merged (2026-12-28).** Where this differs from D-282 and D-283, they win.
+
 ## Context
 Phase 5's next piece: plan and shop together (D-278, D-279). The owner already
 designed it: a shared plan has an owner who can hand it over or delete it, and

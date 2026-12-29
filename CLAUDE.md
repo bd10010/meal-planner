@@ -31,7 +31,7 @@ Short replies are just how the owner types. They don't mean impatience or unhapp
 ## Commands (Windows; `flutter` is on PATH)
 - `flutter pub get`: fetch packages
 - `flutter analyze`: static checks (must be clean)
-- `flutter test`: unit and widget tests
+- `flutter test`: unit and widget tests. The whole suite in three parallel parts: L-288
 - `dart format lib test`: format (D-014: all code is formatted, always)
 - `dart run build_runner build --force-jit`: regenerate Drift code after changing `lib/data/db/tables.dart` or `database.dart`. **`--force-jit` is required** (L-016). Commit the generated `database.g.dart`.
 - After a schema change (bump `schemaVersion`, add the `onUpgrade` step; a step that reads existing data uses plain SQL, `customSelect`, so later column changes can't break it, D-041): `dart run drift_dev schema dump lib/data/db/database.dart drift_schemas/`, then `dart run drift_dev schema generate drift_schemas/ test/generated_migrations/`, and add a case to `test/data/migration_test.dart` (D-032). Commit the snapshots and the generated test files.
@@ -63,7 +63,7 @@ Short replies are just how the owner types. They don't mean impatience or unhapp
 **Everything built so far is merged into `main`** (`fefc5f1`, 2026-12-28): Phases 1a to 1ab, 2a, 2b, 3b, 3c, 5a, 5b part 1 (More → Account, Continue with Google) and **5c-1 (shared plans with claiming**, D-280 to D-283, `docs/PLAN_5c1.md`), **schema v21**, 1068 tests. Tried with two accounts on the phone and the emulator, on the real server. **The phone has `3fab54e`** (v21, arm64 split APK, versionCode 2001: phone builds are split only, L-284), one wording fix behind `main`; PROGRESS says how to install the merged build. A new branch starts from `main`; anything installed on the phone must contain `main`.
 Next, ask the owner: 5c-3 (shared pantries), "send selected list items", or 1d2 (now v22). Google sign-in is in Testing: each friend's Gmail must be added as a test user first (D-276). Small follow-up: ask the owner to turn Supabase's Email provider off (PROGRESS, "Accounts and sync setup", part 2). **The emulator has v21 as an x86_64 split build (code 4001): install only split builds with v21 there.**
 Not built, ask the owner when it fits: 1d2 (shop for chosen recipes), whatever is left of 1e (meal times and reminders exist, D-091; check PLAN.md), 1g (backup zip), 1h part 2, D-060's notes (produce costs too low, Adjust's layout).
-**Doc numbers:** the next free ones are **D-284** and **L-288**. Otherwise take the next number after the highest one in the files.
+**Doc numbers:** the next free ones are **D-284** and **L-289**. Otherwise take the next number after the highest one in the files.
 **Old worktrees** (`B:\Personal\Meal-Plan_3b`, `_amount`, `_bought`, `_c1z`, `_drinks`, `_foods`, `_include`, `_items`, `_labels`, `_meals`, `_scan`, `_share`, `_sides`, `_sides2`, `_sidesearch`, `_split`, `_targets`, `_versions`): every branch in them is merged. Remove one (`git worktree remove`) when no session is using it; `_share` (`phase-5a-send-recipe`) holds the Pixel 3a emulator's notes in PROGRESS.
 
 ## Rules from past lessons
