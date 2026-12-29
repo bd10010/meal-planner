@@ -6,18 +6,19 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-28, night (session "Shop for chosen recipes": 1d2 built, D-300; not on any device yet)
+## Status as of 2026-12-28, night (session "Shop for chosen recipes": 1d2 built, D-300; seen on the emulator, not on the phone)
 - **Branch `phase-1d2-shop-recipes`** (pushed), in the worktree `B:\Personal\Meal-Plan_shop`. It contains `main` (`7eec10c`), the shared pantries' schema commit `9675a57` (v22, nothing in the app uses it) and `phase-5c-send-items` (D-284). **Schema v23** (`chosen_recipes`).
 - **Built (D-300):**
   - `ChosenRecipes` (`tables.dart`), `lib/data/repositories/chosen_recipe_repository.dart` (`choose`, `undoChoose`, `setServings`, `remove`, `restore`, `setBought`, `clearBought`), `ShoppingRepository.tick`.
   - `ShoppingSource.chosenId`, `ShoppingLine.only`, `ShoppingTrip.chosen`; `shoppingRowsProvider` mixes them in; `ShoppingRow.whole` / `line` (all of it / what's still missing).
   - `lib/features/shopping/chosen_recipes.dart`: the chips, a chosen recipe's sheet, the recipe page's "Shopping list" sheet, `shopForRecipes`. The Library's cart button, the recipe page's button.
-- **Checked:** analyze clean, **1097 tests** pass (26 new with D-284's 3), 6 of 6 mutations caught (one only after a test was added). **Not seen on a device yet:** the emulator was in use by "Shared pantries".
+- **Checked:** analyze clean, **1097 tests** pass (26 new with D-284's 3), 6 of 6 mutations caught (one only after a test was added).
+- **Checked on the emulator 2026-12-28, 20:05-20:12:** `install -r` of the x86_64 split (SHA-1 `55516493…2f3a`) over the pantry session's v22 build: v22 → v23 on real data, nothing lost, `firstInstallTime` kept. Seen working, light and dark: the Library's cart and its "Added 2 recipes" message, the chips, garlic added up from a planned and a chosen recipe, an item's sheet, the servings sheet, the recipe page's "Shopping list" sheet ("On your shopping list" once it's there), ticking Butter crossing out only the omelette, × and Undo (what was bought stays bought). No app errors in logcat. **Only in widget tests, not seen on a device:** a list of its own with no period, a chip with a long title, tapping "Add to shopping list" on the recipe page.
+- **The emulator now has v23** (its test picks are removed, light mode): a build installed there needs this branch's step 23.
 - **Next steps:**
-  1. Emulator (ask "Shared pantries" first): `adb -s emulator-5554 install -r build/app/outputs/flutter-apk/app-x86_64-release.apk` (built 20:05, SHA-1 `55516493…2f3a`). It makes the emulator's database v23, so the pantry session needs this branch's step 23 before installing there again. Look at: the Library's cart, the chips with a long title, the recipe page's sheet, light and dark.
-  2. The owner's OK, then the phone: `flutter build apk --release --split-per-abi --target-platform android-arm64` and `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. It has D-284 too, so both can be tried at once. **After that, never install a build without v23.**
-  3. The owner's try (scene): Library → hold Chili, tap Pancakes → the cart → Shopping shows both. Tick everything Chili needs: it's crossed out and stays until its ×.
-  4. When they say it works: merge with the message below.
+  1. The owner's OK, then the phone: `flutter build apk --release --split-per-abi --target-platform android-arm64` and `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. It has D-284 too, so both can be tried at once. **After that, never install a build without v23.**
+  2. The owner's try (scene): Library → hold Chili, tap Pancakes → the cart → Shopping shows both. Tick everything Chili needs: it's crossed out and stays until its ×.
+  3. When they say it works: merge with the message below.
 - **Merge message** (merge `phase-5c-send-items` first, once the owner has tried it; `main` then also gets v22's tables):
   ```
   Merge phase-1d2-shop-recipes: shop for recipes without planning them (1d2)
