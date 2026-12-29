@@ -6,6 +6,29 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, evening (session "Username uniqueness": usernames built, server applied; not on the phone; D-305)
+- **Where:** branch **`phase-5d-usernames`** (pushed), worktree **`B:\Personal\Meal-Plan_usernames`**. It contains all of `phase-5d-friends` up to `907740f`. **Still schema v24**: nothing about usernames is in the phone's database.
+- **The owner:** "add usernames, but do not stop the other sessions work". So: its own worktree, and neither the emulator nor the phone was touched.
+- **Code:** `Person.username` / `matches`, `typedUsername`, `usernameProblem` (`lib/domain/sharing/social.dart`); `SocialRepository.setUsername`; `_under` (`friends_view.dart`), `_Header` (`person_screen.dart`), `_UsernameTile` and `_UsernameSheet` (`account_screen.dart`).
+- **Server: applied** with the owner's OK (it was part of the proposal they said yes to): `supabase/migrations/20261229230000_usernames.sql`. Only additions, so the build on the phone keeps working. Checks, all rolled back: the new `usernames_rls.sql` 38, `friends_rls.sql` 64 (a person's keys now include `username`), photos 7, plans 36, pantries 29. Both accounts have a username, none is the fallback "cook"; no made-up rows left. `db advisors`: `set_username` is the one new line, meant to be callable.
+- **Tests: the full suite has not finished on this branch.** Two runs hit their time limit with other sessions testing and building at the same time (L-288); 619 tests had passed and none had really failed. The friends tests (`social_test.dart`, `social_repository_test.dart`, 38) pass, analyze and format are clean. No mutation check was done. **Before merging into `main`: one full run that finishes.**
+- **Screens seen only as pictures from a widget test** (light mode: search, a private person's page, Account, the sheet with a taken name). Not on a device, and never changed through the app on the real server.
+- **Another session** redesigns Library → Friends on top of this: branch `phase-5d-people-list`, worktree `B:\Personal\Meal-Plan_people`, from `943cd56`. Usernames stay; where they're shown moves. Leave `friends_view.dart`, `person_screen.dart` and `social_test.dart` to it.
+- **Next steps:**
+  0. **A phone build needs every branch on top of 5d**, or it drops another one's change: this one, `phase-5d-people-list`, and `phase-1ac-day-totals-look` (how a day's nutrition looks in Plan's list, D-304, L-310). Merge them into one first; PROGRESS and CLAUDE.md conflict at the top: keep all.
+  1. Ask the owner, then build from this worktree (`flutter build apk --release --split-per-abi --target-platform android-arm64`) and install (`install -r`, L-284). It replaces the 5d build, with everything that one has.
+  2. The owner's try (scene): More → Account → Username; then Library → Friends → the panel, search "@" and the start of the other account's username.
+  3. When they say 5d and this work, merge **this** branch into `main` (5d comes with it) and push. Use both merge messages, this one and the next section's.
+- **Merge message:**
+  ```
+  Merge phase-5d-usernames: friends, browsing (5d) and usernames
+
+  Everyone has a unique username made from their name (@samlee, @samlee2),
+  shown in search, requests, the friends list and people's pages. Search
+  finds names and usernames. More -> Account changes yours. Server only,
+  still schema v24. D-305.
+  ```
+
 ## Status as of 2026-12-29 (session "Friends and recipe browsing": 5d built, server applied, tried on two devices; waiting for the owner's try; D-301 to D-303)
 - **Where:** branch **`phase-5d-friends`** (pushed), in the main folder, from `main` at `4426576`. **Schema v24.** What it does and how: `docs/PLAN_5d.md`.
 - **Code:** `lib/features/library/` (`home_view.dart`, `friends_view.dart`, `person_screen.dart`, `who_can_see.dart`, `social_parts.dart`, `social_providers.dart`), `lib/domain/sharing/social.dart` and `recommend.dart`, `lib/data/repositories/social_repository.dart`, `lib/data/photos/remote_photos.dart`, `SyncService._dropUnusedPhotos`.
