@@ -1958,3 +1958,14 @@ Entry format:
 - **Left for 5d-2:** friends seeing your week (PLAN.md, "their plan if they share it").
 **Rejected:** showing who liked a recipe; the server ranking by your ratings (they'd have to be uploaded).
 **Revisit if:** the server's 1 GB fills up (photos go up unshrunk), or "For you" gets slow with hundreds of recipes (it fetches the 200 newest and the 100 most liked).
+
+## D-305 (2026-12-29) Usernames: @samlee tells two Sam Lees apart (server only, no schema change)
+The owner asked whether names are unique "so can search for people and distinguish between people with same name", and said "add usernames" to the proposal below.
+- **Everyone has one, made for them** from their name when they first sign in: samlee, then samlee2 for the next Sam Lee. Accents are dropped (José → jose). A name with nothing to use ("Me", another alphabet) gives cook, cook2; a two-letter one gets _cook. **Never from the email.**
+- **Rule:** 3 to 20 small letters, digits or _, a letter first. Capitals typed become small ones. The same rule in `usernameProblem` (`lib/domain/sharing/social.dart`) and in the server's table.
+- **Shown** as @samlee under the name in the Friends panel (search, requests, friends, waiting) and on a person's page, never cut off: its end is what differs. Not on recipe tiles.
+- **Search people** finds names and usernames; "@sam" usernames alone; an exact username comes first.
+- **More → Account → Username** changes it, any time. Taken or bad is said in place. The old one is free for anyone at once.
+- **Server:** table `usernames`, not a column of `profiles`: people write their own profile row straight from the phone. It's reached only through RPCs (`set_username`; `person_card`, `my_friends` and `search_people` say it too). A trigger on `profiles` makes it. Builds from before it ignore the new key.
+**Rejected:** asking for a username at sign-in (one more step); making it from the email (D-301: emails are never shown); finding people by friend code without adding them (a code is a yes, D-301).
+**Revisit if:** people the owner doesn't know start using the app: then a freed username should stay reserved for a while, and names like "admin" be refused.

@@ -13,6 +13,8 @@ that's 5d-2.
 - **Friends:** friends' newest recipes. A panel opens from the right: requests,
   friends, search (friends at once, then everyone by name), your code.
 - **Someone's page:** their recipes you may see, and Add friend / Accept / Friends.
+- **Usernames** (D-305): @samlee under each name; search finds them; changed in
+  More -> Account. `20261229230000_usernames.sql`.
 - **Who can see it** on a recipe: Everyone (new ones start here) / Friends /
   Only me. **Private account** (More -> Account): at most friends see anything.
 
