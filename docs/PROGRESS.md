@@ -6,6 +6,28 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, evening (session "Recipes friends view redesign": Friends is a list of people; the one build with everything; waiting for the owner's OK to install; D-306)
+- **The owner**, after opening 5d on the phone: Friends should be a search bar with the list of people under it; a tap opens their recipes (if not private), to sift through like your own.
+- **Where:** branch **`phase-5d-people-list`** (pushed), worktree **`B:\Personal\Meal-Plan_people`**. It contains `phase-5d-usernames` and `main` at `47023e7` (5d, 1ac). **Schema v24, no server change.**
+- **Code:** `friends_view.dart` (the panel is gone, its parts are the tab), `person_screen.dart` (search, chips, `_AlwaysOnScreen`), `filter_parts.dart` (the filter controls Mine and people's pages share), `lib/domain/sharing/browse_filter.dart`. Gone: `friendRecipesProvider`, `SocialRepository.fromFriends` (the server's `browse_recipes(p_friends)` stays, unused).
+- **Tests:** **1198** pass on the merged code (`python tool/run_tests.py`, L-314), analyze and format clean. No mutation check was done.
+- **Seen only as pictures from a widget test** (light and dark: nobody yet, the people, searching, a person's page, the Cuisine sheet, filtered, scrolled). **Not on the emulator or the phone.**
+- **The phone build:** ready, in the worktree: `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (2026-12-29 18:38, code of `d7e08c3`, only docs after it; SHA-1 `dbb0a554…9ea`, versionCode 2001, the phone's signer `fc952658…77de`). **Not installed:** the phone wasn't plugged in, and the owner hasn't been asked yet when this was written.
+- **Next steps:**
+  1. The owner's OK, the phone plugged in, then `adb -s R5GL40DL5CR install -r` of that file (L-284). It brings D-306, usernames and 1ac at once.
+  2. The owner's try (scene): Library → Friends → tap Ben → type an ingredient, tap Time; then More → Account → Username; Plan → List for 1ac.
+  3. When they say it works: merge **this** branch into `main` (usernames come with it) and push. Use both merge messages, this one and the next section's. Tell the 5e session.
+- **Merge message:**
+  ```
+  Merge phase-5d-people-list: Friends is a list of people
+
+  Library -> Friends has a search box and the people under it, in place of
+  a side panel and a mixed grid of recipes. Someone's page has the search
+  and filters Mine has, with Liked in place of Favorites. D-306.
+  tool/run_tests.py runs the full suite split by file (L-314).
+  Still schema v24.
+  ```
+
 ## Status as of 2026-12-29, evening (session "Username uniqueness": usernames built, server applied; not on the phone; D-305)
 - **Where:** branch **`phase-5d-usernames`** (pushed), worktree **`B:\Personal\Meal-Plan_usernames`**. It contains `main` at `47023e7` (5d and 1ac). **Still schema v24**: nothing about usernames is in the phone's database.
 - **The owner:** "add usernames, but do not stop the other sessions work". So: its own worktree, and neither the emulator nor the phone was touched.
@@ -17,7 +39,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **Next steps:**
   0. **One phone build with everything:** `phase-5d-people-list` has this branch's code; it takes this branch in again (for `main` with 1ac, and these docs), runs the full suite, and is the one to install.
   1. Ask the owner, then build from there (`flutter build apk --release --split-per-abi --target-platform android-arm64`) and install (`install -r`, L-284). It replaces the 5d build, with everything that one has, and brings 1ac.
-  2. The owner's try (scene): More → Account → Username; then Library → Friends → the panel, search "@" and the start of the other account's username.
+  2. The owner's try (scene): More → Account → Username; then Library → Friends, search "@" and the start of the other account's username.
   3. When they say it works, merge into `main` and push.
 - **Merge message:**
   ```
