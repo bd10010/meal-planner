@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
@@ -330,6 +331,109 @@ void main() {
     expect(find.text('Only friends can see your recipes'), findsOneWidget);
     final page = await tester.runAsync(() => ben.social.personPage('p-sam'));
     expect((page!.person.canLook, page.recipes.length), (false, 0));
+  });
+
+  testWidgets('two people with one name: search, the friends list and their '
+      'pages show usernames; "@" finds one (D-305)', (tester) async {
+    await pumpSam(tester);
+    server.addProfile('p-jo2', 'user-jo2', 'Jo Park');
+    await tab(tester, 'Friends');
+    await tester.tap(find.byTooltip('Friends and people'));
+    await tester.pumpAndSettle();
+    await tester.enterText(fieldWithHint('Search people'), 'jo');
+    await settle(tester);
+    expect(find.text('Jo Park'), findsNWidgets(2));
+    expect(find.text('@jopark'), findsOneWidget);
+    expect(find.text('@jopark2'), findsOneWidget);
+
+    // One letter after the @ isn't enough to search.
+    await tester.enterText(fieldWithHint('Search people'), '@j');
+    await settle(tester);
+    expect(find.text('Type 2 letters or more'), findsOneWidget);
+    expect(find.text('Jo Park'), findsNothing);
+
+    await tester.enterText(fieldWithHint('Search people'), '@JoPark2');
+    await settle(tester);
+    expect(find.text('@jopark'), findsNothing);
+    await tester.tap(find.widgetWithText(TextButton, 'Add'));
+    await settle(tester);
+    expect(server.friendLinks.single.to, 'p-jo2');
+    await tester.enterText(fieldWithHint('Search people'), '');
+    await settle(tester);
+    // Under "Waiting for an answer".
+    expect(find.text('@jopark2'), findsOneWidget);
+    await tester.tap(find.text('@jopark2'));
+    await settle(tester);
+    expect(find.text('@jopark2').hitTestable(), findsOneWidget);
+    expect(find.text('Cancel request'), findsOneWidget);
+  });
+
+  testWidgets('a request from someone with a long username fits, all of it '
+      'readable', (tester) async {
+    await pumpSam(tester);
+    server
+      ..addProfile('p-long', 'user-long', 'Bartholomew Montgomery-Smith')
+      ..usernames['p-long'] = 'bartholomewmontgome2';
+    await tester.runAsync(
+      () =>
+          server.as('user-long').rpc('request_friend', {'p_profile': 'p-sam'}),
+    );
+    await tab(tester, 'Friends');
+    await tester.tap(find.byTooltip('Friends and people'));
+    await tester.pumpAndSettle();
+    await tester.enterText(fieldWithHint('Search people'), 'barth');
+    await settle(tester);
+    expect(find.text('Wants to be friends'), findsOneWidget);
+    expect(find.byTooltip('Accept'), findsOneWidget);
+    final shown = tester.renderObject<RenderParagraph>(
+      find.text('@bartholomewmontgome2'),
+    );
+    expect(shown.overflow, isNot(TextOverflow.ellipsis));
+    expect(shown.maxLines, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('More → Account: your username, and changing it; what is wrong '
+      'is said in place (D-305)', (tester) async {
+    await pumpSam(tester);
+    await tester.tap(navTab('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Account'));
+    await settle(tester);
+    expect(find.text('@samlee'), findsOneWidget);
+    await tester.tap(find.text('Username'));
+    await tester.pumpAndSettle();
+    final box = find.byType(TextField);
+    final save = find.widgetWithText(FilledButton, 'Save');
+    expect(tester.widget<TextField>(box).controller!.text, 'samlee');
+
+    // Capitals and spaces are tidied away as you type.
+    await tester.enterText(box, 'Jo Park');
+    expect(tester.widget<TextField>(box).controller!.text, 'jopark');
+    await tester.tap(save);
+    await settle(tester);
+    expect(find.text('Someone else has that one.'), findsOneWidget);
+    await tester.enterText(box, '2sam');
+    await tester.pumpAndSettle();
+    expect(find.text('Someone else has that one.'), findsNothing);
+    await tester.tap(save);
+    await tester.pump();
+    expect(find.text('Start with a letter.'), findsOneWidget);
+    await tester.enterText(box, 'sa');
+    await tester.pump();
+    await tester.tap(save);
+    await tester.pump();
+    expect(find.text('Use 3 letters or more.'), findsOneWidget);
+    expect(server.usernames['p-sam'], 'samlee');
+
+    await tester.enterText(box, 'sammy_cooks');
+    await tester.pump();
+    await tester.tap(save);
+    await settle(tester);
+    expect(server.usernames['p-sam'], 'sammy_cooks');
+    expect(find.text("You're @sammy_cooks now"), findsOneWidget);
+    expect(find.text('@sammy_cooks'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
   });
 
   testWidgets('someone private: their page says so and offers Add friend', (

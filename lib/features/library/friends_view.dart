@@ -213,7 +213,7 @@ class _FriendsPanelState extends ConsumerState<FriendsPanel> {
     setState(() {}); // friends match as you type
     _debounce?.cancel();
     final query = text.trim();
-    if (query.length < 2) {
+    if (searchWords(query).length < 2) {
       _query = '';
       return;
     }
@@ -323,6 +323,23 @@ class _FriendsPanelState extends ConsumerState<FriendsPanel> {
     ),
   );
 
+  /// The username, which tells two people with one name apart, so it's
+  /// never cut off; and what else there is to say.
+  Widget? _under(Person p) {
+    final lines = [
+      if (p.username case final u?) '@$u',
+      if (p.status == FriendStatus.received)
+        'Wants to be friends'
+      else if (p.status == FriendStatus.none && p.isPrivate)
+        'Private account',
+    ];
+    if (lines.isEmpty) return null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [for (final l in lines) Text(l)],
+    );
+  }
+
   Widget _person(Person p) => ListTile(
     key: ValueKey(p.id),
     leading: PersonAvatar(profileId: p.id, name: p.name),
@@ -331,11 +348,7 @@ class _FriendsPanelState extends ConsumerState<FriendsPanel> {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     ),
-    subtitle: switch (p.status) {
-      FriendStatus.received => const Text('Wants to be friends'),
-      FriendStatus.none when p.isPrivate => const Text('Private account'),
-      _ => null,
-    },
+    subtitle: _under(p),
     trailing: switch (p.status) {
       FriendStatus.received => Row(
         mainAxisSize: MainAxisSize.min,
@@ -410,10 +423,9 @@ class _FriendsPanelState extends ConsumerState<FriendsPanel> {
   }
 
   List<Widget> _found(MyFriends? mine, String typed) {
-    final key = typed.toLowerCase();
     final known = [
       for (final p in mine?.people ?? const <Person>[])
-        if (p.name.toLowerCase().contains(key)) p,
+        if (p.matches(typed)) p,
     ];
     final ids = {for (final p in known) p.id};
     final others = _query.isEmpty
@@ -422,7 +434,7 @@ class _FriendsPanelState extends ConsumerState<FriendsPanel> {
     // What the server found for the last pause in typing, if it still fits.
     final more = [
       for (final p in others?.value ?? const <Person>[])
-        if (!ids.contains(p.id) && p.name.toLowerCase().contains(key)) p,
+        if (!ids.contains(p.id) && p.matches(typed)) p,
     ];
     return [
       if (known.isNotEmpty) ...[
@@ -433,7 +445,7 @@ class _FriendsPanelState extends ConsumerState<FriendsPanel> {
         _heading('Other people'),
         for (final p in more) _person(p),
       ],
-      if (typed.length < 2)
+      if (searchWords(typed).length < 2)
         const ListTile(dense: true, title: Text('Type 2 letters or more'))
       else if (others?.error case final e?)
         ListTile(dense: true, title: Text('$e'))

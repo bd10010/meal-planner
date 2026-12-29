@@ -101,6 +101,8 @@ class _Header extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(p.name, style: theme.textTheme.titleMedium),
+                if (p.username case final u?)
+                  Text('@$u', style: theme.textTheme.bodyMedium),
                 Text(
                   me
                       ? '${plural(page.recipes.length, 'recipe')} '

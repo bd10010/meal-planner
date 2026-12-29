@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
+import '../../domain/sharing/social.dart';
+import '../common/sheets.dart';
+import '../common/snack.dart';
 import '../library/social_parts.dart';
 import '../library/social_providers.dart';
 import '../plan/shared/shared_parts.dart' show SignInNote;
@@ -82,6 +86,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               title: Text(me?.displayName ?? user.name ?? 'Signed in'),
               subtitle: Text(user.email ?? 'Signed in with Google'),
             ),
+            const _UsernameTile(),
             const _PrivateSwitch(),
             const SizedBox(height: 16),
             OutlinedButton(
@@ -114,6 +119,146 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   static String _initial(Profile? me, AccountUser user) {
     final name = (me?.displayName ?? user.name ?? user.email ?? '?').trim();
     return name.isEmpty ? '?' : name.characters.first.toUpperCase();
+  }
+}
+
+/// Your username (D-305); a tap changes it. Not shown until the server
+/// has said what it is: the switch below says why it hasn't.
+class _UsernameTile extends ConsumerWidget {
+  const _UsernameTile();
+
+  Future<void> _change(
+    BuildContext context,
+    WidgetRef ref,
+    String current,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final changed = await showAppSheet<String>(
+      context,
+      scrollControlled: true,
+      builder: (_) => _UsernameSheet(current: current),
+    );
+    if (changed == null || !context.mounted) return;
+    refreshFriends(ref);
+    showSnackOn(messenger, "You're @$changed now");
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final username = ref.watch(myFriendsProvider).value?.username;
+    if (username == null) return const SizedBox.shrink();
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Username'),
+      subtitle: Text('@$username'),
+      trailing: const Icon(Icons.edit_outlined),
+      onTap: () => _change(context, ref, username),
+    );
+  }
+}
+
+/// Changes the username; closes with the new one. A taken one is said in
+/// place, so another can be tried at once.
+class _UsernameSheet extends ConsumerStatefulWidget {
+  const _UsernameSheet({required this.current});
+
+  final String current;
+
+  @override
+  ConsumerState<_UsernameSheet> createState() => _UsernameSheetState();
+}
+
+class _UsernameSheetState extends ConsumerState<_UsernameSheet> {
+  late final _name = TextEditingController(text: widget.current);
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final wanted = _name.text;
+    if (wanted == widget.current) return Navigator.pop(context);
+    if (usernameProblem(wanted) case final problem?) {
+      return setState(() => _error = problem);
+    }
+    final social = ref.read(socialRepositoryProvider);
+    if (social == null) return Navigator.pop(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final saved = await social.setUsername(wanted);
+      if (mounted) Navigator.pop(context, saved);
+    } on SocialException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e.message;
+      });
+    }
+  }
+
+  /// Keeps what a username can have, and the cursor where it was.
+  static TextEditingValue _tidy(TextEditingValue _, TextEditingValue next) {
+    final text = typedUsername(next.text);
+    final at = next.selection.end < 0
+        ? text.length
+        : typedUsername(next.text.substring(0, next.selection.end)).length;
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: at),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SheetScaffold(
+      title: 'Username',
+      avoidKeyboard: true,
+      actions: [
+        FilledButton(
+          onPressed: _busy ? null : _save,
+          child: const Text('Save'),
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_busy) const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+          Text(
+            'Only you have it, so friends can find you and tell you from '
+            'someone with the same name.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _name,
+            autofocus: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            readOnly: _busy,
+            inputFormatters: [TextInputFormatter.withFunction(_tidy)],
+            onChanged: (_) => setState(() => _error = null),
+            onSubmitted: (_) => _busy ? null : _save(),
+            decoration: InputDecoration(
+              prefixText: '@',
+              helperText: 'Letters, numbers and _',
+              errorText: _error,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
