@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/library/library_screen.dart';
+import '../features/library/social_providers.dart';
 import '../features/pantry/pantry_add.dart';
 import '../features/plan/plan_providers.dart';
 import '../features/plan/plan_week.dart';
@@ -100,7 +101,9 @@ class HomeShell extends ConsumerWidget {
           // right edge, where this button would cover them (D-101).
           0 when !planSelecting && !planDragging && !planMonth && !planShared =>
             const PlanFab(),
-          1 when !selecting => const LibraryFab(),
+          // Not over the Friends tab: adding a recipe isn't for there.
+          1 when !selecting && libraryTabOf(ref) != LibraryTab.friends =>
+            const LibraryFab(),
           2 when !shoppingPicking => const ShoppingFab(),
           3 => const PantryFab(),
           _ => null,

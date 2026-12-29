@@ -50,6 +50,22 @@ void main() {
     );
   });
 
+  test("one like a recipe you rated 2 stars comes after one you've nothing "
+      'like', () {
+    expect(
+      titles(
+        [
+          recipe('Tacos', owner: 'a', tags: {'cuisine:mexican'}, daysOld: 99),
+          recipe('Pizza', owner: 'b', tags: italian),
+        ],
+        const [
+          TasteSource(title: 'Nachos', tags: {'cuisine:mexican'}, rating: 2),
+        ],
+      ),
+      ['Pizza', 'Tacos'],
+    );
+  });
+
   test('ingredients count too, and one everything has (salt) does not', () {
     final others = [
       recipe('Plain rice', owner: 'a', ingredients: {'salt', 'rice'}),

@@ -18,6 +18,10 @@ import '../common/snack.dart';
 import '../common/tag_picker.dart';
 import '../import/import_screen.dart';
 import '../shopping/chosen_recipes.dart';
+import 'friends_view.dart';
+import 'home_view.dart';
+import 'social_providers.dart';
+import 'who_can_see.dart';
 
 /// The recipes picked for a bulk action. Long-press a tile to start; empty
 /// means not selecting. `HomeShell` reads it too: back clears it, and the
@@ -39,7 +43,8 @@ class LibrarySelection extends Notifier<Set<String>> {
   }
 }
 
-/// The Library tab: every recipe in a photo grid, with search and filters.
+/// The Library tab (5d, D-301): Home, other people's recipes; Mine, every
+/// recipe of yours in a photo grid, with search and filters; Friends.
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
 
@@ -47,7 +52,11 @@ class LibraryScreen extends ConsumerStatefulWidget {
   ConsumerState<LibraryScreen> createState() => _LibraryScreenState();
 }
 
-class _LibraryScreenState extends ConsumerState<LibraryScreen> {
+class _LibraryScreenState extends ConsumerState<LibraryScreen>
+    with SingleTickerProviderStateMixin {
+  /// Home | Mine | Friends, by a tap, as the Plan tab's.
+  late final TabController _tabs;
+
   // Made in initState, not as a lazy `late final`: an empty library never
   // reads it in build, so the first read would be in dispose(), where `ref`
   // is no longer allowed (L-020).
@@ -57,6 +66,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   @override
   void initState() {
     super.initState();
+    _tabs = TabController(
+      length: LibraryTab.values.length,
+      vsync: this,
+      animationDuration: const Duration(milliseconds: 150),
+    );
     _search = TextEditingController(
       text: ref.read(libraryFilterProvider).search,
     );
@@ -65,6 +79,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _tabs.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -141,6 +156,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             onPressed: () => notifier.selectAll(cards.map((c) => c.id)),
           ),
         IconButton(
+          tooltip: 'Who can see these',
+          icon: const Icon(Icons.visibility_outlined),
+          onPressed: () async {
+            await showWhoCanSee(context, ref, selection);
+            notifier.clear();
+          },
+        ),
+        IconButton(
           tooltip: 'Shop for these',
           icon: const Icon(Icons.add_shopping_cart),
           onPressed: () => _shopForSelected(selection),
@@ -151,8 +174,29 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           onPressed: () => _deleteSelected(selection),
         ),
       ],
+      bottom: _tabBar(),
     );
   }
+
+  PreferredSizeWidget _tabBar() => PreferredSize(
+    preferredSize: const Size.fromHeight(40),
+    child: SizedBox(
+      height: 40,
+      child: TabBar(
+        controller: _tabs,
+        tabs: const [
+          Tab(height: 40, text: 'Home'),
+          Tab(height: 40, text: 'Mine'),
+          Tab(height: 40, child: _FriendsTabLabel()),
+        ],
+        onTap: (i) {
+          unfocus();
+          ref.read(librarySelectionProvider.notifier).clear();
+          ref.read(libraryTabProvider.notifier).set(LibraryTab.values[i]);
+        },
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -195,14 +239,51 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       );
     }
 
+    final tab = libraryTabOf(ref);
+    if (_tabs.index != tab.index) _tabs.index = tab.index;
+    final friendsPanel =
+        tab == LibraryTab.friends &&
+        ref.watch(socialRepositoryProvider) != null;
     return Scaffold(
       appBar: selection.isEmpty
           ? AppBar(
               title: const Text('Recipes'),
-              actions: const [_LibraryMenu()],
+              actions: [
+                if (tab == LibraryTab.mine) const _LibraryMenu(),
+                if (friendsPanel)
+                  Builder(
+                    builder: (context) => IconButton(
+                      tooltip: 'Friends and people',
+                      icon: const Icon(Icons.group_outlined),
+                      onPressed: () => Scaffold.of(context).openEndDrawer(),
+                    ),
+                  ),
+              ],
+              bottom: _tabBar(),
             )
           : _selectionBar(selection, library.value ?? const []),
-      body: body,
+      endDrawer: friendsPanel ? const FriendsPanel() : null,
+      body: switch (tab) {
+        LibraryTab.home => const LibraryHomeView(),
+        LibraryTab.mine => body,
+        LibraryTab.friends => const LibraryFriendsView(),
+      },
+    );
+  }
+}
+
+/// "Friends", with how many people are asking to be friends.
+class _FriendsTabLabel extends ConsumerWidget {
+  const _FriendsTabLabel();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asking = ref.watch(myFriendsProvider).value?.requests.length ?? 0;
+    return Badge(
+      isLabelVisible: asking > 0,
+      label: Text('$asking'),
+      offset: const Offset(14, -4),
+      child: const Text('Friends'),
     );
   }
 }

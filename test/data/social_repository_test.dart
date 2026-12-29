@@ -288,6 +288,14 @@ void main() {
     await ben.sync.syncNow();
     expect(server.photos.keys, {remote(cover), remote(step)});
 
+    // Only me: they go; shown again: they're back.
+    final was = await ben.recipes.setVisibility([id], RecipeVisibility.private);
+    await ben.sync.syncNow();
+    expect(server.photos, isEmpty);
+    await ben.recipes.restoreVisibility(was);
+    await ben.sync.syncNow();
+    expect(server.photos.keys, {remote(cover), remote(step)});
+
     await ben.recipes.delete(id);
     await ben.sync.syncNow();
     expect(server.photos, isEmpty);

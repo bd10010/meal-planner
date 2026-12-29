@@ -295,9 +295,22 @@ Future<String?> joinSharedPlanInteractive(
 /// The code box with Paste and Join, for a shared plan or a shared pantry
 /// (5c-3), whose own switches go under it ([extra]).
 class JoinCodeSheet extends StatefulWidget {
-  const JoinCodeSheet({super.key, required this.join, this.extra = const []});
+  const JoinCodeSheet({
+    super.key,
+    required this.join,
+    this.extra = const [],
+    this.title = 'Join with a code',
+    this.action = 'Join',
+    this.text = 'The code is in the invite: 8 letters and numbers.',
+  });
 
-  /// Joins with the code; returns the id. Throws [SharedPlanException].
+  final String title;
+  final String action;
+  final String text;
+
+  /// Joins with the code; returns what the sheet closes with (the plan's
+  /// id). Throws [SharedPlanException] or, for a friend's code (5d),
+  /// [SocialException].
   final Future<String> Function(String code) join;
   final List<Widget> extra;
 
@@ -346,25 +359,30 @@ class _JoinCodeSheetState extends State<JoinCodeSheet> {
       final id = await widget.join(_code.text);
       if (mounted) Navigator.pop(context, id);
     } on SharedPlanException catch (e) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = e.message;
-        });
-      }
+      _failed(e.message);
+    } on SocialException catch (e) {
+      _failed(e.message);
     }
+  }
+
+  void _failed(String why) {
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = why;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SheetScaffold(
-      title: 'Join with a code',
+      title: widget.title,
       avoidKeyboard: true,
       actions: [
         FilledButton(
           onPressed: _busy || !_complete ? null : _join,
-          child: const Text('Join'),
+          child: Text(widget.action),
         ),
       ],
       child: Column(
@@ -373,7 +391,7 @@ class _JoinCodeSheetState extends State<JoinCodeSheet> {
           if (_busy) const LinearProgressIndicator(),
           const SizedBox(height: 8),
           Text(
-            'The code is in the invite: 8 letters and numbers.',
+            widget.text,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

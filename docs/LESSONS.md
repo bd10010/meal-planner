@@ -975,3 +975,9 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Root cause:** Riverpod 3 pauses a hidden tab's providers and catches up when the tab wakes, in the middle of a build. A derived provider that recomputes then notifies the next derived one, which asks for a rebuild mid-build. The new code had three in a row (usual period, chosen list, its recipes). In a release build the assertion is off, so nobody would see it say so.
 **Fix:** they're plain functions taking `Ref`, called inside the providers the screen watches.
 **Rule:** share logic between providers with a function, not one more provider in between. For anything on a tab, test: open the tab, leave, change the data, open it again (`shop_recipes_test.dart` does it for four changes). And read the error a probe fails with before drawing a conclusion: the first probe "failed on main too" only because it saved the same recipe twice.
+
+## L-306 (2026-12-29) A download that waited for itself: `whenComplete` with an arrow function
+**Symptom:** a test of the other people's photos cache hung until its 30 s timeout.
+**Root cause:** `_running[path] = work().whenComplete(() => _running.remove(path))`. `Map.remove` returns the value it removes, here the future itself, and `whenComplete` waits for a future its callback returns. So it waited for itself.
+**Fix:** a block body, `() { _running.remove(path); }`.
+**Rule:** give `whenComplete` a block body whenever the callback touches a map or list of futures. An arrow returns the value, and a returned future is awaited.

@@ -6,6 +6,7 @@ import '../features/calendar/meal_times_screen.dart';
 import '../features/import/import_screen.dart';
 import '../features/import/received_recipe_screen.dart';
 import '../features/library/library_screen.dart';
+import '../features/library/person_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/pantry/pantry_screen.dart';
 import '../features/plan/plan_result_screen.dart';
@@ -82,6 +83,12 @@ abstract final class Paths {
   static String pasteVersion(String of) =>
       Uri(path: pasteRecipe, queryParameters: {'versionOf': of}).toString();
   static String recipe(String id) => '/recipe/$id';
+
+  /// Someone else's recipe, fetched first (5d).
+  static String browse(String id) => '/browse/$id';
+
+  /// Someone's page with their recipes, by profile id (5d).
+  static String person(String id) => '/person/$id';
   static String editRecipe(String id) => '/recipe/$id/edit';
   static String cook(String id, {String? variantId, int? servings}) => Uri(
     path: '/recipe/$id/cook',
@@ -149,6 +156,16 @@ GoRouter buildRouter() => GoRouter(
       path: Paths.receipt,
       builder: (context, state) =>
           ReceiptScreen(photos: state.extra as List<String>? ?? const []),
+    ),
+    GoRoute(
+      path: '/browse/:id',
+      builder: (context, state) =>
+          BrowsedRecipeScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/person/:id',
+      builder: (context, state) =>
+          PersonScreen(id: state.pathParameters['id']!),
     ),
     // Before '/recipe/:id', or "new", "import" and "paste" would be taken
     // for ids.

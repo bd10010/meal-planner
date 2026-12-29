@@ -1,6 +1,5 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Refreshable;
 
 import '../../data/providers.dart';
 import '../../domain/recipes/recipe_names.dart';
@@ -40,14 +39,15 @@ Duration? _noRetry(int count, Object error) => null;
 
 /// Home's "For you", and when it was fetched.
 final forYouProvider =
-    FutureProvider<({List<OtherRecipe> recipes, DateTime at})>(retry: _noRetry, (
-      ref,
-    ) async {
-      final repo = ref.watch(socialRepositoryProvider);
-      final now = ref.watch(clockProvider);
-      if (repo == null) return (recipes: const <OtherRecipe>[], at: now());
-      return (recipes: await repo.forYou(), at: now());
-    });
+    FutureProvider<({List<OtherRecipe> recipes, DateTime at})>(
+      retry: _noRetry,
+      (ref) async {
+        final repo = ref.watch(socialRepositoryProvider);
+        final now = ref.watch(clockProvider);
+        if (repo == null) return (recipes: const <OtherRecipe>[], at: now());
+        return (recipes: await repo.forYou(), at: now());
+      },
+    );
 
 /// Friends' newest recipes, for the Friends tab.
 final friendRecipesProvider = FutureProvider<List<OtherRecipe>>(
@@ -133,6 +133,29 @@ final myRecipeNamesProvider = StreamProvider<Set<String>>(
 final seenByOthersReadProvider = StreamProvider<bool>(
   (ref) => ref.watch(settingsRepositoryProvider).watchSeenByOthersRead(),
 );
+
+/// Pulling down: asks the server again and waits for the answer. When it
+/// fails, the page itself says why.
+Future<void> pullAgain(WidgetRef ref, Refreshable<Future<Object?>> list) async {
+  try {
+    final _ = await ref.refresh(list);
+  } on Object {
+    // Shown by the page.
+  }
+}
+
+/// Back in the app after ten minutes or more: Home, Friends and the
+/// requests are asked for again, when they're next looked at.
+void refreshSocialIfOld(WidgetRef ref) {
+  if (!ref.exists(forYouProvider)) return;
+  final at = ref.read(forYouProvider).value?.at;
+  final now = ref.read(clockProvider)();
+  if (at != null && now.difference(at) < const Duration(minutes: 10)) return;
+  ref
+    ..invalidate(forYouProvider)
+    ..invalidate(friendRecipesProvider)
+    ..invalidate(myFriendsProvider);
+}
 
 /// Friendships changed: what depends on them is asked for again.
 void refreshFriends(WidgetRef ref) {

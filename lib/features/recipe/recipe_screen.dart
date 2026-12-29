@@ -17,6 +17,8 @@ import '../common/recipe_photo.dart';
 import '../common/screen_awake.dart';
 import '../common/snack.dart';
 import '../ingredients/own_food_sheet.dart';
+import '../library/social_parts.dart';
+import '../library/who_can_see.dart';
 import '../plan/add_meal.dart';
 import '../plan/shared/shared_format.dart' show firstName;
 import '../plan/shared/shared_providers.dart';
@@ -204,7 +206,12 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                   )
                 : null,
             actions: [
-              if (!theirs) ...[
+              if (theirs)
+                LikeButton(
+                  recipeId: r.id,
+                  color: overPhoto ? Colors.white : null,
+                )
+              else ...[
                 IconButton(
                   tooltip: r.isFavorite
                       ? 'Remove from favorites'
@@ -216,6 +223,10 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                 ),
                 _RecipeMenu(
                   hasVersions: hasVersions,
+                  visibility: r.visibility,
+                  onWhoCanSee: () => showWhoCanSee(context, ref, [
+                    r.id,
+                  ], current: r.visibility),
                   onEdit: () => context.push(Paths.editRecipe(r.id)),
                   onCook: () => _cook(d, variant?.id, servings),
                   onSend: () => _send(r.id, r.title),
@@ -252,10 +263,21 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                       ),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text(
-                          "$ownerName's recipe",
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.tertiary,
+                        // To their page (5d), when there's one to see.
+                        child: InkWell(
+                          onTap:
+                              ref.watch(socialRepositoryProvider) == null ||
+                                  r.ownerId == SyncService.unknownProfileId
+                              ? null
+                              : () => context.push(Paths.person(r.ownerId)),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(
+                              "$ownerName's recipe",
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.tertiary,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -551,11 +573,22 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
   }
 }
 
-enum _MenuAction { edit, cook, send, addVersion, versionOf, ownRecipe, delete }
+enum _MenuAction {
+  edit,
+  cook,
+  send,
+  whoCanSee,
+  addVersion,
+  versionOf,
+  ownRecipe,
+  delete,
+}
 
 class _RecipeMenu extends StatelessWidget {
   const _RecipeMenu({
     required this.hasVersions,
+    required this.visibility,
+    required this.onWhoCanSee,
     required this.onEdit,
     required this.onCook,
     required this.onSend,
@@ -568,6 +601,10 @@ class _RecipeMenu extends StatelessWidget {
   /// Versions of its dish (D-230): "Make it its own recipe" rather than
   /// "Make a version of…".
   final bool hasVersions;
+
+  /// Who can see it now (D-301).
+  final RecipeVisibility visibility;
+  final VoidCallback onWhoCanSee;
   final VoidCallback onEdit;
   final VoidCallback onCook;
   final VoidCallback onSend;
@@ -583,6 +620,7 @@ class _RecipeMenu extends StatelessWidget {
         _MenuAction.edit => onEdit(),
         _MenuAction.cook => onCook(),
         _MenuAction.send => onSend(),
+        _MenuAction.whoCanSee => onWhoCanSee(),
         _MenuAction.addVersion => onAddVersion(),
         _MenuAction.versionOf => onVersionOf(),
         _MenuAction.ownRecipe => onOwnRecipe(),
@@ -603,6 +641,14 @@ class _RecipeMenu extends StatelessWidget {
         const PopupMenuItem(
           value: _MenuAction.send,
           child: ListTile(leading: Icon(Icons.send), title: Text('Send')),
+        ),
+        PopupMenuItem(
+          value: _MenuAction.whoCanSee,
+          child: ListTile(
+            leading: Icon(visibilityIcon(visibility)),
+            title: const Text('Who can see it'),
+            subtitle: Text(visibility.label),
+          ),
         ),
         const PopupMenuItem(
           value: _MenuAction.addVersion,

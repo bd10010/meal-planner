@@ -426,6 +426,9 @@ void main() {
     Future<void> sheetSays(Matcher atHome) async {
       await tester.tap(navTab('Library'));
       await tester.pumpAndSettle();
+      // Signed in, the Library opens on Home (D-301).
+      await tester.tap(find.text('Mine'));
+      await settle(tester);
       await tester.tap(find.text('Omelette'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Shopping list'));
