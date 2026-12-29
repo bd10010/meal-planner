@@ -50,18 +50,22 @@ String periodRange(PlanPeriod p) {
 String plural(int n, String one, [String? many]) =>
     n == 1 ? '1 $one' : '$n ${many ?? '${one}s'}';
 
-/// The line under a day's heading on the Plan tab (D-240): what the day's
-/// food comes to on the owner's plate, as the Month view counts it (eaten,
-/// or planned on a day to come; portions counted), each number against
-/// [targets] where there's one; then the food that has no calories or no
-/// price, so a missing number never passes for 0. "≈ 1,950 of 2,450 kcal ·
-/// 118 of 130 g protein · 60 g fat · 240 g carbs · ≈ \$7.40 · no calories
-/// for Banana". Null when nothing counts that day.
+/// The food of [log]'s day that counts: eaten, or planned on a day to come.
+List<LogEntry> countedOn(DayLog log) => [
+  for (final e in log.entries)
+    if (e.state == (log.future ? EntryState.planned : EntryState.eaten)) e,
+];
+
+/// A day's totals in one sentence (D-240), read out for the Plan tab's row
+/// of numbers (`DayTotalsRow`, D-304): what the day's food comes to on the
+/// owner's plate, as the Month view counts it (eaten, or planned on a day
+/// to come; portions counted), each number against [targets] where there's
+/// one; then the food that has no calories or no price, so a missing number
+/// never passes for 0. "≈ 1,950 of 2,450 kcal · 118 of 130 g protein ·
+/// 60 g fat · 240 g carbs · ≈ \$7.40 · no calories for Banana". Null when
+/// nothing counts that day.
 String? dayTotalsText(DayLog log, PlanTargets? targets) {
-  final counted = [
-    for (final e in log.entries)
-      if (e.state == (log.future ? EntryState.planned : EntryState.eaten)) e,
-  ];
+  final counted = countedOn(log);
   if (counted.isEmpty) return null;
   final t = log.total;
   final g = targets;
@@ -84,8 +88,8 @@ String? dayTotalsText(DayLog log, PlanTargets? targets) {
     [
       if (t.kcal case final k?)
         g?.kcal == null
-            ? '≈ ${_kcal(k)} kcal'
-            : '≈ ${_kcal(k)} of ${_kcal(g!.kcal!)} kcal',
+            ? '≈ ${wholeKcal(k)} kcal'
+            : '≈ ${wholeKcal(k)} of ${wholeKcal(g!.kcal!)} kcal',
       if (t.protein case final p?) grams(p, g?.protein, 'protein'),
       if (t.fat case final f?) grams(f, g?.fat, 'fat'),
       if (t.carbs case final c?) grams(c, g?.carbs, 'carbs'),
@@ -107,7 +111,8 @@ String? _namesOf(List<String> titles) {
   };
 }
 
-String _kcal(double kcal) =>
+/// "2,380": calories rounded to 10 (D-082).
+String wholeKcal(double kcal) =>
     NumberFormat.decimalPattern().format(roundKcal(kcal));
 
 const _mealPlurals = {

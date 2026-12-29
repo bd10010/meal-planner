@@ -1534,6 +1534,7 @@ Entry format:
 **Why:** the owner's words; matching the Month view means one set of numbers everywhere.
 **Rejected:** counting only the dishes shown (the Month view would then disagree for the same day); the planned meals' share as the goal (confusing on a list of whole days); abbreviations ("P 118 g") (D-150: plain words); a separate card per day (too tall on a two-week list).
 **Revisit if:** the owner wants it shorter (calories and protein only), tappable (to open the day in Month), or the cost of cooking (all servings) instead of the plate's.
+**Changed by D-304 (2026-12-29):** how it looks. What it counts stays as written here.
 
 ## D-241 (2026-12-22) A number left blank on a food is "not known", never 0 (1z, schema v19)
 **The owner** (same session): "have we accounted for meal items which dont have macros plugged in yet (for instance, some single meal items dont have default values -- if not entered, go to zero...)". No, not for own foods: `own_foods.kcal/protein/fat/carbs` were `NOT NULL DEFAULT 0`, the sheet saved a blank box as 0 and showed a 0 as blank, so a single item left blank counted as 0 kcal everywhere (plan targets, the planner, the log, recipes using it). Recipes without numbers were already unknown (D-109). Built without asking; Claude's choices below.
@@ -1965,6 +1966,17 @@ Entry format:
 - **Friend requests are asked for again** when the Friends tab is tapped, when its panel opens, and each time the app comes back. Before: only by pulling down, or after 10 minutes away, so a request could sit unseen behind an open panel. Home and the friends' recipes keep the 10 minutes.
 - **Someone else's recipe page:** no "Goes with" (it's read only, D-281), and "In your recipes" in place of "Save to my recipes" when one of yours has its name.
 **Rejected for now:** live updates for requests (one more thing on the live connection for something rare).
+
+## D-304 (2026-12-29) The Plan tab's List: a day's numbers in columns with target bars, not a sentence (1ac, no schema change)
+**The owner:** "the nutrition information in the list plan view is kinda cluttterd. can we make look nicer". D-240's line wrapped over two or three lines a day, with up to nine numbers in it.
+- **Under each day's heading, side by side:** Calories, Protein, Fat, Carbs, Cost: a small label over the number (as on the recipe page, D-084), and a thin bar towards its target when there is one. Always five equal columns, so they line up from day to day. A full bar means the target is reached or passed: no other color, never a warning (D-102).
+- **The target numbers moved to a tap:** a sheet with each number "2,380 of 2,450", a bigger bar, and the food with no calories or no price, all named.
+- **"+" after a number** ("$10.00+", "74+ g") says some food that day lacks it, so a missing number still never passes for 0 (D-240). "–": no food has it. When no food has any number, the day keeps one plain line: "No calories for Banana".
+- **No "≈" in the row** (as D-084); the sheet says "estimated". TalkBack still reads D-240's whole sentence (`dayTotalsText`).
+- What counts, and which targets, is unchanged (D-240). Code: `lib/features/plan/day_totals.dart`.
+**Rejected:** targets in the row (that was the clutter); calories and protein only (the owner asked for macros and cost, D-240); a color for each macro.
+**Not changed:** the result screen after Generate has a line of the same kind (`dayTargetText`, D-109, D-140). Offer the same look there.
+**Revisit if:** the owner wants the target numbers back in the list, or fewer columns.
 
 ## D-305 (2026-12-29) Usernames: @samlee tells two Sam Lees apart (server only, no schema change)
 The owner asked whether names are unique "so can search for people and distinguish between people with same name", and said "add usernames" to the proposal below.

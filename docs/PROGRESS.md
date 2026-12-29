@@ -6,6 +6,47 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, evening (session "Username uniqueness": usernames built, server applied; not on the phone; D-305)
+- **Where:** branch **`phase-5d-usernames`** (pushed), worktree **`B:\Personal\Meal-Plan_usernames`**. It contains `main` at `47023e7` (5d and 1ac). **Still schema v24**: nothing about usernames is in the phone's database.
+- **The owner:** "add usernames, but do not stop the other sessions work". So: its own worktree, and neither the emulator nor the phone was touched.
+- **Code:** `Person.username` / `matches`, `typedUsername`, `usernameProblem` (`lib/domain/sharing/social.dart`); `SocialRepository.setUsername`; `_under` (`friends_view.dart`), `_Header` (`person_screen.dart`), `_UsernameTile` and `_UsernameSheet` (`account_screen.dart`).
+- **Server: applied** with the owner's OK (it was part of the proposal they said yes to): `supabase/migrations/20261229230000_usernames.sql`. Only additions, so the build on the phone keeps working. Checks, all rolled back: the new `usernames_rls.sql` 38, `friends_rls.sql` 64 (a person's keys now include `username`), photos 7, plans 36, pantries 29. Both accounts have a username, none is the fallback "cook"; no made-up rows left. `db advisors`: `set_username` is the one new line, meant to be callable.
+- **Tests: the full suite has not finished on this branch.** Two runs hit their time limit with other sessions testing and building at the same time (L-288); 619 tests had passed and none had really failed. The friends tests (`social_test.dart`, `social_repository_test.dart`, 38) pass, analyze and format are clean. No mutation check was done. **Before merging into `main`: one full run that finishes.**
+- **Screens seen only as pictures from a widget test** (light mode: search, a private person's page, Account, the sheet with a taken name). Not on a device, and never changed through the app on the real server.
+- **Another session** redesigns Library → Friends on top of this: branch `phase-5d-people-list`, worktree `B:\Personal\Meal-Plan_people`, from `943cd56`. Usernames stay; where they're shown moves. Leave `friends_view.dart`, `person_screen.dart` and `social_test.dart` to it.
+- **Next steps:**
+  0. **One phone build with everything:** `phase-5d-people-list` has this branch's code; it takes this branch in again (for `main` with 1ac, and these docs), runs the full suite, and is the one to install.
+  1. Ask the owner, then build from there (`flutter build apk --release --split-per-abi --target-platform android-arm64`) and install (`install -r`, L-284). It replaces the 5d build, with everything that one has, and brings 1ac.
+  2. The owner's try (scene): More → Account → Username; then Library → Friends → the panel, search "@" and the start of the other account's username.
+  3. When they say it works, merge into `main` and push.
+- **Merge message:**
+  ```
+  Merge phase-5d-usernames: unique usernames
+
+  Everyone has a unique username made from their name (@samlee, @samlee2),
+  shown in search, requests, the friends list and people's pages. Search
+  finds names and usernames. More -> Account changes yours. Server only,
+  still schema v24. D-305.
+  ```
+
+## Status as of 2026-12-29, evening (session "List plan view nutrition information": 1ac, a day's numbers in columns; D-304; merged with 5d, neither confirmed by the owner yet)
+- **Merged into `main` with 5d** (`phase-5d-friends`, then this branch) and pushed, 2026-12-29. The owner, asked how Friends looks: "merge both. will confirm better working later". **So the owner's tries below and in 5d's section are still open**: ask how both work, and fix on a new branch from `main`.
+- **Where:** branch **`phase-1ac-day-totals-look`** (pushed), worktree `B:\Personal\Meal-Plan_totals`, from `phase-5d-friends` at `907740f`, **not from `main`**: the phone has 5d (v24). No schema change.
+- **Built (D-304):** `lib/features/plan/day_totals.dart` (`DayTotalsRow`, `dayNumbers`, the sheet `showDayTotals`), in `_DaySection` in place of the wrapped line. `dayTotalsText` stays as what TalkBack reads.
+- **Checked:** **1177 tests** (6 new) pass; analyze (in pieces, L-310) and format clean. Rendered with real fonts at 384×832 dp, light and dark, and the sheet; at font size 2× nothing overflows. **Not seen on the emulator or the phone** (another session had the emulator; the phone wasn't plugged in).
+- **Next steps:**
+  1. The owner's OK (asked 2026-12-29), then the phone, once plugged in. The build is ready in the worktree (18:17, code of `d2c724f`, SHA-1 `64ac1fb9…8e5f56`, the phone's signer): `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (v24, as the phone has).
+  2. The owner's try: Plan → List; tap a day's numbers. Then offer the same look for the result screen after Generate (`dayTargetText`).
+  3. ✅ Merged (above). **`phase-5d-usernames` and `phase-5d-people-list` don't have this:** they take `main` in before a phone build, or it drops this change. `docs/DECISIONS.md`, PROGRESS and CLAUDE.md conflict: keep both sides.
+- **Merge message:**
+  ```
+  Merge phase-1ac-day-totals-look: a day's nutrition in columns (1ac)
+
+  Plan > List shows each day's calories, protein, fat, carbs and cost side
+  by side with thin target bars, instead of a wrapped sentence. A tap
+  shows the targets and the food not counted. No schema change. D-304.
+  ```
+
 ## Status as of 2026-12-29 (session "Friends and recipe browsing": 5d built, server applied, tried on two devices; waiting for the owner's try; D-301 to D-303)
 - **Where:** branch **`phase-5d-friends`** (pushed), in the main folder, from `main` at `4426576`. **Schema v24.** What it does and how: `docs/PLAN_5d.md`.
 - **Code:** `lib/features/library/` (`home_view.dart`, `friends_view.dart`, `person_screen.dart`, `who_can_see.dart`, `social_parts.dart`, `social_providers.dart`), `lib/domain/sharing/social.dart` and `recommend.dart`, `lib/data/repositories/social_repository.dart`, `lib/data/photos/remote_photos.dart`, `SyncService._dropUnusedPhotos`.
@@ -21,7 +62,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **Next steps:**
   1. ✅ Installed, with the fixes (above).
   2. The owner's try: Library → Home, Friends → the panel → Send my code; hold recipes under Mine → the eye. The emulator can be the friend.
-  3. When they say it works, merge into `main` and push.
+  3. ✅ Merged into `main` (the section above), before the owner confirmed it works: they'll say later.
   4. Then ask what's next: 5d-2 (friends see your week) or something else in PLAN.md.
 - **Another session** builds unique usernames on `phase-5d-usernames` (worktree `B:\Personal\Meal-Plan_usernames`, from this branch); it takes D-305 and L-312 on.
 - **For real friends:** each one's Gmail must be a Google test user first (D-276).
