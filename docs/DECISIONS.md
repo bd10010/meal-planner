@@ -1936,6 +1936,7 @@ Entry format:
 **Revisit if:** the owner plans what they've already chosen and minds the double count, or wants to pick which period a recipe joins.
 
 ## D-301 (2026-12-29) Friends and browsing (5d): the owner's answers
+**Point 1's side panel: superseded by D-306.**
 1. **Where other people's recipes are** (the owner's words): "in recipe library, there needs to be a home tab, that shows recommended recipes from across the users (most highly rated? most similar to your tastes?? might have to implement some sort of likes system). needs to be a search bar to search for recipes here. should be able to save recipes found here. another tab needs to show all your personally saved recipes (this is the library view we already have). another tab should be the friends tab. when in this tab, a panel that opens from the side should list friends, and searchable. when friend is clicked on, brings to their recipes page. can also search for non friends here. if not private, should be able to look at their recipes page too. can send friend requests."
 2. **What a new friend sees of your existing recipes:** all of them, later ones too. The odd one can be set to Only me.
 3. **Typing someone's friend code:** "You're friends right away."
@@ -1960,6 +1961,7 @@ Entry format:
 **Revisit if:** the server's 1 GB fills up (photos go up unshrunk), or "For you" gets slow with hundreds of recipes (it fetches the 200 newest and the 100 most liked).
 
 ## D-303 (2026-12-29) When Friends asks the server again (Claude's choice, after the two-device try; amends D-302)
+**There's no panel any more (D-306): asked again when the tab is tapped, when the app comes back, and by pulling down.**
 - **Friend requests are asked for again** when the Friends tab is tapped, when its panel opens, and each time the app comes back. Before: only by pulling down, or after 10 minutes away, so a request could sit unseen behind an open panel. Home and the friends' recipes keep the 10 minutes.
 - **Someone else's recipe page:** no "Goes with" (it's read only, D-281), and "In your recipes" in place of "Save to my recipes" when one of yours has its name.
 **Rejected for now:** live updates for requests (one more thing on the live connection for something rare).
@@ -1974,3 +1976,11 @@ The owner asked whether names are unique "so can search for people and distingui
 - **Server:** table `usernames`, not a column of `profiles`: people write their own profile row straight from the phone. It's reached only through RPCs (`set_username`; `person_card`, `my_friends` and `search_people` say it too). A trigger on `profiles` makes it. Builds from before it ignore the new key.
 **Rejected:** asking for a username at sign-in (one more step); making it from the email (D-301: emails are never shown); finding people by friend code without adding them (a code is a yes, D-301).
 **Revisit if:** people the owner doesn't know start using the app: then a freed username should stay reserved for a while, and names like "admin" be refused.
+
+## D-306 (2026-12-29) Friends is a list of people, and someone's page can be sifted like Mine (replaces D-301's side panel; no server or schema change)
+The owner, after opening it on the phone: "before i select a freind, it shows a bunch of recipes... i think freinds view should have search bar and list of people below, and when person clicked on, opens their recipes (if not private), has option to sift through their recipes like sifting through your own".
+- **Friends tab:** a search box, then the people: requests, friends, waiting; then Type a code, Send my code, My page. Typing finds friends at once and everyone else by name or @username. The side panel, its app bar button and the mixed grid of friends' newest recipes are gone. Home still has friends' recipes among everyone's.
+- **Someone's page:** the search (names and ingredients) and Mine's chips, by the same rules (`BrowseFilter`, `lib/domain/sharing/browse_filter.dart`). They stay on screen while scrolling. Someone private who isn't a friend: "Ben's account is private", no search.
+- **Claude's choices:** "Liked" in place of Favorites, which are for your own recipes; only the tags that person's recipes have, so no choice is a dead end; a kind of tag none of them has gets no chip. The filter works on the phone, on what the page fetched. My page has it too, without Liked.
+**Rejected:** a filter for friends' recipes on Home (not asked for).
+**Revisit if:** the owner misses seeing friends' newest recipes in one place, or someone has so many recipes that their page loads slowly (it fetches all of them).

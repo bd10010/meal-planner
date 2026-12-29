@@ -10,9 +10,10 @@ that's 5d-2.
 - **Home:** search everyone's recipes, and "For you": other people's recipes,
   the ones most like yours and most liked first. A bookmark on each tile saves it.
 - **Mine:** the Library as it was. Selecting recipes has "Who can see it".
-- **Friends:** friends' newest recipes. A panel opens from the right: requests,
-  friends, search (friends at once, then everyone by name), your code.
-- **Someone's page:** their recipes you may see, and Add friend / Accept / Friends.
+- **Friends** (D-306): a search box (friends at once, then everyone by name or
+  username) and under it the people: requests, friends, waiting; then your code.
+- **Someone's page:** Add friend / Accept / Friends, and their recipes you may
+  see, with a search and Mine's filters (D-306), done on the phone.
 - **Usernames** (D-305): @samlee under each name; search finds them; changed in
   More -> Account. `20261229230000_usernames.sql`.
 - **Who can see it** on a recipe: Everyone (new ones start here) / Friends /
