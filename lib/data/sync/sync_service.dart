@@ -126,6 +126,9 @@ class SyncService {
     _timer = Timer(debounce, () => unawaited(syncNow()));
   }
 
+  /// The app isn't in front any more.
+  void rest() => _backend.rest();
+
   /// The app is in front again: whatever changed while it was away.
   void wake() {
     if (_stopped) return;

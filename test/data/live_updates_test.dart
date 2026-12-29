@@ -107,6 +107,31 @@ void main() {
     expect(opened, hasLength(2));
   });
 
+  testWidgets('resting (the app is away): no tries until wake', (tester) async {
+    listen();
+    // Broke, and waiting to try again when the app goes away.
+    opened[0].down();
+    live.rest();
+    await tester.pump(const Duration(minutes: 5));
+    expect(opened, hasLength(1));
+    live.wake();
+    expect(opened, hasLength(2));
+    // Closed because the app went away.
+    opened[1].up();
+    live.rest();
+    opened[1].down();
+    await tester.pump(const Duration(minutes: 5));
+    expect(opened, hasLength(2));
+    live.wake();
+    expect(opened, hasLength(3));
+    opened[2].up();
+    // And after it, breaks are repaired as before.
+    opened[2].down();
+    await tester.pump(LiveUpdates.waits.last);
+    expect(opened, hasLength(4));
+    unawaited(sub.cancel());
+  });
+
   testWidgets('a new listener before the old one goes keeps it open: the '
       'sync service was made again', (tester) async {
     listen();

@@ -453,5 +453,8 @@ class FakeSyncBackend implements SyncBackend {
   Stream<void> get nudges => server._changes.stream;
 
   @override
+  void rest() {}
+
+  @override
   void wake() {}
 }

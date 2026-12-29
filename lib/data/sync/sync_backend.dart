@@ -85,6 +85,9 @@ abstract class SyncBackend {
   /// time to pull. Connected while someone listens.
   Stream<void> get nudges;
 
+  /// The app isn't in front: [nudges] may stop until [wake].
+  void rest();
+
   /// The app is in front again: if [nudges] lost its connection, try now.
   void wake();
 }
@@ -128,6 +131,9 @@ class NoSyncBackend implements SyncBackend {
 
   @override
   Stream<void> get nudges => const Stream.empty();
+
+  @override
+  void rest() {}
 
   @override
   void wake() {}

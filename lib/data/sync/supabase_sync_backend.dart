@@ -86,6 +86,9 @@ class SupabaseSyncBackend implements SyncBackend {
   Stream<void> get nudges => _live.nudges;
 
   @override
+  void rest() => _live.rest();
+
+  @override
   void wake() => _live.wake();
 
   /// One channel for every synced table. Row-level security decides

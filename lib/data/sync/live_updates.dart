@@ -44,6 +44,7 @@ class LiveUpdates {
   Timer? _retry;
   Timer? _steady;
   int _breaks = 0;
+  bool _resting = false;
 
   /// Which connection counts: one closed already has nothing to say.
   int _current = 0;
@@ -65,6 +66,7 @@ class LiveUpdates {
       onDown: () {
         if (!now()) return;
         _drop();
+        if (_resting) return;
         final wait = waits[_breaks.clamp(0, waits.length - 1)];
         _breaks++;
         _retry = Timer(wait, _connect);
@@ -78,10 +80,19 @@ class LiveUpdates {
     }
   }
 
-  /// Tries again now if it's waiting to: the app is back in front.
+  /// The app isn't in front: no new tries, which would only use the
+  /// battery (Android cuts its network anyway). Supabase closes the
+  /// connection itself.
+  void rest() {
+    _resting = true;
+    _retry?.cancel();
+  }
+
+  /// The app is in front again: opens a new one now if it's down.
   void wake() {
-    if (_retry?.isActive ?? false) {
-      _retry!.cancel();
+    _resting = false;
+    if (_nudges.hasListener && _close == null) {
+      _retry?.cancel();
       _connect();
     }
   }
