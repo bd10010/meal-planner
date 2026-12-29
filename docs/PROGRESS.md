@@ -6,6 +6,32 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-28, night (session "Shop for chosen recipes": 1d2 built, D-300; not on any device yet)
+- **Branch `phase-1d2-shop-recipes`** (pushed), in the worktree `B:\Personal\Meal-Plan_shop`. It contains `main` (`7eec10c`), the shared pantries' schema commit `9675a57` (v22, nothing in the app uses it) and `phase-5c-send-items` (D-284). **Schema v23** (`chosen_recipes`).
+- **Built (D-300):**
+  - `ChosenRecipes` (`tables.dart`), `lib/data/repositories/chosen_recipe_repository.dart` (`choose`, `undoChoose`, `setServings`, `remove`, `restore`, `setBought`, `clearBought`), `ShoppingRepository.tick`.
+  - `ShoppingSource.chosenId`, `ShoppingLine.only`, `ShoppingTrip.chosen`; `shoppingRowsProvider` mixes them in; `ShoppingRow.whole` / `line` (all of it / what's still missing).
+  - `lib/features/shopping/chosen_recipes.dart`: the chips, a chosen recipe's sheet, the recipe page's "Shopping list" sheet, `shopForRecipes`. The Library's cart button, the recipe page's button.
+- **Checked:** analyze clean, **1097 tests** pass (26 new with D-284's 3), 6 of 6 mutations caught (one only after a test was added). **Not seen on a device yet:** the emulator was in use by "Shared pantries".
+- **Next steps:**
+  1. Emulator (ask "Shared pantries" first): `adb -s emulator-5554 install -r build/app/outputs/flutter-apk/app-x86_64-release.apk` (built 20:05, SHA-1 `55516493…2f3a`). It makes the emulator's database v23, so the pantry session needs this branch's step 23 before installing there again. Look at: the Library's cart, the chips with a long title, the recipe page's sheet, light and dark.
+  2. The owner's OK, then the phone: `flutter build apk --release --split-per-abi --target-platform android-arm64` and `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. It has D-284 too, so both can be tried at once. **After that, never install a build without v23.**
+  3. The owner's try (scene): Library → hold Chili, tap Pancakes → the cart → Shopping shows both. Tick everything Chili needs: it's crossed out and stays until its ×.
+  4. When they say it works: merge with the message below.
+- **Merge message** (merge `phase-5c-send-items` first, once the owner has tried it; `main` then also gets v22's tables):
+  ```
+  Merge phase-1d2-shop-recipes: shop for recipes without planning them (1d2)
+
+  Library: select recipes, tap the cart. They join the list Shopping opens
+  on, amounts added up; with no period they get a list of their own. A
+  recipe's page has "Shopping list" with "Add to shopping list". Each
+  chosen recipe stays, struck through once bought, until its x is tapped,
+  and keeps what was bought for it itself (D-300).
+  Schema v23: chosen_recipes (v22: shared pantries, not used yet).
+  1097 tests.
+  ```
+- **Doc numbers:** D-300, L-305 used here. "Shared pantries" has D-290 on and L-295 on. Next free: D-301, L-306.
+
 ## Status as of 2026-12-28, night (session "Shopping list texting": send some list items, D-284; waiting for the owner's try)
 - **Branch `phase-5c-send-items`** (pushed), from `main` at `7eec10c`, in `b:\Personal\Meal-Plan_Repo`. Code `866b258`. No schema change (v21).
 - **Built:** Shopping → ⋮ → Send some items (D-284): `shoppingPickProvider`, `ShoppingRows.picked` / `sendText`, `ShoppingRow.sendLine` (`shopping_providers.dart`); `_pickBar`, `_sendPicked` (`shopping_screen.dart`); back and the "+" (`home_shell.dart`).
