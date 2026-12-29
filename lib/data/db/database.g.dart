@@ -5958,7 +5958,8 @@ class $SyncOutboxTable extends SyncOutbox
 }
 
 class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
-  /// The table's name (`planned_meals`, `meal_eaters`, `recipes`).
+  /// The table's name (`planned_meals`, `meal_eaters`, `recipes`,
+  /// `pantry_items`).
   final String rowTable;
   final String rowId;
   final int version;
@@ -6599,6 +6600,1344 @@ class MealEatersCompanion extends UpdateCompanion<MealEaterRow> {
           ..write('mealId: $mealId, ')
           ..write('profileId: $profileId, ')
           ..write('eating: $eating, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SharedPantriesTable extends SharedPantries
+    with TableInfo<$SharedPantriesTable, SharedPantryRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SharedPantriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newId,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _inviteCodeMeta = const VerificationMeta(
+    'inviteCode',
+  );
+  @override
+  late final GeneratedColumn<String> inviteCode = GeneratedColumn<String>(
+    'invite_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    name,
+    inviteCode,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'shared_pantries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SharedPantryRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('invite_code')) {
+      context.handle(
+        _inviteCodeMeta,
+        inviteCode.isAcceptableOrUnknown(data['invite_code']!, _inviteCodeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_inviteCodeMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SharedPantryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SharedPantryRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      inviteCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}invite_code'],
+      )!,
+    );
+  }
+
+  @override
+  $SharedPantriesTable createAlias(String alias) {
+    return $SharedPantriesTable(attachedDatabase, alias);
+  }
+}
+
+class SharedPantryRow extends DataClass implements Insertable<SharedPantryRow> {
+  final String id;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String name;
+
+  /// 8 characters, shown as `K7QM-4X2P`.
+  final String inviteCode;
+  const SharedPantryRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.name,
+    required this.inviteCode,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['name'] = Variable<String>(name);
+    map['invite_code'] = Variable<String>(inviteCode);
+    return map;
+  }
+
+  SharedPantriesCompanion toCompanion(bool nullToAbsent) {
+    return SharedPantriesCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      name: Value(name),
+      inviteCode: Value(inviteCode),
+    );
+  }
+
+  factory SharedPantryRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SharedPantryRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      name: serializer.fromJson<String>(json['name']),
+      inviteCode: serializer.fromJson<String>(json['inviteCode']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'name': serializer.toJson<String>(name),
+      'inviteCode': serializer.toJson<String>(inviteCode),
+    };
+  }
+
+  SharedPantryRow copyWith({
+    String? id,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? name,
+    String? inviteCode,
+  }) => SharedPantryRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    name: name ?? this.name,
+    inviteCode: inviteCode ?? this.inviteCode,
+  );
+  SharedPantryRow copyWithCompanion(SharedPantriesCompanion data) {
+    return SharedPantryRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      name: data.name.present ? data.name.value : this.name,
+      inviteCode: data.inviteCode.present
+          ? data.inviteCode.value
+          : this.inviteCode,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SharedPantryRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('name: $name, ')
+          ..write('inviteCode: $inviteCode')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, createdAt, updatedAt, deletedAt, name, inviteCode);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SharedPantryRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.name == this.name &&
+          other.inviteCode == this.inviteCode);
+}
+
+class SharedPantriesCompanion extends UpdateCompanion<SharedPantryRow> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<String> name;
+  final Value<String> inviteCode;
+  final Value<int> rowid;
+  const SharedPantriesCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.name = const Value.absent(),
+    this.inviteCode = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SharedPantriesCompanion.insert({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    required String name,
+    required String inviteCode,
+    this.rowid = const Value.absent(),
+  }) : name = Value(name),
+       inviteCode = Value(inviteCode);
+  static Insertable<SharedPantryRow> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? name,
+    Expression<String>? inviteCode,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (name != null) 'name': name,
+      if (inviteCode != null) 'invite_code': inviteCode,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SharedPantriesCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<String>? name,
+    Value<String>? inviteCode,
+    Value<int>? rowid,
+  }) {
+    return SharedPantriesCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      name: name ?? this.name,
+      inviteCode: inviteCode ?? this.inviteCode,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (inviteCode.present) {
+      map['invite_code'] = Variable<String>(inviteCode.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SharedPantriesCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('name: $name, ')
+          ..write('inviteCode: $inviteCode, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PantryItemsTable extends PantryItems
+    with TableInfo<$PantryItemsTable, PantryItemRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PantryItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newId,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _itemKeyMeta = const VerificationMeta(
+    'itemKey',
+  );
+  @override
+  late final GeneratedColumn<String> itemKey = GeneratedColumn<String>(
+    'item_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _quantityMeta = const VerificationMeta(
+    'quantity',
+  );
+  @override
+  late final GeneratedColumn<double> quantity = GeneratedColumn<double>(
+    'quantity',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unitMeta = const VerificationMeta('unit');
+  @override
+  late final GeneratedColumn<String> unit = GeneratedColumn<String>(
+    'unit',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _shareLeftMeta = const VerificationMeta(
+    'shareLeft',
+  );
+  @override
+  late final GeneratedColumn<double> shareLeft = GeneratedColumn<double>(
+    'share_left',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1.0),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<PantryPlace, String> place =
+      GeneratedColumn<String>(
+        'place',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<PantryPlace>($PantryItemsTable.$converterplace);
+  @override
+  late final GeneratedColumnWithTypeConverter<Day, String> addedOn =
+      GeneratedColumn<String>(
+        'added_on',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Day>($PantryItemsTable.$converteraddedOn);
+  @override
+  late final GeneratedColumnWithTypeConverter<Day?, String> expiresOn =
+      GeneratedColumn<String>(
+        'expires_on',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<Day?>($PantryItemsTable.$converterexpiresOnn);
+  static const VerificationMeta _goneAtMeta = const VerificationMeta('goneAt');
+  @override
+  late final GeneratedColumn<DateTime> goneAt = GeneratedColumn<DateTime>(
+    'gone_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<PantryGone?, String> goneReason =
+      GeneratedColumn<String>(
+        'gone_reason',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<PantryGone?>($PantryItemsTable.$convertergoneReasonn);
+  static const VerificationMeta _sharedPantryIdMeta = const VerificationMeta(
+    'sharedPantryId',
+  );
+  @override
+  late final GeneratedColumn<String> sharedPantryId = GeneratedColumn<String>(
+    'shared_pantry_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES shared_pantries (id)',
+    ),
+  );
+  static const VerificationMeta _addedByMeta = const VerificationMeta(
+    'addedBy',
+  );
+  @override
+  late final GeneratedColumn<String> addedBy = GeneratedColumn<String>(
+    'added_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    name,
+    itemKey,
+    quantity,
+    unit,
+    shareLeft,
+    place,
+    addedOn,
+    expiresOn,
+    goneAt,
+    goneReason,
+    sharedPantryId,
+    addedBy,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pantry_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PantryItemRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('item_key')) {
+      context.handle(
+        _itemKeyMeta,
+        itemKey.isAcceptableOrUnknown(data['item_key']!, _itemKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemKeyMeta);
+    }
+    if (data.containsKey('quantity')) {
+      context.handle(
+        _quantityMeta,
+        quantity.isAcceptableOrUnknown(data['quantity']!, _quantityMeta),
+      );
+    }
+    if (data.containsKey('unit')) {
+      context.handle(
+        _unitMeta,
+        unit.isAcceptableOrUnknown(data['unit']!, _unitMeta),
+      );
+    }
+    if (data.containsKey('share_left')) {
+      context.handle(
+        _shareLeftMeta,
+        shareLeft.isAcceptableOrUnknown(data['share_left']!, _shareLeftMeta),
+      );
+    }
+    if (data.containsKey('gone_at')) {
+      context.handle(
+        _goneAtMeta,
+        goneAt.isAcceptableOrUnknown(data['gone_at']!, _goneAtMeta),
+      );
+    }
+    if (data.containsKey('shared_pantry_id')) {
+      context.handle(
+        _sharedPantryIdMeta,
+        sharedPantryId.isAcceptableOrUnknown(
+          data['shared_pantry_id']!,
+          _sharedPantryIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('added_by')) {
+      context.handle(
+        _addedByMeta,
+        addedBy.isAcceptableOrUnknown(data['added_by']!, _addedByMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PantryItemRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PantryItemRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      itemKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_key'],
+      )!,
+      quantity: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}quantity'],
+      ),
+      unit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit'],
+      ),
+      shareLeft: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}share_left'],
+      )!,
+      place: $PantryItemsTable.$converterplace.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}place'],
+        )!,
+      ),
+      addedOn: $PantryItemsTable.$converteraddedOn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}added_on'],
+        )!,
+      ),
+      expiresOn: $PantryItemsTable.$converterexpiresOnn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}expires_on'],
+        ),
+      ),
+      goneAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}gone_at'],
+      ),
+      goneReason: $PantryItemsTable.$convertergoneReasonn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}gone_reason'],
+        ),
+      ),
+      sharedPantryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}shared_pantry_id'],
+      ),
+      addedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}added_by'],
+      ),
+    );
+  }
+
+  @override
+  $PantryItemsTable createAlias(String alias) {
+    return $PantryItemsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<PantryPlace, String, String> $converterplace =
+      const EnumNameConverter<PantryPlace>(PantryPlace.values);
+  static TypeConverter<Day, String> $converteraddedOn = const DayConverter();
+  static TypeConverter<Day, String> $converterexpiresOn = const DayConverter();
+  static TypeConverter<Day?, String?> $converterexpiresOnn =
+      NullAwareTypeConverter.wrap($converterexpiresOn);
+  static JsonTypeConverter2<PantryGone, String, String> $convertergoneReason =
+      const EnumNameConverter<PantryGone>(PantryGone.values);
+  static JsonTypeConverter2<PantryGone?, String?, String?>
+  $convertergoneReasonn = JsonTypeConverter2.asNullable($convertergoneReason);
+}
+
+class PantryItemRow extends DataClass implements Insertable<PantryItemRow> {
+  final String id;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+
+  /// What it is, as typed without its amount ("chicken thighs").
+  final String name;
+
+  /// Its shopping key, so the shopping list finds it.
+  final String itemKey;
+
+  /// How much was added, in [unit] (a units.dart key; null: a plain
+  /// count). Null: no amount given ("some").
+  final double? quantity;
+  final String? unit;
+
+  /// The share still there, 1 down to 0 (the domain's `left`).
+  final double shareLeft;
+  final PantryPlace place;
+  final Day addedOn;
+
+  /// The last day it's good on; null: it keeps.
+  final Day? expiresOn;
+
+  /// When it was used up or thrown out, and which; null while it's there.
+  /// Gone items stay as a record ([deletedAt] is for mistakes).
+  final DateTime? goneAt;
+  final PantryGone? goneReason;
+
+  /// The shared pantry it's in; null: My pantry, never sent anywhere.
+  /// Never changed once set: moving it makes a copy (`PantryRepository.move`).
+  final String? sharedPantryId;
+
+  /// Who put it in the shared pantry (a profile's id). No foreign key, as
+  /// for [SharedPlans.ownerId].
+  final String? addedBy;
+  const PantryItemRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.name,
+    required this.itemKey,
+    this.quantity,
+    this.unit,
+    required this.shareLeft,
+    required this.place,
+    required this.addedOn,
+    this.expiresOn,
+    this.goneAt,
+    this.goneReason,
+    this.sharedPantryId,
+    this.addedBy,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['name'] = Variable<String>(name);
+    map['item_key'] = Variable<String>(itemKey);
+    if (!nullToAbsent || quantity != null) {
+      map['quantity'] = Variable<double>(quantity);
+    }
+    if (!nullToAbsent || unit != null) {
+      map['unit'] = Variable<String>(unit);
+    }
+    map['share_left'] = Variable<double>(shareLeft);
+    {
+      map['place'] = Variable<String>(
+        $PantryItemsTable.$converterplace.toSql(place),
+      );
+    }
+    {
+      map['added_on'] = Variable<String>(
+        $PantryItemsTable.$converteraddedOn.toSql(addedOn),
+      );
+    }
+    if (!nullToAbsent || expiresOn != null) {
+      map['expires_on'] = Variable<String>(
+        $PantryItemsTable.$converterexpiresOnn.toSql(expiresOn),
+      );
+    }
+    if (!nullToAbsent || goneAt != null) {
+      map['gone_at'] = Variable<DateTime>(goneAt);
+    }
+    if (!nullToAbsent || goneReason != null) {
+      map['gone_reason'] = Variable<String>(
+        $PantryItemsTable.$convertergoneReasonn.toSql(goneReason),
+      );
+    }
+    if (!nullToAbsent || sharedPantryId != null) {
+      map['shared_pantry_id'] = Variable<String>(sharedPantryId);
+    }
+    if (!nullToAbsent || addedBy != null) {
+      map['added_by'] = Variable<String>(addedBy);
+    }
+    return map;
+  }
+
+  PantryItemsCompanion toCompanion(bool nullToAbsent) {
+    return PantryItemsCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      name: Value(name),
+      itemKey: Value(itemKey),
+      quantity: quantity == null && nullToAbsent
+          ? const Value.absent()
+          : Value(quantity),
+      unit: unit == null && nullToAbsent ? const Value.absent() : Value(unit),
+      shareLeft: Value(shareLeft),
+      place: Value(place),
+      addedOn: Value(addedOn),
+      expiresOn: expiresOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(expiresOn),
+      goneAt: goneAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goneAt),
+      goneReason: goneReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goneReason),
+      sharedPantryId: sharedPantryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sharedPantryId),
+      addedBy: addedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(addedBy),
+    );
+  }
+
+  factory PantryItemRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PantryItemRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      name: serializer.fromJson<String>(json['name']),
+      itemKey: serializer.fromJson<String>(json['itemKey']),
+      quantity: serializer.fromJson<double?>(json['quantity']),
+      unit: serializer.fromJson<String?>(json['unit']),
+      shareLeft: serializer.fromJson<double>(json['shareLeft']),
+      place: $PantryItemsTable.$converterplace.fromJson(
+        serializer.fromJson<String>(json['place']),
+      ),
+      addedOn: serializer.fromJson<Day>(json['addedOn']),
+      expiresOn: serializer.fromJson<Day?>(json['expiresOn']),
+      goneAt: serializer.fromJson<DateTime?>(json['goneAt']),
+      goneReason: $PantryItemsTable.$convertergoneReasonn.fromJson(
+        serializer.fromJson<String?>(json['goneReason']),
+      ),
+      sharedPantryId: serializer.fromJson<String?>(json['sharedPantryId']),
+      addedBy: serializer.fromJson<String?>(json['addedBy']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'name': serializer.toJson<String>(name),
+      'itemKey': serializer.toJson<String>(itemKey),
+      'quantity': serializer.toJson<double?>(quantity),
+      'unit': serializer.toJson<String?>(unit),
+      'shareLeft': serializer.toJson<double>(shareLeft),
+      'place': serializer.toJson<String>(
+        $PantryItemsTable.$converterplace.toJson(place),
+      ),
+      'addedOn': serializer.toJson<Day>(addedOn),
+      'expiresOn': serializer.toJson<Day?>(expiresOn),
+      'goneAt': serializer.toJson<DateTime?>(goneAt),
+      'goneReason': serializer.toJson<String?>(
+        $PantryItemsTable.$convertergoneReasonn.toJson(goneReason),
+      ),
+      'sharedPantryId': serializer.toJson<String?>(sharedPantryId),
+      'addedBy': serializer.toJson<String?>(addedBy),
+    };
+  }
+
+  PantryItemRow copyWith({
+    String? id,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? name,
+    String? itemKey,
+    Value<double?> quantity = const Value.absent(),
+    Value<String?> unit = const Value.absent(),
+    double? shareLeft,
+    PantryPlace? place,
+    Day? addedOn,
+    Value<Day?> expiresOn = const Value.absent(),
+    Value<DateTime?> goneAt = const Value.absent(),
+    Value<PantryGone?> goneReason = const Value.absent(),
+    Value<String?> sharedPantryId = const Value.absent(),
+    Value<String?> addedBy = const Value.absent(),
+  }) => PantryItemRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    name: name ?? this.name,
+    itemKey: itemKey ?? this.itemKey,
+    quantity: quantity.present ? quantity.value : this.quantity,
+    unit: unit.present ? unit.value : this.unit,
+    shareLeft: shareLeft ?? this.shareLeft,
+    place: place ?? this.place,
+    addedOn: addedOn ?? this.addedOn,
+    expiresOn: expiresOn.present ? expiresOn.value : this.expiresOn,
+    goneAt: goneAt.present ? goneAt.value : this.goneAt,
+    goneReason: goneReason.present ? goneReason.value : this.goneReason,
+    sharedPantryId: sharedPantryId.present
+        ? sharedPantryId.value
+        : this.sharedPantryId,
+    addedBy: addedBy.present ? addedBy.value : this.addedBy,
+  );
+  PantryItemRow copyWithCompanion(PantryItemsCompanion data) {
+    return PantryItemRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      name: data.name.present ? data.name.value : this.name,
+      itemKey: data.itemKey.present ? data.itemKey.value : this.itemKey,
+      quantity: data.quantity.present ? data.quantity.value : this.quantity,
+      unit: data.unit.present ? data.unit.value : this.unit,
+      shareLeft: data.shareLeft.present ? data.shareLeft.value : this.shareLeft,
+      place: data.place.present ? data.place.value : this.place,
+      addedOn: data.addedOn.present ? data.addedOn.value : this.addedOn,
+      expiresOn: data.expiresOn.present ? data.expiresOn.value : this.expiresOn,
+      goneAt: data.goneAt.present ? data.goneAt.value : this.goneAt,
+      goneReason: data.goneReason.present
+          ? data.goneReason.value
+          : this.goneReason,
+      sharedPantryId: data.sharedPantryId.present
+          ? data.sharedPantryId.value
+          : this.sharedPantryId,
+      addedBy: data.addedBy.present ? data.addedBy.value : this.addedBy,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PantryItemRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('name: $name, ')
+          ..write('itemKey: $itemKey, ')
+          ..write('quantity: $quantity, ')
+          ..write('unit: $unit, ')
+          ..write('shareLeft: $shareLeft, ')
+          ..write('place: $place, ')
+          ..write('addedOn: $addedOn, ')
+          ..write('expiresOn: $expiresOn, ')
+          ..write('goneAt: $goneAt, ')
+          ..write('goneReason: $goneReason, ')
+          ..write('sharedPantryId: $sharedPantryId, ')
+          ..write('addedBy: $addedBy')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    name,
+    itemKey,
+    quantity,
+    unit,
+    shareLeft,
+    place,
+    addedOn,
+    expiresOn,
+    goneAt,
+    goneReason,
+    sharedPantryId,
+    addedBy,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PantryItemRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.name == this.name &&
+          other.itemKey == this.itemKey &&
+          other.quantity == this.quantity &&
+          other.unit == this.unit &&
+          other.shareLeft == this.shareLeft &&
+          other.place == this.place &&
+          other.addedOn == this.addedOn &&
+          other.expiresOn == this.expiresOn &&
+          other.goneAt == this.goneAt &&
+          other.goneReason == this.goneReason &&
+          other.sharedPantryId == this.sharedPantryId &&
+          other.addedBy == this.addedBy);
+}
+
+class PantryItemsCompanion extends UpdateCompanion<PantryItemRow> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<String> name;
+  final Value<String> itemKey;
+  final Value<double?> quantity;
+  final Value<String?> unit;
+  final Value<double> shareLeft;
+  final Value<PantryPlace> place;
+  final Value<Day> addedOn;
+  final Value<Day?> expiresOn;
+  final Value<DateTime?> goneAt;
+  final Value<PantryGone?> goneReason;
+  final Value<String?> sharedPantryId;
+  final Value<String?> addedBy;
+  final Value<int> rowid;
+  const PantryItemsCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.name = const Value.absent(),
+    this.itemKey = const Value.absent(),
+    this.quantity = const Value.absent(),
+    this.unit = const Value.absent(),
+    this.shareLeft = const Value.absent(),
+    this.place = const Value.absent(),
+    this.addedOn = const Value.absent(),
+    this.expiresOn = const Value.absent(),
+    this.goneAt = const Value.absent(),
+    this.goneReason = const Value.absent(),
+    this.sharedPantryId = const Value.absent(),
+    this.addedBy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PantryItemsCompanion.insert({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    required String name,
+    required String itemKey,
+    this.quantity = const Value.absent(),
+    this.unit = const Value.absent(),
+    this.shareLeft = const Value.absent(),
+    required PantryPlace place,
+    required Day addedOn,
+    this.expiresOn = const Value.absent(),
+    this.goneAt = const Value.absent(),
+    this.goneReason = const Value.absent(),
+    this.sharedPantryId = const Value.absent(),
+    this.addedBy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : name = Value(name),
+       itemKey = Value(itemKey),
+       place = Value(place),
+       addedOn = Value(addedOn);
+  static Insertable<PantryItemRow> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? name,
+    Expression<String>? itemKey,
+    Expression<double>? quantity,
+    Expression<String>? unit,
+    Expression<double>? shareLeft,
+    Expression<String>? place,
+    Expression<String>? addedOn,
+    Expression<String>? expiresOn,
+    Expression<DateTime>? goneAt,
+    Expression<String>? goneReason,
+    Expression<String>? sharedPantryId,
+    Expression<String>? addedBy,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (name != null) 'name': name,
+      if (itemKey != null) 'item_key': itemKey,
+      if (quantity != null) 'quantity': quantity,
+      if (unit != null) 'unit': unit,
+      if (shareLeft != null) 'share_left': shareLeft,
+      if (place != null) 'place': place,
+      if (addedOn != null) 'added_on': addedOn,
+      if (expiresOn != null) 'expires_on': expiresOn,
+      if (goneAt != null) 'gone_at': goneAt,
+      if (goneReason != null) 'gone_reason': goneReason,
+      if (sharedPantryId != null) 'shared_pantry_id': sharedPantryId,
+      if (addedBy != null) 'added_by': addedBy,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PantryItemsCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<String>? name,
+    Value<String>? itemKey,
+    Value<double?>? quantity,
+    Value<String?>? unit,
+    Value<double>? shareLeft,
+    Value<PantryPlace>? place,
+    Value<Day>? addedOn,
+    Value<Day?>? expiresOn,
+    Value<DateTime?>? goneAt,
+    Value<PantryGone?>? goneReason,
+    Value<String?>? sharedPantryId,
+    Value<String?>? addedBy,
+    Value<int>? rowid,
+  }) {
+    return PantryItemsCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      name: name ?? this.name,
+      itemKey: itemKey ?? this.itemKey,
+      quantity: quantity ?? this.quantity,
+      unit: unit ?? this.unit,
+      shareLeft: shareLeft ?? this.shareLeft,
+      place: place ?? this.place,
+      addedOn: addedOn ?? this.addedOn,
+      expiresOn: expiresOn ?? this.expiresOn,
+      goneAt: goneAt ?? this.goneAt,
+      goneReason: goneReason ?? this.goneReason,
+      sharedPantryId: sharedPantryId ?? this.sharedPantryId,
+      addedBy: addedBy ?? this.addedBy,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (itemKey.present) {
+      map['item_key'] = Variable<String>(itemKey.value);
+    }
+    if (quantity.present) {
+      map['quantity'] = Variable<double>(quantity.value);
+    }
+    if (unit.present) {
+      map['unit'] = Variable<String>(unit.value);
+    }
+    if (shareLeft.present) {
+      map['share_left'] = Variable<double>(shareLeft.value);
+    }
+    if (place.present) {
+      map['place'] = Variable<String>(
+        $PantryItemsTable.$converterplace.toSql(place.value),
+      );
+    }
+    if (addedOn.present) {
+      map['added_on'] = Variable<String>(
+        $PantryItemsTable.$converteraddedOn.toSql(addedOn.value),
+      );
+    }
+    if (expiresOn.present) {
+      map['expires_on'] = Variable<String>(
+        $PantryItemsTable.$converterexpiresOnn.toSql(expiresOn.value),
+      );
+    }
+    if (goneAt.present) {
+      map['gone_at'] = Variable<DateTime>(goneAt.value);
+    }
+    if (goneReason.present) {
+      map['gone_reason'] = Variable<String>(
+        $PantryItemsTable.$convertergoneReasonn.toSql(goneReason.value),
+      );
+    }
+    if (sharedPantryId.present) {
+      map['shared_pantry_id'] = Variable<String>(sharedPantryId.value);
+    }
+    if (addedBy.present) {
+      map['added_by'] = Variable<String>(addedBy.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PantryItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('name: $name, ')
+          ..write('itemKey: $itemKey, ')
+          ..write('quantity: $quantity, ')
+          ..write('unit: $unit, ')
+          ..write('shareLeft: $shareLeft, ')
+          ..write('place: $place, ')
+          ..write('addedOn: $addedOn, ')
+          ..write('expiresOn: $expiresOn, ')
+          ..write('goneAt: $goneAt, ')
+          ..write('goneReason: $goneReason, ')
+          ..write('sharedPantryId: $sharedPantryId, ')
+          ..write('addedBy: $addedBy, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -11991,12 +13330,12 @@ class ShoppingPeriodsCompanion extends UpdateCompanion<ShoppingPeriodRow> {
   }
 }
 
-class $PantryItemsTable extends PantryItems
-    with TableInfo<$PantryItemsTable, PantryItemRow> {
+class $PantryMembersTable extends PantryMembers
+    with TableInfo<$PantryMembersTable, PantryMemberRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  $PantryItemsTable(this.attachedDatabase, [this._alias]);
+  $PantryMembersTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<String> id = GeneratedColumn<String>(
@@ -12042,128 +13381,48 @@ class $PantryItemsTable extends PantryItems
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  static const VerificationMeta _pantryIdMeta = const VerificationMeta(
+    'pantryId',
+  );
   @override
-  late final GeneratedColumn<String> name = GeneratedColumn<String>(
-    'name',
+  late final GeneratedColumn<String> pantryId = GeneratedColumn<String>(
+    'pantry_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES shared_pantries (id)',
+    ),
+  );
+  static const VerificationMeta _profileIdMeta = const VerificationMeta(
+    'profileId',
+  );
+  @override
+  late final GeneratedColumn<String> profileId = GeneratedColumn<String>(
+    'profile_id',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _itemKeyMeta = const VerificationMeta(
-    'itemKey',
-  );
-  @override
-  late final GeneratedColumn<String> itemKey = GeneratedColumn<String>(
-    'item_key',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _quantityMeta = const VerificationMeta(
-    'quantity',
-  );
-  @override
-  late final GeneratedColumn<double> quantity = GeneratedColumn<double>(
-    'quantity',
-    aliasedName,
-    true,
-    type: DriftSqlType.double,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _unitMeta = const VerificationMeta('unit');
-  @override
-  late final GeneratedColumn<String> unit = GeneratedColumn<String>(
-    'unit',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _shareLeftMeta = const VerificationMeta(
-    'shareLeft',
-  );
-  @override
-  late final GeneratedColumn<double> shareLeft = GeneratedColumn<double>(
-    'share_left',
-    aliasedName,
-    false,
-    type: DriftSqlType.double,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(1.0),
-  );
-  @override
-  late final GeneratedColumnWithTypeConverter<PantryPlace, String> place =
-      GeneratedColumn<String>(
-        'place',
-        aliasedName,
-        false,
-        type: DriftSqlType.string,
-        requiredDuringInsert: true,
-      ).withConverter<PantryPlace>($PantryItemsTable.$converterplace);
-  @override
-  late final GeneratedColumnWithTypeConverter<Day, String> addedOn =
-      GeneratedColumn<String>(
-        'added_on',
-        aliasedName,
-        false,
-        type: DriftSqlType.string,
-        requiredDuringInsert: true,
-      ).withConverter<Day>($PantryItemsTable.$converteraddedOn);
-  @override
-  late final GeneratedColumnWithTypeConverter<Day?, String> expiresOn =
-      GeneratedColumn<String>(
-        'expires_on',
-        aliasedName,
-        true,
-        type: DriftSqlType.string,
-        requiredDuringInsert: false,
-      ).withConverter<Day?>($PantryItemsTable.$converterexpiresOnn);
-  static const VerificationMeta _goneAtMeta = const VerificationMeta('goneAt');
-  @override
-  late final GeneratedColumn<DateTime> goneAt = GeneratedColumn<DateTime>(
-    'gone_at',
-    aliasedName,
-    true,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: false,
-  );
-  @override
-  late final GeneratedColumnWithTypeConverter<PantryGone?, String> goneReason =
-      GeneratedColumn<String>(
-        'gone_reason',
-        aliasedName,
-        true,
-        type: DriftSqlType.string,
-        requiredDuringInsert: false,
-      ).withConverter<PantryGone?>($PantryItemsTable.$convertergoneReasonn);
   @override
   List<GeneratedColumn> get $columns => [
     id,
     createdAt,
     updatedAt,
     deletedAt,
-    name,
-    itemKey,
-    quantity,
-    unit,
-    shareLeft,
-    place,
-    addedOn,
-    expiresOn,
-    goneAt,
-    goneReason,
+    pantryId,
+    profileId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'pantry_items';
+  static const String $name = 'pantry_members';
   @override
   VerificationContext validateIntegrity(
-    Insertable<PantryItemRow> instance, {
+    Insertable<PantryMemberRow> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -12189,45 +13448,21 @@ class $PantryItemsTable extends PantryItems
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
-    if (data.containsKey('name')) {
+    if (data.containsKey('pantry_id')) {
       context.handle(
-        _nameMeta,
-        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+        _pantryIdMeta,
+        pantryId.isAcceptableOrUnknown(data['pantry_id']!, _pantryIdMeta),
       );
     } else if (isInserting) {
-      context.missing(_nameMeta);
+      context.missing(_pantryIdMeta);
     }
-    if (data.containsKey('item_key')) {
+    if (data.containsKey('profile_id')) {
       context.handle(
-        _itemKeyMeta,
-        itemKey.isAcceptableOrUnknown(data['item_key']!, _itemKeyMeta),
+        _profileIdMeta,
+        profileId.isAcceptableOrUnknown(data['profile_id']!, _profileIdMeta),
       );
     } else if (isInserting) {
-      context.missing(_itemKeyMeta);
-    }
-    if (data.containsKey('quantity')) {
-      context.handle(
-        _quantityMeta,
-        quantity.isAcceptableOrUnknown(data['quantity']!, _quantityMeta),
-      );
-    }
-    if (data.containsKey('unit')) {
-      context.handle(
-        _unitMeta,
-        unit.isAcceptableOrUnknown(data['unit']!, _unitMeta),
-      );
-    }
-    if (data.containsKey('share_left')) {
-      context.handle(
-        _shareLeftMeta,
-        shareLeft.isAcceptableOrUnknown(data['share_left']!, _shareLeftMeta),
-      );
-    }
-    if (data.containsKey('gone_at')) {
-      context.handle(
-        _goneAtMeta,
-        goneAt.isAcceptableOrUnknown(data['gone_at']!, _goneAtMeta),
-      );
+      context.missing(_profileIdMeta);
     }
     return context;
   }
@@ -12235,9 +13470,9 @@ class $PantryItemsTable extends PantryItems
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  PantryItemRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+  PantryMemberRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return PantryItemRow(
+    return PantryMemberRow(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -12254,118 +13489,39 @@ class $PantryItemsTable extends PantryItems
         DriftSqlType.dateTime,
         data['${effectivePrefix}deleted_at'],
       ),
-      name: attachedDatabase.typeMapping.read(
+      pantryId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}name'],
+        data['${effectivePrefix}pantry_id'],
       )!,
-      itemKey: attachedDatabase.typeMapping.read(
+      profileId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}item_key'],
+        data['${effectivePrefix}profile_id'],
       )!,
-      quantity: attachedDatabase.typeMapping.read(
-        DriftSqlType.double,
-        data['${effectivePrefix}quantity'],
-      ),
-      unit: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}unit'],
-      ),
-      shareLeft: attachedDatabase.typeMapping.read(
-        DriftSqlType.double,
-        data['${effectivePrefix}share_left'],
-      )!,
-      place: $PantryItemsTable.$converterplace.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}place'],
-        )!,
-      ),
-      addedOn: $PantryItemsTable.$converteraddedOn.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}added_on'],
-        )!,
-      ),
-      expiresOn: $PantryItemsTable.$converterexpiresOnn.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}expires_on'],
-        ),
-      ),
-      goneAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}gone_at'],
-      ),
-      goneReason: $PantryItemsTable.$convertergoneReasonn.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}gone_reason'],
-        ),
-      ),
     );
   }
 
   @override
-  $PantryItemsTable createAlias(String alias) {
-    return $PantryItemsTable(attachedDatabase, alias);
+  $PantryMembersTable createAlias(String alias) {
+    return $PantryMembersTable(attachedDatabase, alias);
   }
-
-  static JsonTypeConverter2<PantryPlace, String, String> $converterplace =
-      const EnumNameConverter<PantryPlace>(PantryPlace.values);
-  static TypeConverter<Day, String> $converteraddedOn = const DayConverter();
-  static TypeConverter<Day, String> $converterexpiresOn = const DayConverter();
-  static TypeConverter<Day?, String?> $converterexpiresOnn =
-      NullAwareTypeConverter.wrap($converterexpiresOn);
-  static JsonTypeConverter2<PantryGone, String, String> $convertergoneReason =
-      const EnumNameConverter<PantryGone>(PantryGone.values);
-  static JsonTypeConverter2<PantryGone?, String?, String?>
-  $convertergoneReasonn = JsonTypeConverter2.asNullable($convertergoneReason);
 }
 
-class PantryItemRow extends DataClass implements Insertable<PantryItemRow> {
+class PantryMemberRow extends DataClass implements Insertable<PantryMemberRow> {
   final String id;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
+  final String pantryId;
 
-  /// What it is, as typed without its amount ("chicken thighs").
-  final String name;
-
-  /// Its shopping key, so the shopping list finds it.
-  final String itemKey;
-
-  /// How much was added, in [unit] (a units.dart key; null: a plain
-  /// count). Null: no amount given ("some").
-  final double? quantity;
-  final String? unit;
-
-  /// The share still there, 1 down to 0 (the domain's `left`).
-  final double shareLeft;
-  final PantryPlace place;
-  final Day addedOn;
-
-  /// The last day it's good on; null: it keeps.
-  final Day? expiresOn;
-
-  /// When it was used up or thrown out, and which; null while it's there.
-  /// Gone items stay as a record ([deletedAt] is for mistakes).
-  final DateTime? goneAt;
-  final PantryGone? goneReason;
-  const PantryItemRow({
+  /// No foreign key, as for [SharedPlans.ownerId].
+  final String profileId;
+  const PantryMemberRow({
     required this.id,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
-    required this.name,
-    required this.itemKey,
-    this.quantity,
-    this.unit,
-    required this.shareLeft,
-    required this.place,
-    required this.addedOn,
-    this.expiresOn,
-    this.goneAt,
-    this.goneReason,
+    required this.pantryId,
+    required this.profileId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -12376,94 +13532,36 @@ class PantryItemRow extends DataClass implements Insertable<PantryItemRow> {
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
     }
-    map['name'] = Variable<String>(name);
-    map['item_key'] = Variable<String>(itemKey);
-    if (!nullToAbsent || quantity != null) {
-      map['quantity'] = Variable<double>(quantity);
-    }
-    if (!nullToAbsent || unit != null) {
-      map['unit'] = Variable<String>(unit);
-    }
-    map['share_left'] = Variable<double>(shareLeft);
-    {
-      map['place'] = Variable<String>(
-        $PantryItemsTable.$converterplace.toSql(place),
-      );
-    }
-    {
-      map['added_on'] = Variable<String>(
-        $PantryItemsTable.$converteraddedOn.toSql(addedOn),
-      );
-    }
-    if (!nullToAbsent || expiresOn != null) {
-      map['expires_on'] = Variable<String>(
-        $PantryItemsTable.$converterexpiresOnn.toSql(expiresOn),
-      );
-    }
-    if (!nullToAbsent || goneAt != null) {
-      map['gone_at'] = Variable<DateTime>(goneAt);
-    }
-    if (!nullToAbsent || goneReason != null) {
-      map['gone_reason'] = Variable<String>(
-        $PantryItemsTable.$convertergoneReasonn.toSql(goneReason),
-      );
-    }
+    map['pantry_id'] = Variable<String>(pantryId);
+    map['profile_id'] = Variable<String>(profileId);
     return map;
   }
 
-  PantryItemsCompanion toCompanion(bool nullToAbsent) {
-    return PantryItemsCompanion(
+  PantryMembersCompanion toCompanion(bool nullToAbsent) {
+    return PantryMembersCompanion(
       id: Value(id),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
-      name: Value(name),
-      itemKey: Value(itemKey),
-      quantity: quantity == null && nullToAbsent
-          ? const Value.absent()
-          : Value(quantity),
-      unit: unit == null && nullToAbsent ? const Value.absent() : Value(unit),
-      shareLeft: Value(shareLeft),
-      place: Value(place),
-      addedOn: Value(addedOn),
-      expiresOn: expiresOn == null && nullToAbsent
-          ? const Value.absent()
-          : Value(expiresOn),
-      goneAt: goneAt == null && nullToAbsent
-          ? const Value.absent()
-          : Value(goneAt),
-      goneReason: goneReason == null && nullToAbsent
-          ? const Value.absent()
-          : Value(goneReason),
+      pantryId: Value(pantryId),
+      profileId: Value(profileId),
     );
   }
 
-  factory PantryItemRow.fromJson(
+  factory PantryMemberRow.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return PantryItemRow(
+    return PantryMemberRow(
       id: serializer.fromJson<String>(json['id']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
-      name: serializer.fromJson<String>(json['name']),
-      itemKey: serializer.fromJson<String>(json['itemKey']),
-      quantity: serializer.fromJson<double?>(json['quantity']),
-      unit: serializer.fromJson<String?>(json['unit']),
-      shareLeft: serializer.fromJson<double>(json['shareLeft']),
-      place: $PantryItemsTable.$converterplace.fromJson(
-        serializer.fromJson<String>(json['place']),
-      ),
-      addedOn: serializer.fromJson<Day>(json['addedOn']),
-      expiresOn: serializer.fromJson<Day?>(json['expiresOn']),
-      goneAt: serializer.fromJson<DateTime?>(json['goneAt']),
-      goneReason: $PantryItemsTable.$convertergoneReasonn.fromJson(
-        serializer.fromJson<String?>(json['goneReason']),
-      ),
+      pantryId: serializer.fromJson<String>(json['pantryId']),
+      profileId: serializer.fromJson<String>(json['profileId']),
     );
   }
   @override
@@ -12474,201 +13572,99 @@ class PantryItemRow extends DataClass implements Insertable<PantryItemRow> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
-      'name': serializer.toJson<String>(name),
-      'itemKey': serializer.toJson<String>(itemKey),
-      'quantity': serializer.toJson<double?>(quantity),
-      'unit': serializer.toJson<String?>(unit),
-      'shareLeft': serializer.toJson<double>(shareLeft),
-      'place': serializer.toJson<String>(
-        $PantryItemsTable.$converterplace.toJson(place),
-      ),
-      'addedOn': serializer.toJson<Day>(addedOn),
-      'expiresOn': serializer.toJson<Day?>(expiresOn),
-      'goneAt': serializer.toJson<DateTime?>(goneAt),
-      'goneReason': serializer.toJson<String?>(
-        $PantryItemsTable.$convertergoneReasonn.toJson(goneReason),
-      ),
+      'pantryId': serializer.toJson<String>(pantryId),
+      'profileId': serializer.toJson<String>(profileId),
     };
   }
 
-  PantryItemRow copyWith({
+  PantryMemberRow copyWith({
     String? id,
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
-    String? name,
-    String? itemKey,
-    Value<double?> quantity = const Value.absent(),
-    Value<String?> unit = const Value.absent(),
-    double? shareLeft,
-    PantryPlace? place,
-    Day? addedOn,
-    Value<Day?> expiresOn = const Value.absent(),
-    Value<DateTime?> goneAt = const Value.absent(),
-    Value<PantryGone?> goneReason = const Value.absent(),
-  }) => PantryItemRow(
+    String? pantryId,
+    String? profileId,
+  }) => PantryMemberRow(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
-    name: name ?? this.name,
-    itemKey: itemKey ?? this.itemKey,
-    quantity: quantity.present ? quantity.value : this.quantity,
-    unit: unit.present ? unit.value : this.unit,
-    shareLeft: shareLeft ?? this.shareLeft,
-    place: place ?? this.place,
-    addedOn: addedOn ?? this.addedOn,
-    expiresOn: expiresOn.present ? expiresOn.value : this.expiresOn,
-    goneAt: goneAt.present ? goneAt.value : this.goneAt,
-    goneReason: goneReason.present ? goneReason.value : this.goneReason,
+    pantryId: pantryId ?? this.pantryId,
+    profileId: profileId ?? this.profileId,
   );
-  PantryItemRow copyWithCompanion(PantryItemsCompanion data) {
-    return PantryItemRow(
+  PantryMemberRow copyWithCompanion(PantryMembersCompanion data) {
+    return PantryMemberRow(
       id: data.id.present ? data.id.value : this.id,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
-      name: data.name.present ? data.name.value : this.name,
-      itemKey: data.itemKey.present ? data.itemKey.value : this.itemKey,
-      quantity: data.quantity.present ? data.quantity.value : this.quantity,
-      unit: data.unit.present ? data.unit.value : this.unit,
-      shareLeft: data.shareLeft.present ? data.shareLeft.value : this.shareLeft,
-      place: data.place.present ? data.place.value : this.place,
-      addedOn: data.addedOn.present ? data.addedOn.value : this.addedOn,
-      expiresOn: data.expiresOn.present ? data.expiresOn.value : this.expiresOn,
-      goneAt: data.goneAt.present ? data.goneAt.value : this.goneAt,
-      goneReason: data.goneReason.present
-          ? data.goneReason.value
-          : this.goneReason,
+      pantryId: data.pantryId.present ? data.pantryId.value : this.pantryId,
+      profileId: data.profileId.present ? data.profileId.value : this.profileId,
     );
   }
 
   @override
   String toString() {
-    return (StringBuffer('PantryItemRow(')
+    return (StringBuffer('PantryMemberRow(')
           ..write('id: $id, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
-          ..write('name: $name, ')
-          ..write('itemKey: $itemKey, ')
-          ..write('quantity: $quantity, ')
-          ..write('unit: $unit, ')
-          ..write('shareLeft: $shareLeft, ')
-          ..write('place: $place, ')
-          ..write('addedOn: $addedOn, ')
-          ..write('expiresOn: $expiresOn, ')
-          ..write('goneAt: $goneAt, ')
-          ..write('goneReason: $goneReason')
+          ..write('pantryId: $pantryId, ')
+          ..write('profileId: $profileId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
-    id,
-    createdAt,
-    updatedAt,
-    deletedAt,
-    name,
-    itemKey,
-    quantity,
-    unit,
-    shareLeft,
-    place,
-    addedOn,
-    expiresOn,
-    goneAt,
-    goneReason,
-  );
+  int get hashCode =>
+      Object.hash(id, createdAt, updatedAt, deletedAt, pantryId, profileId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is PantryItemRow &&
+      (other is PantryMemberRow &&
           other.id == this.id &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
-          other.name == this.name &&
-          other.itemKey == this.itemKey &&
-          other.quantity == this.quantity &&
-          other.unit == this.unit &&
-          other.shareLeft == this.shareLeft &&
-          other.place == this.place &&
-          other.addedOn == this.addedOn &&
-          other.expiresOn == this.expiresOn &&
-          other.goneAt == this.goneAt &&
-          other.goneReason == this.goneReason);
+          other.pantryId == this.pantryId &&
+          other.profileId == this.profileId);
 }
 
-class PantryItemsCompanion extends UpdateCompanion<PantryItemRow> {
+class PantryMembersCompanion extends UpdateCompanion<PantryMemberRow> {
   final Value<String> id;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
-  final Value<String> name;
-  final Value<String> itemKey;
-  final Value<double?> quantity;
-  final Value<String?> unit;
-  final Value<double> shareLeft;
-  final Value<PantryPlace> place;
-  final Value<Day> addedOn;
-  final Value<Day?> expiresOn;
-  final Value<DateTime?> goneAt;
-  final Value<PantryGone?> goneReason;
+  final Value<String> pantryId;
+  final Value<String> profileId;
   final Value<int> rowid;
-  const PantryItemsCompanion({
+  const PantryMembersCompanion({
     this.id = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
-    this.name = const Value.absent(),
-    this.itemKey = const Value.absent(),
-    this.quantity = const Value.absent(),
-    this.unit = const Value.absent(),
-    this.shareLeft = const Value.absent(),
-    this.place = const Value.absent(),
-    this.addedOn = const Value.absent(),
-    this.expiresOn = const Value.absent(),
-    this.goneAt = const Value.absent(),
-    this.goneReason = const Value.absent(),
+    this.pantryId = const Value.absent(),
+    this.profileId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
-  PantryItemsCompanion.insert({
+  PantryMembersCompanion.insert({
     this.id = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
-    required String name,
-    required String itemKey,
-    this.quantity = const Value.absent(),
-    this.unit = const Value.absent(),
-    this.shareLeft = const Value.absent(),
-    required PantryPlace place,
-    required Day addedOn,
-    this.expiresOn = const Value.absent(),
-    this.goneAt = const Value.absent(),
-    this.goneReason = const Value.absent(),
+    required String pantryId,
+    required String profileId,
     this.rowid = const Value.absent(),
-  }) : name = Value(name),
-       itemKey = Value(itemKey),
-       place = Value(place),
-       addedOn = Value(addedOn);
-  static Insertable<PantryItemRow> custom({
+  }) : pantryId = Value(pantryId),
+       profileId = Value(profileId);
+  static Insertable<PantryMemberRow> custom({
     Expression<String>? id,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
-    Expression<String>? name,
-    Expression<String>? itemKey,
-    Expression<double>? quantity,
-    Expression<String>? unit,
-    Expression<double>? shareLeft,
-    Expression<String>? place,
-    Expression<String>? addedOn,
-    Expression<String>? expiresOn,
-    Expression<DateTime>? goneAt,
-    Expression<String>? goneReason,
+    Expression<String>? pantryId,
+    Expression<String>? profileId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -12676,52 +13672,28 @@ class PantryItemsCompanion extends UpdateCompanion<PantryItemRow> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
-      if (name != null) 'name': name,
-      if (itemKey != null) 'item_key': itemKey,
-      if (quantity != null) 'quantity': quantity,
-      if (unit != null) 'unit': unit,
-      if (shareLeft != null) 'share_left': shareLeft,
-      if (place != null) 'place': place,
-      if (addedOn != null) 'added_on': addedOn,
-      if (expiresOn != null) 'expires_on': expiresOn,
-      if (goneAt != null) 'gone_at': goneAt,
-      if (goneReason != null) 'gone_reason': goneReason,
+      if (pantryId != null) 'pantry_id': pantryId,
+      if (profileId != null) 'profile_id': profileId,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
-  PantryItemsCompanion copyWith({
+  PantryMembersCompanion copyWith({
     Value<String>? id,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
-    Value<String>? name,
-    Value<String>? itemKey,
-    Value<double?>? quantity,
-    Value<String?>? unit,
-    Value<double>? shareLeft,
-    Value<PantryPlace>? place,
-    Value<Day>? addedOn,
-    Value<Day?>? expiresOn,
-    Value<DateTime?>? goneAt,
-    Value<PantryGone?>? goneReason,
+    Value<String>? pantryId,
+    Value<String>? profileId,
     Value<int>? rowid,
   }) {
-    return PantryItemsCompanion(
+    return PantryMembersCompanion(
       id: id ?? this.id,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
-      name: name ?? this.name,
-      itemKey: itemKey ?? this.itemKey,
-      quantity: quantity ?? this.quantity,
-      unit: unit ?? this.unit,
-      shareLeft: shareLeft ?? this.shareLeft,
-      place: place ?? this.place,
-      addedOn: addedOn ?? this.addedOn,
-      expiresOn: expiresOn ?? this.expiresOn,
-      goneAt: goneAt ?? this.goneAt,
-      goneReason: goneReason ?? this.goneReason,
+      pantryId: pantryId ?? this.pantryId,
+      profileId: profileId ?? this.profileId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -12741,43 +13713,11 @@ class PantryItemsCompanion extends UpdateCompanion<PantryItemRow> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<DateTime>(deletedAt.value);
     }
-    if (name.present) {
-      map['name'] = Variable<String>(name.value);
+    if (pantryId.present) {
+      map['pantry_id'] = Variable<String>(pantryId.value);
     }
-    if (itemKey.present) {
-      map['item_key'] = Variable<String>(itemKey.value);
-    }
-    if (quantity.present) {
-      map['quantity'] = Variable<double>(quantity.value);
-    }
-    if (unit.present) {
-      map['unit'] = Variable<String>(unit.value);
-    }
-    if (shareLeft.present) {
-      map['share_left'] = Variable<double>(shareLeft.value);
-    }
-    if (place.present) {
-      map['place'] = Variable<String>(
-        $PantryItemsTable.$converterplace.toSql(place.value),
-      );
-    }
-    if (addedOn.present) {
-      map['added_on'] = Variable<String>(
-        $PantryItemsTable.$converteraddedOn.toSql(addedOn.value),
-      );
-    }
-    if (expiresOn.present) {
-      map['expires_on'] = Variable<String>(
-        $PantryItemsTable.$converterexpiresOnn.toSql(expiresOn.value),
-      );
-    }
-    if (goneAt.present) {
-      map['gone_at'] = Variable<DateTime>(goneAt.value);
-    }
-    if (goneReason.present) {
-      map['gone_reason'] = Variable<String>(
-        $PantryItemsTable.$convertergoneReasonn.toSql(goneReason.value),
-      );
+    if (profileId.present) {
+      map['profile_id'] = Variable<String>(profileId.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -12787,21 +13727,13 @@ class PantryItemsCompanion extends UpdateCompanion<PantryItemRow> {
 
   @override
   String toString() {
-    return (StringBuffer('PantryItemsCompanion(')
+    return (StringBuffer('PantryMembersCompanion(')
           ..write('id: $id, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
-          ..write('name: $name, ')
-          ..write('itemKey: $itemKey, ')
-          ..write('quantity: $quantity, ')
-          ..write('unit: $unit, ')
-          ..write('shareLeft: $shareLeft, ')
-          ..write('place: $place, ')
-          ..write('addedOn: $addedOn, ')
-          ..write('expiresOn: $expiresOn, ')
-          ..write('goneAt: $goneAt, ')
-          ..write('goneReason: $goneReason, ')
+          ..write('pantryId: $pantryId, ')
+          ..write('profileId: $profileId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -19280,6 +20212,473 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
   }
 }
 
+class $ChosenRecipesTable extends ChosenRecipes
+    with TableInfo<$ChosenRecipesTable, ChosenRecipeRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ChosenRecipesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newId,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _recipeIdMeta = const VerificationMeta(
+    'recipeId',
+  );
+  @override
+  late final GeneratedColumn<String> recipeId = GeneratedColumn<String>(
+    'recipe_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES recipes (id)',
+    ),
+  );
+  static const VerificationMeta _servingsMeta = const VerificationMeta(
+    'servings',
+  );
+  @override
+  late final GeneratedColumn<int> servings = GeneratedColumn<int>(
+    'servings',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Set<String>, String> bought =
+      GeneratedColumn<String>(
+        'bought',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('[]'),
+      ).withConverter<Set<String>>($ChosenRecipesTable.$converterbought);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    recipeId,
+    servings,
+    bought,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'chosen_recipes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ChosenRecipeRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('recipe_id')) {
+      context.handle(
+        _recipeIdMeta,
+        recipeId.isAcceptableOrUnknown(data['recipe_id']!, _recipeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_recipeIdMeta);
+    }
+    if (data.containsKey('servings')) {
+      context.handle(
+        _servingsMeta,
+        servings.isAcceptableOrUnknown(data['servings']!, _servingsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_servingsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ChosenRecipeRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ChosenRecipeRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      recipeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}recipe_id'],
+      )!,
+      servings: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}servings'],
+      )!,
+      bought: $ChosenRecipesTable.$converterbought.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}bought'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $ChosenRecipesTable createAlias(String alias) {
+    return $ChosenRecipesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Set<String>, String> $converterbought =
+      const WordSetConverter();
+}
+
+class ChosenRecipeRow extends DataClass implements Insertable<ChosenRecipeRow> {
+  final String id;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String recipeId;
+  final int servings;
+
+  /// The shopping keys already bought for it. Kept here and not as a
+  /// period's ticks ([ShoppingItems]): it's on no period of its own, and
+  /// what was bought for it says nothing about a planned meal's share.
+  final Set<String> bought;
+  const ChosenRecipeRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.recipeId,
+    required this.servings,
+    required this.bought,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['recipe_id'] = Variable<String>(recipeId);
+    map['servings'] = Variable<int>(servings);
+    {
+      map['bought'] = Variable<String>(
+        $ChosenRecipesTable.$converterbought.toSql(bought),
+      );
+    }
+    return map;
+  }
+
+  ChosenRecipesCompanion toCompanion(bool nullToAbsent) {
+    return ChosenRecipesCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      recipeId: Value(recipeId),
+      servings: Value(servings),
+      bought: Value(bought),
+    );
+  }
+
+  factory ChosenRecipeRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ChosenRecipeRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      recipeId: serializer.fromJson<String>(json['recipeId']),
+      servings: serializer.fromJson<int>(json['servings']),
+      bought: serializer.fromJson<Set<String>>(json['bought']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'recipeId': serializer.toJson<String>(recipeId),
+      'servings': serializer.toJson<int>(servings),
+      'bought': serializer.toJson<Set<String>>(bought),
+    };
+  }
+
+  ChosenRecipeRow copyWith({
+    String? id,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? recipeId,
+    int? servings,
+    Set<String>? bought,
+  }) => ChosenRecipeRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    recipeId: recipeId ?? this.recipeId,
+    servings: servings ?? this.servings,
+    bought: bought ?? this.bought,
+  );
+  ChosenRecipeRow copyWithCompanion(ChosenRecipesCompanion data) {
+    return ChosenRecipeRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      recipeId: data.recipeId.present ? data.recipeId.value : this.recipeId,
+      servings: data.servings.present ? data.servings.value : this.servings,
+      bought: data.bought.present ? data.bought.value : this.bought,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChosenRecipeRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('recipeId: $recipeId, ')
+          ..write('servings: $servings, ')
+          ..write('bought: $bought')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    recipeId,
+    servings,
+    bought,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ChosenRecipeRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.recipeId == this.recipeId &&
+          other.servings == this.servings &&
+          other.bought == this.bought);
+}
+
+class ChosenRecipesCompanion extends UpdateCompanion<ChosenRecipeRow> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<String> recipeId;
+  final Value<int> servings;
+  final Value<Set<String>> bought;
+  final Value<int> rowid;
+  const ChosenRecipesCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.recipeId = const Value.absent(),
+    this.servings = const Value.absent(),
+    this.bought = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ChosenRecipesCompanion.insert({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    required String recipeId,
+    required int servings,
+    this.bought = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : recipeId = Value(recipeId),
+       servings = Value(servings);
+  static Insertable<ChosenRecipeRow> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? recipeId,
+    Expression<int>? servings,
+    Expression<String>? bought,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (recipeId != null) 'recipe_id': recipeId,
+      if (servings != null) 'servings': servings,
+      if (bought != null) 'bought': bought,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ChosenRecipesCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<String>? recipeId,
+    Value<int>? servings,
+    Value<Set<String>>? bought,
+    Value<int>? rowid,
+  }) {
+    return ChosenRecipesCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      recipeId: recipeId ?? this.recipeId,
+      servings: servings ?? this.servings,
+      bought: bought ?? this.bought,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (recipeId.present) {
+      map['recipe_id'] = Variable<String>(recipeId.value);
+    }
+    if (servings.present) {
+      map['servings'] = Variable<int>(servings.value);
+    }
+    if (bought.present) {
+      map['bought'] = Variable<String>(
+        $ChosenRecipesTable.$converterbought.toSql(bought.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChosenRecipesCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('recipeId: $recipeId, ')
+          ..write('servings: $servings, ')
+          ..write('bought: $bought, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -19316,6 +20715,16 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'CREATE TRIGGER recipes_sync_update AFTER UPDATE ON recipes WHEN NOT EXISTS (SELECT 1 FROM sync_applying) AND new.owner_id IN (SELECT p.id FROM profiles AS p WHERE p.is_me = 1) AND EXISTS (SELECT 1 FROM planned_meals AS pm WHERE pm.recipe_id = new.id AND pm.shared_plan_id IS NOT NULL AND pm.deleted_at IS NULL) BEGIN INSERT INTO sync_outbox (row_table, row_id, version, queued_at) VALUES (\'recipes\', new.id, 1, strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\')) ON CONFLICT (row_table, row_id) DO UPDATE SET version = version + 1, queued_at = excluded.queued_at;END',
     'recipes_sync_update',
   );
+  late final $SharedPantriesTable sharedPantries = $SharedPantriesTable(this);
+  late final $PantryItemsTable pantryItems = $PantryItemsTable(this);
+  late final Trigger pantryItemsSyncInsert = Trigger(
+    'CREATE TRIGGER pantry_items_sync_insert AFTER INSERT ON pantry_items WHEN new.shared_pantry_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_applying) BEGIN INSERT INTO sync_outbox (row_table, row_id, version, queued_at) VALUES (\'pantry_items\', new.id, 1, strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\')) ON CONFLICT (row_table, row_id) DO UPDATE SET version = version + 1, queued_at = excluded.queued_at;END',
+    'pantry_items_sync_insert',
+  );
+  late final Trigger pantryItemsSyncUpdate = Trigger(
+    'CREATE TRIGGER pantry_items_sync_update AFTER UPDATE ON pantry_items WHEN new.shared_pantry_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sync_applying) AND(old.name IS NOT new.name OR old.item_key IS NOT new.item_key OR old.quantity IS NOT new.quantity OR old.unit IS NOT new.unit OR old.share_left IS NOT new.share_left OR old.place IS NOT new.place OR old.added_on IS NOT new.added_on OR old.expires_on IS NOT new.expires_on OR old.gone_at IS NOT new.gone_at OR old.gone_reason IS NOT new.gone_reason OR old.deleted_at IS NOT new.deleted_at OR old.shared_pantry_id IS NOT new.shared_pantry_id OR old.added_by IS NOT new.added_by)BEGIN INSERT INTO sync_outbox (row_table, row_id, version, queued_at) VALUES (\'pantry_items\', new.id, 1, strftime(\'%Y-%m-%dT%H:%M:%fZ\', \'now\')) ON CONFLICT (row_table, row_id) DO UPDATE SET version = version + 1, queued_at = excluded.queued_at;END',
+    'pantry_items_sync_update',
+  );
   late final $TagsTable tags = $TagsTable(this);
   late final $RecipeTagsTable recipeTags = $RecipeTagsTable(this);
   late final $RecipeVariantsTable recipeVariants = $RecipeVariantsTable(this);
@@ -19331,7 +20740,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ShoppingPeriodsTable shoppingPeriods = $ShoppingPeriodsTable(
     this,
   );
-  late final $PantryItemsTable pantryItems = $PantryItemsTable(this);
+  late final $PantryMembersTable pantryMembers = $PantryMembersTable(this);
   late final $PantryUsesTable pantryUses = $PantryUsesTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
   late final $ReceiptsTable receipts = $ReceiptsTable(this);
@@ -19344,6 +20753,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $RecipeSidesTable recipeSides = $RecipeSidesTable(this);
   late final $PlanMembersTable planMembers = $PlanMembersTable(this);
   late final $SyncStateTable syncState = $SyncStateTable(this);
+  late final $ChosenRecipesTable chosenRecipes = $ChosenRecipesTable(this);
   late final Index plannedMealsDay = Index(
     'planned_meals_day',
     'CREATE INDEX planned_meals_day ON planned_meals (day)',
@@ -19396,6 +20806,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     mealEatersSyncInsert,
     mealEatersSyncUpdate,
     recipesSyncUpdate,
+    sharedPantries,
+    pantryItems,
+    pantryItemsSyncInsert,
+    pantryItemsSyncUpdate,
     tags,
     recipeTags,
     recipeVariants,
@@ -19408,7 +20822,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     shoppingItems,
     shoppingPrefs,
     shoppingPeriods,
-    pantryItems,
+    pantryMembers,
     pantryUses,
     appSettings,
     receipts,
@@ -19421,6 +20835,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     recipeSides,
     planMembers,
     syncState,
+    chosenRecipes,
     plannedMealsDay,
     shoppingItemsTrip,
     pantryUsesMeal,
@@ -19470,6 +20885,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'recipes',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('sync_outbox', kind: UpdateKind.insert)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'pantry_items',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [TableUpdate('sync_outbox', kind: UpdateKind.insert)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'pantry_items',
         limitUpdateKind: UpdateKind.update,
       ),
       result: [TableUpdate('sync_outbox', kind: UpdateKind.insert)],
@@ -20295,6 +21724,24 @@ final class $$RecipesTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$ChosenRecipesTable, List<ChosenRecipeRow>>
+  _chosenRecipesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.chosenRecipes,
+    aliasName: $_aliasNameGenerator(db.recipes.id, db.chosenRecipes.recipeId),
+  );
+
+  $$ChosenRecipesTableProcessedTableManager get chosenRecipesRefs {
+    final manager = $$ChosenRecipesTableTableManager(
+      $_db,
+      $_db.chosenRecipes,
+    ).filter((f) => f.recipeId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_chosenRecipesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$RecipesTableFilterComposer
@@ -20739,6 +22186,31 @@ class $$RecipesTableFilterComposer
           }) => $$FoodLogTableFilterComposer(
             $db: $db,
             $table: $db.foodLog,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> chosenRecipesRefs(
+    Expression<bool> Function($$ChosenRecipesTableFilterComposer f) f,
+  ) {
+    final $$ChosenRecipesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.chosenRecipes,
+      getReferencedColumn: (t) => t.recipeId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ChosenRecipesTableFilterComposer(
+            $db: $db,
+            $table: $db.chosenRecipes,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -21394,6 +22866,31 @@ class $$RecipesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> chosenRecipesRefs<T extends Object>(
+    Expression<T> Function($$ChosenRecipesTableAnnotationComposer a) f,
+  ) {
+    final $$ChosenRecipesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.chosenRecipes,
+      getReferencedColumn: (t) => t.recipeId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ChosenRecipesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.chosenRecipes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$RecipesTableTableManager
@@ -21420,6 +22917,7 @@ class $$RecipesTableTableManager
             bool commentsRefs,
             bool likesRefs,
             bool foodLogRefs,
+            bool chosenRecipesRefs,
           })
         > {
   $$RecipesTableTableManager(_$AppDatabase db, $RecipesTable table)
@@ -21621,6 +23119,7 @@ class $$RecipesTableTableManager
                 commentsRefs = false,
                 likesRefs = false,
                 foodLogRefs = false,
+                chosenRecipesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -21634,6 +23133,7 @@ class $$RecipesTableTableManager
                     if (commentsRefs) db.comments,
                     if (likesRefs) db.likes,
                     if (foodLogRefs) db.foodLog,
+                    if (chosenRecipesRefs) db.chosenRecipes,
                   ],
                   addJoins:
                       <
@@ -21850,6 +23350,27 @@ class $$RecipesTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (chosenRecipesRefs)
+                        await $_getPrefetchedData<
+                          Recipe,
+                          $RecipesTable,
+                          ChosenRecipeRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$RecipesTableReferences
+                              ._chosenRecipesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$RecipesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).chosenRecipesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.recipeId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -21881,6 +23402,7 @@ typedef $$RecipesTableProcessedTableManager =
         bool commentsRefs,
         bool likesRefs,
         bool foodLogRefs,
+        bool chosenRecipesRefs,
       })
     >;
 typedef $$PlanPresetsTableCreateCompanionBuilder =
@@ -25136,6 +26658,1174 @@ typedef $$MealEatersTableProcessedTableManager =
       (MealEaterRow, $$MealEatersTableReferences),
       MealEaterRow,
       PrefetchHooks Function({bool mealId})
+    >;
+typedef $$SharedPantriesTableCreateCompanionBuilder =
+    SharedPantriesCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      required String name,
+      required String inviteCode,
+      Value<int> rowid,
+    });
+typedef $$SharedPantriesTableUpdateCompanionBuilder =
+    SharedPantriesCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<String> name,
+      Value<String> inviteCode,
+      Value<int> rowid,
+    });
+
+final class $$SharedPantriesTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $SharedPantriesTable, SharedPantryRow> {
+  $$SharedPantriesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<$PantryItemsTable, List<PantryItemRow>>
+  _pantryItemsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.pantryItems,
+    aliasName: $_aliasNameGenerator(
+      db.sharedPantries.id,
+      db.pantryItems.sharedPantryId,
+    ),
+  );
+
+  $$PantryItemsTableProcessedTableManager get pantryItemsRefs {
+    final manager = $$PantryItemsTableTableManager(
+      $_db,
+      $_db.pantryItems,
+    ).filter((f) => f.sharedPantryId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_pantryItemsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$PantryMembersTable, List<PantryMemberRow>>
+  _pantryMembersRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.pantryMembers,
+    aliasName: $_aliasNameGenerator(
+      db.sharedPantries.id,
+      db.pantryMembers.pantryId,
+    ),
+  );
+
+  $$PantryMembersTableProcessedTableManager get pantryMembersRefs {
+    final manager = $$PantryMembersTableTableManager(
+      $_db,
+      $_db.pantryMembers,
+    ).filter((f) => f.pantryId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_pantryMembersRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$SharedPantriesTableFilterComposer
+    extends Composer<_$AppDatabase, $SharedPantriesTable> {
+  $$SharedPantriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get inviteCode => $composableBuilder(
+    column: $table.inviteCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> pantryItemsRefs(
+    Expression<bool> Function($$PantryItemsTableFilterComposer f) f,
+  ) {
+    final $$PantryItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pantryItems,
+      getReferencedColumn: (t) => t.sharedPantryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PantryItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.pantryItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> pantryMembersRefs(
+    Expression<bool> Function($$PantryMembersTableFilterComposer f) f,
+  ) {
+    final $$PantryMembersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pantryMembers,
+      getReferencedColumn: (t) => t.pantryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PantryMembersTableFilterComposer(
+            $db: $db,
+            $table: $db.pantryMembers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SharedPantriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SharedPantriesTable> {
+  $$SharedPantriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get inviteCode => $composableBuilder(
+    column: $table.inviteCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SharedPantriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SharedPantriesTable> {
+  $$SharedPantriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get inviteCode => $composableBuilder(
+    column: $table.inviteCode,
+    builder: (column) => column,
+  );
+
+  Expression<T> pantryItemsRefs<T extends Object>(
+    Expression<T> Function($$PantryItemsTableAnnotationComposer a) f,
+  ) {
+    final $$PantryItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pantryItems,
+      getReferencedColumn: (t) => t.sharedPantryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PantryItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.pantryItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> pantryMembersRefs<T extends Object>(
+    Expression<T> Function($$PantryMembersTableAnnotationComposer a) f,
+  ) {
+    final $$PantryMembersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pantryMembers,
+      getReferencedColumn: (t) => t.pantryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PantryMembersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.pantryMembers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SharedPantriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SharedPantriesTable,
+          SharedPantryRow,
+          $$SharedPantriesTableFilterComposer,
+          $$SharedPantriesTableOrderingComposer,
+          $$SharedPantriesTableAnnotationComposer,
+          $$SharedPantriesTableCreateCompanionBuilder,
+          $$SharedPantriesTableUpdateCompanionBuilder,
+          (SharedPantryRow, $$SharedPantriesTableReferences),
+          SharedPantryRow,
+          PrefetchHooks Function({bool pantryItemsRefs, bool pantryMembersRefs})
+        > {
+  $$SharedPantriesTableTableManager(
+    _$AppDatabase db,
+    $SharedPantriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SharedPantriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SharedPantriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SharedPantriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> inviteCode = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SharedPantriesCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                name: name,
+                inviteCode: inviteCode,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                required String name,
+                required String inviteCode,
+                Value<int> rowid = const Value.absent(),
+              }) => SharedPantriesCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                name: name,
+                inviteCode: inviteCode,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$SharedPantriesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({pantryItemsRefs = false, pantryMembersRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (pantryItemsRefs) db.pantryItems,
+                    if (pantryMembersRefs) db.pantryMembers,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (pantryItemsRefs)
+                        await $_getPrefetchedData<
+                          SharedPantryRow,
+                          $SharedPantriesTable,
+                          PantryItemRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SharedPantriesTableReferences
+                              ._pantryItemsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SharedPantriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).pantryItemsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.sharedPantryId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (pantryMembersRefs)
+                        await $_getPrefetchedData<
+                          SharedPantryRow,
+                          $SharedPantriesTable,
+                          PantryMemberRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SharedPantriesTableReferences
+                              ._pantryMembersRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SharedPantriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).pantryMembersRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.pantryId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$SharedPantriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SharedPantriesTable,
+      SharedPantryRow,
+      $$SharedPantriesTableFilterComposer,
+      $$SharedPantriesTableOrderingComposer,
+      $$SharedPantriesTableAnnotationComposer,
+      $$SharedPantriesTableCreateCompanionBuilder,
+      $$SharedPantriesTableUpdateCompanionBuilder,
+      (SharedPantryRow, $$SharedPantriesTableReferences),
+      SharedPantryRow,
+      PrefetchHooks Function({bool pantryItemsRefs, bool pantryMembersRefs})
+    >;
+typedef $$PantryItemsTableCreateCompanionBuilder =
+    PantryItemsCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      required String name,
+      required String itemKey,
+      Value<double?> quantity,
+      Value<String?> unit,
+      Value<double> shareLeft,
+      required PantryPlace place,
+      required Day addedOn,
+      Value<Day?> expiresOn,
+      Value<DateTime?> goneAt,
+      Value<PantryGone?> goneReason,
+      Value<String?> sharedPantryId,
+      Value<String?> addedBy,
+      Value<int> rowid,
+    });
+typedef $$PantryItemsTableUpdateCompanionBuilder =
+    PantryItemsCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<String> name,
+      Value<String> itemKey,
+      Value<double?> quantity,
+      Value<String?> unit,
+      Value<double> shareLeft,
+      Value<PantryPlace> place,
+      Value<Day> addedOn,
+      Value<Day?> expiresOn,
+      Value<DateTime?> goneAt,
+      Value<PantryGone?> goneReason,
+      Value<String?> sharedPantryId,
+      Value<String?> addedBy,
+      Value<int> rowid,
+    });
+
+final class $$PantryItemsTableReferences
+    extends BaseReferences<_$AppDatabase, $PantryItemsTable, PantryItemRow> {
+  $$PantryItemsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $SharedPantriesTable _sharedPantryIdTable(_$AppDatabase db) =>
+      db.sharedPantries.createAlias(
+        $_aliasNameGenerator(
+          db.pantryItems.sharedPantryId,
+          db.sharedPantries.id,
+        ),
+      );
+
+  $$SharedPantriesTableProcessedTableManager? get sharedPantryId {
+    final $_column = $_itemColumn<String>('shared_pantry_id');
+    if ($_column == null) return null;
+    final manager = $$SharedPantriesTableTableManager(
+      $_db,
+      $_db.sharedPantries,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sharedPantryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$PantryUsesTable, List<PantryUseRow>>
+  _pantryUsesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.pantryUses,
+    aliasName: $_aliasNameGenerator(db.pantryItems.id, db.pantryUses.itemId),
+  );
+
+  $$PantryUsesTableProcessedTableManager get pantryUsesRefs {
+    final manager = $$PantryUsesTableTableManager(
+      $_db,
+      $_db.pantryUses,
+    ).filter((f) => f.itemId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_pantryUsesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$ReceiptLinesTable, List<ReceiptLineRow>>
+  _receiptLinesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.receiptLines,
+    aliasName: $_aliasNameGenerator(
+      db.pantryItems.id,
+      db.receiptLines.pantryItemId,
+    ),
+  );
+
+  $$ReceiptLinesTableProcessedTableManager get receiptLinesRefs {
+    final manager = $$ReceiptLinesTableTableManager(
+      $_db,
+      $_db.receiptLines,
+    ).filter((f) => f.pantryItemId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_receiptLinesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$PantryItemsTableFilterComposer
+    extends Composer<_$AppDatabase, $PantryItemsTable> {
+  $$PantryItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get itemKey => $composableBuilder(
+    column: $table.itemKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get quantity => $composableBuilder(
+    column: $table.quantity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get shareLeft => $composableBuilder(
+    column: $table.shareLeft,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<PantryPlace, PantryPlace, String> get place =>
+      $composableBuilder(
+        column: $table.place,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<Day, Day, String> get addedOn =>
+      $composableBuilder(
+        column: $table.addedOn,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<Day?, Day, String> get expiresOn =>
+      $composableBuilder(
+        column: $table.expiresOn,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<DateTime> get goneAt => $composableBuilder(
+    column: $table.goneAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<PantryGone?, PantryGone, String>
+  get goneReason => $composableBuilder(
+    column: $table.goneReason,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get addedBy => $composableBuilder(
+    column: $table.addedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SharedPantriesTableFilterComposer get sharedPantryId {
+    final $$SharedPantriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sharedPantryId,
+      referencedTable: $db.sharedPantries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SharedPantriesTableFilterComposer(
+            $db: $db,
+            $table: $db.sharedPantries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> pantryUsesRefs(
+    Expression<bool> Function($$PantryUsesTableFilterComposer f) f,
+  ) {
+    final $$PantryUsesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pantryUses,
+      getReferencedColumn: (t) => t.itemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PantryUsesTableFilterComposer(
+            $db: $db,
+            $table: $db.pantryUses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> receiptLinesRefs(
+    Expression<bool> Function($$ReceiptLinesTableFilterComposer f) f,
+  ) {
+    final $$ReceiptLinesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.receiptLines,
+      getReferencedColumn: (t) => t.pantryItemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ReceiptLinesTableFilterComposer(
+            $db: $db,
+            $table: $db.receiptLines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PantryItemsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PantryItemsTable> {
+  $$PantryItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get itemKey => $composableBuilder(
+    column: $table.itemKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get quantity => $composableBuilder(
+    column: $table.quantity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get shareLeft => $composableBuilder(
+    column: $table.shareLeft,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get place => $composableBuilder(
+    column: $table.place,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get addedOn => $composableBuilder(
+    column: $table.addedOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get expiresOn => $composableBuilder(
+    column: $table.expiresOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get goneAt => $composableBuilder(
+    column: $table.goneAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get goneReason => $composableBuilder(
+    column: $table.goneReason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get addedBy => $composableBuilder(
+    column: $table.addedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SharedPantriesTableOrderingComposer get sharedPantryId {
+    final $$SharedPantriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sharedPantryId,
+      referencedTable: $db.sharedPantries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SharedPantriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.sharedPantries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PantryItemsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PantryItemsTable> {
+  $$PantryItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get itemKey =>
+      $composableBuilder(column: $table.itemKey, builder: (column) => column);
+
+  GeneratedColumn<double> get quantity =>
+      $composableBuilder(column: $table.quantity, builder: (column) => column);
+
+  GeneratedColumn<String> get unit =>
+      $composableBuilder(column: $table.unit, builder: (column) => column);
+
+  GeneratedColumn<double> get shareLeft =>
+      $composableBuilder(column: $table.shareLeft, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<PantryPlace, String> get place =>
+      $composableBuilder(column: $table.place, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Day, String> get addedOn =>
+      $composableBuilder(column: $table.addedOn, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Day?, String> get expiresOn =>
+      $composableBuilder(column: $table.expiresOn, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get goneAt =>
+      $composableBuilder(column: $table.goneAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<PantryGone?, String> get goneReason =>
+      $composableBuilder(
+        column: $table.goneReason,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<String> get addedBy =>
+      $composableBuilder(column: $table.addedBy, builder: (column) => column);
+
+  $$SharedPantriesTableAnnotationComposer get sharedPantryId {
+    final $$SharedPantriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sharedPantryId,
+      referencedTable: $db.sharedPantries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SharedPantriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sharedPantries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> pantryUsesRefs<T extends Object>(
+    Expression<T> Function($$PantryUsesTableAnnotationComposer a) f,
+  ) {
+    final $$PantryUsesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pantryUses,
+      getReferencedColumn: (t) => t.itemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PantryUsesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.pantryUses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> receiptLinesRefs<T extends Object>(
+    Expression<T> Function($$ReceiptLinesTableAnnotationComposer a) f,
+  ) {
+    final $$ReceiptLinesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.receiptLines,
+      getReferencedColumn: (t) => t.pantryItemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ReceiptLinesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.receiptLines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PantryItemsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PantryItemsTable,
+          PantryItemRow,
+          $$PantryItemsTableFilterComposer,
+          $$PantryItemsTableOrderingComposer,
+          $$PantryItemsTableAnnotationComposer,
+          $$PantryItemsTableCreateCompanionBuilder,
+          $$PantryItemsTableUpdateCompanionBuilder,
+          (PantryItemRow, $$PantryItemsTableReferences),
+          PantryItemRow,
+          PrefetchHooks Function({
+            bool sharedPantryId,
+            bool pantryUsesRefs,
+            bool receiptLinesRefs,
+          })
+        > {
+  $$PantryItemsTableTableManager(_$AppDatabase db, $PantryItemsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PantryItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PantryItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PantryItemsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> itemKey = const Value.absent(),
+                Value<double?> quantity = const Value.absent(),
+                Value<String?> unit = const Value.absent(),
+                Value<double> shareLeft = const Value.absent(),
+                Value<PantryPlace> place = const Value.absent(),
+                Value<Day> addedOn = const Value.absent(),
+                Value<Day?> expiresOn = const Value.absent(),
+                Value<DateTime?> goneAt = const Value.absent(),
+                Value<PantryGone?> goneReason = const Value.absent(),
+                Value<String?> sharedPantryId = const Value.absent(),
+                Value<String?> addedBy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PantryItemsCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                name: name,
+                itemKey: itemKey,
+                quantity: quantity,
+                unit: unit,
+                shareLeft: shareLeft,
+                place: place,
+                addedOn: addedOn,
+                expiresOn: expiresOn,
+                goneAt: goneAt,
+                goneReason: goneReason,
+                sharedPantryId: sharedPantryId,
+                addedBy: addedBy,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                required String name,
+                required String itemKey,
+                Value<double?> quantity = const Value.absent(),
+                Value<String?> unit = const Value.absent(),
+                Value<double> shareLeft = const Value.absent(),
+                required PantryPlace place,
+                required Day addedOn,
+                Value<Day?> expiresOn = const Value.absent(),
+                Value<DateTime?> goneAt = const Value.absent(),
+                Value<PantryGone?> goneReason = const Value.absent(),
+                Value<String?> sharedPantryId = const Value.absent(),
+                Value<String?> addedBy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PantryItemsCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                name: name,
+                itemKey: itemKey,
+                quantity: quantity,
+                unit: unit,
+                shareLeft: shareLeft,
+                place: place,
+                addedOn: addedOn,
+                expiresOn: expiresOn,
+                goneAt: goneAt,
+                goneReason: goneReason,
+                sharedPantryId: sharedPantryId,
+                addedBy: addedBy,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$PantryItemsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                sharedPantryId = false,
+                pantryUsesRefs = false,
+                receiptLinesRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (pantryUsesRefs) db.pantryUses,
+                    if (receiptLinesRefs) db.receiptLines,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (sharedPantryId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.sharedPantryId,
+                                    referencedTable:
+                                        $$PantryItemsTableReferences
+                                            ._sharedPantryIdTable(db),
+                                    referencedColumn:
+                                        $$PantryItemsTableReferences
+                                            ._sharedPantryIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (pantryUsesRefs)
+                        await $_getPrefetchedData<
+                          PantryItemRow,
+                          $PantryItemsTable,
+                          PantryUseRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PantryItemsTableReferences
+                              ._pantryUsesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PantryItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).pantryUsesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.itemId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (receiptLinesRefs)
+                        await $_getPrefetchedData<
+                          PantryItemRow,
+                          $PantryItemsTable,
+                          ReceiptLineRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PantryItemsTableReferences
+                              ._receiptLinesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PantryItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).receiptLinesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.pantryItemId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$PantryItemsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PantryItemsTable,
+      PantryItemRow,
+      $$PantryItemsTableFilterComposer,
+      $$PantryItemsTableOrderingComposer,
+      $$PantryItemsTableAnnotationComposer,
+      $$PantryItemsTableCreateCompanionBuilder,
+      $$PantryItemsTableUpdateCompanionBuilder,
+      (PantryItemRow, $$PantryItemsTableReferences),
+      PantryItemRow,
+      PrefetchHooks Function({
+        bool sharedPantryId,
+        bool pantryUsesRefs,
+        bool receiptLinesRefs,
+      })
     >;
 typedef $$TagsTableCreateCompanionBuilder =
     TagsCompanion Function({
@@ -29818,90 +32508,59 @@ typedef $$ShoppingPeriodsTableProcessedTableManager =
       ShoppingPeriodRow,
       PrefetchHooks Function()
     >;
-typedef $$PantryItemsTableCreateCompanionBuilder =
-    PantryItemsCompanion Function({
+typedef $$PantryMembersTableCreateCompanionBuilder =
+    PantryMembersCompanion Function({
       Value<String> id,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
-      required String name,
-      required String itemKey,
-      Value<double?> quantity,
-      Value<String?> unit,
-      Value<double> shareLeft,
-      required PantryPlace place,
-      required Day addedOn,
-      Value<Day?> expiresOn,
-      Value<DateTime?> goneAt,
-      Value<PantryGone?> goneReason,
+      required String pantryId,
+      required String profileId,
       Value<int> rowid,
     });
-typedef $$PantryItemsTableUpdateCompanionBuilder =
-    PantryItemsCompanion Function({
+typedef $$PantryMembersTableUpdateCompanionBuilder =
+    PantryMembersCompanion Function({
       Value<String> id,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
-      Value<String> name,
-      Value<String> itemKey,
-      Value<double?> quantity,
-      Value<String?> unit,
-      Value<double> shareLeft,
-      Value<PantryPlace> place,
-      Value<Day> addedOn,
-      Value<Day?> expiresOn,
-      Value<DateTime?> goneAt,
-      Value<PantryGone?> goneReason,
+      Value<String> pantryId,
+      Value<String> profileId,
       Value<int> rowid,
     });
 
-final class $$PantryItemsTableReferences
-    extends BaseReferences<_$AppDatabase, $PantryItemsTable, PantryItemRow> {
-  $$PantryItemsTableReferences(super.$_db, super.$_table, super.$_typedResult);
-
-  static MultiTypedResultKey<$PantryUsesTable, List<PantryUseRow>>
-  _pantryUsesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.pantryUses,
-    aliasName: $_aliasNameGenerator(db.pantryItems.id, db.pantryUses.itemId),
+final class $$PantryMembersTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $PantryMembersTable, PantryMemberRow> {
+  $$PantryMembersTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
   );
 
-  $$PantryUsesTableProcessedTableManager get pantryUsesRefs {
-    final manager = $$PantryUsesTableTableManager(
+  static $SharedPantriesTable _pantryIdTable(_$AppDatabase db) =>
+      db.sharedPantries.createAlias(
+        $_aliasNameGenerator(db.pantryMembers.pantryId, db.sharedPantries.id),
+      );
+
+  $$SharedPantriesTableProcessedTableManager get pantryId {
+    final $_column = $_itemColumn<String>('pantry_id')!;
+
+    final manager = $$SharedPantriesTableTableManager(
       $_db,
-      $_db.pantryUses,
-    ).filter((f) => f.itemId.id.sqlEquals($_itemColumn<String>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_pantryUsesRefsTable($_db));
+      $_db.sharedPantries,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_pantryIdTable($_db));
+    if (item == null) return manager;
     return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-
-  static MultiTypedResultKey<$ReceiptLinesTable, List<ReceiptLineRow>>
-  _receiptLinesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.receiptLines,
-    aliasName: $_aliasNameGenerator(
-      db.pantryItems.id,
-      db.receiptLines.pantryItemId,
-    ),
-  );
-
-  $$ReceiptLinesTableProcessedTableManager get receiptLinesRefs {
-    final manager = $$ReceiptLinesTableTableManager(
-      $_db,
-      $_db.receiptLines,
-    ).filter((f) => f.pantryItemId.id.sqlEquals($_itemColumn<String>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_receiptLinesRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
+      manager.$state.copyWith(prefetchedData: [item]),
     );
   }
 }
 
-class $$PantryItemsTableFilterComposer
-    extends Composer<_$AppDatabase, $PantryItemsTable> {
-  $$PantryItemsTableFilterComposer({
+class $$PantryMembersTableFilterComposer
+    extends Composer<_$AppDatabase, $PantryMembersTable> {
+  $$PantryMembersTableFilterComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -29928,114 +32587,38 @@ class $$PantryItemsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get name => $composableBuilder(
-    column: $table.name,
+  ColumnFilters<String> get profileId => $composableBuilder(
+    column: $table.profileId,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get itemKey => $composableBuilder(
-    column: $table.itemKey,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<double> get quantity => $composableBuilder(
-    column: $table.quantity,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get unit => $composableBuilder(
-    column: $table.unit,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<double> get shareLeft => $composableBuilder(
-    column: $table.shareLeft,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnWithTypeConverterFilters<PantryPlace, PantryPlace, String> get place =>
-      $composableBuilder(
-        column: $table.place,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
-
-  ColumnWithTypeConverterFilters<Day, Day, String> get addedOn =>
-      $composableBuilder(
-        column: $table.addedOn,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
-
-  ColumnWithTypeConverterFilters<Day?, Day, String> get expiresOn =>
-      $composableBuilder(
-        column: $table.expiresOn,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
-
-  ColumnFilters<DateTime> get goneAt => $composableBuilder(
-    column: $table.goneAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnWithTypeConverterFilters<PantryGone?, PantryGone, String>
-  get goneReason => $composableBuilder(
-    column: $table.goneReason,
-    builder: (column) => ColumnWithTypeConverterFilters(column),
-  );
-
-  Expression<bool> pantryUsesRefs(
-    Expression<bool> Function($$PantryUsesTableFilterComposer f) f,
-  ) {
-    final $$PantryUsesTableFilterComposer composer = $composerBuilder(
+  $$SharedPantriesTableFilterComposer get pantryId {
+    final $$SharedPantriesTableFilterComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.pantryUses,
-      getReferencedColumn: (t) => t.itemId,
+      getCurrentColumn: (t) => t.pantryId,
+      referencedTable: $db.sharedPantries,
+      getReferencedColumn: (t) => t.id,
       builder:
           (
             joinBuilder, {
             $addJoinBuilderToRootComposer,
             $removeJoinBuilderFromRootComposer,
-          }) => $$PantryUsesTableFilterComposer(
+          }) => $$SharedPantriesTableFilterComposer(
             $db: $db,
-            $table: $db.pantryUses,
+            $table: $db.sharedPantries,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
                 $removeJoinBuilderFromRootComposer,
           ),
     );
-    return f(composer);
-  }
-
-  Expression<bool> receiptLinesRefs(
-    Expression<bool> Function($$ReceiptLinesTableFilterComposer f) f,
-  ) {
-    final $$ReceiptLinesTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.receiptLines,
-      getReferencedColumn: (t) => t.pantryItemId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ReceiptLinesTableFilterComposer(
-            $db: $db,
-            $table: $db.receiptLines,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
+    return composer;
   }
 }
 
-class $$PantryItemsTableOrderingComposer
-    extends Composer<_$AppDatabase, $PantryItemsTable> {
-  $$PantryItemsTableOrderingComposer({
+class $$PantryMembersTableOrderingComposer
+    extends Composer<_$AppDatabase, $PantryMembersTable> {
+  $$PantryMembersTableOrderingComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -30062,60 +32645,38 @@ class $$PantryItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get name => $composableBuilder(
-    column: $table.name,
+  ColumnOrderings<String> get profileId => $composableBuilder(
+    column: $table.profileId,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get itemKey => $composableBuilder(
-    column: $table.itemKey,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<double> get quantity => $composableBuilder(
-    column: $table.quantity,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get unit => $composableBuilder(
-    column: $table.unit,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<double> get shareLeft => $composableBuilder(
-    column: $table.shareLeft,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get place => $composableBuilder(
-    column: $table.place,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get addedOn => $composableBuilder(
-    column: $table.addedOn,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get expiresOn => $composableBuilder(
-    column: $table.expiresOn,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get goneAt => $composableBuilder(
-    column: $table.goneAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get goneReason => $composableBuilder(
-    column: $table.goneReason,
-    builder: (column) => ColumnOrderings(column),
-  );
+  $$SharedPantriesTableOrderingComposer get pantryId {
+    final $$SharedPantriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.pantryId,
+      referencedTable: $db.sharedPantries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SharedPantriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.sharedPantries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
-class $$PantryItemsTableAnnotationComposer
-    extends Composer<_$AppDatabase, $PantryItemsTable> {
-  $$PantryItemsTableAnnotationComposer({
+class $$PantryMembersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PantryMembersTable> {
+  $$PantryMembersTableAnnotationComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -30134,148 +32695,75 @@ class $$PantryItemsTableAnnotationComposer
   GeneratedColumn<DateTime> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
-  GeneratedColumn<String> get name =>
-      $composableBuilder(column: $table.name, builder: (column) => column);
+  GeneratedColumn<String> get profileId =>
+      $composableBuilder(column: $table.profileId, builder: (column) => column);
 
-  GeneratedColumn<String> get itemKey =>
-      $composableBuilder(column: $table.itemKey, builder: (column) => column);
-
-  GeneratedColumn<double> get quantity =>
-      $composableBuilder(column: $table.quantity, builder: (column) => column);
-
-  GeneratedColumn<String> get unit =>
-      $composableBuilder(column: $table.unit, builder: (column) => column);
-
-  GeneratedColumn<double> get shareLeft =>
-      $composableBuilder(column: $table.shareLeft, builder: (column) => column);
-
-  GeneratedColumnWithTypeConverter<PantryPlace, String> get place =>
-      $composableBuilder(column: $table.place, builder: (column) => column);
-
-  GeneratedColumnWithTypeConverter<Day, String> get addedOn =>
-      $composableBuilder(column: $table.addedOn, builder: (column) => column);
-
-  GeneratedColumnWithTypeConverter<Day?, String> get expiresOn =>
-      $composableBuilder(column: $table.expiresOn, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get goneAt =>
-      $composableBuilder(column: $table.goneAt, builder: (column) => column);
-
-  GeneratedColumnWithTypeConverter<PantryGone?, String> get goneReason =>
-      $composableBuilder(
-        column: $table.goneReason,
-        builder: (column) => column,
-      );
-
-  Expression<T> pantryUsesRefs<T extends Object>(
-    Expression<T> Function($$PantryUsesTableAnnotationComposer a) f,
-  ) {
-    final $$PantryUsesTableAnnotationComposer composer = $composerBuilder(
+  $$SharedPantriesTableAnnotationComposer get pantryId {
+    final $$SharedPantriesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.pantryUses,
-      getReferencedColumn: (t) => t.itemId,
+      getCurrentColumn: (t) => t.pantryId,
+      referencedTable: $db.sharedPantries,
+      getReferencedColumn: (t) => t.id,
       builder:
           (
             joinBuilder, {
             $addJoinBuilderToRootComposer,
             $removeJoinBuilderFromRootComposer,
-          }) => $$PantryUsesTableAnnotationComposer(
+          }) => $$SharedPantriesTableAnnotationComposer(
             $db: $db,
-            $table: $db.pantryUses,
+            $table: $db.sharedPantries,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
                 $removeJoinBuilderFromRootComposer,
           ),
     );
-    return f(composer);
-  }
-
-  Expression<T> receiptLinesRefs<T extends Object>(
-    Expression<T> Function($$ReceiptLinesTableAnnotationComposer a) f,
-  ) {
-    final $$ReceiptLinesTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.receiptLines,
-      getReferencedColumn: (t) => t.pantryItemId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ReceiptLinesTableAnnotationComposer(
-            $db: $db,
-            $table: $db.receiptLines,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
+    return composer;
   }
 }
 
-class $$PantryItemsTableTableManager
+class $$PantryMembersTableTableManager
     extends
         RootTableManager<
           _$AppDatabase,
-          $PantryItemsTable,
-          PantryItemRow,
-          $$PantryItemsTableFilterComposer,
-          $$PantryItemsTableOrderingComposer,
-          $$PantryItemsTableAnnotationComposer,
-          $$PantryItemsTableCreateCompanionBuilder,
-          $$PantryItemsTableUpdateCompanionBuilder,
-          (PantryItemRow, $$PantryItemsTableReferences),
-          PantryItemRow,
-          PrefetchHooks Function({bool pantryUsesRefs, bool receiptLinesRefs})
+          $PantryMembersTable,
+          PantryMemberRow,
+          $$PantryMembersTableFilterComposer,
+          $$PantryMembersTableOrderingComposer,
+          $$PantryMembersTableAnnotationComposer,
+          $$PantryMembersTableCreateCompanionBuilder,
+          $$PantryMembersTableUpdateCompanionBuilder,
+          (PantryMemberRow, $$PantryMembersTableReferences),
+          PantryMemberRow,
+          PrefetchHooks Function({bool pantryId})
         > {
-  $$PantryItemsTableTableManager(_$AppDatabase db, $PantryItemsTable table)
+  $$PantryMembersTableTableManager(_$AppDatabase db, $PantryMembersTable table)
     : super(
         TableManagerState(
           db: db,
           table: table,
           createFilteringComposer: () =>
-              $$PantryItemsTableFilterComposer($db: db, $table: table),
+              $$PantryMembersTableFilterComposer($db: db, $table: table),
           createOrderingComposer: () =>
-              $$PantryItemsTableOrderingComposer($db: db, $table: table),
+              $$PantryMembersTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
-              $$PantryItemsTableAnnotationComposer($db: db, $table: table),
+              $$PantryMembersTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
-                Value<String> name = const Value.absent(),
-                Value<String> itemKey = const Value.absent(),
-                Value<double?> quantity = const Value.absent(),
-                Value<String?> unit = const Value.absent(),
-                Value<double> shareLeft = const Value.absent(),
-                Value<PantryPlace> place = const Value.absent(),
-                Value<Day> addedOn = const Value.absent(),
-                Value<Day?> expiresOn = const Value.absent(),
-                Value<DateTime?> goneAt = const Value.absent(),
-                Value<PantryGone?> goneReason = const Value.absent(),
+                Value<String> pantryId = const Value.absent(),
+                Value<String> profileId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
-              }) => PantryItemsCompanion(
+              }) => PantryMembersCompanion(
                 id: id,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
-                name: name,
-                itemKey: itemKey,
-                quantity: quantity,
-                unit: unit,
-                shareLeft: shareLeft,
-                place: place,
-                addedOn: addedOn,
-                expiresOn: expiresOn,
-                goneAt: goneAt,
-                goneReason: goneReason,
+                pantryId: pantryId,
+                profileId: profileId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -30284,116 +32772,84 @@ class $$PantryItemsTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
-                required String name,
-                required String itemKey,
-                Value<double?> quantity = const Value.absent(),
-                Value<String?> unit = const Value.absent(),
-                Value<double> shareLeft = const Value.absent(),
-                required PantryPlace place,
-                required Day addedOn,
-                Value<Day?> expiresOn = const Value.absent(),
-                Value<DateTime?> goneAt = const Value.absent(),
-                Value<PantryGone?> goneReason = const Value.absent(),
+                required String pantryId,
+                required String profileId,
                 Value<int> rowid = const Value.absent(),
-              }) => PantryItemsCompanion.insert(
+              }) => PantryMembersCompanion.insert(
                 id: id,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
-                name: name,
-                itemKey: itemKey,
-                quantity: quantity,
-                unit: unit,
-                shareLeft: shareLeft,
-                place: place,
-                addedOn: addedOn,
-                expiresOn: expiresOn,
-                goneAt: goneAt,
-                goneReason: goneReason,
+                pantryId: pantryId,
+                profileId: profileId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
                   e.readTable(table),
-                  $$PantryItemsTableReferences(db, table, e),
+                  $$PantryMembersTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback:
-              ({pantryUsesRefs = false, receiptLinesRefs = false}) {
-                return PrefetchHooks(
-                  db: db,
-                  explicitlyWatchedTables: [
-                    if (pantryUsesRefs) db.pantryUses,
-                    if (receiptLinesRefs) db.receiptLines,
-                  ],
-                  addJoins: null,
-                  getPrefetchedDataCallback: (items) async {
-                    return [
-                      if (pantryUsesRefs)
-                        await $_getPrefetchedData<
-                          PantryItemRow,
-                          $PantryItemsTable,
-                          PantryUseRow
-                        >(
-                          currentTable: table,
-                          referencedTable: $$PantryItemsTableReferences
-                              ._pantryUsesRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$PantryItemsTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).pantryUsesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.itemId == item.id,
-                              ),
-                          typedResults: items,
-                        ),
-                      if (receiptLinesRefs)
-                        await $_getPrefetchedData<
-                          PantryItemRow,
-                          $PantryItemsTable,
-                          ReceiptLineRow
-                        >(
-                          currentTable: table,
-                          referencedTable: $$PantryItemsTableReferences
-                              ._receiptLinesRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$PantryItemsTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).receiptLinesRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.pantryItemId == item.id,
-                              ),
-                          typedResults: items,
-                        ),
-                    ];
+          prefetchHooksCallback: ({pantryId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (pantryId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.pantryId,
+                                referencedTable: $$PantryMembersTableReferences
+                                    ._pantryIdTable(db),
+                                referencedColumn: $$PantryMembersTableReferences
+                                    ._pantryIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
                   },
-                );
+              getPrefetchedDataCallback: (items) async {
+                return [];
               },
+            );
+          },
         ),
       );
 }
 
-typedef $$PantryItemsTableProcessedTableManager =
+typedef $$PantryMembersTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
-      $PantryItemsTable,
-      PantryItemRow,
-      $$PantryItemsTableFilterComposer,
-      $$PantryItemsTableOrderingComposer,
-      $$PantryItemsTableAnnotationComposer,
-      $$PantryItemsTableCreateCompanionBuilder,
-      $$PantryItemsTableUpdateCompanionBuilder,
-      (PantryItemRow, $$PantryItemsTableReferences),
-      PantryItemRow,
-      PrefetchHooks Function({bool pantryUsesRefs, bool receiptLinesRefs})
+      $PantryMembersTable,
+      PantryMemberRow,
+      $$PantryMembersTableFilterComposer,
+      $$PantryMembersTableOrderingComposer,
+      $$PantryMembersTableAnnotationComposer,
+      $$PantryMembersTableCreateCompanionBuilder,
+      $$PantryMembersTableUpdateCompanionBuilder,
+      (PantryMemberRow, $$PantryMembersTableReferences),
+      PantryMemberRow,
+      PrefetchHooks Function({bool pantryId})
     >;
 typedef $$PantryUsesTableCreateCompanionBuilder =
     PantryUsesCompanion Function({
@@ -34774,6 +37230,369 @@ typedef $$SyncStateTableProcessedTableManager =
       SyncStateRow,
       PrefetchHooks Function()
     >;
+typedef $$ChosenRecipesTableCreateCompanionBuilder =
+    ChosenRecipesCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      required String recipeId,
+      required int servings,
+      Value<Set<String>> bought,
+      Value<int> rowid,
+    });
+typedef $$ChosenRecipesTableUpdateCompanionBuilder =
+    ChosenRecipesCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<String> recipeId,
+      Value<int> servings,
+      Value<Set<String>> bought,
+      Value<int> rowid,
+    });
+
+final class $$ChosenRecipesTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $ChosenRecipesTable, ChosenRecipeRow> {
+  $$ChosenRecipesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $RecipesTable _recipeIdTable(_$AppDatabase db) =>
+      db.recipes.createAlias(
+        $_aliasNameGenerator(db.chosenRecipes.recipeId, db.recipes.id),
+      );
+
+  $$RecipesTableProcessedTableManager get recipeId {
+    final $_column = $_itemColumn<String>('recipe_id')!;
+
+    final manager = $$RecipesTableTableManager(
+      $_db,
+      $_db.recipes,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_recipeIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ChosenRecipesTableFilterComposer
+    extends Composer<_$AppDatabase, $ChosenRecipesTable> {
+  $$ChosenRecipesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get servings => $composableBuilder(
+    column: $table.servings,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Set<String>, Set<String>, String> get bought =>
+      $composableBuilder(
+        column: $table.bought,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  $$RecipesTableFilterComposer get recipeId {
+    final $$RecipesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.recipeId,
+      referencedTable: $db.recipes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecipesTableFilterComposer(
+            $db: $db,
+            $table: $db.recipes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ChosenRecipesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ChosenRecipesTable> {
+  $$ChosenRecipesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get servings => $composableBuilder(
+    column: $table.servings,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bought => $composableBuilder(
+    column: $table.bought,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$RecipesTableOrderingComposer get recipeId {
+    final $$RecipesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.recipeId,
+      referencedTable: $db.recipes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecipesTableOrderingComposer(
+            $db: $db,
+            $table: $db.recipes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ChosenRecipesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ChosenRecipesTable> {
+  $$ChosenRecipesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get servings =>
+      $composableBuilder(column: $table.servings, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Set<String>, String> get bought =>
+      $composableBuilder(column: $table.bought, builder: (column) => column);
+
+  $$RecipesTableAnnotationComposer get recipeId {
+    final $$RecipesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.recipeId,
+      referencedTable: $db.recipes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecipesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.recipes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ChosenRecipesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ChosenRecipesTable,
+          ChosenRecipeRow,
+          $$ChosenRecipesTableFilterComposer,
+          $$ChosenRecipesTableOrderingComposer,
+          $$ChosenRecipesTableAnnotationComposer,
+          $$ChosenRecipesTableCreateCompanionBuilder,
+          $$ChosenRecipesTableUpdateCompanionBuilder,
+          (ChosenRecipeRow, $$ChosenRecipesTableReferences),
+          ChosenRecipeRow,
+          PrefetchHooks Function({bool recipeId})
+        > {
+  $$ChosenRecipesTableTableManager(_$AppDatabase db, $ChosenRecipesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ChosenRecipesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ChosenRecipesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ChosenRecipesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String> recipeId = const Value.absent(),
+                Value<int> servings = const Value.absent(),
+                Value<Set<String>> bought = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ChosenRecipesCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                recipeId: recipeId,
+                servings: servings,
+                bought: bought,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                required String recipeId,
+                required int servings,
+                Value<Set<String>> bought = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ChosenRecipesCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                recipeId: recipeId,
+                servings: servings,
+                bought: bought,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$ChosenRecipesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({recipeId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (recipeId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.recipeId,
+                                referencedTable: $$ChosenRecipesTableReferences
+                                    ._recipeIdTable(db),
+                                referencedColumn: $$ChosenRecipesTableReferences
+                                    ._recipeIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ChosenRecipesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ChosenRecipesTable,
+      ChosenRecipeRow,
+      $$ChosenRecipesTableFilterComposer,
+      $$ChosenRecipesTableOrderingComposer,
+      $$ChosenRecipesTableAnnotationComposer,
+      $$ChosenRecipesTableCreateCompanionBuilder,
+      $$ChosenRecipesTableUpdateCompanionBuilder,
+      (ChosenRecipeRow, $$ChosenRecipesTableReferences),
+      ChosenRecipeRow,
+      PrefetchHooks Function({bool recipeId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -34796,6 +37615,10 @@ class $AppDatabaseManager {
       $$SyncOutboxTableTableManager(_db, _db.syncOutbox);
   $$MealEatersTableTableManager get mealEaters =>
       $$MealEatersTableTableManager(_db, _db.mealEaters);
+  $$SharedPantriesTableTableManager get sharedPantries =>
+      $$SharedPantriesTableTableManager(_db, _db.sharedPantries);
+  $$PantryItemsTableTableManager get pantryItems =>
+      $$PantryItemsTableTableManager(_db, _db.pantryItems);
   $$TagsTableTableManager get tags => $$TagsTableTableManager(_db, _db.tags);
   $$RecipeTagsTableTableManager get recipeTags =>
       $$RecipeTagsTableTableManager(_db, _db.recipeTags);
@@ -34819,8 +37642,8 @@ class $AppDatabaseManager {
       $$ShoppingPrefsTableTableManager(_db, _db.shoppingPrefs);
   $$ShoppingPeriodsTableTableManager get shoppingPeriods =>
       $$ShoppingPeriodsTableTableManager(_db, _db.shoppingPeriods);
-  $$PantryItemsTableTableManager get pantryItems =>
-      $$PantryItemsTableTableManager(_db, _db.pantryItems);
+  $$PantryMembersTableTableManager get pantryMembers =>
+      $$PantryMembersTableTableManager(_db, _db.pantryMembers);
   $$PantryUsesTableTableManager get pantryUses =>
       $$PantryUsesTableTableManager(_db, _db.pantryUses);
   $$AppSettingsTableTableManager get appSettings =>
@@ -34845,4 +37668,6 @@ class $AppDatabaseManager {
       $$PlanMembersTableTableManager(_db, _db.planMembers);
   $$SyncStateTableTableManager get syncState =>
       $$SyncStateTableTableManager(_db, _db.syncState);
+  $$ChosenRecipesTableTableManager get chosenRecipes =>
+      $$ChosenRecipesTableTableManager(_db, _db.chosenRecipes);
 }

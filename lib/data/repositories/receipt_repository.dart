@@ -53,71 +53,74 @@ class ReceiptRepository {
     return out;
   }
 
-  /// Saves [receipt]: food lines go into the pantry (dated the day
+  /// Saves [receipt]: food lines go into My pantry, or the shared one
+  /// [pantryId] (dated the day
   /// shopped), every line is kept, and food and not-food answers are
   /// remembered. Unknown lines are kept but neither added nor remembered.
-  Future<SavedReceipt> save(ReviewedReceipt receipt) => _db.transaction(
-    () async {
-      final receiptId = newId();
-      await _db
-          .into(_db.receipts)
-          .insert(
-            ReceiptsCompanion.insert(
-              id: Value(receiptId),
-              store: Value(receipt.store),
-              shoppedOn: receipt.day,
-              totalCents: Value(receipt.totalCents),
-              ocr: Value(
-                receipt.pages.isEmpty
-                    ? null
-                    : jsonEncode([for (final p in receipt.pages) p.toJson()]),
-              ),
-            ),
-          );
-
-      final added = <String>[];
-      final aliases = <({String id, bool created, String? before})>[];
-      for (final (i, line) in receipt.lines.indexed) {
-        final food = line.kind == ReceiptKind.food && line.name.isNotEmpty;
-        String? itemId;
-        if (food) {
-          itemId = await _pantry.addItem(
-            line.name,
-            quantity: line.quantity,
-            unit: line.unit,
-            addedOn: receipt.day,
-          );
-          added.add(itemId);
-        }
+  Future<SavedReceipt> save(ReviewedReceipt receipt, {String? pantryId}) =>
+      _db.transaction(() async {
+        final receiptId = newId();
         await _db
-            .into(_db.receiptLines)
+            .into(_db.receipts)
             .insert(
-              ReceiptLinesCompanion.insert(
-                receiptId: receiptId,
-                position: i,
-                printed: line.item.text,
-                cents: line.item.cents,
-                savedCents: Value(line.item.saved),
-                kind: food ? ReceiptKind.food : _kindOf(line),
-                name: Value(food ? line.name : null),
-                itemKey: Value(food ? PantryRepository.keyOf(line.name) : null),
-                quantity: Value(food ? line.quantity : null),
-                unit: Value(food ? line.unit : null),
-                pantryItemId: Value(itemId),
+              ReceiptsCompanion.insert(
+                id: Value(receiptId),
+                store: Value(receipt.store),
+                shoppedOn: receipt.day,
+                totalCents: Value(receipt.totalCents),
+                ocr: Value(
+                  receipt.pages.isEmpty
+                      ? null
+                      : jsonEncode([for (final p in receipt.pages) p.toJson()]),
+                ),
               ),
             );
-        if (food || line.kind == ReceiptKind.notFood) {
-          final change = await _remember(
-            receipt.store ?? '',
-            line.printedKey,
-            food ? line.name : null,
-          );
-          if (change != null) aliases.add(change);
+
+        final added = <String>[];
+        final aliases = <({String id, bool created, String? before})>[];
+        for (final (i, line) in receipt.lines.indexed) {
+          final food = line.kind == ReceiptKind.food && line.name.isNotEmpty;
+          String? itemId;
+          if (food) {
+            itemId = await _pantry.addItem(
+              line.name,
+              quantity: line.quantity,
+              unit: line.unit,
+              addedOn: receipt.day,
+              pantryId: pantryId,
+            );
+            added.add(itemId);
+          }
+          await _db
+              .into(_db.receiptLines)
+              .insert(
+                ReceiptLinesCompanion.insert(
+                  receiptId: receiptId,
+                  position: i,
+                  printed: line.item.text,
+                  cents: line.item.cents,
+                  savedCents: Value(line.item.saved),
+                  kind: food ? ReceiptKind.food : _kindOf(line),
+                  name: Value(food ? line.name : null),
+                  itemKey: Value(
+                    food ? PantryRepository.keyOf(line.name) : null,
+                  ),
+                  quantity: Value(food ? line.quantity : null),
+                  unit: Value(food ? line.unit : null),
+                  pantryItemId: Value(itemId),
+                ),
+              );
+          if (food || line.kind == ReceiptKind.notFood) {
+            final change = await _remember(
+              receipt.store ?? '',
+              line.printedKey,
+              food ? line.name : null,
+            );
+            if (change != null) aliases.add(change);
+          }
         }
-      }
-      return SavedReceipt(receiptId, added, aliases);
-    },
-  );
+        return SavedReceipt(receiptId, added, aliases);
+      });
 
   /// Food with no name is skipped like an unknown line.
   static ReceiptKind _kindOf(ReviewedLine l) =>

@@ -10,6 +10,7 @@ import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/receipts/receipt_match.dart';
 import 'package:meal_planner/domain/reminders/meal_reminders.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
+import 'package:meal_planner/data/repositories/chosen_recipe_repository.dart';
 import 'package:meal_planner/data/repositories/own_food_repository.dart';
 import 'package:meal_planner/data/repositories/recipe_repository.dart';
 
@@ -33,6 +34,8 @@ import '../generated_migrations/schema_v16.dart' as v16;
 import '../generated_migrations/schema_v17.dart' as v17;
 import '../generated_migrations/schema_v19.dart' as v19;
 import '../generated_migrations/schema_v20.dart' as v20;
+import '../generated_migrations/schema_v21.dart' as v21;
+import '../generated_migrations/schema_v22.dart' as v22;
 import 'sync_trigger_checks.dart';
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
@@ -1066,6 +1069,86 @@ void main() {
     expect(await db.select(db.syncState).get(), isEmpty);
     expect(await db.select(db.syncApplying).get(), isEmpty);
     await checkSyncTriggers(db);
+    await db.close();
+  });
+
+  test('v21 → v22: shared pantries; the food at home stays in My pantry, '
+      'nothing is queued, and the triggers work (5c-3, D-291)', () async {
+    final schema = await verifier.schemaAt(21);
+    final old = v21.DatabaseAtV21(schema.newConnection());
+    const at = "'2026-12-28T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me, '
+      "user_id) VALUES ('me', $at, $at, 'Ben', 1, 'u1')",
+    );
+    await sql(
+      'INSERT INTO pantry_items (id, created_at, updated_at, name, item_key, '
+      'quantity, unit, share_left, place, added_on, expires_on) VALUES '
+      "('milk', $at, $at, 'milk', 'milk', 1, 'gal', 0.5, 'fridge', "
+      "'2026-12-26', '2027-01-02')",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 22);
+    final milk = await db
+        .customSelect(
+          'SELECT name, quantity, share_left, expires_on, shared_pantry_id, '
+          'added_by FROM pantry_items',
+        )
+        .getSingle();
+    expect(
+      (
+        milk.read<String>('name'),
+        milk.read<double>('quantity'),
+        milk.read<double>('share_left'),
+        milk.read<String>('expires_on'),
+        milk.readNullable<String>('shared_pantry_id'),
+        milk.readNullable<String>('added_by'),
+      ),
+      ('milk', 1.0, 0.5, '2027-01-02', null, null),
+    );
+    expect(await outbox(db), isEmpty);
+    await checkPantryTriggers(db);
+    await db.close();
+  });
+
+  test('v22 → v23: chosen recipes, none yet; the shopping list keeps its '
+      'ticks (1d2, D-300)', () async {
+    final schema = await verifier.schemaAt(22);
+    final old = v22.DatabaseAtV22(schema.newConnection());
+    const at = "'2026-12-28T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
+      "VALUES ('me', $at, $at, 'Ben', 1)",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, owner_id, title, '
+      "servings) VALUES ('r1', $at, $at, 'me', 'Chili', 6)",
+    );
+    await sql(
+      'INSERT INTO shopping_items (id, created_at, updated_at, trip_end, '
+      "item_key, checked_at) VALUES ('t1', $at, $at, '2027-01-03', 'onion', "
+      '$at)',
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 23);
+    expect(await db.select(db.chosenRecipes).get(), isEmpty);
+    final tick = await db
+        .customSelect('SELECT item_key, checked_at FROM shopping_items')
+        .getSingle();
+    expect(tick.read<String>('item_key'), 'onion');
+    expect(tick.readNullable<String>('checked_at'), isNotNull);
+
+    final chosen = ChosenRecipeRepository(db);
+    await chosen.choose({'r1': null});
+    final chili = (await chosen.watch().first).single;
+    expect((chili.title, chili.servings), ('Chili', 6));
+    expect(chili.bought, isEmpty);
     await db.close();
   });
 }

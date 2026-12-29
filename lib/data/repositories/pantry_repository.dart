@@ -3,15 +3,24 @@ import 'package:drift/drift.dart';
 import '../../domain/ingredients/ingredient_line_parser.dart';
 import '../../domain/nutrition/grams.dart';
 import '../../domain/pantry/pantry.dart';
+import '../../domain/pantry/pantry_choice.dart';
 import '../../domain/pantry/pantry_use.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/shopping/shopping_key.dart';
 import '../db/database.dart';
+import '../sharing/shared_meals.dart';
+import 'settings_repository.dart';
 import 'shopping_repository.dart';
 
+/// What [PantryRepository.move] did, so Undo can take it back: each old
+/// item's id and its copy's.
+typedef PantryMove = List<({String from, String to})>;
+
 /// The pantry (2a, D-065): what's at home, added by the owner, and what
-/// marking a meal Made takes from it.
+/// marking a meal Made takes from it. Several since 5c-3 (D-291): My
+/// pantry, and each shared one you're in. Changes to a shared one's food
+/// are written here like any other; the outbox takes them up.
 class PantryRepository {
   /// [now] is the app's clock (`clockProvider`): the day an item is added
   /// decides its date.
@@ -33,18 +42,27 @@ class PantryRepository {
     place: r.place,
     addedOn: r.addedOn,
     expiresOn: r.expiresOn,
+    pantryId: r.sharedPantryId,
+    addedBy: r.addedBy,
   );
 
   SimpleSelectStatement<$PantryItemsTable, PantryItemRow> _live() =>
       _db.select(_db.pantryItems)
-        ..where((p) => p.deletedAt.isNull() & p.goneAt.isNull())
+        ..where(
+          (p) =>
+              p.deletedAt.isNull() &
+              p.goneAt.isNull() &
+              (p.sharedPantryId.isNull() |
+                  p.sharedPantryId.isInQuery(myPantriesQuery(_db))),
+        )
         // Added in the same millisecond: the order they were added (L-092).
         ..orderBy([
           (p) => OrderingTerm.asc(p.createdAt),
           (p) => OrderingTerm.asc(p.rowId),
         ]);
 
-  /// What's at home now: not used up, thrown out or deleted.
+  /// What's there now, in every pantry you have: not used up, thrown out
+  /// or deleted. [PantryChoice.has] picks one pantry's.
   Stream<List<PantryItem>> watchItems() =>
       _live().watch().map((rows) => [for (final r in rows) itemOf(r)]);
 
@@ -53,26 +71,213 @@ class PantryRepository {
   ];
 
   // ---------------------------------------------------------------------
+  // Which pantry (5c-3, D-290, D-291).
+
+  /// The shared pantries you're in, by name. From the phone's own copy, so
+  /// they're there offline too.
+  Stream<List<SharedPantryRow>> watchShared() =>
+      (_db.select(_db.sharedPantries)
+            ..where((p) => p.id.isInQuery(myPantriesQuery(_db)))
+            ..orderBy([
+              (p) => OrderingTerm.asc(p.name.lower()),
+              (p) => OrderingTerm.asc(p.id),
+            ]))
+          .watch();
+
+  /// The pantries picked on this phone, for your own meals and for each
+  /// shared plan.
+  Stream<PantryChoices> watchChoices() => _db
+      .customSelect(_choicesSql, readsFrom: _choiceTables)
+      .watch()
+      .map(_choicesOf);
+
+  Future<PantryChoices> choices() async =>
+      _choicesOf(await _db.customSelect(_choicesSql).get());
+
+  /// Both halves in one query, so a pick and the pantries it may name
+  /// always belong together.
+  static const _choicesSql =
+      "SELECT 'pick' AS kind, name AS a, value AS b FROM app_settings "
+      "WHERE name = '${SettingsRepository.pantryOwn}' "
+      "OR name LIKE '${SettingsRepository.pantryPlanPrefix}%' "
+      "UNION ALL SELECT 'live', p.id, '' FROM shared_pantries p "
+      'JOIN pantry_members m ON m.pantry_id = p.id '
+      'JOIN profiles me ON me.id = m.profile_id AND me.is_me = 1 '
+      'WHERE p.deleted_at IS NULL AND m.deleted_at IS NULL';
+
+  Set<ResultSetImplementation> get _choiceTables => {
+    _db.appSettings,
+    _db.sharedPantries,
+    _db.pantryMembers,
+    _db.profiles,
+  };
+
+  static PantryChoices _choicesOf(List<QueryRow> rows) {
+    PantryChoice? own;
+    final plans = <String, PantryChoice>{};
+    final live = <String>{};
+    for (final r in rows) {
+      final a = r.read<String>('a');
+      if (r.read<String>('kind') == 'live') {
+        live.add(a);
+        continue;
+      }
+      final pick = PantryChoice.parse(r.read<String>('b'));
+      if (pick == null) continue;
+      if (a == SettingsRepository.pantryOwn) {
+        own = pick;
+      } else {
+        plans[a.substring(SettingsRepository.pantryPlanPrefix.length)] = pick;
+      }
+    }
+    return PantryChoices(own: own, plans: plans, live: live);
+  }
+
+  /// Picks the pantry the shared plan [sharedPlanId] uses on this phone, or
+  /// your own meals (null). [choice] null: no pick, so a shared plan uses
+  /// the same as your own meals.
+  Future<void> pick(String? sharedPlanId, PantryChoice? choice) async {
+    final name = SettingsRepository.pantryKey(sharedPlanId);
+    if (choice == null) {
+      await (_db.delete(
+        _db.appSettings,
+      )..where((s) => s.name.equals(name))).go();
+      return;
+    }
+    await _db
+        .into(_db.appSettings)
+        .insertOnConflictUpdate(
+          AppSettingsCompanion.insert(
+            name: name,
+            value: choice.value,
+            updatedAt: Value(_now()),
+          ),
+        );
+  }
+
+  /// Moves the items [ids] to My pantry ([toPantryId] null) or a shared
+  /// one, as copies: an item's pantry never changes once it's shared, or
+  /// the people in the old one would never hear it left (D-291). What
+  /// meals took goes with it, so un-marking Made still puts it back.
+  Future<PantryMove> move(Iterable<String> ids, String? toPantryId) =>
+      _db.transaction(() async {
+        final rows =
+            await (_db.select(_db.pantryItems)..where(
+                  (p) =>
+                      p.id.isIn(ids) &
+                      p.deletedAt.isNull() &
+                      p.goneAt.isNull() &
+                      // Not there already. (`= …` is unknown, not false,
+                      // for My pantry's null.)
+                      (toPantryId == null
+                          ? p.sharedPantryId.isNotNull()
+                          : p.sharedPantryId.isNull() |
+                                p.sharedPantryId.equals(toPantryId).not()),
+                ))
+                .get();
+        final moved = await copyInto(rows, toPantryId);
+        final now = _now();
+        await (_db.update(
+          _db.pantryItems,
+        )..where((p) => p.id.isIn([for (final m in moved) m.from]))).write(
+          PantryItemsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+        );
+        return moved;
+      });
+
+  Future<void> undoMove(PantryMove moved) => _db.transaction(() async {
+    final now = _now();
+    for (final m in moved) {
+      await _write(m.to, PantryItemsCompanion(deletedAt: Value(now)));
+      await _write(m.from, const PantryItemsCompanion(deletedAt: Value(null)));
+      await _useFrom(m.to, m.from);
+    }
+  });
+
+  /// Copies [rows] into My pantry (null) or a shared one, with new ids;
+  /// what meals took from each now counts for its copy.
+  Future<PantryMove> copyInto(
+    List<PantryItemRow> rows,
+    String? toPantryId,
+  ) async {
+    final me = toPantryId == null ? null : await _meId();
+    final now = _now();
+    final out = <({String from, String to})>[];
+    for (final r in rows) {
+      final id = newId();
+      await _db
+          .into(_db.pantryItems)
+          .insert(
+            r
+                .toCompanion(false)
+                .copyWith(
+                  id: Value(id),
+                  sharedPantryId: Value(toPantryId),
+                  addedBy: Value(me),
+                  updatedAt: Value(now),
+                  deletedAt: const Value(null),
+                ),
+          );
+      await _useFrom(r.id, id);
+      out.add((from: r.id, to: id));
+    }
+    return out;
+  }
+
+  Future<void> _useFrom(String oldId, String newId) =>
+      (_db.update(_db.pantryUses)
+            ..where((u) => u.itemId.equals(oldId) & u.deletedAt.isNull()))
+          .write(PantryUsesCompanion(itemId: Value(newId)));
+
+  /// Everything in My pantry goes into the shared pantry [pantryId], as
+  /// the same items. Returns how many.
+  Future<int> bringMine(String pantryId) async =>
+      (_db.update(_db.pantryItems)..where(
+            (p) =>
+                p.sharedPantryId.isNull() &
+                p.deletedAt.isNull() &
+                p.goneAt.isNull(),
+          ))
+          .write(
+            PantryItemsCompanion(
+              sharedPantryId: Value(pantryId),
+              addedBy: Value(await _meId()),
+              updatedAt: Value(_now()),
+            ),
+          );
+
+  Future<String> _meId() async => (await (_db.select(
+    _db.profiles,
+  )..where((p) => p.isMe.equals(true))).getSingle()).id;
+
+  // ---------------------------------------------------------------------
   // Adding.
 
   /// Adds one line the owner typed ("2 lb chicken thighs", "milk", "a
   /// dozen eggs"). Returns its id, or null for a blank line.
-  Future<String?> add(String text) async {
+  Future<String?> add(String text, {String? pantryId}) async {
     final t = typedItem(text);
     if (t == null) return null;
-    return addItem(t.name, quantity: t.quantity, unit: t.unit);
+    return addItem(
+      t.name,
+      quantity: t.quantity,
+      unit: t.unit,
+      pantryId: pantryId,
+    );
   }
 
   /// Adds [name] with an amount: from a typed line, a shopping list item
   /// (D-065) or a receipt (D-067). Its place and date come from the
   /// storage rules, unless [place] is given (the list said to freeze it).
   /// [addedOn] is the day it was bought (a receipt's day), else today.
+  /// [pantryId]: the shared pantry it goes in; null: My pantry.
   Future<String> addItem(
     String name, {
     double? quantity,
     String? unit,
     PantryPlace? place,
     Day? addedOn,
+    String? pantryId,
   }) async {
     final key = keyOf(name);
     place ??= placeFor(key, unit: unit, name: name);
@@ -92,6 +297,8 @@ class PantryRepository {
             expiresOn: Value(
               keepsUntil(key, place, today, unit: unit, name: name),
             ),
+            sharedPantryId: Value(pantryId),
+            addedBy: Value(pantryId == null ? null : await _meId()),
           ),
         );
     return id;
@@ -203,12 +410,10 @@ class PantryRepository {
       return;
     }
     // A shared dish's food comes from the pantry of whoever makes it.
-    if (meal.sharedPlanId != null) {
-      final me = await (_db.select(
-        _db.profiles,
-      )..where((p) => p.isMe.equals(true))).getSingle();
-      if (meal.claimedBy != me.id) return;
-    }
+    if (meal.sharedPlanId != null && meal.claimedBy != await _meId()) return;
+    // The pantry its plan uses on this phone (D-279, D-290).
+    final pantry = (await choices()).forPlan(meal.sharedPlanId);
+    if (pantry.isNone) return;
     final recipe = await (_db.select(
       _db.recipes,
     )..where((r) => r.id.equals(recipeId))).getSingleOrNull();
@@ -218,7 +423,10 @@ class PantryRepository {
               ..where((i) => i.recipeId.equals(recipeId))
               ..orderBy([(i) => OrderingTerm.asc(i.position)]))
             .get();
-    final items = await this.items();
+    final items = [
+      for (final i in await this.items())
+        if (pantry.has(i)) i,
+    ];
     final byId = {for (final i in items) i.id: i};
     final takes = takesFor([
       for (final l in lines) ShoppingRepository.sourceOf(meal, recipe, l),
@@ -256,9 +464,13 @@ class PantryRepository {
       _db.pantryUses,
     )..where((u) => u.mealId.equals(mealId) & u.deletedAt.isNull())).get();
     final now = _now();
+    final live = (await choices()).live;
     for (final u in uses) {
       final r = await _row(u.itemId);
       if (r == null) continue;
+      // A pantry you've left: its food isn't yours to change any more.
+      final shared = r.sharedPantryId;
+      if (shared != null && !live.contains(shared)) continue;
       final back = u.finished && r.goneReason == PantryGone.used;
       await _write(
         u.itemId,

@@ -4,7 +4,6 @@ import 'package:drift/drift.dart';
 
 import '../../domain/body/targets.dart';
 import '../../domain/body/weight.dart';
-
 import '../../domain/planner/day.dart';
 import '../db/database.dart';
 
@@ -69,6 +68,18 @@ class SettingsRepository {
 
   Future<void> setStarterBoughtAdded() =>
       _set(starterBought, DateTime.now().toIso8601String());
+
+  // Which pantry (5c-3, D-279, D-291).
+
+  /// The pantry your own meals use: `mine` (or absent), `none` or a shared
+  /// pantry's id.
+  static const pantryOwn = 'pantry_own';
+
+  /// A shared plan's, by its id; absent: the same as your own meals.
+  static const pantryPlanPrefix = 'pantry_plan:';
+
+  static String pantryKey(String? sharedPlanId) =>
+      sharedPlanId == null ? pantryOwn : '$pantryPlanPrefix$sharedPlanId';
 
   // Weight (3c, D-102).
 

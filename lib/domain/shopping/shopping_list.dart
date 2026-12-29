@@ -40,6 +40,8 @@ class ShoppingSource {
     this.optional = false,
     this.addedOn,
     this.made = false,
+    this.sharedPlanId,
+    this.chosenId,
   });
 
   final String mealId;
@@ -62,6 +64,15 @@ class ShoppingSource {
   /// Its meal is marked made: its food has come off the pantry already
   /// (D-065).
   final bool made;
+
+  /// The shared plan its meal is on (null: your own), which decides the
+  /// pantry it checks (D-279).
+  final String? sharedPlanId;
+
+  /// The chosen recipe it's for (1d2, D-300): no meal and no day of its
+  /// own, so [mealId] is this too and [day] is when it would be bought.
+  /// Null for a planned meal's line.
+  final String? chosenId;
 
   /// What to buy for this line: the top of a range, scaled. Null when the
   /// recipe gives no amount ("salt").
@@ -91,6 +102,8 @@ class ShoppingSource {
     optional: optional,
     addedOn: addedOn,
     made: made,
+    sharedPlanId: sharedPlanId,
+    chosenId: chosenId,
   );
 }
 
@@ -188,6 +201,17 @@ class ShoppingLine {
     ...{for (final s in sources) s.recipeTitle},
   ];
 
+  /// The same line for only [some] of its [sources].
+  ShoppingLine only(List<ShoppingSource> some) => ShoppingLine(
+    key: key,
+    name: name,
+    aisle: aisle,
+    amounts: addUpAmounts(some),
+    sources: some,
+    optional: some.every((s) => s.optional),
+    staple: staple,
+  );
+
   /// Whether what's bought for [s] must go in the freezer to keep until
   /// its meal (D-048): bought on [shoppingDay], or on the day its meal was
   /// planned when that's later (D-050).
@@ -216,9 +240,12 @@ List<ShoppingLine> buildShoppingLines(
   Map<String, ShoppingPref> prefs = const {},
 }) {
   final byKey = <String, List<ShoppingSource>>{};
-  // By day and meal, else as given (Dart's sort isn't stable).
+  // The planned meals by day and meal, then the chosen recipes (they have
+  // no day), else as given (Dart's sort isn't stable).
   final indexed = sources.map(unitFromName).indexed.toList()
     ..sort((a, b) {
+      final chosen = a.$2.chosenId != null;
+      if (chosen != (b.$2.chosenId != null)) return chosen ? 1 : -1;
       final d = a.$2.day.compareTo(b.$2.day);
       if (d != 0) return d;
       final s = a.$2.slot.index.compareTo(b.$2.slot.index);

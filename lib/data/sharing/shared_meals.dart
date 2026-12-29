@@ -90,6 +90,20 @@ JoinedSelectStatement<HasResultSet, dynamic> myPlansQuery(AppDatabase db) =>
             ),
       );
 
+/// The live shared pantries you're in (5c-3), as a subquery of their ids.
+JoinedSelectStatement<HasResultSet, dynamic> myPantriesQuery(AppDatabase db) =>
+    db.selectOnly(db.pantryMembers)
+      ..addColumns([db.pantryMembers.pantryId])
+      ..where(
+        db.pantryMembers.profileId.isInQuery(meQuery(db)) &
+            db.pantryMembers.deletedAt.isNull() &
+            db.pantryMembers.pantryId.isInQuery(
+              db.selectOnly(db.sharedPantries)
+                ..addColumns([db.sharedPantries.id])
+                ..where(db.sharedPantries.deletedAt.isNull()),
+            ),
+      );
+
 /// A dish that's part of your own week (D-279, D-280): one of your own,
 /// or a shared one on a plan you're in that you haven't tapped yourself
 /// off. Mine, the day totals, the food log, reminders and the planner

@@ -19,6 +19,9 @@ const syncedTables = [
   'plan_members',
   'planned_meals',
   'meal_eaters',
+  'shared_pantries',
+  'pantry_members',
+  'pantry_items',
 ];
 
 /// The server couldn't be reached (no internet, a timeout). Nothing was
@@ -32,7 +35,8 @@ class SyncOffline implements Exception {
 }
 
 /// The server said no: [key] is an RPC's error (`no_plan`, `not_owner`,
-/// `not_member`, `owner_cannot_leave`, `no_profile`), or `permission` for
+/// `not_member`, `owner_cannot_leave`, `no_profile`, and a pantry's
+/// `no_pantry`, `last_member`, `not_alone`), or `permission` for
 /// row-level security, or `error` for anything else ([detail] says what).
 class SyncRejected implements Exception {
   const SyncRejected(this.key, [this.detail]);
@@ -78,11 +82,14 @@ abstract class SyncBackend {
   Future<Uint8List?> downloadPhoto(String path);
 
   /// Something changed on the server that this account may read (Realtime):
-  /// time to pull.
+  /// time to pull. Connected while someone listens.
   Stream<void> get nudges;
 
-  /// Stops [nudges].
-  Future<void> close();
+  /// The app isn't in front: [nudges] may stop until [wake].
+  void rest();
+
+  /// The app is in front again: if [nudges] lost its connection, try now.
+  void wake();
 }
 
 /// No server: signed out, or accounts unavailable. Every call is offline.
@@ -126,5 +133,8 @@ class NoSyncBackend implements SyncBackend {
   Stream<void> get nudges => const Stream.empty();
 
   @override
-  Future<void> close() async {}
+  void rest() {}
+
+  @override
+  void wake() {}
 }

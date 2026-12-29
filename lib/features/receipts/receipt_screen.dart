@@ -18,6 +18,7 @@ import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../pantry/pantry_add.dart';
 import '../pantry/pantry_format.dart';
+import '../pantry/pantry_providers.dart';
 import '../plan/plan_format.dart';
 import 'receipt_providers.dart';
 
@@ -220,12 +221,15 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final repo = ref.read(receiptRepositoryProvider);
-    final saved = await repo.save(receipt);
+    final pantry = ref.read(shownPantryProvider);
+    final saved = await repo.save(receipt, pantryId: pantry?.id);
     final n = saved.pantryItemIds.length;
     navigator.pop();
     showSnackOn(
       messenger,
-      n == 0 ? 'Receipt saved' : 'Added ${plural(n, 'item')} to the pantry',
+      n == 0
+          ? 'Receipt saved'
+          : 'Added ${plural(n, 'item')} to ${pantry?.name ?? 'the pantry'}',
       actionLabel: 'Undo',
       onAction: () => repo.undo(saved),
     );
@@ -238,6 +242,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     // Keeps the shopping list's names loaded while reading.
     ref.watch(pantryChipsProvider);
     final food = receipt?.of(ReceiptKind.food).length ?? 0;
+    final pantry = ref.watch(shownPantryProvider)?.name ?? 'the pantry';
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -264,7 +269,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                     child: Text(
                       food == 0
                           ? 'Save receipt'
-                          : 'Add ${plural(food, 'item')} to the pantry',
+                          : 'Add ${plural(food, 'item')} to $pantry',
                     ),
                   ),
                 ),

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 
+import '../../domain/pantry/pantry.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/recipes/recipe_draft.dart';
@@ -46,6 +47,9 @@ enum SyncStatus {
 ///   timestamps, so cursors alone miss them: a plan you've just joined (or
 ///   one restored) is pulled in full, and recipes and profiles the phone
 ///   lacks are fetched by id.
+///
+/// A shared pantry (5c-3, D-291) works the same way: its people come down
+/// as a plan's do, and its food goes both ways as dishes do.
 class SyncService {
   SyncService(
     this._db,
@@ -63,7 +67,12 @@ class SyncService {
   /// How long after a local change (or a nudge) the next sync starts.
   final Duration debounce;
 
-  static const _pushOrder = ['recipes', 'planned_meals', 'meal_eaters'];
+  static const _pushOrder = [
+    'recipes',
+    'planned_meals',
+    'meal_eaters',
+    'pantry_items',
+  ];
   static const _batch = 100;
   static const _pageSize = 500;
   static const _overlap = Duration(seconds: 5);
@@ -107,7 +116,6 @@ class SyncService {
     await _outbox?.cancel();
     await _nudges?.cancel();
     await _running;
-    await _backend.close();
     _set(SyncStatus.idle);
   }
 
@@ -116,6 +124,16 @@ class SyncService {
     if (_stopped) return;
     _timer?.cancel();
     _timer = Timer(debounce, () => unawaited(syncNow()));
+  }
+
+  /// The app isn't in front any more.
+  void rest() => _backend.rest();
+
+  /// The app is in front again: whatever changed while it was away.
+  void wake() {
+    if (_stopped) return;
+    _backend.wake();
+    schedule();
   }
 
   Future<void>? _running;
@@ -368,6 +386,28 @@ class SyncService {
           'eating': e.eating,
           ..._times(e.createdAt, e.updatedAt, e.deletedAt),
         };
+      case 'pantry_items':
+        final i = await (_db.select(
+          _db.pantryItems,
+        )..where((i) => i.id.equals(id))).getSingleOrNull();
+        if (i == null || i.sharedPantryId == null) return null;
+        final goneAt = i.goneAt;
+        return {
+          'id': i.id,
+          'pantry_id': i.sharedPantryId,
+          'name': i.name,
+          'item_key': i.itemKey,
+          'quantity': i.quantity,
+          'unit': i.unit,
+          'share_left': i.shareLeft,
+          'place': i.place.name,
+          'added_on': i.addedOn.iso,
+          'expires_on': i.expiresOn?.iso,
+          'gone_at': goneAt == null ? null : _iso(goneAt),
+          'gone_reason': i.goneReason?.name,
+          'added_by': i.addedBy,
+          ..._times(i.createdAt, i.updatedAt, i.deletedAt),
+        };
     }
     return null;
   }
@@ -395,7 +435,7 @@ class SyncService {
 
   Future<void> _pull() async {
     final me = await _meId();
-    final backfill = <String>{};
+    final backfill = _Backfill();
     for (final table in syncedTables) {
       final cursor = await _cursorOf(table);
       String? since = cursor == null
@@ -421,10 +461,57 @@ class SyncService {
   /// RPC returned it, then everything in it.
   Future<void> applyServerPlan(ServerRow plan) async {
     final me = await _meId();
-    final backfill = <String>{};
+    final backfill = _Backfill();
     await _applyRows('shared_plans', [plan], me, backfill);
-    backfill.add(plan['id']! as String);
+    backfill.plans.add(plan['id']! as String);
     await _backfillAll(backfill, me);
+  }
+
+  /// The same for a shared pantry.
+  Future<void> applyServerPantry(ServerRow pantry) async {
+    final me = await _meId();
+    final backfill = _Backfill();
+    await _applyRows('shared_pantries', [pantry], me, backfill);
+    backfill.pantries.add(pantry['id']! as String);
+    await _backfillAll(backfill, me);
+  }
+
+  /// After leaving [pantryId], or deleting it (the server already knows):
+  /// it, your membership and its food go from this phone, and nothing is
+  /// queued.
+  Future<void> forgetPantry(String pantryId) => _applying(() async {
+    final me = await _meId();
+    final now = DateTime.now();
+    await (_db.update(_db.pantryMembers)..where(
+          (m) =>
+              m.pantryId.equals(pantryId) &
+              m.profileId.equals(me) &
+              m.deletedAt.isNull(),
+        ))
+        .write(PantryMembersCompanion(deletedAt: Value(now)));
+    await _dropPantryLocally(pantryId, now);
+    await (_db.delete(_db.syncOutbox)..where(
+          (o) =>
+              o.rowTable.equals('pantry_items') &
+              o.rowId.isInQuery(
+                _db.selectOnly(_db.pantryItems)
+                  ..addColumns([_db.pantryItems.id])
+                  ..where(_db.pantryItems.sharedPantryId.equals(pantryId)),
+              ),
+        ))
+        .go();
+  });
+
+  /// A pantry gone for you (deleted, or you're out): it and its food are
+  /// marked deleted on this phone only.
+  Future<void> _dropPantryLocally(String pantryId, DateTime now) async {
+    await (_db.update(_db.sharedPantries)
+          ..where((p) => p.id.equals(pantryId) & p.deletedAt.isNull()))
+        .write(SharedPantriesCompanion(deletedAt: Value(now)));
+    await (_db.update(_db.pantryItems)..where(
+          (i) => i.sharedPantryId.equals(pantryId) & i.deletedAt.isNull(),
+        ))
+        .write(PantryItemsCompanion(deletedAt: Value(now)));
   }
 
   /// After leaving [planId] (the server already knows): the plan, your
@@ -469,18 +556,26 @@ class SyncService {
         .write(PlannedMealsCompanion(deletedAt: Value(now)));
   }
 
-  Future<void> _backfillAll(Set<String> plans, String me) async {
+  Future<void> _backfillAll(_Backfill more, String me) async {
     // Backfilling may find more (it never should twice for one plan).
     final done = <String>{};
-    while (plans.difference(done).isNotEmpty) {
-      final plan = plans.difference(done).first;
+    while (more.plans.difference(done).isNotEmpty) {
+      final plan = more.plans.difference(done).first;
       done.add(plan);
-      await _backfill(plan, me, plans);
+      await _backfill(plan, me, more);
+    }
+    while (more.pantries.difference(done).isNotEmpty) {
+      final pantry = more.pantries.difference(done).first;
+      done.add(pantry);
+      for (final table in const ['pantry_members', 'pantry_items']) {
+        final rows = await _backend.select(table, 'pantry_id', [pantry]);
+        if (rows.isNotEmpty) await _applyRows(table, rows, me, more);
+      }
     }
   }
 
   /// Everything in [planId] the server lets you read, whatever its age.
-  Future<void> _backfill(String planId, String me, Set<String> more) async {
+  Future<void> _backfill(String planId, String me, _Backfill more) async {
     final members = await _backend.select('plan_members', 'plan_id', [planId]);
     if (members.isNotEmpty) {
       await _applyRows('plan_members', members, me, more);
@@ -507,7 +602,7 @@ class SyncService {
     String table,
     List<ServerRow> rows,
     String me,
-    Set<String> backfill, {
+    _Backfill backfill, {
     String? cursor,
   }) async {
     final needs = await _fetchNeeds(table, rows, me);
@@ -522,7 +617,8 @@ class SyncService {
       await _placeholderProfiles(needs.missingProfiles);
       await _applyRecipes(needs.recipes, me);
       await _placeholderRecipes(needs.missingRecipes);
-      await _applyPlans(needs.plans, backfill);
+      await _applyPlans(needs.plans, backfill.plans);
+      await _applyPantries(needs.pantries, backfill.pantries);
       final plans = <String>{};
       switch (table) {
         case 'profiles':
@@ -530,13 +626,19 @@ class SyncService {
         case 'recipes':
           await _applyRecipes(rows, me);
         case 'shared_plans':
-          await _applyPlans(rows, backfill);
+          await _applyPlans(rows, backfill.plans);
         case 'plan_members':
-          plans.addAll(await _applyMembers(rows, me, backfill));
+          plans.addAll(await _applyMembers(rows, me, backfill.plans));
         case 'planned_meals':
           plans.addAll(await _applyMeals(rows, pending));
         case 'meal_eaters':
           plans.addAll(await _applyEaters(rows, pending));
+        case 'shared_pantries':
+          await _applyPantries(rows, backfill.pantries);
+        case 'pantry_members':
+          await _applyPantryMembers(rows, me, backfill.pantries);
+        case 'pantry_items':
+          await _applyPantryItems(rows, pending);
       }
       await refreshSharedServings(_db, plans);
       if (cursor != null) await _saveCursor(table, cursor);
@@ -553,6 +655,7 @@ class SyncService {
     final profiles = <String>{};
     final plans = <String>{};
     final recipes = <String>{};
+    final pantries = <String>{};
     String? s(ServerRow r, String key) => r[key] as String?;
     for (final r in rows) {
       switch (table) {
@@ -567,6 +670,12 @@ class SyncService {
           if (s(r, 'claimed_by') case final id?) profiles.add(id);
         case 'meal_eaters':
           profiles.add(s(r, 'profile_id')!);
+        case 'pantry_members':
+          pantries.add(s(r, 'pantry_id')!);
+          profiles.add(s(r, 'profile_id')!);
+        case 'pantry_items':
+          pantries.add(s(r, 'pantry_id')!);
+          if (s(r, 'added_by') case final id?) profiles.add(id);
       }
     }
     if (table == 'shared_plans') {
@@ -585,6 +694,13 @@ class SyncService {
     for (final p in planRows) {
       profiles.add(p['owner_id']! as String);
     }
+
+    final missingPantries = pantries.difference(
+      await _have(_db.sharedPantries, _db.sharedPantries.id, pantries),
+    );
+    final pantryRows = missingPantries.isEmpty
+        ? const <ServerRow>[]
+        : await _backend.select('shared_pantries', 'id', [...missingPantries]);
 
     final missingRecipes = recipes.difference(
       await _have(_db.recipes, _db.recipes.id, recipes),
@@ -618,6 +734,7 @@ class SyncService {
         for (final p in profileRows) p['id'],
       }),
       plans: planRows,
+      pantries: pantryRows,
       recipes: recipeRows,
       missingRecipes: missingRecipes.difference({
         for (final r in recipeRows) r['id'],
@@ -913,6 +1030,132 @@ class SyncService {
     return plans;
   }
 
+  Future<void> _applyPantries(
+    List<ServerRow> rows,
+    Set<String> backfill,
+  ) async {
+    for (final r in rows) {
+      final id = r['id']! as String;
+      final local = await (_db.select(
+        _db.sharedPantries,
+      )..where((p) => p.id.equals(id))).getSingleOrNull();
+      final deletedAt = _timeOrNull(r['deleted_at']);
+      final c = SharedPantriesCompanion(
+        name: Value(r['name']! as String),
+        inviteCode: Value(r['invite_code']! as String),
+        updatedAt: Value(_time(r['updated_at'])),
+        deletedAt: Value(deletedAt),
+      );
+      await _db
+          .into(_db.sharedPantries)
+          .insert(
+            c.copyWith(id: Value(id), createdAt: Value(_time(r['created_at']))),
+            onConflict: DoUpdate((_) => c),
+          );
+      final wasLive = local != null && local.deletedAt == null;
+      if (deletedAt == null && !wasLive) {
+        backfill.add(id);
+      } else if (deletedAt != null && wasLive) {
+        // You stopped sharing it on another phone.
+        await _dropPantryLocally(id, deletedAt);
+      }
+    }
+  }
+
+  Future<void> _applyPantryMembers(
+    List<ServerRow> rows,
+    String me,
+    Set<String> backfill,
+  ) async {
+    final have = await _have(_db.sharedPantries, _db.sharedPantries.id, {
+      for (final r in rows) r['pantry_id']! as String,
+    });
+    for (final r in rows) {
+      final id = r['id']! as String;
+      final pantryId = r['pantry_id']! as String;
+      // A pantry you can't read any more (you left it): nothing to keep.
+      if (!have.contains(pantryId)) continue;
+      final local = await (_db.select(
+        _db.pantryMembers,
+      )..where((m) => m.id.equals(id))).getSingleOrNull();
+      final deletedAt = _timeOrNull(r['deleted_at']);
+      final c = PantryMembersCompanion(
+        pantryId: Value(pantryId),
+        profileId: Value(r['profile_id']! as String),
+        updatedAt: Value(_time(r['updated_at'])),
+        deletedAt: Value(deletedAt),
+      );
+      await _db
+          .into(_db.pantryMembers)
+          .insert(
+            c.copyWith(id: Value(id), createdAt: Value(_time(r['created_at']))),
+            onConflict: DoUpdate((_) => c),
+          );
+      if (r['profile_id'] != me) continue;
+      final wasLive = local != null && local.deletedAt == null;
+      if (deletedAt != null && wasLive) {
+        // You left on another phone.
+        await _dropPantryLocally(pantryId, deletedAt);
+      } else if (deletedAt == null && !wasLive) {
+        backfill.add(pantryId);
+      }
+    }
+  }
+
+  Future<void> _applyPantryItems(
+    List<ServerRow> rows,
+    Set<String> pending,
+  ) async {
+    final live = {
+      for (final p
+          in await (_db.select(_db.sharedPantries)..where(
+                (p) =>
+                    p.id.isIn({
+                      for (final r in rows) r['pantry_id']! as String,
+                    }) &
+                    p.deletedAt.isNull(),
+              ))
+              .get())
+        p.id,
+    };
+    for (final r in rows) {
+      final id = r['id']! as String;
+      if (pending.contains(id) || !live.contains(r['pantry_id'])) continue;
+      final place = _enum(PantryPlace.values, r['place']);
+      if (place == null) continue; // A newer app's.
+      final goneAt = _timeOrNull(r['gone_at']);
+      final c = PantryItemsCompanion(
+        name: Value(r['name']! as String),
+        itemKey: Value(r['item_key']! as String),
+        quantity: Value((r['quantity'] as num?)?.toDouble()),
+        unit: Value(r['unit'] as String?),
+        shareLeft: Value((r['share_left'] as num?)?.toDouble() ?? 1),
+        place: Value(place),
+        addedOn: Value(Day.parse(r['added_on']! as String)),
+        expiresOn: Value(switch (r['expires_on']) {
+          final String day => Day.parse(day),
+          _ => null,
+        }),
+        goneAt: Value(goneAt),
+        goneReason: Value(
+          goneAt == null
+              ? null
+              : _enum(PantryGone.values, r['gone_reason']) ?? PantryGone.used,
+        ),
+        sharedPantryId: Value(r['pantry_id']! as String),
+        addedBy: Value(r['added_by'] as String?),
+        updatedAt: Value(_time(r['updated_at'])),
+        deletedAt: Value(_timeOrNull(r['deleted_at'])),
+      );
+      await _db
+          .into(_db.pantryItems)
+          .insert(
+            c.copyWith(id: Value(id), createdAt: Value(_time(r['created_at']))),
+            onConflict: DoUpdate((_) => c),
+          );
+    }
+  }
+
   /// Runs [body] in a transaction with `sync_applying` set, so the
   /// triggers queue nothing it writes.
   Future<T> _applying<T>(Future<T> Function() body) =>
@@ -970,10 +1213,17 @@ class SyncService {
   }
 }
 
+/// The plans and pantries to pull in full: new to this phone, or back.
+class _Backfill {
+  final plans = <String>{};
+  final pantries = <String>{};
+}
+
 typedef _Needs = ({
   List<ServerRow> profiles,
   Set<String> missingProfiles,
   List<ServerRow> plans,
+  List<ServerRow> pantries,
   List<ServerRow> recipes,
   Set<String> missingRecipes,
 });

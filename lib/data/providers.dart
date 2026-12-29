@@ -12,6 +12,7 @@ import 'db/database.dart';
 import 'import/recipe_importer.dart';
 import 'photos/photo_store.dart';
 import 'repositories/account_repository.dart';
+import 'repositories/chosen_recipe_repository.dart';
 import 'repositories/food_log_repository.dart';
 import 'repositories/meal_time_repository.dart';
 import 'repositories/own_food_repository.dart';
@@ -20,6 +21,7 @@ import 'repositories/plan_repository.dart';
 import 'repositories/pantry_repository.dart';
 import 'repositories/receipt_repository.dart';
 import 'repositories/recipe_repository.dart';
+import 'repositories/shared_pantry_repository.dart';
 import 'repositories/shared_plan_repository.dart';
 import 'repositories/settings_repository.dart';
 import 'repositories/shopping_repository.dart';
@@ -32,6 +34,7 @@ import 'sync/sync_service.dart';
 export 'account/account_backend.dart';
 export 'db/database.dart';
 export 'repositories/account_repository.dart';
+export 'repositories/chosen_recipe_repository.dart';
 export 'repositories/food_log_repository.dart';
 export 'repositories/meal_time_repository.dart';
 export 'repositories/period_repository.dart';
@@ -40,6 +43,7 @@ export 'repositories/pantry_repository.dart';
 export 'repositories/receipt_repository.dart';
 export 'repositories/recipe_repository.dart';
 export 'repositories/settings_repository.dart';
+export 'repositories/shared_pantry_repository.dart';
 export 'repositories/shared_plan_repository.dart';
 export 'repositories/shopping_repository.dart';
 export 'repositories/weight_repository.dart';
@@ -113,6 +117,11 @@ final periodRepositoryProvider = Provider<PeriodRepository>(
 
 final shoppingRepositoryProvider = Provider<ShoppingRepository>(
   (ref) => ShoppingRepository(ref.watch(databaseProvider)),
+);
+
+/// Recipes to shop for without planning them (1d2, D-300).
+final chosenRecipeRepositoryProvider = Provider<ChosenRecipeRepository>(
+  (ref) => ChosenRecipeRepository(ref.watch(databaseProvider)),
 );
 
 final pantryRepositoryProvider = Provider<PantryRepository>(
@@ -320,6 +329,19 @@ final sharedPlanRepositoryProvider = Provider<SharedPlanRepository?>((ref) {
     ref.watch(databaseProvider),
     ref.watch(syncBackendProvider),
     sync,
+  );
+});
+
+/// Making, joining and leaving shared pantries (5c-3): null while signed
+/// out. What's in them is [pantryRepositoryProvider]'s.
+final sharedPantryRepositoryProvider = Provider<SharedPantryRepository?>((ref) {
+  final sync = ref.watch(syncServiceProvider);
+  if (sync == null) return null;
+  return SharedPantryRepository(
+    ref.watch(databaseProvider),
+    ref.watch(syncBackendProvider),
+    sync,
+    ref.watch(pantryRepositoryProvider),
   );
 });
 

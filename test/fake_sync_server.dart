@@ -4,7 +4,8 @@ import 'dart:typed_data';
 import 'package:meal_planner/data/sync/sync_backend.dart';
 
 /// The server for sync tests (5c-1): the tables of
-/// `supabase/migrations/20261227230000_shared_plans.sql`, with the same
+/// `supabase/migrations/20261227230000_shared_plans.sql` and
+/// `20261228220000_shared_pantries.sql` (5c-3), with the same
 /// row-level security and RPCs, in memory. Each phone talks to it through
 /// [as], acting as one account. `server_updated_at` comes from a clock
 /// that moves 1 ms per write, so the 5 s overlap re-reads rows (as it
@@ -74,22 +75,38 @@ class FakeSyncServer {
             m['deleted_at'] == null,
       );
 
+  bool _isPantryMember(String user, Object? pantry) =>
+      tables['pantry_members']!.values.any(
+        (m) =>
+            m['pantry_id'] == pantry &&
+            m['user_id'] == user &&
+            m['deleted_at'] == null,
+      );
+
+  /// Whether [user] is in a plan or pantry that [profile] is or was in.
+  bool _sharesWith(String user, Object? profile) =>
+      [('plan_members', 'plan_id'), ('pantry_members', 'pantry_id')].any(
+        (t) => tables[t.$1]!.values.any(
+          (mine) =>
+              mine['user_id'] == user &&
+              mine['deleted_at'] == null &&
+              tables[t.$1]!.values.any(
+                (theirs) =>
+                    theirs[t.$2] == mine[t.$2] &&
+                    theirs['profile_id'] == profile,
+              ),
+        ),
+      );
+
   bool _isMealMember(String user, Object? meal) =>
       _isMember(user, tables['planned_meals']![meal]?['plan_id']);
 
   bool _canRead(String user, String table, ServerRow r) => switch (table) {
-    'profiles' =>
-      r['user_id'] == user ||
-          tables['plan_members']!.values.any(
-            (mine) =>
-                mine['user_id'] == user &&
-                mine['deleted_at'] == null &&
-                tables['plan_members']!.values.any(
-                  (theirs) =>
-                      theirs['plan_id'] == mine['plan_id'] &&
-                      theirs['profile_id'] == r['id'],
-                ),
-          ),
+    'profiles' => r['user_id'] == user || _sharesWith(user, r['id']),
+    'shared_pantries' => _isPantryMember(user, r['id']),
+    'pantry_members' =>
+      r['user_id'] == user || _isPantryMember(user, r['pantry_id']),
+    'pantry_items' => _isPantryMember(user, r['pantry_id']),
     'shared_plans' => _isMember(user, r['id']),
     'plan_members' => r['user_id'] == user || _isMember(user, r['plan_id']),
     'planned_meals' => _isMember(user, r['plan_id']),
@@ -116,6 +133,9 @@ class FakeSyncServer {
         final me = _profileOf(user);
         return (old == null || old['owner_id'] == me) &&
             merged['owner_id'] == me;
+      case 'pantry_items':
+        return (old == null || _isPantryMember(user, old['pantry_id'])) &&
+            _isPantryMember(user, merged['pantry_id']);
       default:
         // profiles go through AccountBackend; plans and members only
         // through RPCs.
@@ -127,6 +147,73 @@ class FakeSyncServer {
 
   static const _alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
   var _codes = 0;
+
+  Object? _pantryRpc(String user, String name, Map<String, Object?> p) {
+    final me = _profileOf(user);
+    final id = p['p_pantry'];
+    ServerRow pantry(Object? id) => {...tables['shared_pantries']![id]!};
+    Iterable<ServerRow> members(Object? id) =>
+        rows('pantry_members').where((m) => m['pantry_id'] == id);
+    int others() {
+      if (!_isPantryMember(user, id)) throw const SyncRejected('not_member');
+      return members(
+        id,
+      ).where((m) => m['user_id'] != user && m['deleted_at'] == null).length;
+    }
+
+    void join(Object? id) {
+      if (me == null) throw const SyncRejected('no_profile');
+      final mine = members(id).where((m) => m['profile_id'] == me).firstOrNull;
+      if (mine != null && mine['deleted_at'] == null) return;
+      _write('pantry_members', {
+        'id': mine?['id'] ?? 'pm-${tables['pantry_members']!.length + 1}',
+        'pantry_id': id,
+        'profile_id': me,
+        'user_id': user,
+        'deleted_at': null,
+      });
+    }
+
+    switch (name) {
+      case 'create_shared_pantry':
+        if (me == null) throw const SyncRejected('no_profile');
+        _write('shared_pantries', {
+          'id': p['p_id'],
+          'name': p['p_name'],
+          'invite_code': _nextCode(),
+        });
+        join(p['p_id']);
+        return pantry(p['p_id']);
+      case 'join_shared_pantry':
+        final code = (p['p_code']! as String)
+            .replaceAll(RegExp('[^A-Za-z0-9]'), '')
+            .toUpperCase();
+        final found = rows('shared_pantries')
+            .where((s) => s['invite_code'] == code && s['deleted_at'] == null)
+            .firstOrNull;
+        if (found == null) throw const SyncRejected('no_pantry');
+        join(found['id']);
+        return pantry(found['id']);
+      case 'leave_shared_pantry':
+        if (others() == 0) throw const SyncRejected('last_member');
+        final mine = members(id).firstWhere((m) => m['profile_id'] == me);
+        _write('pantry_members', {'id': mine['id'], 'deleted_at': _stamp()});
+        return null;
+      case 'rename_shared_pantry':
+        others();
+        _write('shared_pantries', {'id': id, 'name': p['p_name']});
+        return null;
+      case 'delete_shared_pantry':
+        if (others() > 0) throw const SyncRejected('not_alone');
+        _write('shared_pantries', {'id': id, 'deleted_at': _stamp()});
+        return null;
+      case 'restore_shared_pantry':
+        others();
+        _write('shared_pantries', {'id': id, 'deleted_at': null});
+        return pantry(id);
+    }
+    throw SyncRejected('error', 'no RPC $name');
+  }
 
   /// Invite codes in order, so tests can know them: `2222222A`, …
   String _nextCode() {
@@ -140,6 +227,7 @@ class FakeSyncServer {
   }
 
   Object? _rpc(String user, String name, Map<String, Object?> p) {
+    if (name.endsWith('_shared_pantry')) return _pantryRpc(user, name, p);
     final me = _profileOf(user);
     ServerRow plan(Object? id) => tables['shared_plans']![id]!;
     void owner(Object? planId) {
@@ -365,5 +453,8 @@ class FakeSyncBackend implements SyncBackend {
   Stream<void> get nudges => server._changes.stream;
 
   @override
-  Future<void> close() async {}
+  void rest() {}
+
+  @override
+  void wake() {}
 }

@@ -62,9 +62,10 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
   /// the app comes back (D-070); so do past meals, with "Count meals as
   /// made" on (D-065).
   late final _life = AppLifecycleListener(
+    onPause: () => ref.read(syncServiceProvider)?.rest(),
     onResume: () {
       // Shared plans: whatever changed while the app was away (5c-1).
-      ref.read(syncServiceProvider)?.schedule();
+      ref.read(syncServiceProvider)?.wake();
       _refreshTimers();
       _countPastMeals();
       ref.read(reminderTickProvider.notifier).bump();

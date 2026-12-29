@@ -1884,3 +1884,53 @@ Entry format:
 - **No period is ever made by claiming.** When a period comes to cover the dish (New period, Change dates, saving a plan), the dish leaves that list and is on the period's: `ShoppingRepository.takeOverShared` copies the ticks of that dish's items and moves unticked hand-added items, so nothing bought is bought twice. A tick the period already has wins.
 - Its ticks are `shopping_items` rows under day 1970-01-01 with keys `plan:<id>/<key>`, so a period ending on the plan's last day never shares them. No schema change (still v21).
 **Revisit if:** the owner wants own dishes on days without a period on Shopping too, or one list for all shared plans.
+
+## D-290 (2026-12-28) 5c-3: the owner's answers on shared pantries
+**The owner's answers** (session "Shared pantries"; scenes with Sam and a shared "Apartment" pantry):
+1. **When you leave, the food stays for the others** and goes from your phone. Your own pantry isn't touched.
+2. **No deleting while someone else is in it:** "if i leave apartement, the food is still theoretically there unless it gests thrown out. if someone else is living there and is part of shared pantry, the food should still be there".
+3. **Each person picks the pantry a shared plan uses, on their own phone.** One person's pick changes nothing for the others.
+4. **Yes to adding the new tables to the owner's Supabase**, and to running the privacy check there with made-up people (it undoes itself).
+**Revisit if:** the owner wants to take someone out of a pantry (someone who moved out without leaving): not possible yet.
+
+## D-291 (2026-12-28) 5c-3 as built: no owner, one pantry shown at a time, moving is copy and delete
+**Decision** (Claude's; the plan is `docs/PLAN_5c3.md`; the owner hasn't tried it yet).
+- **A shared pantry has no owner.** Anyone in it renames, invites and leaves. "Stop sharing" is offered only to the last person in it: the food moves to their My pantry, with Undo. The server refuses it otherwise (`not_alone`), and refuses the last person leaving (`last_member`).
+- **The Pantry tab shows one pantry at a time.** With no shared pantry it looks as before, plus a ⋮ with New shared pantry and Join with a code. With one, the title is the switch ("Apartment ▾"), and a strip shows who's in it, whether your meals use it, and Invite. It opens on the pantry your own meals use.
+- **"+" and a scanned receipt go to the pantry shown**, and their button and message name it.
+- **Making one** offers "Bring my N items" (on) and "Use it for my meals" (on). **Joining** offers the same, but bringing is off: it may be someone else's home.
+- **Which pantry a plan uses:** Shopping → ⋮ → Pantry it checks, Pantry → ⋮ → Pantry for your meals, Plan → Shared → ⋮ → Pantry for this plan. A shared plan with no pick uses the same one as your own meals. "None" puts everything on the list. A pick whose pantry is gone counts as not made. For the owner's own plan the pick covers all periods.
+- **Moving an item copies it and soft-deletes the old row**; `shared_pantry_id` never changes from one pantry to another or back to null, or the people in the old one would never hear that it left. My pantry → shared changes the row in place.
+- **What a meal took (`pantry_uses`) stays on the phone** that marked it Made, so only that phone can put it back.
+- **Two people changing the same item at once: the last change wins** (as in 5c-1).
+- **Marking someone else's dish Made takes from nobody's pantry**, as before: only the person who claimed it takes food out.
+**Why:** it follows from "the food is still there" (D-290): a home's food belongs to whoever lives there.
+**Revisit if:** the owner wants all pantries on one screen, the pick per period, or a way to take someone out.
+
+## D-284 (2026-12-28) Sending some of the shopping list: pick items from ⋮, sent as a short text
+**The owner's words:** "Send part of your shopping list: pick a few items and text them to someone." (D-279, answer 2: "say i want to tell my dad to get certain items from the list".)
+**As built** (the details are Claude's):
+- **Shopping → ⋮ → Send some items** starts picking: ✕, "N selected", Select all, Send. A tap or a press picks an item; round marks instead of tick boxes, so it doesn't look like ticking off. The "+" hides. The share button still sends the whole list in one tap, as before (D-279), and press and hold still opens an item's sheet when not picking.
+- **Any item can be picked,** also under "You probably have" and ticked ones. Select all takes what's left to buy.
+- **Send** opens Android's share sheet (as text, so the other person needs no app). The text is "From my shopping list:" and "• Garlic: 2 cloves" lines in store order. No dates, aisle headings, "optional" or "freeze it": those are for the cook.
+- **Nothing is ticked off by sending:** Android doesn't say whether it was sent, and sent isn't bought. Picking ends once the share sheet opens. Back, ✕ or switching lists ends it too.
+**Rejected:** press and hold to start picking (it opens the item's sheet, D-036); a menu on the share button (one more tap for the whole list).
+**Revisit if:** the owner wants sent items marked ("Dad's getting it") or left out of "to buy".
+
+## D-300 (2026-12-28) Shop for chosen recipes without planning them (1d2, schema v23)
+**The owner's answers** (scenes: a period Mon 28 Dec – Sun 3 Jan with Tacos planned; Chili and Pancakes picked in the Library):
+1. **Which list:** the same one. They join the period's list and amounts add up; with no period they get a list of their own until one is made.
+2. **After buying:** "Stays until I remove it": Chili stays, crossed out, until its × is tapped.
+
+**As built** (the details are Claude's):
+- **Library:** select recipes, then the cart ("Shop for these"). They go on the list at the servings each recipe makes, and the Shopping tab opens on that list, with Undo. A tile with versions stands for the version it shows.
+- **Recipe page:** "Shopping list" under the ingredients (D-053 item 1): what the servings shown need, by aisle, with what the pantry has, and "Add to shopping list". It stays on the recipe.
+- **Shopping tab:** "Also for" (or "For") under the header, a chip per recipe ("Chili · for 4"): a tap opens its servings and its page, × takes it off with Undo.
+- **Which period:** they're on the list that opens by itself (D-036's rule, from planned meals only), one list only (`_chosenTrip`, `shopping_providers.dart`). Nothing ties a recipe to a period, so making, changing, ending or deleting one never loses it. The own list is `ShoppingTrip.chosen`.
+- **Ticks:** a planned meal's tick is the list's (`shopping_items`); each chosen recipe keeps its own bought keys (`chosen_recipes.bought`, a JSON list). An item is ticked when it's bought for everything that needs it. Bought for Tacos before Chili was added, the row asks only for Chili's share; the item's sheet says "bought" next to the rest.
+- **Choosing a recipe that's already there** sets its servings and starts it unbought again (needed, since they stay until removed).
+- **Freezing:** none, as no day says when it's cooked. **Pantry:** the list checks it as for any item, but only a planned meal marked Made takes food off it.
+- **Schema v23:** one table, `chosen_recipes` (v22 is the shared pantries').
+**Rejected:** copying ticks to the next period (Tacos' onions would look bought because Chili's were); a hidden planned meal without a day (every plan query would need to leave it out).
+**Known:** planning a recipe that's also chosen counts it twice, until its × is tapped.
+**Revisit if:** the owner plans what they've already chosen and minds the double count, or wants to pick which period a recipe joins.

@@ -87,7 +87,9 @@ class _PantryAddSheetState extends ConsumerState<PantryAddSheet> {
   }
 
   Future<void> _addTyped(String text) async {
-    final id = await ref.read(pantryRepositoryProvider).add(text);
+    final id = await ref
+        .read(pantryRepositoryProvider)
+        .add(text, pantryId: ref.read(shownPantryProvider)?.id);
     if (!mounted) return;
     // The keyboard stays up: `onEditingComplete` keeps the focus.
     _text.clear();
@@ -110,6 +112,7 @@ class _PantryAddSheetState extends ConsumerState<PantryAddSheet> {
         unit: amount?.unitKey,
         // The list said to freeze it for its meals (D-048).
         place: row.freezeAll ? PantryPlace.freezer : null,
+        pantryId: ref.read(shownPantryProvider)?.id,
       );
     }
     if (mounted) setState(() {});
@@ -170,7 +173,10 @@ class _PantryAddSheetState extends ConsumerState<PantryAddSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Add to the pantry',
+                      // The shared one shown on the tab (5c-3).
+                      'Add to ${ref.watch(shownPantryProvider)?.name ?? 'the pantry'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleLarge,
                     ),
                   ),

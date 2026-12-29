@@ -40,6 +40,8 @@ part 'database.g.dart';
     ShoppingItems,
     ShoppingPrefs,
     ShoppingPeriods,
+    SharedPantries,
+    PantryMembers,
     PantryItems,
     PantryUses,
     AppSettings,
@@ -57,6 +59,7 @@ part 'database.g.dart';
     SyncOutbox,
     SyncState,
     SyncApplying,
+    ChosenRecipes,
   ],
   include: {'sync.drift'},
 )
@@ -68,7 +71,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 23;
 
   /// v19's step (D-241): `own_foods` again with `kcal`, `protein`, `fat`
   /// and `carbs` nullable, every other column as it was; a food whose four
@@ -170,7 +173,18 @@ class AppDatabase extends _$AppDatabase {
       // v6 (2a): the pantry, what cooking takes from it, and the phone's
       // settings (D-065).
       if (step(6)) {
-        await m.createTable(pantryItems);
+        // The table as it was from v6 to v21, in plain SQL: today's has
+        // v22's columns too (L-130).
+        await customStatement(
+          'CREATE TABLE "pantry_items" ("id" TEXT NOT NULL, '
+          '"created_at" TEXT NOT NULL, "updated_at" TEXT NOT NULL, '
+          '"deleted_at" TEXT NULL, "name" TEXT NOT NULL, '
+          '"item_key" TEXT NOT NULL, "quantity" REAL NULL, '
+          '"unit" TEXT NULL, "share_left" REAL NOT NULL DEFAULT 1.0, '
+          '"place" TEXT NOT NULL, "added_on" TEXT NOT NULL, '
+          '"expires_on" TEXT NULL, "gone_at" TEXT NULL, '
+          '"gone_reason" TEXT NULL, PRIMARY KEY (id))',
+        );
         await m.createTable(pantryUses);
         await m.createIndex(pantryUsesMeal);
         await m.createTable(appSettings);
@@ -344,6 +358,39 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(sql);
         }
       }
+      // v22 (5c-3, D-291): shared pantries, their members, and which one
+      // an item is in; its outbox triggers. Plain SQL (L-087).
+      if (step(22)) {
+        for (final sql in [
+          'CREATE TABLE "shared_pantries" ("id" TEXT NOT NULL, '
+              '"created_at" TEXT NOT NULL, "updated_at" TEXT NOT NULL, '
+              '"deleted_at" TEXT NULL, "name" TEXT NOT NULL, '
+              '"invite_code" TEXT NOT NULL, PRIMARY KEY(id))',
+          'CREATE TABLE "pantry_members" ("id" TEXT NOT NULL, '
+              '"created_at" TEXT NOT NULL, "updated_at" TEXT NOT NULL, '
+              '"deleted_at" TEXT NULL, '
+              '"pantry_id" TEXT NOT NULL REFERENCES shared_pantries(id), '
+              '"profile_id" TEXT NOT NULL, PRIMARY KEY(id))',
+          'ALTER TABLE pantry_items ADD COLUMN shared_pantry_id TEXT NULL '
+              'REFERENCES shared_pantries(id)',
+          'ALTER TABLE pantry_items ADD COLUMN added_by TEXT NULL',
+          ..._syncTriggersV22,
+        ]) {
+          await customStatement(sql);
+        }
+      }
+      // v23 (1d2, D-300): recipes to shop for without planning them. Plain
+      // SQL (L-087).
+      if (step(23)) {
+        await customStatement(
+          'CREATE TABLE "chosen_recipes" ("id" TEXT NOT NULL, '
+          '"created_at" TEXT NOT NULL, "updated_at" TEXT NOT NULL, '
+          '"deleted_at" TEXT NULL, '
+          '"recipe_id" TEXT NOT NULL REFERENCES recipes (id), '
+          '"servings" INTEGER NOT NULL, '
+          '"bought" TEXT NOT NULL DEFAULT \'[]\', PRIMARY KEY (id))',
+        );
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -411,6 +458,28 @@ class AppDatabase extends _$AppDatabase {
       'WHERE r.id = new.recipe_id '
       'AND r.owner_id IN (SELECT p.id FROM profiles p WHERE p.is_me = 1) '
       '$_requeueV21';
+
+  /// The pantry's outbox triggers, as `sync.drift` had them at v22.
+  static final _syncTriggersV22 = [
+    "CREATE TRIGGER pantry_items_sync_insert AFTER INSERT ON pantry_items "
+        "WHEN new.shared_pantry_id IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM sync_applying) BEGIN "
+        "${_queueV21('pantry_items')} END",
+    "CREATE TRIGGER pantry_items_sync_update AFTER UPDATE ON pantry_items "
+        "WHEN new.shared_pantry_id IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM sync_applying) "
+        "AND (old.name IS NOT new.name OR old.item_key IS NOT new.item_key "
+        "OR old.quantity IS NOT new.quantity OR old.unit IS NOT new.unit "
+        "OR old.share_left IS NOT new.share_left "
+        "OR old.place IS NOT new.place OR old.added_on IS NOT new.added_on "
+        "OR old.expires_on IS NOT new.expires_on "
+        "OR old.gone_at IS NOT new.gone_at "
+        "OR old.gone_reason IS NOT new.gone_reason "
+        "OR old.deleted_at IS NOT new.deleted_at "
+        "OR old.shared_pantry_id IS NOT new.shared_pantry_id "
+        "OR old.added_by IS NOT new.added_by) BEGIN "
+        "${_queueV21('pantry_items')} END",
+  ];
 
   /// Fills the new shopping periods from the saved plans, the meals and
   /// the shopping list's items (D-040, `periodsFromHistory`). Reads with

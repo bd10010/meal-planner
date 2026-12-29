@@ -3,13 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../domain/pantry/pantry.dart';
+import '../../domain/pantry/pantry_choice.dart';
 import '../../domain/pantry/pantry_groups.dart';
 import '../../domain/shopping/aisles.dart';
 import '../../domain/planner/day.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
+import '../plan/shared/shared_format.dart';
+import '../plan/shared/shared_providers.dart';
 import 'pantry_format.dart';
 import 'pantry_providers.dart';
+import 'shared_pantry.dart';
 
 /// The Pantry tab (2a, D-065): what's at home, "Use soon" first, then by
 /// place. Swipe right when it's used up, left when it's thrown out; a tap
@@ -18,6 +22,9 @@ import 'pantry_providers.dart';
 /// At the top, as the Library: a search, and "Where ▾" and "Food group ▾"
 /// chips that each open a sheet (D-089). The same food bought twice is one row;
 /// a swipe takes the one to use first, a tap lists each.
+///
+/// It shows one pantry at a time: My pantry, or a shared one, picked with
+/// the title once there is one (5c-3, `shared_pantry.dart`).
 class PantryScreen extends ConsumerStatefulWidget {
   const PantryScreen({super.key});
 
@@ -61,7 +68,12 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
       final ids = {for (final i in next.value ?? <PantryItem>[]) i.id};
       _dismissed.removeWhere((id) => !ids.contains(id));
     });
-    final items = ref.watch(pantryItemsProvider).value;
+    // Another pantry: a search in the last one isn't meant for it.
+    ref.listen(shownPantryProvider.select((p) => p?.id), (_, _) {
+      if (!_filter.isEmpty || _search.text.isNotEmpty) _clearFilters();
+    });
+    final pantry = ref.watch(shownPantryProvider);
+    final items = ref.watch(shownPantryItemsProvider);
     final all = [
       for (final i in items ?? <PantryItem>[])
         if (!_dismissed.contains(i.id)) i,
@@ -72,15 +84,21 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Pantry')),
+      appBar: AppBar(title: const PantryTitle(), actions: const [PantryMenu()]),
       body: items == null
           ? const SizedBox.shrink()
           : all.isEmpty
-          ? const _Empty()
+          ? Column(
+              children: [
+                if (pantry != null) PantryStrip(pantry: pantry),
+                const _Empty(),
+              ],
+            )
           // As the Library (D-089): the search, one row of chips that
           // open a sheet each, and a line with the count while filtering.
           : Column(
               children: [
+                if (pantry != null) PantryStrip(pantry: pantry),
                 _SearchField(
                   controller: _search,
                   onChanged: (t) =>
@@ -101,38 +119,50 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                 Expanded(
                   child: shown.isEmpty
                       ? _NoMatch(onClear: _clearFilters)
-                      : ListView(
-                          // Room at the bottom for the "+".
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-                          children: [
-                            for (final (title, list) in pantrySections(
-                              shown,
-                              today,
-                            ))
-                              _Section(
-                                key: ValueKey(title),
-                                title: title,
-                                children: [
-                                  for (final same in sameFoodTogether(list))
-                                    _ItemRow(
-                                      key: ValueKey(same.first.id),
-                                      items: same,
-                                      today: today,
-                                      onGone: (reason) =>
-                                          _gone(same.first, reason),
-                                      onTap: () => same.length == 1
-                                          ? _open(same.single, today)
-                                          : _openSame(same, today),
-                                    ),
-                                ],
-                              ),
-                          ],
+                      : _refreshable(
+                          pantry != null,
+                          ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            // Room at the bottom for the "+".
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                            children: [
+                              for (final (title, list) in pantrySections(
+                                shown,
+                                today,
+                              ))
+                                _Section(
+                                  key: ValueKey(title),
+                                  title: title,
+                                  children: [
+                                    for (final same in sameFoodTogether(list))
+                                      _ItemRow(
+                                        key: ValueKey(same.first.id),
+                                        items: same,
+                                        today: today,
+                                        onGone: (reason) =>
+                                            _gone(same.first, reason),
+                                        onTap: () => same.length == 1
+                                            ? _open(same.single, today)
+                                            : _openSame(same, today),
+                                      ),
+                                  ],
+                                ),
+                            ],
+                          ),
                         ),
                 ),
               ],
             ),
     );
   }
+
+  /// A shared pantry's list, pulled down to sync now.
+  Widget _refreshable(bool shared, Widget list) => shared
+      ? RefreshIndicator(
+          onRefresh: () async => ref.read(syncServiceProvider)?.syncNow(),
+          child: list,
+        )
+      : list;
 
   void _clearFilters() {
     _search.clear();
@@ -173,6 +203,65 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     await _open(picked, today);
   }
 
+  /// "Sam" for food someone else put in a shared pantry.
+  String? _addedBy(PantryItem item) {
+    final by = item.addedBy;
+    if (by == null || by == ref.read(meIdProvider)) return null;
+    final name = ref.read(profileNamesProvider).value?[by] ?? '';
+    return name.isEmpty ? null : firstName(name);
+  }
+
+  /// The pantries [item] could move to, by name.
+  List<(PantryChoice, String)> _otherPantries(PantryItem item) => [
+    for (final (c, name) in [
+      (PantryChoice.mine, myPantryName),
+      for (final p in ref.read(sharedPantriesProvider).value ?? const [])
+        (PantryChoice.shared(p.id), p.name),
+    ])
+      if (c.sharedId != item.pantryId) (c, name),
+  ];
+
+  /// Moves [item] to another pantry (asking which when there are more),
+  /// with Undo.
+  Future<void> _move(PantryItem item) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final repo = ref.read(pantryRepositoryProvider);
+    final others = _otherPantries(item);
+    final to = others.length == 1
+        ? others.single
+        : await showAppSheet<(PantryChoice, String)>(
+            context,
+            scrollControlled: true,
+            builder: (context) => SheetScaffold(
+              title: 'Move ${item.name} to',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final o in others)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        o.$1.isMine
+                            ? Icons.kitchen_outlined
+                            : Icons.group_outlined,
+                      ),
+                      title: Text(o.$2),
+                      onTap: () => Navigator.pop(context, o),
+                    ),
+                ],
+              ),
+            ),
+          );
+    if (to == null) return;
+    final moved = await repo.move([item.id], to.$1.sharedId);
+    showSnackOn(
+      messenger,
+      'Moved ${capitalized(item.name)} to ${to.$2}',
+      actionLabel: 'Undo',
+      onAction: () => repo.undoMove(moved),
+    );
+  }
+
   /// Used up or thrown out (a swipe or the sheet), with Undo.
   Future<void> _gone(PantryItem item, PantryGone reason) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -197,7 +286,12 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     final choice = await showAppSheet<_Choice>(
       context,
       scrollControlled: true,
-      builder: (_) => _ItemSheet(item: item, today: today),
+      builder: (_) => _ItemSheet(
+        item: item,
+        today: today,
+        addedBy: _addedBy(item),
+        others: _otherPantries(item),
+      ),
     );
     if (choice == null || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -228,6 +322,8 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
         );
       case _Gone(:final reason):
         await _gone(item, reason);
+      case _Move():
+        await _move(item);
       case _Delete():
         await repo.delete(item.id);
         showSnackOn(
@@ -481,6 +577,10 @@ class _Gone extends _Choice {
   final PantryGone reason;
 }
 
+class _Move extends _Choice {
+  const _Move();
+}
+
 class _Delete extends _Choice {
   const _Delete();
 }
@@ -503,10 +603,21 @@ double nearestLeftChoice(double left) => leftChoices
 /// An item's sheet: how much is left, where it is, its date; used up,
 /// thrown out, or deleted (added by mistake).
 class _ItemSheet extends StatelessWidget {
-  const _ItemSheet({required this.item, required this.today});
+  const _ItemSheet({
+    required this.item,
+    required this.today,
+    this.addedBy,
+    this.others = const [],
+  });
 
   final PantryItem item;
   final Day today;
+
+  /// Who put it in a shared pantry, if it wasn't you.
+  final String? addedBy;
+
+  /// The pantries it could move to.
+  final List<(PantryChoice, String)> others;
 
   @override
   Widget build(BuildContext context) {
@@ -530,6 +641,7 @@ class _ItemSheet extends StatelessWidget {
               if (q != null) leftText(item.copyWith(left: 1)),
               item.place.inThe,
               keepsText(item, today),
+              if (addedBy case final name?) 'added by $name',
             ].join(' · '),
             style: muted,
           ),
@@ -589,6 +701,17 @@ class _ItemSheet extends StatelessWidget {
             },
           ),
           const Divider(height: 24),
+          if (others.isNotEmpty)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.drive_file_move_outlined),
+              title: Text(
+                others.length == 1
+                    ? 'Move to ${others.single.$2}'
+                    : 'Move to another pantry',
+              ),
+              onTap: () => close(const _Move()),
+            ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.check_circle_outline),

@@ -422,6 +422,122 @@ void main() {
     expect(copied, contains('• Garlic: 2 cloves'));
   });
 
+  group('Send some items (D-284)', () {
+    /// The messages handed to Android's share sheet.
+    List<Map<Object?, Object?>> recordShares(WidgetTester tester) {
+      final sent = <Map<Object?, Object?>>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(ShareReceiver.channel, (call) async {
+        if (call.method == 'shareText') sent.add(call.arguments as Map);
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(ShareReceiver.channel, null),
+      );
+      return sent;
+    }
+
+    Future<void> startPicking(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('More options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send some items'));
+      await tester.pumpAndSettle();
+    }
+
+    IconButton send(WidgetTester tester) =>
+        tester.widget(find.widgetWithIcon(IconButton, Icons.send_outlined));
+
+    testWidgets('sends only the picked items, a staple too, and ticks '
+        'nothing', (tester) async {
+      final sent = recordShares(tester);
+      final db = await pumpShopping(tester, day: thursday);
+      await startPicking(tester);
+      expect(find.text('Pick items'), findsOneWidget);
+      expect(find.byTooltip('Add an item'), findsNothing);
+      expect(send(tester).onPressed, isNull);
+
+      await tapText(tester, 'Ground beef');
+      await tapText(tester, 'Garlic');
+      await tapText(tester, 'Onion');
+      await tapText(tester, 'Onion'); // Dropped again.
+      await tapText(tester, 'You probably have · 1');
+      // The first is the section's own line of names.
+      final salt = find.text('Salt').last;
+      await tester.ensureVisible(salt);
+      await tester.pumpAndSettle();
+      await tester.tap(salt);
+      await tester.pumpAndSettle();
+      expect(find.text('3 selected'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+      expect(sent.single['subject'], 'Shopping list');
+      // Store order, and no "freeze it": that's for the cook.
+      expect(
+        sent.single['text'],
+        'From my shopping list:\n'
+        '• Garlic: 2 cloves\n'
+        '• Ground beef: 1 lb\n'
+        '• Salt',
+      );
+
+      // Picking is over, and nothing was ticked off.
+      expect(visibleTitle('Shopping list'), findsOneWidget);
+      expect(find.byTooltip('Add an item'), findsOneWidget);
+      expect(await db.select(db.shoppingItems).get(), isEmpty);
+    });
+
+    testWidgets("Select all takes what's left to buy; a press picks too", (
+      tester,
+    ) async {
+      final sent = recordShares(tester);
+      await pumpShopping(tester, day: thursday);
+      await tester.tap(find.text('Garlic'));
+      await tester.pumpAndSettle();
+      await startPicking(tester);
+      await tester.tap(find.byTooltip('Select all'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 selected'), findsOneWidget);
+      expect(find.byTooltip('Select all'), findsNothing);
+
+      // No item sheet, and the ticked garlic stays ticked.
+      await tester.longPress(find.text('Onion'));
+      await tester.pumpAndSettle();
+      expect(find.text('Aisle'), findsNothing);
+      expect(find.text('1 selected'), findsOneWidget);
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+      expect(
+        sent.single['text'],
+        'From my shopping list:\n• Ground beef: 1 lb',
+      );
+      expect(ticked(tester, 'Garlic'), isTrue);
+    });
+
+    testWidgets('back, ✕ and another list end picking', (tester) async {
+      await pumpShopping(tester, day: thursday);
+      await startPicking(tester);
+      await tapText(tester, 'Onion');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(visibleTitle('Shopping list'), findsOneWidget);
+      expect(ticked(tester, 'Onion'), isFalse);
+
+      // Starts from nothing again.
+      await startPicking(tester);
+      expect(find.text('Pick items'), findsOneWidget);
+      await tester.tap(find.byTooltip('Cancel selection'));
+      await tester.pumpAndSettle();
+      expect(visibleTitle('Shopping list'), findsOneWidget);
+
+      await startPicking(tester);
+      await tapText(tester, 'Onion');
+      await tester.tap(find.text('Mon 21 – Sun 27'));
+      await tester.pumpAndSettle();
+      expect(visibleTitle('Shopping list'), findsOneWidget);
+    });
+  });
+
   testWidgets('Untick all, then Undo', (tester) async {
     await pumpShopping(tester, day: thursday);
     await tester.tap(find.text('Garlic'));
