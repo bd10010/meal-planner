@@ -9,8 +9,12 @@ enough on their own: you shouldn't need an earlier session's transcript.
 ## Status as of 2026-12-28, evening (same session: D-283 built and installed; the two-person try is ready to start)
 - **Both findings below are fixed** (`3fab54e`): D-283 (claimed dishes on Shopping without a period), and the plan bar shows the dates on a second line. **1068 tests** (5 new) pass; 3 of 3 mutations caught. Then a wording fix ("For tomorrow"), committed but not installed yet.
 - **Installed** `3fab54e` on the phone (18:56:58) and the emulator. The emulator is signed in with the owner's second Google account (a test user).
-- **Checked on the emulator, real server:** a new "Test plan" (Mon 28 Dec - Sun 3 Jan, **still there**), BEST Hummus for Tue 29's dinner, claimed: Shopping lists its 6 items under "Test plan", and no period was made.
-- **Next:** the two-person try with the phone (join with the code, live updates, who's eating, claims, the other person's recipe and photo, leave, delete), when the owner isn't using it. Delete "Test plan" at the end.
+- **Checked on the emulator, real server:** a new "Test plan" (Mon 28 Dec - Sun 3 Jan), BEST Hummus for Tue 29's dinner, claimed: Shopping lists its 6 items under "Test plan", and no period was made.
+- **The two-person try passed** (phone = the owner's account, emulator = their second one, Claude over adb with the owner's OK): join with the code; the other person's dish, recipe page and photo arrive; the other device updates by itself in 1-2 s; tapping someone off drops the servings; "I'll make it" on someone else's dish moves its food from their Shopping to yours; Make owner; Leave (a copy stays on the leaver's Mine); rejoin; Delete and its Undo on both devices. No errors in either logcat.
+- **D-283's hand-over tried on the emulator:** cheddar ticked on the shared plan's list, then New period Mon 28 - Sun 3: the dish is on the period's list, cheddar still ticked.
+- All test plans are deleted (3 soft-deleted plans on the server, with their dishes, recipes and photos). The emulator keeps a hummus copy on Tue 29 and the period Mon 28 - Sun 3. It's shut down.
+- **Not tried on a device:** Invite's share sheet, two phones offline at once.
+- **Next:** the owner's OK to merge (steps and message in the entry "Shared plans build" below; add D-283 and 1068 tests to the message), then a build from `main` on the phone for the wording fix. The first findings are closed.
 
 ## Status as of 2026-12-28 (session "Phone and emulator install testing": 5c-1 is on the phone; one-person try passed, two-person try still open)
 - **Installed** `phase-5c-shared-plans` (code as at `98d5e36`; only docs after it), split APKs:
