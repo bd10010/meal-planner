@@ -82,6 +82,29 @@ class PickedTrip extends Notifier<({Day? day, String? sharedPlanId})?> {
       : (day: trip.shoppingDay, sharedPlanId: null);
 }
 
+/// The items picked to send to someone (D-284), by [ShoppingRow.id]; null
+/// when not picking. `HomeShell` reads it too: back ends picking, and the
+/// "+" hides meanwhile.
+final shoppingPickProvider = NotifierProvider<ShoppingPick, Set<String>?>(
+  ShoppingPick.new,
+);
+
+class ShoppingPick extends Notifier<Set<String>?> {
+  @override
+  Set<String>? build() => null;
+
+  void start() => state = const {};
+
+  void toggle(String id) {
+    final picked = state ?? const {};
+    state = picked.contains(id) ? ({...picked}..remove(id)) : {...picked, id};
+  }
+
+  void addAll(Iterable<String> ids) => state = {...?state, ...ids};
+
+  void stop() => state = null;
+}
+
 /// The lists the chips offer: the period under way and the next, another
 /// opened from its 🛒 on the calendar (D-038, D-040), then the shared
 /// plans with a list of their own (D-283). Empty when there are none;
@@ -329,6 +352,11 @@ class ShoppingRow {
     return notes.isEmpty ? text : '$text (${notes.join(', ')})';
   }
 
+  /// "Garlic: 2 cloves", for someone else to buy: no "optional" or
+  /// "freeze it", which are for the cook (D-284).
+  String get sendLine =>
+      line == null || amount.isEmpty ? name : '$name: $amount';
+
   /// Stable across rebuilds, so a row keeps its own widget when it moves.
   String get id => added?.id ?? 'line:$key';
 }
@@ -384,6 +412,12 @@ class ShoppingRows {
     ],
   );
 
+  /// The rows with [ids], in the list's order.
+  List<ShoppingRow> picked(Set<String> ids) => [
+    for (final r in toBuy.followedBy(staples))
+      if (ids.contains(r.id)) r,
+  ];
+
   int get ticked =>
       toBuy.where((r) => r.ticked).length +
       staples.where((r) => r.ticked).length;
@@ -396,6 +430,13 @@ class ShoppingRows {
     }
     return [for (final MapEntry(:key, :value) in groups.entries) (key, value)];
   }
+
+  /// A few items as a message to someone (D-284): in store order, without
+  /// the dates and aisles, which mean little to them.
+  static String sendText(Iterable<ShoppingRow> rows) => [
+    'From my shopping list:',
+    for (final r in rows) '• ${r.sendLine}',
+  ].join('\n');
 
   /// The list as text to send: what's left to buy, by aisle, staples left
   /// out.

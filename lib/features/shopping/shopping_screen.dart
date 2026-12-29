@@ -21,7 +21,8 @@ import 'shopping_providers.dart';
 
 /// The Shopping tab (D-036): everything the next shopping period's meals
 /// need (D-040), by aisle, worked out from the plan each time. A tap ticks an item; press
-/// and hold opens its sheet. Staples wait, folded, at the bottom.
+/// and hold opens its sheet. Staples wait, folded, at the bottom. ⋮ →
+/// "Send some items" turns taps into picking what to send (D-284).
 class ShoppingScreen extends ConsumerStatefulWidget {
   const ShoppingScreen({super.key});
 
@@ -61,40 +62,88 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     final trips = ref.watch(tripChoicesProvider);
     final trip = ref.watch(shownTripProvider);
     final rows = trip == null ? null : ref.watch(shoppingRowsProvider(trip));
+    final picks = ref.watch(shoppingPickProvider);
+    // Another list ends picking, so nothing off screen is sent.
+    ref.listen(
+      shownTripProvider,
+      (_, _) => ref.read(shoppingPickProvider.notifier).stop(),
+    );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Shopping list'),
-        actions: [
-          IconButton(
-            tooltip: 'Share the list',
-            icon: const Icon(Icons.share_outlined),
-            onPressed: trip == null || rows == null || rows.left == 0
-                ? null
-                : () => _share(trip, rows),
-          ),
-          PopupMenuButton<void>(
-            tooltip: 'More options',
-            enabled: trip != null && rows != null,
-            itemBuilder: (_) => [
-              PopupMenuItem(onTap: _refresh, child: const Text('Refresh list')),
-              PopupMenuItem(
-                enabled: rows != null && rows.ticked > 0,
-                onTap: () => _untickAll(trip!, rows!),
-                child: const Text('Untick all'),
-              ),
-            ],
-          ),
-        ],
-      ),
+      appBar: picks != null && rows != null
+          ? _pickBar(rows, picks)
+          : AppBar(
+              title: const Text('Shopping list'),
+              actions: [
+                IconButton(
+                  tooltip: 'Share the list',
+                  icon: const Icon(Icons.share_outlined),
+                  onPressed: trip == null || rows == null || rows.left == 0
+                      ? null
+                      : () => _share(trip, rows),
+                ),
+                PopupMenuButton<void>(
+                  tooltip: 'More options',
+                  enabled: trip != null && rows != null,
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      enabled: rows != null && !rows.isEmpty,
+                      onTap: ref.read(shoppingPickProvider.notifier).start,
+                      child: const Text('Send some items'),
+                    ),
+                    PopupMenuItem(
+                      onTap: _refresh,
+                      child: const Text('Refresh list'),
+                    ),
+                    PopupMenuItem(
+                      enabled: rows != null && rows.ticked > 0,
+                      onTap: () => _untickAll(trip!, rows!),
+                      child: const Text('Untick all'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
       body: trips != null && trips.isEmpty
           ? const _NoPeriods()
           : trip == null || trips == null
           ? const SizedBox.shrink()
           : RefreshIndicator(
               onRefresh: _refresh,
-              child: _list(trips, trip, today, rows),
+              child: _list(trips, trip, today, rows, picks),
             ),
+    );
+  }
+
+  /// While picking what to send: ✕, how many, all that's left to buy, and
+  /// Send.
+  AppBar _pickBar(ShoppingRows rows, Set<String> picks) {
+    final notifier = ref.read(shoppingPickProvider.notifier);
+    final picked = rows.picked(picks);
+    final left = [
+      for (final r in rows.toBuy)
+        if (!r.ticked) r.id,
+    ];
+    return AppBar(
+      leading: IconButton(
+        tooltip: 'Cancel selection',
+        icon: const Icon(Icons.close),
+        onPressed: notifier.stop,
+      ),
+      title: Text(picked.isEmpty ? 'Pick items' : '${picked.length} selected'),
+      actions: [
+        if (!left.every(picks.contains))
+          IconButton(
+            tooltip: 'Select all',
+            icon: const Icon(Icons.select_all),
+            onPressed: () => notifier.addAll(left),
+          ),
+        IconButton(
+          tooltip: 'Send',
+          icon: const Icon(Icons.send_outlined),
+          onPressed: picked.isEmpty ? null : () => _sendPicked(picked),
+        ),
+      ],
     );
   }
 
@@ -103,47 +152,59 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     ShoppingTrip trip,
     Day today,
     ShoppingRows? rows,
-  ) => ListView(
-    // Pull down to refresh even when the list is short.
-    physics: const AlwaysScrollableScrollPhysics(),
-    // Room at the bottom for the "+".
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-    children: [
-      _Header(trips: trips, shown: trip, today: today, rows: rows),
-      if (rows == null)
-        const SizedBox.shrink()
-      else if (rows.isEmpty)
-        _Empty(period: trip.range)
-      else ...[
-        if (rows.nothingPlanned) const _NoMeals(),
-        for (final (aisle, list) in rows.byAisle)
-          _AisleSection(
-            key: ValueKey(aisle),
-            title: aisle.label,
-            rows: list,
-            onTap: (r) => _toggle(trip, r),
-            onHold: (r) => _openItem(r, today),
-          ),
-        if (rows.toBuy.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Text(
-              'Nothing else to buy.',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+    Set<String>? picks,
+  ) {
+    // While picking, a tap or a press picks the item instead.
+    void pick(ShoppingRow r) =>
+        ref.read(shoppingPickProvider.notifier).toggle(r.id);
+    final onTap = picks != null ? pick : (ShoppingRow r) => _toggle(trip, r);
+    final onHold = picks != null
+        ? pick
+        : (ShoppingRow r) => _openItem(r, today);
+    return ListView(
+      // Pull down to refresh even when the list is short.
+      physics: const AlwaysScrollableScrollPhysics(),
+      // Room at the bottom for the "+".
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+      children: [
+        _Header(trips: trips, shown: trip, today: today, rows: rows),
+        if (rows == null)
+          const SizedBox.shrink()
+        else if (rows.isEmpty)
+          _Empty(period: trip.range)
+        else ...[
+          if (rows.nothingPlanned) const _NoMeals(),
+          for (final (aisle, list) in rows.byAisle)
+            _AisleSection(
+              key: ValueKey(aisle),
+              title: aisle.label,
+              rows: list,
+              picks: picks,
+              onTap: onTap,
+              onHold: onHold,
+            ),
+          if (rows.toBuy.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Text(
+                'Nothing else to buy.',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-        if (rows.staples.isNotEmpty)
-          _Staples(
-            key: const ValueKey('staples'),
-            rows: rows.staples,
-            onTap: (r) => _toggle(trip, r),
-            onHold: (r) => _openItem(r, today),
-          ),
+          if (rows.staples.isNotEmpty)
+            _Staples(
+              key: const ValueKey('staples'),
+              rows: rows.staples,
+              picks: picks,
+              onTap: onTap,
+              onHold: onHold,
+            ),
+        ],
       ],
-    ],
-  );
+    );
+  }
 
   /// Reads the periods, today's date and the plan again (D-052 item 7,
   /// D-054). The list follows the plan by itself (D-036); this is for
@@ -245,16 +306,32 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
 
   /// Android's share sheet with what's left to buy; without one, the
   /// clipboard.
-  Future<void> _share(ShoppingTrip trip, ShoppingRows rows) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final text = rows.shareText(trip);
-    final shared = await ShareReceiver.shareText(
-      text,
-      subject: 'Shopping list · ${tripTitle(trip)}',
+  Future<void> _share(ShoppingTrip trip, ShoppingRows rows) => _sendText(
+    rows.shareText(trip),
+    subject: 'Shopping list · ${tripTitle(trip)}',
+    copied: 'Copied the list',
+  );
+
+  /// The same with only the picked items (D-284), and picking ends. They
+  /// stay unticked: sending isn't buying.
+  Future<void> _sendPicked(List<ShoppingRow> picked) {
+    ref.read(shoppingPickProvider.notifier).stop();
+    return _sendText(
+      ShoppingRows.sendText(picked),
+      subject: 'Shopping list',
+      copied: 'Copied ${plural(picked.length, 'item')}',
     );
-    if (shared) return;
+  }
+
+  Future<void> _sendText(
+    String text, {
+    required String subject,
+    required String copied,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (await ShareReceiver.shareText(text, subject: subject)) return;
     await Clipboard.setData(ClipboardData(text: text));
-    showSnackOn(messenger, 'Copied the list');
+    showSnackOn(messenger, copied);
   }
 
   Future<void> _untickAll(ShoppingTrip trip, ShoppingRows rows) async {
@@ -504,12 +581,14 @@ class _AisleSection extends StatelessWidget {
     super.key,
     required this.title,
     required this.rows,
+    required this.picks,
     required this.onTap,
     required this.onHold,
   });
 
   final String title;
   final List<ShoppingRow> rows;
+  final Set<String>? picks;
   final ValueChanged<ShoppingRow> onTap;
   final ValueChanged<ShoppingRow> onHold;
 
@@ -540,6 +619,7 @@ class _AisleSection extends StatelessWidget {
                   _ItemTile(
                     key: ValueKey(r.id),
                     row: r,
+                    picked: picks?.contains(r.id),
                     onTap: () => onTap(r),
                     onHold: () => onHold(r),
                   ),
@@ -557,11 +637,13 @@ class _Staples extends StatelessWidget {
   const _Staples({
     super.key,
     required this.rows,
+    required this.picks,
     required this.onTap,
     required this.onHold,
   });
 
   final List<ShoppingRow> rows;
+  final Set<String>? picks;
   final ValueChanged<ShoppingRow> onTap;
   final ValueChanged<ShoppingRow> onHold;
 
@@ -588,6 +670,7 @@ class _Staples extends StatelessWidget {
               _ItemTile(
                 key: ValueKey(r.id),
                 row: r,
+                picked: picks?.contains(r.id),
                 onTap: () => onTap(r),
                 onHold: () => onHold(r),
               ),
@@ -603,11 +686,15 @@ class _ItemTile extends StatelessWidget {
   const _ItemTile({
     super.key,
     required this.row,
+    required this.picked,
     required this.onTap,
     required this.onHold,
   });
 
   final ShoppingRow row;
+
+  /// Whether it's picked to be sent; null when not picking (D-284).
+  final bool? picked;
   final VoidCallback onTap;
   final VoidCallback onHold;
 
@@ -616,9 +703,24 @@ class _ItemTile extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final ticked = row.ticked;
+    final picked = this.picked;
     return ListTile(
       contentPadding: const EdgeInsets.only(left: 4, right: 16),
-      leading: Checkbox(value: ticked, onChanged: (_) => onTap()),
+      selected: picked ?? false,
+      selectedTileColor: theme.colorScheme.secondaryContainer,
+      selectedColor: theme.colorScheme.onSecondaryContainer,
+      // Round while picking, so it doesn't look like ticking off. As wide
+      // as the tick box, so the names don't move.
+      leading: picked == null
+          ? Checkbox(value: ticked, onChanged: (_) => onTap())
+          : SizedBox.square(
+              dimension: 48,
+              child: Icon(
+                picked ? Icons.check_circle : Icons.circle_outlined,
+                color: picked ? theme.colorScheme.primary : muted,
+                semanticLabel: picked ? 'Selected' : 'Not selected',
+              ),
+            ),
       title: Text(
         row.name,
         style: ticked
