@@ -31,7 +31,7 @@ Short replies are just how the owner types. They don't mean impatience or unhapp
 ## Commands (Windows; `flutter` is on PATH)
 - `flutter pub get`: fetch packages
 - `flutter analyze`: static checks (must be clean)
-- `flutter test`: unit and widget tests. The whole suite in three parallel parts: L-288, started 12 s apart (L-308)
+- `python tool/run_tests.py`: the whole test suite, in three parallel parts split by file, 4 to 5 minutes (L-314; not `--total-shards`). One session at a time. `flutter test <files>` for the ones a change touches.
 - `dart format lib test`: format (D-014: all code is formatted, always)
 - `dart run build_runner build --force-jit`: regenerate Drift code after changing `lib/data/db/tables.dart` or `database.dart`. **`--force-jit` is required** (L-016). Commit the generated `database.g.dart`.
 - After a schema change (bump `schemaVersion`, add the `onUpgrade` step; a step that reads existing data uses plain SQL, `customSelect`, so later column changes can't break it, D-041): `dart run drift_dev schema dump lib/data/db/database.dart drift_schemas/`, then `dart run drift_dev schema generate drift_schemas/ test/generated_migrations/`, and add a case to `test/data/migration_test.dart` (D-032). Commit the snapshots and the generated test files.
@@ -65,8 +65,9 @@ Short replies are just how the owner types. They don't mean impatience or unhapp
 Google sign-in is in Testing: each friend's Gmail must be added as a test user first (D-276). Small follow-up: ask the owner to turn Supabase's Email provider off (PROGRESS, "Accounts and sync setup", part 2). **The emulator has v24 as an x86_64 split build (code 4001): install only split builds with v24 there.**
 Not built, ask the owner when it fits: whatever is left of 1e (meal times and reminders exist, D-091; check PLAN.md), 1g (backup zip), 1h part 2, D-060's notes (produce costs too low, Adjust's layout).
 **Merged with it, also to be confirmed: 1ac, a day's nutrition in columns on Plan → List** (D-304; no schema change), worktree `B:\Personal\Meal-Plan_totals`. Built for the phone, not installed yet.
-**Built on top, not in `main` and not on the phone: usernames** (D-305), branch `phase-5d-usernames` in `B:\Personal\Meal-Plan_usernames`; still v24, server applied. Next steps: PROGRESS, first section. The people-list session builds on it (`phase-5d-people-list`, `B:\Personal\Meal-Plan_people`).
-**Doc numbers:** up to D-305, L-310 and L-312 are used; L-311 is free; `phase-5d-people-list` takes D-306 and L-313 on (after the highest in the files; the gaps below stay unused).
+**Built on top, not in `main` and not on the phone:** branch **`phase-5d-people-list`** (`B:\Personal\Meal-Plan_people`): Friends as a list of people, with someone's recipes sifted like Mine (D-306), and **usernames** (D-305, from `phase-5d-usernames`). It contains `main` with 5d and 1ac: **the one build to install**, still v24, 1198 tests. Next steps: PROGRESS, first section.
+**Being built on top of that:** 5e, an Explore tab and Home as a feed (`phase-5e-explore`, `B:\Personal\Meal-Plan_feed`, schema v25).
+**Doc numbers:** up to D-306 and L-314 are used (L-311 is free); 5e takes D-310 to D-319 and L-320 to L-329. The next free ones are **D-307** and **L-315**.
 **Old worktrees** (`B:\Personal\Meal-Plan_3b`, `_amount`, `_bought`, `_c1z`, `_drinks`, `_foods`, `_include`, `_items`, `_labels`, `_meals`, `_scan`, `_share`, `_sides`, `_sides2`, `_sidesearch`, `_split`, `_targets`, `_versions`, `_pantry`, `_shop`): every branch in them is merged. Remove one (`git worktree remove`) when no session is using it; `_share` (`phase-5a-send-recipe`) holds the Pixel 3a emulator's notes in PROGRESS.
 
 ## Rules from past lessons
