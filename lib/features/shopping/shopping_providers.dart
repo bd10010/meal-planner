@@ -150,6 +150,7 @@ final shoppingRowsProvider = Provider.autoDispose
       final items = ref.watch(shoppingItemsProvider(trip)).value;
       final prefs = ref.watch(shoppingPrefsProvider).value;
       final pantry = ref.watch(pantryItemsProvider).value;
+      final picks = ref.watch(pantryChoicesProvider).value;
       final today = Day.of(ref.watch(clockProvider)());
       final before = today.isBefore(trip.range.start)
           ? ref
@@ -164,6 +165,7 @@ final shoppingRowsProvider = Provider.autoDispose
           items == null ||
           prefs == null ||
           pantry == null ||
+          picks == null ||
           before == null) {
         return null;
       }
@@ -179,6 +181,8 @@ final shoppingRowsProvider = Provider.autoDispose
         ],
         pantry,
         before: before,
+        // Each meal checks only the pantry its plan uses (D-279).
+        uses: (s, i) => picks.forPlan(s.sharedPlanId).has(i),
       );
       return ShoppingRows([
         for (final line in lines)

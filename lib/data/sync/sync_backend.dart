@@ -19,6 +19,9 @@ const syncedTables = [
   'plan_members',
   'planned_meals',
   'meal_eaters',
+  'shared_pantries',
+  'pantry_members',
+  'pantry_items',
 ];
 
 /// The server couldn't be reached (no internet, a timeout). Nothing was
@@ -32,7 +35,8 @@ class SyncOffline implements Exception {
 }
 
 /// The server said no: [key] is an RPC's error (`no_plan`, `not_owner`,
-/// `not_member`, `owner_cannot_leave`, `no_profile`), or `permission` for
+/// `not_member`, `owner_cannot_leave`, `no_profile`, and a pantry's
+/// `no_pantry`, `last_member`, `not_alone`), or `permission` for
 /// row-level security, or `error` for anything else ([detail] says what).
 class SyncRejected implements Exception {
   const SyncRejected(this.key, [this.detail]);

@@ -144,11 +144,16 @@ class PantryCover {
 /// ("salt") is covered by any item; so is a line whose amount can't be
 /// compared with the item's ("You probably have" says so). Items are
 /// shared between lines in list order.
+///
+/// [uses]: whether a source's meal may use an item. A plan checks only its
+/// own pantry (D-279), and [items] may hold the food of several.
 Map<String, PantryCover> pantryCover(
   Iterable<ShoppingLine> lines,
   Iterable<PantryItem> items, {
   Iterable<ShoppingSource> before = const [],
+  bool Function(ShoppingSource source, PantryItem item)? uses,
 }) {
+  bool may(ShoppingSource s, PantryItem i) => uses == null || uses(s, i);
   final pool = _Pool(items);
   for (final s in before.map(unitFromName)) {
     if (s.optional || s.made) continue;
@@ -156,7 +161,7 @@ Map<String, PantryCover> pantryCover(
     if (q == null || q <= 0) continue;
     pool.use(
       Portion(q, s.unit, s.name),
-      (i) => i.goodOn(s.day) && sameFood(i, s.name, unit: s.unit),
+      (i) => may(s, i) && i.goodOn(s.day) && sameFood(i, s.name, unit: s.unit),
     );
   }
   pool.reset();
@@ -170,6 +175,7 @@ Map<String, PantryCover> pantryCover(
     ];
     for (final s in sources) {
       bool fits(PantryItem i) =>
+          may(s, i) &&
           i.goodOn(s.day) &&
           (i.key == line.key || sameFood(i, s.name, unit: s.unit));
       final q = s.scaled;

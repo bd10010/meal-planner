@@ -40,6 +40,7 @@ class ShoppingSource {
     this.optional = false,
     this.addedOn,
     this.made = false,
+    this.sharedPlanId,
   });
 
   final String mealId;
@@ -62,6 +63,10 @@ class ShoppingSource {
   /// Its meal is marked made: its food has come off the pantry already
   /// (D-065).
   final bool made;
+
+  /// The shared plan its meal is on (null: your own), which decides the
+  /// pantry it checks (D-279).
+  final String? sharedPlanId;
 
   /// What to buy for this line: the top of a range, scaled. Null when the
   /// recipe gives no amount ("salt").
@@ -91,6 +96,7 @@ class ShoppingSource {
     optional: optional,
     addedOn: addedOn,
     made: made,
+    sharedPlanId: sharedPlanId,
   );
 }
 

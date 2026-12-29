@@ -23,6 +23,8 @@ class Phone {
     backend = server.as(userId);
     sync = SyncService(db, backend, recipes, files);
     shared = SharedPlanRepository(db, backend, sync);
+    pantry = PantryRepository(db);
+    pantries = SharedPantryRepository(db, backend, sync, pantry);
   }
 
   final FakeSyncServer server;
@@ -36,6 +38,8 @@ class Phone {
   late final FakeSyncBackend backend;
   late final SyncService sync;
   late final SharedPlanRepository shared;
+  late final PantryRepository pantry;
+  late final SharedPantryRepository pantries;
 
   /// Signs in as [name]: the phone's profile takes the account's id, and
   /// the server has it (what `AccountRepository.link` does).
@@ -90,6 +94,24 @@ class Phone {
     docs.deleteSync(recursive: true);
   }
 }
+
+/// Ben makes the pantry "Apartment"; Sam joins with its code, unless
+/// [samJoins] is false.
+Future<String> apartment(
+  FakeSyncServer server,
+  Phone ben,
+  Phone sam, {
+  bool samJoins = true,
+  bool bringMine = false,
+}) async {
+  final id = await ben.pantries.create(name: 'Apartment', bringMine: bringMine);
+  await ben.sync.syncNow();
+  if (samJoins) await sam.pantries.join(pantryCode(server, id));
+  return id;
+}
+
+String pantryCode(FakeSyncServer server, String id) =>
+    server.row('shared_pantries', id)!['invite_code']! as String;
 
 /// Sat 9 Jan 2027, Game night's day.
 final sat9 = Day(2027, 1, 9);

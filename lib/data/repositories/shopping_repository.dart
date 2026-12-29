@@ -124,6 +124,7 @@ class ShoppingRepository {
     optional: ing.optional,
     addedOn: Day.of(meal.createdAt.toLocal()),
     made: meal.status == MealStatus.made,
+    sharedPlanId: meal.sharedPlanId,
   );
 
   // ---------------------------------------------------------------------

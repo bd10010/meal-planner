@@ -20,6 +20,7 @@ import 'repositories/plan_repository.dart';
 import 'repositories/pantry_repository.dart';
 import 'repositories/receipt_repository.dart';
 import 'repositories/recipe_repository.dart';
+import 'repositories/shared_pantry_repository.dart';
 import 'repositories/shared_plan_repository.dart';
 import 'repositories/settings_repository.dart';
 import 'repositories/shopping_repository.dart';
@@ -40,6 +41,7 @@ export 'repositories/pantry_repository.dart';
 export 'repositories/receipt_repository.dart';
 export 'repositories/recipe_repository.dart';
 export 'repositories/settings_repository.dart';
+export 'repositories/shared_pantry_repository.dart';
 export 'repositories/shared_plan_repository.dart';
 export 'repositories/shopping_repository.dart';
 export 'repositories/weight_repository.dart';
@@ -320,6 +322,19 @@ final sharedPlanRepositoryProvider = Provider<SharedPlanRepository?>((ref) {
     ref.watch(databaseProvider),
     ref.watch(syncBackendProvider),
     sync,
+  );
+});
+
+/// Making, joining and leaving shared pantries (5c-3): null while signed
+/// out. What's in them is [pantryRepositoryProvider]'s.
+final sharedPantryRepositoryProvider = Provider<SharedPantryRepository?>((ref) {
+  final sync = ref.watch(syncServiceProvider);
+  if (sync == null) return null;
+  return SharedPantryRepository(
+    ref.watch(databaseProvider),
+    ref.watch(syncBackendProvider),
+    sync,
+    ref.watch(pantryRepositoryProvider),
   );
 });
 

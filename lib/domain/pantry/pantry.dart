@@ -44,6 +44,8 @@ class PantryItem {
     required this.place,
     required this.addedOn,
     this.expiresOn,
+    this.pantryId,
+    this.addedBy,
   });
 
   final String id;
@@ -69,6 +71,12 @@ class PantryItem {
   /// The last day it's good on (an estimate the owner can change); null:
   /// it keeps (frozen, dry goods, or no source gave a number).
   final Day? expiresOn;
+
+  /// The shared pantry it's in (5c-3); null: My pantry.
+  final String? pantryId;
+
+  /// Who put it in the shared pantry: a profile's id.
+  final String? addedBy;
 
   /// The amount still there, in [unit]; null when the amount isn't known.
   double? get quantityLeft => quantity == null ? null : quantity! * left;
@@ -96,6 +104,8 @@ class PantryItem {
     place: place,
     addedOn: addedOn,
     expiresOn: expiresOn,
+    pantryId: pantryId,
+    addedBy: addedBy,
   );
 
   @override

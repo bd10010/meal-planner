@@ -12,7 +12,41 @@ export '../sharing/shared_meals.dart' show eaterId;
 import '../sync/sync_backend.dart';
 import '../sync/sync_service.dart';
 
-/// Why a shared-plan action didn't work, in words for the person.
+const offlineMessage =
+    "You're offline. Check the internet connection and try again.";
+
+/// The server's refusals that plans and pantries share, in words.
+String sharingMessage(SyncRejected e) => switch (e.key) {
+  'no_profile' => 'Sign in again, then try once more.',
+  _ => "The server couldn't do that (${e.detail ?? e.key}).",
+};
+
+/// The row an RPC returned.
+ServerRow rpcRow(Object? v) => switch (v) {
+  final Map<String, Object?> m => m,
+  final Map m => m.cast<String, Object?>(),
+  final List l when l.isNotEmpty && l.first is Map =>
+    (l.first as Map).cast<String, Object?>(),
+  _ => throw const SharedPlanException("The server's answer was empty."),
+};
+
+/// Members' profiles as people: you first, then by name.
+List<PlanPerson> peopleOf(List<(String, Profile?)> members) =>
+    [
+      for (final (id, profile) in members)
+        PlanPerson(
+          profileId: id,
+          name: profile?.displayName ?? '',
+          isMe: profile?.isMe ?? false,
+        ),
+    ]..sort(
+      (a, b) => a.isMe != b.isMe
+          ? (a.isMe ? -1 : 1)
+          : a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+    );
+
+/// Why a shared plan's or pantry's action didn't work, in words for the
+/// person.
 class SharedPlanException implements Exception {
   const SharedPlanException(this.message);
   final String message;
@@ -49,7 +83,7 @@ class SharedPlanRepository {
       'p_start_day': start.iso,
       'p_end_day': end.iso,
     });
-    await _sync.applyServerPlan(_row(row));
+    await _sync.applyServerPlan(rpcRow(row));
     if (bringMyMeals) await _bring(id, start, end);
     return id;
   }
@@ -57,7 +91,7 @@ class SharedPlanRepository {
   /// Joins the plan with invite [code] (any case, dashes and spaces
   /// ignored). Returns its id.
   Future<String> join(String code) async {
-    final row = _row(await _call('join_shared_plan', {'p_code': code}));
+    final row = rpcRow(await _call('join_shared_plan', {'p_code': code}));
     await _sync.applyServerPlan(row);
     return row['id']! as String;
   }
@@ -137,21 +171,12 @@ class SharedPlanRepository {
     final q = _db.select(m).join([
       leftOuterJoin(p, p.id.equalsExp(m.profileId)),
     ])..where(m.planId.equals(planId) & m.deletedAt.isNull());
-    return q.watch().map((rows) {
-      final people = [
+    return q.watch().map(
+      (rows) => peopleOf([
         for (final row in rows)
-          PlanPerson(
-            profileId: row.readTable(m).profileId,
-            name: row.readTableOrNull(p)?.displayName ?? '',
-            isMe: row.readTableOrNull(p)?.isMe ?? false,
-          ),
-      ];
-      return people..sort(
-        (a, b) => a.isMe != b.isMe
-            ? (a.isMe ? -1 : 1)
-            : a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-      );
-    });
+          (row.readTable(m).profileId, row.readTableOrNull(p)),
+      ]),
+    );
   }
 
   /// Who's tapped off each dish of [planId]: dish id → profile ids.
@@ -510,9 +535,7 @@ class SharedPlanRepository {
     try {
       return await _backend.rpc(rpc, params);
     } on SyncOffline {
-      throw const SharedPlanException(
-        "You're offline. Check the internet connection and try again.",
-      );
+      throw const SharedPlanException(offlineMessage);
     } on SyncRejected catch (e) {
       throw SharedPlanException(switch (e.key) {
         'no_plan' => 'No plan has that code.',
@@ -520,19 +543,10 @@ class SharedPlanRepository {
         'not_member' => "You're not in that plan any more.",
         'owner_cannot_leave' =>
           'Make someone else the owner first, or delete the plan.',
-        'no_profile' => 'Sign in again, then try once more.',
-        _ => "The server couldn't do that (${e.detail ?? e.key}).",
+        _ => sharingMessage(e),
       });
     }
   }
-
-  static ServerRow _row(Object? v) => switch (v) {
-    final Map<String, Object?> m => m,
-    final Map m => m.cast<String, Object?>(),
-    final List l when l.isNotEmpty && l.first is Map =>
-      (l.first as Map).cast<String, Object?>(),
-    _ => throw const SharedPlanException("The server's answer was empty."),
-  };
 
   /// "Sat 9 Jan" or "Sat 9 – Sun 10 Jan": the name when none is given.
   static String datesName(Day start, Day end) {
