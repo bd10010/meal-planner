@@ -84,6 +84,8 @@ void main() {
     await openRecipe(tester, 'Potatoes');
 
     // The first method is chosen at first.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -120));
+    await tester.pumpAndSettle();
     expect(find.text('Roast in the oven.'), findsOneWidget);
     expect(find.text('Air fry.'), findsNothing);
     await tester.tap(find.widgetWithText(ChoiceChip, 'Air fryer'));

@@ -411,6 +411,57 @@ void main() {
     expect(find.text('Rice'), findsOneWidget);
   });
 
+  testWidgets("chosen recipes (D-300) check your meals' pantry too: their "
+      "list, and the recipe page's sheet", (tester) async {
+    final w = await pumpSam(tester, flat: true);
+    final id = await addRecipe(w.db, 'Omelette', ingredients: '2 eggs');
+    // A list of their own: no period.
+    final periods = PeriodRepository(w.db, PlanRepository(w.db));
+    await periods.deletePeriod(
+      (await tester.runAsync(() => periods.watchPeriods().first))!.single.id,
+    );
+    await ChosenRecipeRepository(w.db).choose({id: null});
+    await tester.pumpAndSettle();
+
+    Future<void> sheetSays(Matcher atHome) async {
+      await tester.tap(navTab('Library'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Omelette'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Shopping list'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Shopping list'));
+      await tester.pumpAndSettle();
+      expect(find.text('You probably have'), atHome);
+      await pressBack(tester);
+      await pressBack(tester);
+    }
+
+    await sheetSays(findsNothing);
+    await tester.tap(navTab('Shopping'));
+    await tester.pumpAndSettle();
+    expect(find.text('Eggs'), findsOneWidget);
+    expect(find.textContaining('You probably have'), findsNothing);
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pantry it checks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pantry for your meals'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ListTile, 'Apartment'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your meals use Apartment'), findsOneWidget);
+    expect(find.text('You probably have · 1'), findsOneWidget);
+    await sheetSays(findsOneWidget);
+
+    // Changed while Shopping is in the background (L-305).
+    await w.pantry.pick(null, PantryChoice.mine);
+    await tester.pumpAndSettle();
+    await tester.tap(navTab('Shopping'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('You probably have'), findsNothing);
+  });
+
   testWidgets('offline, making one says so and keeps what was typed', (
     tester,
   ) async {

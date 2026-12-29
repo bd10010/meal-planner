@@ -29,6 +29,52 @@ enough on their own: you shouldn't need an earlier session's transcript.
   pantry their shopping list checks. Schema v22. D-290, D-291.
   ```
 
+## Status as of 2026-12-28, night (session "Shop for chosen recipes": 1d2 built, D-300; seen on the emulator, not on the phone)
+- **Branch `phase-1d2-shop-recipes`** (pushed), in the worktree `B:\Personal\Meal-Plan_shop`. It contains `main` (`7eec10c`), the shared pantries' schema commit `9675a57` (v22, nothing in the app uses it) and `phase-5c-send-items` (D-284). **Schema v23** (`chosen_recipes`).
+- **Built (D-300):**
+  - `ChosenRecipes` (`tables.dart`), `lib/data/repositories/chosen_recipe_repository.dart` (`choose`, `undoChoose`, `setServings`, `remove`, `restore`, `setBought`, `clearBought`), `ShoppingRepository.tick`.
+  - `ShoppingSource.chosenId`, `ShoppingLine.only`, `ShoppingTrip.chosen`; `shoppingRowsProvider` mixes them in; `ShoppingRow.whole` / `line` (all of it / what's still missing).
+  - `lib/features/shopping/chosen_recipes.dart`: the chips, a chosen recipe's sheet, the recipe page's "Shopping list" sheet, `shopForRecipes`. The Library's cart button, the recipe page's button.
+- **Checked:** analyze clean, **1097 tests** pass (26 new with D-284's 3), 6 of 6 mutations caught (one only after a test was added).
+- **Checked on the emulator 2026-12-28, 20:05-20:12:** `install -r` of the x86_64 split (SHA-1 `55516493…2f3a`) over the pantry session's v22 build: v22 → v23 on real data, nothing lost, `firstInstallTime` kept. Seen working, light and dark: the Library's cart and its "Added 2 recipes" message, the chips, garlic added up from a planned and a chosen recipe, an item's sheet, the servings sheet, the recipe page's "Shopping list" sheet ("On your shopping list" once it's there), ticking Butter crossing out only the omelette, × and Undo (what was bought stays bought). No app errors in logcat. **Only in widget tests, not seen on a device:** a list of its own with no period, a chip with a long title, tapping "Add to shopping list" on the recipe page.
+- **The emulator now has v23** (its test picks are removed, light mode): a build installed there needs this branch's step 23.
+- **Next steps:**
+  1. The owner's OK, then the phone: `flutter build apk --release --split-per-abi --target-platform android-arm64` and `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. It has D-284 too, so both can be tried at once. **After that, never install a build without v23.**
+  2. The owner's try (scene): Library → hold Chili, tap Pancakes → the cart → Shopping shows both. Tick everything Chili needs: it's crossed out and stays until its ×.
+  3. When they say it works: merge with the message below.
+- **Merge message** (merge `phase-5c-send-items` first, once the owner has tried it; `main` then also gets v22's tables):
+  ```
+  Merge phase-1d2-shop-recipes: shop for recipes without planning them (1d2)
+
+  Library: select recipes, tap the cart. They join the list Shopping opens
+  on, amounts added up; with no period they get a list of their own. A
+  recipe's page has "Shopping list" with "Add to shopping list". Each
+  chosen recipe stays, struck through once bought, until its x is tapped,
+  and keeps what was bought for it itself (D-300).
+  Schema v23: chosen_recipes (v22: shared pantries, not used yet).
+  1097 tests.
+  ```
+- **Doc numbers:** D-300, L-305 used here. "Shared pantries" has D-290 on and L-295 on. Next free: D-301, L-306.
+
+## Status as of 2026-12-28, night (session "Shopping list texting": send some list items, D-284; waiting for the owner's try)
+- **Branch `phase-5c-send-items`** (pushed), from `main` at `7eec10c`, in `b:\Personal\Meal-Plan_Repo`. Code `866b258`. No schema change (v21).
+- **Built:** Shopping → ⋮ → Send some items (D-284): `shoppingPickProvider`, `ShoppingRows.picked` / `sendText`, `ShoppingRow.sendLine` (`shopping_providers.dart`); `_pickBar`, `_sendPicked` (`shopping_screen.dart`); back and the "+" (`home_shell.dart`).
+- **Checked:** analyze clean, **1071 tests** (3 new), 3 of 3 mutations caught. On the emulator: picked two items, Send opened the share sheet with just those two, back returned to the list with nothing ticked. No message was actually sent. **Not on the phone** (it wasn't plugged in).
+- **Next steps:**
+  1. Phone plugged in: `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (built 19:22, SHA-1 `dc99a8dc…`, signer `fc952658…`). It has all of `main`, so it replaces the merged build that was waiting (below).
+  2. The owner's try: Shopping → ⋮ → Send some items, tap a few, Send, pick Messages.
+  3. When they say it works, merge with the message below.
+- **Merge message:**
+  ```
+  Merge phase-5c-send-items: send some of the shopping list as text
+
+  Shopping > menu > Send some items: tap what someone should get, then
+  Send opens the share sheet with just those, in store order (D-284).
+  The share button still sends the whole list. Nothing is ticked off.
+  1071 tests; no schema change.
+  ```
+- **Other sessions running:** "Shared pantries" (5c-3; worktree `B:\Personal\Meal-Plan_pantry`, `phase-5c-shared-pantries`, D-290 on, L-295 on) and "Shopping list for chosen recipes" (1d2; worktree `B:\Personal\Meal-Plan_shop`, `phase-1d2-shop-recipes`, D-300 on, L-305 on). **Both claimed schema v22**; told to settle it between them. Both touch the Shopping files.
+
 ## Status as of 2026-12-28, evening (session "Phone and emulator install testing", part 2: 5c-1 tried by two people and merged; D-283)
 - **Both findings of part 1 (below) are fixed** (`3fab54e`): D-283 (claimed dishes on Shopping without a period), and the plan bar shows the dates on a second line. **1068 tests** (5 new) pass; 3 of 3 mutations caught. Then a wording fix ("For tomorrow").
 - **Installed** `3fab54e` on the phone (18:56:58) and the emulator. The emulator is signed in with the owner's second Google account (a test user).

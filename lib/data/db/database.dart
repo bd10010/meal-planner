@@ -59,6 +59,7 @@ part 'database.g.dart';
     SyncOutbox,
     SyncState,
     SyncApplying,
+    ChosenRecipes,
   ],
   include: {'sync.drift'},
 )
@@ -70,7 +71,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 22;
+  int get schemaVersion => 23;
 
   /// v19's step (D-241): `own_foods` again with `kcal`, `protein`, `fat`
   /// and `carbs` nullable, every other column as it was; a food whose four
@@ -377,6 +378,18 @@ class AppDatabase extends _$AppDatabase {
         ]) {
           await customStatement(sql);
         }
+      }
+      // v23 (1d2, D-300): recipes to shop for without planning them. Plain
+      // SQL (L-087).
+      if (step(23)) {
+        await customStatement(
+          'CREATE TABLE "chosen_recipes" ("id" TEXT NOT NULL, '
+          '"created_at" TEXT NOT NULL, "updated_at" TEXT NOT NULL, '
+          '"deleted_at" TEXT NULL, '
+          '"recipe_id" TEXT NOT NULL REFERENCES recipes (id), '
+          '"servings" INTEGER NOT NULL, '
+          '"bought" TEXT NOT NULL DEFAULT \'[]\', PRIMARY KEY (id))',
+        );
       }
     },
     beforeOpen: (details) async {

@@ -19,11 +19,13 @@ import '../pantry/pantry_providers.dart';
 import '../pantry/shared_pantry.dart';
 import '../plan/plan_format.dart';
 import '../plan/plan_providers.dart';
+import 'chosen_recipes.dart';
 import 'shopping_providers.dart';
 
 /// The Shopping tab (D-036): everything the next shopping period's meals
 /// need (D-040), by aisle, worked out from the plan each time. A tap ticks an item; press
-/// and hold opens its sheet. Staples wait, folded, at the bottom.
+/// and hold opens its sheet. Staples wait, folded, at the bottom. ⋮ →
+/// "Send some items" turns taps into picking what to send (D-284).
 class ShoppingScreen extends ConsumerStatefulWidget {
   const ShoppingScreen({super.key});
 
@@ -63,51 +65,101 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     final trips = ref.watch(tripChoicesProvider);
     final trip = ref.watch(shownTripProvider);
     final rows = trip == null ? null : ref.watch(shoppingRowsProvider(trip));
+    final picks = ref.watch(shoppingPickProvider);
     final hasSharedPantry =
         ref.watch(sharedPantriesProvider).value?.isNotEmpty ?? false;
+    // Another list ends picking, so nothing off screen is sent.
+    ref.listen(
+      shownTripProvider,
+      (_, _) => ref.read(shoppingPickProvider.notifier).stop(),
+    );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Shopping list'),
-        actions: [
-          IconButton(
-            tooltip: 'Share the list',
-            icon: const Icon(Icons.share_outlined),
-            onPressed: trip == null || rows == null || rows.left == 0
-                ? null
-                : () => _share(trip, rows),
-          ),
-          PopupMenuButton<void>(
-            tooltip: 'More options',
-            enabled: trip != null && rows != null,
-            itemBuilder: (_) => [
-              PopupMenuItem(onTap: _refresh, child: const Text('Refresh list')),
-              PopupMenuItem(
-                enabled: rows != null && rows.ticked > 0,
-                onTap: () => _untickAll(trip!, rows!),
-                child: const Text('Untick all'),
-              ),
-              if (trip != null && (trip.isShared || hasSharedPantry))
-                PopupMenuItem(
-                  onTap: () => pickPantryFor(
-                    context,
-                    sharedPlanId: trip.sharedPlanId,
-                    planName: trip.name,
-                  ),
-                  child: const Text('Pantry it checks'),
+      appBar: picks != null && rows != null
+          ? _pickBar(rows, picks)
+          : AppBar(
+              title: const Text('Shopping list'),
+              actions: [
+                IconButton(
+                  tooltip: 'Share the list',
+                  icon: const Icon(Icons.share_outlined),
+                  onPressed: trip == null || rows == null || rows.left == 0
+                      ? null
+                      : () => _share(trip, rows),
                 ),
-            ],
-          ),
-        ],
-      ),
+                PopupMenuButton<void>(
+                  tooltip: 'More options',
+                  enabled: trip != null && rows != null,
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      enabled: rows != null && !rows.isEmpty,
+                      onTap: ref.read(shoppingPickProvider.notifier).start,
+                      child: const Text('Send some items'),
+                    ),
+                    PopupMenuItem(
+                      onTap: _refresh,
+                      child: const Text('Refresh list'),
+                    ),
+                    PopupMenuItem(
+                      enabled: rows != null && rows.ticked > 0,
+                      onTap: () => _untickAll(trip!, rows!),
+                      child: const Text('Untick all'),
+                    ),
+                    if (trip != null && (trip.isShared || hasSharedPantry))
+                      PopupMenuItem(
+                        onTap: () => pickPantryFor(
+                          context,
+                          sharedPlanId: trip.sharedPlanId,
+                          // The chosen recipes' list has a name too (D-300),
+                          // but checks the pantry of your own meals.
+                          planName: trip.isShared ? trip.name : null,
+                        ),
+                        child: const Text('Pantry it checks'),
+                      ),
+                  ],
+                ),
+              ],
+            ),
       body: trips != null && trips.isEmpty
           ? const _NoPeriods()
           : trip == null || trips == null
           ? const SizedBox.shrink()
           : RefreshIndicator(
               onRefresh: _refresh,
-              child: _list(trips, trip, today, rows),
+              child: _list(trips, trip, today, rows, picks),
             ),
+    );
+  }
+
+  /// While picking what to send: ✕, how many, all that's left to buy, and
+  /// Send.
+  AppBar _pickBar(ShoppingRows rows, Set<String> picks) {
+    final notifier = ref.read(shoppingPickProvider.notifier);
+    final picked = rows.picked(picks);
+    final left = [
+      for (final r in rows.toBuy)
+        if (!r.ticked) r.id,
+    ];
+    return AppBar(
+      leading: IconButton(
+        tooltip: 'Cancel selection',
+        icon: const Icon(Icons.close),
+        onPressed: notifier.stop,
+      ),
+      title: Text(picked.isEmpty ? 'Pick items' : '${picked.length} selected'),
+      actions: [
+        if (!left.every(picks.contains))
+          IconButton(
+            tooltip: 'Select all',
+            icon: const Icon(Icons.select_all),
+            onPressed: () => notifier.addAll(left),
+          ),
+        IconButton(
+          tooltip: 'Send',
+          icon: const Icon(Icons.send_outlined),
+          onPressed: picked.isEmpty ? null : () => _sendPicked(picked),
+        ),
+      ],
     );
   }
 
@@ -116,47 +168,59 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     ShoppingTrip trip,
     Day today,
     ShoppingRows? rows,
-  ) => ListView(
-    // Pull down to refresh even when the list is short.
-    physics: const AlwaysScrollableScrollPhysics(),
-    // Room at the bottom for the "+".
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-    children: [
-      _Header(trips: trips, shown: trip, today: today, rows: rows),
-      if (rows == null)
-        const SizedBox.shrink()
-      else if (rows.isEmpty)
-        _Empty(period: trip.range)
-      else ...[
-        if (rows.nothingPlanned) const _NoMeals(),
-        for (final (aisle, list) in rows.byAisle)
-          _AisleSection(
-            key: ValueKey(aisle),
-            title: aisle.label,
-            rows: list,
-            onTap: (r) => _toggle(trip, r),
-            onHold: (r) => _openItem(r, today),
-          ),
-        if (rows.toBuy.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Text(
-              'Nothing else to buy.',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+    Set<String>? picks,
+  ) {
+    // While picking, a tap or a press picks the item instead.
+    void pick(ShoppingRow r) =>
+        ref.read(shoppingPickProvider.notifier).toggle(r.id);
+    final onTap = picks != null ? pick : (ShoppingRow r) => _toggle(trip, r);
+    final onHold = picks != null
+        ? pick
+        : (ShoppingRow r) => _openItem(r, today);
+    return ListView(
+      // Pull down to refresh even when the list is short.
+      physics: const AlwaysScrollableScrollPhysics(),
+      // Room at the bottom for the "+".
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+      children: [
+        _Header(trips: trips, shown: trip, today: today, rows: rows),
+        if (rows == null)
+          const SizedBox.shrink()
+        else if (rows.isEmpty)
+          _Empty(trip: trip)
+        else ...[
+          if (rows.nothingPlanned) const _NoMeals(),
+          for (final (aisle, list) in rows.byAisle)
+            _AisleSection(
+              key: ValueKey(aisle),
+              title: aisle.label,
+              rows: list,
+              picks: picks,
+              onTap: onTap,
+              onHold: onHold,
+            ),
+          if (rows.toBuy.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Text(
+                'Nothing else to buy.',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-        if (rows.staples.isNotEmpty)
-          _Staples(
-            key: const ValueKey('staples'),
-            rows: rows.staples,
-            onTap: (r) => _toggle(trip, r),
-            onHold: (r) => _openItem(r, today),
-          ),
+          if (rows.staples.isNotEmpty)
+            _Staples(
+              key: const ValueKey('staples'),
+              rows: rows.staples,
+              picks: picks,
+              onTap: onTap,
+              onHold: onHold,
+            ),
+        ],
       ],
-    ],
-  );
+    );
+  }
 
   /// Reads the periods, today's date and the plan again (D-052 item 7,
   /// D-054). The list follows the plan by itself (D-036); this is for
@@ -170,6 +234,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     ref.invalidate(tripSourcesProvider);
     ref.invalidate(shoppingItemsProvider);
     ref.invalidate(shoppingPrefsProvider);
+    ref.invalidate(chosenRecipesProvider);
     setState(() {});
     final trip = ref.read(shownTripProvider);
     if (trip != null) {
@@ -187,11 +252,13 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     if (row.added case final item?) {
       repo.setItemTicked(item.id, !row.ticked, tripEnd: end);
     } else {
-      repo.setTicked(
+      repo.tick(
         end,
         row.key,
         !row.ticked,
         sharedPlanId: trip.sharedPlanId,
+        planned: row.forMeals,
+        chosen: row.chosenIds,
       );
     }
   }
@@ -258,28 +325,50 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
 
   /// Android's share sheet with what's left to buy; without one, the
   /// clipboard.
-  Future<void> _share(ShoppingTrip trip, ShoppingRows rows) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final text = rows.shareText(trip);
-    final shared = await ShareReceiver.shareText(
-      text,
-      subject: 'Shopping list · ${tripTitle(trip)}',
+  Future<void> _share(ShoppingTrip trip, ShoppingRows rows) => _sendText(
+    rows.shareText(trip),
+    subject: 'Shopping list · ${tripTitle(trip)}',
+    copied: 'Copied the list',
+  );
+
+  /// The same with only the picked items (D-284), and picking ends. They
+  /// stay unticked: sending isn't buying.
+  Future<void> _sendPicked(List<ShoppingRow> picked) {
+    ref.read(shoppingPickProvider.notifier).stop();
+    return _sendText(
+      ShoppingRows.sendText(picked),
+      subject: 'Shopping list',
+      copied: 'Copied ${plural(picked.length, 'item')}',
     );
-    if (shared) return;
+  }
+
+  Future<void> _sendText(
+    String text, {
+    required String subject,
+    required String copied,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (await ShareReceiver.shareText(text, subject: subject)) return;
     await Clipboard.setData(ClipboardData(text: text));
-    showSnackOn(messenger, 'Copied the list');
+    showSnackOn(messenger, copied);
   }
 
   Future<void> _untickAll(ShoppingTrip trip, ShoppingRows rows) async {
     final messenger = ScaffoldMessenger.of(context);
     final repo = ref.read(shoppingRepositoryProvider);
     final count = rows.ticked;
+    final chosen = ref.read(chosenRecipeRepositoryProvider);
+    final onList = ref.read(tripChosenProvider(trip)) ?? const [];
     final ids = await repo.untickAll(trip.end, sharedPlanId: trip.sharedPlanId);
+    final bought = await chosen.clearBought([for (final c in onList) c.id]);
     showSnackOn(
       messenger,
       'Unticked ${plural(count, 'item')}',
       actionLabel: 'Undo',
-      onAction: () => repo.retick(ids),
+      onAction: () async {
+        await repo.retick(ids);
+        await chosen.restoreBought(bought);
+      },
     );
   }
 }
@@ -345,6 +434,7 @@ class _Header extends ConsumerWidget {
     final theme = Theme.of(context);
     final shop = shown.shoppingDay;
     final day = switch (shop.difference(today)) {
+      _ when shown.isChosen => 'No shopping period yet',
       // No period says when you shop (D-283): the days it's for.
       _ when shown.isShared =>
         'For ${switch (shown.range) {
@@ -394,6 +484,7 @@ class _Header extends ConsumerWidget {
         const SizedBox(height: 4),
         Text(summary, style: muted),
         if (cost != null) Text(cost, style: muted),
+        ChosenRecipesRow(trip: shown, rows: rows),
       ],
     );
   }
@@ -415,9 +506,9 @@ String? costSummary(ShoppingRows rows) {
 
 /// Nothing planned for the trip, and nothing added by hand.
 class _Empty extends StatelessWidget {
-  const _Empty({required this.period});
+  const _Empty({required this.trip});
 
-  final PlanPeriod period;
+  final ShoppingTrip trip;
 
   @override
   Widget build(BuildContext context) {
@@ -432,8 +523,10 @@ class _Empty extends StatelessWidget {
           Text('Nothing to buy yet', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
           Text(
-            'Plan the meals for ${periodRange(period)} and everything they '
-            'need shows up here, by aisle.',
+            trip.isChosen
+                ? "The recipes you picked don't list any ingredients."
+                : 'Plan the meals for ${periodRange(trip.range)} and '
+                      'everything they need shows up here, by aisle.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
@@ -466,7 +559,9 @@ class _NoPeriods extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'Make one on the Plan tab: the days one shop is for. What their '
-            'meals need shows up here, by aisle.',
+            'meals need shows up here, by aisle.\n\nOr shop for a few recipes '
+            'without planning them: press and hold one in the Library, then '
+            'tap the cart.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
@@ -517,12 +612,14 @@ class _AisleSection extends StatelessWidget {
     super.key,
     required this.title,
     required this.rows,
+    required this.picks,
     required this.onTap,
     required this.onHold,
   });
 
   final String title;
   final List<ShoppingRow> rows;
+  final Set<String>? picks;
   final ValueChanged<ShoppingRow> onTap;
   final ValueChanged<ShoppingRow> onHold;
 
@@ -553,6 +650,7 @@ class _AisleSection extends StatelessWidget {
                   _ItemTile(
                     key: ValueKey(r.id),
                     row: r,
+                    picked: picks?.contains(r.id),
                     onTap: () => onTap(r),
                     onHold: () => onHold(r),
                   ),
@@ -570,11 +668,13 @@ class _Staples extends StatelessWidget {
   const _Staples({
     super.key,
     required this.rows,
+    required this.picks,
     required this.onTap,
     required this.onHold,
   });
 
   final List<ShoppingRow> rows;
+  final Set<String>? picks;
   final ValueChanged<ShoppingRow> onTap;
   final ValueChanged<ShoppingRow> onHold;
 
@@ -601,6 +701,7 @@ class _Staples extends StatelessWidget {
               _ItemTile(
                 key: ValueKey(r.id),
                 row: r,
+                picked: picks?.contains(r.id),
                 onTap: () => onTap(r),
                 onHold: () => onHold(r),
               ),
@@ -616,11 +717,15 @@ class _ItemTile extends StatelessWidget {
   const _ItemTile({
     super.key,
     required this.row,
+    required this.picked,
     required this.onTap,
     required this.onHold,
   });
 
   final ShoppingRow row;
+
+  /// Whether it's picked to be sent; null when not picking (D-284).
+  final bool? picked;
   final VoidCallback onTap;
   final VoidCallback onHold;
 
@@ -629,9 +734,24 @@ class _ItemTile extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final ticked = row.ticked;
+    final picked = this.picked;
     return ListTile(
       contentPadding: const EdgeInsets.only(left: 4, right: 16),
-      leading: Checkbox(value: ticked, onChanged: (_) => onTap()),
+      selected: picked ?? false,
+      selectedTileColor: theme.colorScheme.secondaryContainer,
+      selectedColor: theme.colorScheme.onSecondaryContainer,
+      // Round while picking, so it doesn't look like ticking off. As wide
+      // as the tick box, so the names don't move.
+      leading: picked == null
+          ? Checkbox(value: ticked, onChanged: (_) => onTap())
+          : SizedBox.square(
+              dimension: 48,
+              child: Icon(
+                picked ? Icons.check_circle : Icons.circle_outlined,
+                color: picked ? theme.colorScheme.primary : muted,
+                semanticLabel: picked ? 'Selected' : 'Not selected',
+              ),
+            ),
       title: Text(
         row.name,
         style: ticked
@@ -699,26 +819,26 @@ class _ItemSheet extends StatelessWidget {
     );
     final heading = theme.textTheme.titleSmall;
     void close(_Choice c) => Navigator.pop(context, c);
-    final line = row.line;
+    final whole = row.whole;
 
     return SheetScaffold(
       title: row.name,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (line == null)
+          if (whole == null)
             Text('Added by you', style: muted)
           else ...[
             // Every meal below, made ones too (the row may leave them out).
-            if (line.sources.length > 1 && line.amountText.isNotEmpty)
+            if (whole.sources.length > 1 && whole.amountText.isNotEmpty)
               Text(
-                '${line.amountText} in all',
+                '${whole.amountText} in all',
                 style: theme.textTheme.bodyLarge,
               ),
             const SizedBox(height: 8),
             Text('For', style: heading),
             const SizedBox(height: 4),
-            for (final s in line.sources)
+            for (final s in whole.sources)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Text(_sourceText(s), style: muted),
@@ -768,7 +888,7 @@ class _ItemSheet extends StatelessWidget {
                 ),
             ],
           ),
-          if (line == null) ...[
+          if (whole == null) ...[
             const Divider(height: 24),
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -792,16 +912,18 @@ class _ItemSheet extends StatelessWidget {
   ].join(' · ');
 
   /// "Mon 21 · Chili · 2 cups", "Today · Tacos · 1 (optional)", "Sat 26 ·
-  /// Salmon · 2 · freeze it", "Today · Fried rice · 2 · made".
+  /// Salmon · 2 · freeze it", "Today · Fried rice · 2 · made"; a chosen
+  /// recipe has no day (D-300): "Chili · 2 cups · bought".
   String _sourceText(ShoppingSource s) {
     final amount = s.amountText;
     final text = [
-      dayChip(s.day, today),
+      if (s.chosenId == null) dayChip(s.day, today),
       s.recipeTitle,
       if (amount.isNotEmpty) amount,
     ].join(' · ');
     final optional = s.optional ? '$text (optional)' : text;
     if (s.made) return '$optional · made';
+    if (row.boughtFor(s)) return '$optional · bought';
     return row.freezes(s) ? '$optional · freeze it' : optional;
   }
 }

@@ -17,6 +17,7 @@ import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../common/tag_picker.dart';
 import '../import/import_screen.dart';
+import '../shopping/chosen_recipes.dart';
 
 /// The recipes picked for a bulk action. Long-press a tile to start; empty
 /// means not selecting. `HomeShell` reads it too: back clears it, and the
@@ -112,6 +113,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     );
   }
 
+  /// "Shop for these" (1d2, D-300): the selected recipes go on the
+  /// shopping list, no days needed, and the list opens. A tile with
+  /// versions stands for the one it shows.
+  Future<void> _shopForSelected(Set<String> selection) async {
+    final router = GoRouter.of(context);
+    ref.read(librarySelectionProvider.notifier).clear();
+    await shopForRecipes(context, ref, {for (final id in selection) id: null});
+    router.go(Paths.shopping);
+  }
+
   AppBar _selectionBar(Set<String> selection, List<RecipeCard> cards) {
     final notifier = ref.read(librarySelectionProvider.notifier);
     final allSelected = cards.every((c) => selection.contains(c.id));
@@ -129,6 +140,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             icon: const Icon(Icons.select_all),
             onPressed: () => notifier.selectAll(cards.map((c) => c.id)),
           ),
+        IconButton(
+          tooltip: 'Shop for these',
+          icon: const Icon(Icons.add_shopping_cart),
+          onPressed: () => _shopForSelected(selection),
+        ),
         IconButton(
           tooltip: 'Delete',
           icon: const Icon(Icons.delete_outline),

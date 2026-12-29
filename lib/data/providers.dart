@@ -12,6 +12,7 @@ import 'db/database.dart';
 import 'import/recipe_importer.dart';
 import 'photos/photo_store.dart';
 import 'repositories/account_repository.dart';
+import 'repositories/chosen_recipe_repository.dart';
 import 'repositories/food_log_repository.dart';
 import 'repositories/meal_time_repository.dart';
 import 'repositories/own_food_repository.dart';
@@ -33,6 +34,7 @@ import 'sync/sync_service.dart';
 export 'account/account_backend.dart';
 export 'db/database.dart';
 export 'repositories/account_repository.dart';
+export 'repositories/chosen_recipe_repository.dart';
 export 'repositories/food_log_repository.dart';
 export 'repositories/meal_time_repository.dart';
 export 'repositories/period_repository.dart';
@@ -115,6 +117,11 @@ final periodRepositoryProvider = Provider<PeriodRepository>(
 
 final shoppingRepositoryProvider = Provider<ShoppingRepository>(
   (ref) => ShoppingRepository(ref.watch(databaseProvider)),
+);
+
+/// Recipes to shop for without planning them (1d2, D-300).
+final chosenRecipeRepositoryProvider = Provider<ChosenRecipeRepository>(
+  (ref) => ChosenRecipeRepository(ref.watch(databaseProvider)),
 );
 
 final pantryRepositoryProvider = Provider<PantryRepository>(
