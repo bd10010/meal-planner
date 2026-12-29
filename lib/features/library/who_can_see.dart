@@ -7,17 +7,18 @@ import '../common/sheets.dart';
 import '../common/snack.dart';
 import 'social_providers.dart';
 
-/// "Who can see it" (D-270, D-301) for the recipes [ids], [current] when
-/// they agree. Says what changed, with Undo.
+/// "Who can see it" (D-270, D-301) for the recipes [ids], with a tick
+/// at what it is now when they agree. Says what changed, with Undo.
 Future<void> showWhoCanSee(
   BuildContext context,
   WidgetRef ref,
-  Iterable<String> ids, {
-  RecipeVisibility? current,
-}) async {
+  Iterable<String> ids,
+) async {
   final messenger = ScaffoldMessenger.of(context);
   final repo = ref.read(recipeRepositoryProvider);
   final many = ids.length > 1;
+  final current = await repo.visibilityOf(ids);
+  if (!context.mounted) return;
   final picked = await showAppSheet<RecipeVisibility>(
     context,
     builder: (ctx) => WhoCanSeeSheet(current: current, many: many),

@@ -224,9 +224,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                 _RecipeMenu(
                   hasVersions: hasVersions,
                   visibility: r.visibility,
-                  onWhoCanSee: () => showWhoCanSee(context, ref, [
-                    r.id,
-                  ], current: r.visibility),
+                  onWhoCanSee: () => showWhoCanSee(context, ref, [r.id]),
                   onEdit: () => context.push(Paths.editRecipe(r.id)),
                   onCook: () => _cook(d, variant?.id, servings),
                   onSend: () => _send(r.id, r.title),

@@ -6,6 +6,32 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29 (session "Friends and recipe browsing": 5d built, server applied, seen on the emulator; waiting for the owner's try; D-301, D-302)
+- **Where:** branch **`phase-5d-friends`** (pushed), in the main folder, from `main` at `4426576`. **Schema v24.** What it does and how: `docs/PLAN_5d.md`.
+- **Code:** `lib/features/library/` (`home_view.dart`, `friends_view.dart`, `person_screen.dart`, `who_can_see.dart`, `social_parts.dart`, `social_providers.dart`), `lib/domain/sharing/social.dart` and `recommend.dart`, `lib/data/repositories/social_repository.dart`, `lib/data/photos/remote_photos.dart`, `SyncService._dropUnusedPhotos`.
+- **Server: applied** to the owner's Supabase with their OK: `supabase/migrations/20261229200000_friends.sql`. Checks, all rolled back: `friends_rls.sql` 64, `photos_rls.sql` 7 (rewritten: a photo needs a recipe you may see), `shared_plans_rls.sql` 36, `shared_pantries_rls.sql` 29. No made-up rows left. `db advisors`: only the app's own functions and the known password note.
+- **Tests:** **** pass, analyze and format clean. 12 mutations: 11 caught (3 only after new tests; one of those showed that no test covered a hidden recipe's photo leaving the server). The 12th, the heart filling before the server answers, can't be told apart with a fake server that answers at once.
+- **Emulator (12:15 to 12:21, real server, the owner's second account):** v23 to v24 on real data; its 29 recipes went up for everyone; Home's empty state and card; Friends, the panel, searching people, a person's page, My page; Only me (the server's row emptied) and back to Everyone; the Account switch; dark mode. No errors in logcat. Shut down since.
+- **Not seen on a device, only in widget tests and the server check:** other people's recipes on Home, opening, liking and saving one, requests, codes, someone else's photos. They need a second account with recipes online: the owner's phone, once it has this build.
+- **The emulator has v24 now** (x86_64 split, SHA-1 `4825ff09…4760`): no older build can go on it.
+- **The phone is unchanged** (v23, `1af6fd8`). Its build is ready: `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (SHA-1 `d7b422dc…0db5`). Once it's on, no v23 build (`main` until the merge) can go back on, and the owner's recipes go online for everyone at the first sync.
+- **Next steps:**
+  1. Ask the owner, then install on the phone (`adb -s R5GL40DL5CR install -r`, L-284).
+  2. The owner's try: Library → Home, Friends → the panel → Send my code; hold recipes under Mine → the eye. The emulator can be the friend.
+  3. When they say it works, merge into `main` and push.
+  4. Then ask what's next: 5d-2 (friends see your week) or something else in PLAN.md.
+- **For real friends:** each one's Gmail must be a Google test user first (D-276).
+- **Merge message:**
+  ```
+  Merge phase-5d-friends: friends and looking through recipes (5d)
+
+  The Library has Home (other people's recipes, sorted by your taste, with
+  search), Mine, and Friends with a side panel: friend codes, requests,
+  searching people. Recipes can be liked and saved. Each recipe is for
+  Everyone, Friends or Only me, and an account can be private. Browsing is
+  online only, through server functions. Schema v24. D-301, D-302.
+  ```
+
 ## Status as of 2026-12-29 (session "Shared pantries", part 3: tried on two devices; live updates fixed, L-298)
 - **On the phone since 2026-12-29 10:56:35:** `combined-5c3-1d2` at `1af6fd8` (only docs after it), v23, SHA-1 `f6b24bc2…7375`, `firstInstallTime` kept. The emulator has the same code (x86_64). **1129 tests** pass, analyze clean.
 - **Tried by Claude at the owner's request, phone + emulator (their second account), real server, all passed:** make "Test flat", join with the code, "You and Ben", food added and used up both ways (about 3 s), "added by Ben", Invite's share sheet, leaving (the food stays), Stop sharing; two of the owner's recipes through the cart with no shopping period, ticking, Send some items up to the share sheet (nothing was sent). Test data removed; the owner's own "Test Plan 1" left alone.

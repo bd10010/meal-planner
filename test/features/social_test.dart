@@ -290,6 +290,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Who can see these'));
     await tester.pumpAndSettle();
+    // The tick is at what it is now.
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, 'People you added as friends'),
+        matching: find.byIcon(Icons.check),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Only me'));
     await settle(tester);
     expect(await now(), RecipeVisibility.private);

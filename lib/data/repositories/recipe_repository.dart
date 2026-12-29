@@ -990,6 +990,17 @@ class RecipeRepository {
   Future<void> setRating(String id, int? rating) =>
       _update(id, RecipesCompanion(rating: Value(rating)));
 
+  /// Who can see [ids] now, with every version of their dishes; null when
+  /// they don't all agree.
+  Future<RecipeVisibility?> visibilityOf(Iterable<String> ids) async {
+    final all = {for (final id in ids) ...await _dishMates(id), ...ids};
+    final rows = await (_db.select(
+      _db.recipes,
+    )..where((r) => r.id.isIn(all) & r.deletedAt.isNull())).get();
+    final found = {for (final r in rows) r.visibility};
+    return found.length == 1 ? found.single : null;
+  }
+
   /// Who can see [ids] from now on (D-301), with every version of their
   /// dishes (a Library tile stands for them all, D-230). Returns what each
   /// was, for [restoreVisibility].

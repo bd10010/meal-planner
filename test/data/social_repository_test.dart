@@ -342,7 +342,10 @@ void main() {
       for (final id in [a, b])
         (await ben.recipes.loadRecipe(id))!.recipe.visibility,
     ];
+    // The versions don't agree, so there's no one answer.
+    expect(await ben.recipes.visibilityOf([a]), isNull);
     final was = await ben.recipes.setVisibility([a], RecipeVisibility.private);
+    expect(await ben.recipes.visibilityOf([a]), RecipeVisibility.private);
     expect(await both(), [RecipeVisibility.private, RecipeVisibility.private]);
     await ben.recipes.restoreVisibility(was);
     expect(await both(), [RecipeVisibility.public, RecipeVisibility.friends]);
