@@ -6,6 +6,25 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-28, night (session "Shopping list texting": send some list items, D-284; waiting for the owner's try)
+- **Branch `phase-5c-send-items`** (pushed), from `main` at `7eec10c`, in `b:\Personal\Meal-Plan_Repo`. Code `866b258`. No schema change (v21).
+- **Built:** Shopping → ⋮ → Send some items (D-284): `shoppingPickProvider`, `ShoppingRows.picked` / `sendText`, `ShoppingRow.sendLine` (`shopping_providers.dart`); `_pickBar`, `_sendPicked` (`shopping_screen.dart`); back and the "+" (`home_shell.dart`).
+- **Checked:** analyze clean, **1071 tests** (3 new), 3 of 3 mutations caught. On the emulator: picked two items, Send opened the share sheet with just those two, back returned to the list with nothing ticked. No message was actually sent. **Not on the phone** (it wasn't plugged in).
+- **Next steps:**
+  1. Phone plugged in: `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (built 19:22, SHA-1 `dc99a8dc…`, signer `fc952658…`). It has all of `main`, so it replaces the merged build that was waiting (below).
+  2. The owner's try: Shopping → ⋮ → Send some items, tap a few, Send, pick Messages.
+  3. When they say it works, merge with the message below.
+- **Merge message:**
+  ```
+  Merge phase-5c-send-items: send some of the shopping list as text
+
+  Shopping > menu > Send some items: tap what someone should get, then
+  Send opens the share sheet with just those, in store order (D-284).
+  The share button still sends the whole list. Nothing is ticked off.
+  1071 tests; no schema change.
+  ```
+- **Other sessions running:** "Shared pantries" (5c-3; worktree `B:\Personal\Meal-Plan_pantry`, `phase-5c-shared-pantries`, D-290 on, L-295 on) and "Shopping list for chosen recipes" (1d2; worktree `B:\Personal\Meal-Plan_shop`, `phase-1d2-shop-recipes`, D-300 on, L-305 on). **Both claimed schema v22**; told to settle it between them. Both touch the Shopping files.
+
 ## Status as of 2026-12-28, evening (session "Phone and emulator install testing", part 2: 5c-1 tried by two people and merged; D-283)
 - **Both findings of part 1 (below) are fixed** (`3fab54e`): D-283 (claimed dishes on Shopping without a period), and the plan bar shows the dates on a second line. **1068 tests** (5 new) pass; 3 of 3 mutations caught. Then a wording fix ("For tomorrow").
 - **Installed** `3fab54e` on the phone (18:56:58) and the emulator. The emulator is signed in with the owner's second Google account (a test user).

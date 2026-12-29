@@ -97,9 +97,12 @@ class PickedTrip extends Notifier<({Day? day, String? sharedPlanId})?> {
 /// own shopping day; else the next, unless nothing is planned in it yet
 /// and the one under way has meals. Its `trip` is null when there's no
 /// period from today on. Null while loading.
-final _usualPeriodProvider = Provider.autoDispose<({ShoppingTrip? trip})?>((
-  ref,
-) {
+///
+/// A function, not a provider, like [_chosenTrip] and [_chosenOn]: planning
+/// a meal while the tab is in the background changed a chain of providers
+/// built on each other, and waking the tab then marked one of them dirty in
+/// the middle of a build (L-305).
+({ShoppingTrip? trip})? _usualPeriod(Ref ref) {
   final trips = ref.watch(shoppingTripsProvider);
   if (trips == null) return null;
   final (:current, :next) = trips;
@@ -117,27 +120,51 @@ final _usualPeriodProvider = Provider.autoDispose<({ShoppingTrip? trip})?>((
       nextNeeds.isEmpty && currentNeeds.isNotEmpty ? current : next,
     ),
   );
-});
+}
 
 /// The list the chosen recipes are on (D-300): the period's that opens by
 /// itself, so one list has everything for the next shop; their own when
 /// there's no period. They move along as periods come and go, as nothing
 /// ties them to one. Null while loading.
-final chosenTripProvider = Provider.autoDispose<ShoppingTrip?>((ref) {
-  final usual = ref.watch(_usualPeriodProvider);
+ShoppingTrip? _chosenTrip(Ref ref) {
+  final usual = _usualPeriod(ref);
   if (usual == null) return null;
   return usual.trip ?? ShoppingTrip.chosen(Day.of(ref.watch(clockProvider)()));
-});
+}
 
-/// The chosen recipes on [ShoppingTrip]'s list; null while loading.
+/// The chosen recipes on [trip]'s list; null while loading.
+List<ChosenRecipe>? _chosenOn(Ref ref, ShoppingTrip trip) {
+  final home = _chosenTrip(ref);
+  if (home == null) return null;
+  return home == trip ? ref.watch(chosenRecipesProvider).value : const [];
+}
+
+/// The same, for the screen.
 final tripChosenProvider = Provider.autoDispose
-    .family<List<ChosenRecipe>?, ShoppingTrip>((ref, trip) {
-      final home = ref.watch(chosenTripProvider);
-      if (home == null) return null;
-      return home == trip
-          ? ref.watch(chosenRecipesProvider).value
-          : const <ChosenRecipe>[];
-    });
+    .family<List<ChosenRecipe>?, ShoppingTrip>(_chosenOn);
+
+/// The items picked to send to someone (D-284), by [ShoppingRow.id]; null
+/// when not picking. `HomeShell` reads it too: back ends picking, and the
+/// "+" hides meanwhile.
+final shoppingPickProvider = NotifierProvider<ShoppingPick, Set<String>?>(
+  ShoppingPick.new,
+);
+
+class ShoppingPick extends Notifier<Set<String>?> {
+  @override
+  Set<String>? build() => null;
+
+  void start() => state = const {};
+
+  void toggle(String id) {
+    final picked = state ?? const {};
+    state = picked.contains(id) ? ({...picked}..remove(id)) : {...picked, id};
+  }
+
+  void addAll(Iterable<String> ids) => state = {...?state, ...ids};
+
+  void stop() => state = null;
+}
 
 /// The lists the chips offer: the period under way and the next, another
 /// opened from its 🛒 on the calendar (D-038, D-040), the chosen recipes'
@@ -167,7 +194,7 @@ final tripChoicesProvider = Provider.autoDispose<List<ShoppingTrip>?>((ref) {
 });
 
 /// The list shown: the one picked; else the usual period's
-/// ([_usualPeriodProvider]). With no period under way, a shared plan's own
+/// ([_usualPeriod]). With no period under way, a shared plan's own
 /// list comes before a period that starts later than its first dish
 /// (D-283); with no period at all, the chosen recipes' (D-300) comes
 /// first. Null while loading, and when there's no list
@@ -179,7 +206,7 @@ final shownTripProvider = Provider.autoDispose<ShoppingTrip?>((ref) {
   final picked = ref.watch(pickedTripProvider);
   if (picked != null) {
     final chosenList = picked == (day: null, sharedPlanId: null)
-        ? ref.watch(chosenTripProvider)
+        ? _chosenTrip(ref)
         : null;
     for (final t in choices) {
       if (switch (t) {
@@ -203,7 +230,7 @@ final shownTripProvider = Provider.autoDispose<ShoppingTrip?>((ref) {
         ? shared
         : ShoppingTrip.period(next);
   }
-  return ref.watch(_usualPeriodProvider)?.trip;
+  return _usualPeriod(ref)?.trip;
 });
 
 /// A list, ready to show; null while loading.
@@ -219,7 +246,7 @@ final shownTripProvider = Provider.autoDispose<ShoppingTrip?>((ref) {
 final shoppingRowsProvider = Provider.autoDispose
     .family<ShoppingRows?, ShoppingTrip>((ref, trip) {
       final planned = ref.watch(tripSourcesProvider(trip)).value;
-      final chosen = ref.watch(tripChosenProvider(trip));
+      final chosen = _chosenOn(ref, trip);
       final items = ref.watch(shoppingItemsProvider(trip)).value;
       final prefs = ref.watch(shoppingPrefsProvider).value;
       final pantry = ref.watch(pantryItemsProvider).value;
@@ -453,6 +480,11 @@ class ShoppingRow {
     return notes.isEmpty ? text : '$text (${notes.join(', ')})';
   }
 
+  /// "Garlic: 2 cloves", for someone else to buy: no "optional" or
+  /// "freeze it", which are for the cook (D-284).
+  String get sendLine =>
+      line == null || amount.isEmpty ? name : '$name: $amount';
+
   /// Stable across rebuilds, so a row keeps its own widget when it moves.
   String get id => added?.id ?? 'line:$key';
 }
@@ -516,6 +548,12 @@ class ShoppingRows {
     ],
   );
 
+  /// The rows with [ids], in the list's order.
+  List<ShoppingRow> picked(Set<String> ids) => [
+    for (final r in toBuy.followedBy(staples))
+      if (ids.contains(r.id)) r,
+  ];
+
   int get ticked =>
       toBuy.where((r) => r.ticked).length +
       staples.where((r) => r.ticked).length;
@@ -528,6 +566,13 @@ class ShoppingRows {
     }
     return [for (final MapEntry(:key, :value) in groups.entries) (key, value)];
   }
+
+  /// A few items as a message to someone (D-284): in store order, without
+  /// the dates and aisles, which mean little to them.
+  static String sendText(Iterable<ShoppingRow> rows) => [
+    'From my shopping list:',
+    for (final r in rows) '• ${r.sendLine}',
+  ].join('\n');
 
   /// The list as text to send: what's left to buy, by aisle, staples left
   /// out.

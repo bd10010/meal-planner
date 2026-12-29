@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:meal_planner/app/app.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
+
+import 'package:meal_planner/features/shopping/shopping_providers.dart';
 
 import '../helpers.dart';
 import 'shopping_test.dart'
@@ -136,6 +140,23 @@ void main() {
     expect(amountOf('Onions', '3'), findsOneWidget);
   });
 
+  testWidgets('bought for a chosen recipe only: a meal planned later still '
+      'needs its own', (tester) async {
+    final db = await pumpApp(tester, overrides: [clock]);
+    await addPeriods(db, [(14, 20)]);
+    await addRecipe(db, 'Chili', ingredients: chiliIngredients);
+    await tester.pumpAndSettle();
+    await shopFor(tester, ['Chili']);
+    await tester.tap(find.text('Onion'));
+    await tester.pumpAndSettle();
+    expect(ticked(tester, 'Onion'), isTrue);
+    await planTacos(db);
+    await tester.pumpAndSettle();
+    expect(ticked(tester, 'Onions'), isFalse);
+    expect(amountOf('Onions', '2'), findsOneWidget);
+    expect(detailOf('Onions', 'Tacos'), findsOneWidget);
+  });
+
   testWidgets('all bought: struck through, and it stays until × takes it '
       'off, with Undo', (tester) async {
     final db = await pumpApp(tester, overrides: [clock]);
@@ -210,6 +231,55 @@ void main() {
     expect(chosenChip('Chili · for 8'), findsOneWidget);
     expect(amountOf('Garlic', '4 cloves'), findsOneWidget);
   });
+
+  // Anything may change while the tab waits in the background; waking it
+  // must not rebuild one provider in the middle of another (L-305).
+  final changes = <String, Future<void> Function(AppDatabase, String)>{
+    'a recipe chosen': (db, chili) async {
+      await ChosenRecipeRepository(db).choose({chili: null});
+    },
+    'a meal planned': (db, chili) async {
+      await PlanRepository(db).addMeal(
+        day: Day(2026, 12, 22),
+        slot: MealSlot.dinner,
+        recipeId: chili,
+        servings: 4,
+        people: 1,
+      );
+    },
+    'a period made': (db, _) => addPeriods(db, [(28, 31)]),
+    'a recipe deleted': (db, chili) => RecipeRepository(db).delete(chili),
+  };
+  for (final MapEntry(key: what, value: change) in changes.entries) {
+    for (final periods in [0, 1, 2]) {
+      testWidgets('$what while Shopping is in the background, with '
+          '$periods periods', (tester) async {
+        final db = await pumpApp(tester, overrides: [clock]);
+        await addPeriods(db, [(14, 20), (21, 27)].take(periods).toList());
+        await planTacos(db);
+        final chili = await addRecipe(
+          db,
+          'Chili',
+          ingredients: chiliIngredients,
+        );
+        await tester.tap(navTab('Shopping'));
+        await tester.pumpAndSettle();
+        await tester.tap(navTab('Plan'));
+        await tester.pumpAndSettle();
+        await change(db, chili);
+        ProviderScope.containerOf(
+          tester.element(find.byType(MealPlannerApp)),
+        ).read(pickedTripProvider.notifier).pickChosen();
+        await tester.tap(navTab('Shopping'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(visibleTitle('Shopping list'), findsOneWidget);
+        if (what == 'a recipe chosen') {
+          expect(chosenChip('Chili · for 4'), findsOneWidget);
+        }
+      });
+    }
+  }
 
   testWidgets("the recipe page's Shopping list: what the servings shown "
       'need, and Add to shopping list', (tester) async {

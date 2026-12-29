@@ -7,13 +7,14 @@ import '../features/pantry/pantry_add.dart';
 import '../features/plan/plan_providers.dart';
 import '../features/plan/plan_week.dart';
 import '../features/plan/shared/shared_providers.dart';
+import '../features/shopping/shopping_providers.dart';
 import '../features/shopping/shopping_screen.dart';
 import '../features/timers/timer_widgets.dart';
 
 /// Bottom navigation around the five tabs (D-006). The Plan tab is home:
 /// back on any other tab returns to Plan instead of closing the app (D-017),
-/// except that back on the Library or the Plan tab first ends a selection
-/// (D-024, D-040).
+/// except that back on the Library, Plan or Shopping tab first ends a
+/// selection (D-024, D-040, D-284).
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key, required this.shell});
 
@@ -51,6 +52,8 @@ class HomeShell extends ConsumerWidget {
         ref.watch(librarySelectionProvider).isNotEmpty;
     final planSelecting =
         onHomeTab && ref.watch(planSelectionProvider).isNotEmpty;
+    final shoppingPicking =
+        shell.currentIndex == 2 && ref.watch(shoppingPickProvider) != null;
     final planDragging = onHomeTab && ref.watch(planDraggingProvider);
     final planMonth =
         onHomeTab && ref.watch(planViewProvider) == PlanView.month;
@@ -67,6 +70,8 @@ class HomeShell extends ConsumerWidget {
           ref.read(librarySelectionProvider.notifier).clear();
         } else if (planSelecting) {
           ref.read(planSelectionProvider.notifier).clear();
+        } else if (shoppingPicking) {
+          ref.read(shoppingPickProvider.notifier).stop();
         } else {
           shell.goBranch(0);
         }
@@ -96,7 +101,7 @@ class HomeShell extends ConsumerWidget {
           0 when !planSelecting && !planDragging && !planMonth && !planShared =>
             const PlanFab(),
           1 when !selecting => const LibraryFab(),
-          2 => const ShoppingFab(),
+          2 when !shoppingPicking => const ShoppingFab(),
           3 => const PantryFab(),
           _ => null,
         },
