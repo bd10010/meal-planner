@@ -1884,3 +1884,13 @@ Entry format:
 - **No period is ever made by claiming.** When a period comes to cover the dish (New period, Change dates, saving a plan), the dish leaves that list and is on the period's: `ShoppingRepository.takeOverShared` copies the ticks of that dish's items and moves unticked hand-added items, so nothing bought is bought twice. A tick the period already has wins.
 - Its ticks are `shopping_items` rows under day 1970-01-01 with keys `plan:<id>/<key>`, so a period ending on the plan's last day never shares them. No schema change (still v21).
 **Revisit if:** the owner wants own dishes on days without a period on Shopping too, or one list for all shared plans.
+
+## D-284 (2026-12-28) Sending some of the shopping list: pick items from ⋮, sent as a short text
+**The owner's words:** "Send part of your shopping list: pick a few items and text them to someone." (D-279, answer 2: "say i want to tell my dad to get certain items from the list".)
+**As built** (the details are Claude's):
+- **Shopping → ⋮ → Send some items** starts picking: ✕, "N selected", Select all, Send. A tap or a press picks an item; round marks instead of tick boxes, so it doesn't look like ticking off. The "+" hides. The share button still sends the whole list in one tap, as before (D-279), and press and hold still opens an item's sheet when not picking.
+- **Any item can be picked,** also under "You probably have" and ticked ones. Select all takes what's left to buy.
+- **Send** opens Android's share sheet (as text, so the other person needs no app). The text is "From my shopping list:" and "• Garlic: 2 cloves" lines in store order. No dates, aisle headings, "optional" or "freeze it": those are for the cook.
+- **Nothing is ticked off by sending:** Android doesn't say whether it was sent, and sent isn't bought. Picking ends once the share sheet opens. Back, ✕ or switching lists ends it too.
+**Rejected:** press and hold to start picking (it opens the item's sheet, D-036); a menu on the share button (one more tap for the whole list).
+**Revisit if:** the owner wants sent items marked ("Dad's getting it") or left out of "to buy".
