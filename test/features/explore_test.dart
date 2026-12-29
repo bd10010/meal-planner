@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
 
 import '../helpers.dart';
