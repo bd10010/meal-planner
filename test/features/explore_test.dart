@@ -262,6 +262,31 @@ void main() {
     expect('${app.server.rows('recipes')}', isNot(contains('less salt')));
   });
 
+  testWidgets('signing out and in again with the Library open behind (L-320)', (
+    tester,
+  ) async {
+    await SocialApp.pump(tester, friends: true);
+    await libraryTab(tester, 'Explore');
+    await libraryTab(tester, 'Friends');
+
+    await tester.tap(navTab('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out'));
+    await settle(tester);
+    await tester.tap(find.text('Continue with Google'));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+
+    await pressBack(tester);
+    await openLibrary(tester);
+    await settle(tester);
+    expect(find.text('Ben Ito'), findsOneWidget);
+    await libraryTab(tester, 'Explore');
+    expect(tiles(tester), unorderedEquals(['Chili', 'Tacos']));
+  });
+
   testWidgets('with big text: four tabs, tiles and the comments fit', (
     tester,
   ) async {
