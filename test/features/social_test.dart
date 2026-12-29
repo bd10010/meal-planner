@@ -272,6 +272,13 @@ void main() {
     // Opening the tab asks again; no pulling down.
     await tab(tester, 'Friends');
     expect(find.text('Friend requests'), findsOneWidget);
+    // Found by name, Ben isn't listed as a friend yet.
+    await tester.enterText(fieldWithHint('Search people'), 'ben');
+    await settle(tester);
+    expect(find.text('Friend requests'), findsOneWidget);
+    expect(find.text('Friends'), findsOneWidget); // the tab
+    await tester.enterText(fieldWithHint('Search people'), '');
+    await settle(tester);
     expect(find.text('Wants to be friends'), findsOneWidget);
     expect(
       find.descendant(of: find.byType(Badge), matching: find.text('1')),
@@ -690,6 +697,16 @@ void main() {
     await tester.enterText(box, 'stew');
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(box), at);
+    // The bar above it keeps the page's color.
+    final bar = tester.widget<Material>(
+      find
+          .descendant(
+            of: find.widgetWithText(AppBar, 'Ben Ito'),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(bar.color, Theme.of(tester.element(box)).scaffoldBackgroundColor);
     // The newest is first, and in full view.
     expect(find.text('Stew 19').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);

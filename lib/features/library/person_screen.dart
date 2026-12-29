@@ -61,6 +61,7 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
     return Scaffold(
       appBar: AppBar(
         // The search box stays under it while scrolling: one color.
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         scrolledUnderElevation: 0,
         title: Text(
           page == null
@@ -139,7 +140,7 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                   child: SocialSearchField(
                     controller: _search,
                     hint: 'Search recipes or ingredients',
@@ -286,7 +287,7 @@ class _Header extends StatelessWidget {
     final p = page.person;
     final me = p.status == FriendStatus.me;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Row(
         children: [
           PersonAvatar(profileId: p.id, name: p.name, size: 56),

@@ -119,7 +119,6 @@ class MyFriends {
 
   List<Person> get friends => _with(FriendStatus.friend);
   List<Person> get requests => _with(FriendStatus.received);
-  List<Person> get asked => _with(FriendStatus.sent);
 }
 
 /// How many people like a recipe, and whether you do.

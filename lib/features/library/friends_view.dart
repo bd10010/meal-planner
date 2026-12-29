@@ -249,21 +249,24 @@ class _LibraryFriendsViewState extends ConsumerState<LibraryFriendsView> {
     onTap: () => _open(p),
   );
 
+  /// People you're friends with or have a request with, under headings.
+  List<Widget> _known(List<Person> people) => [
+    for (final (status, heading) in const [
+      (FriendStatus.received, 'Friend requests'),
+      (FriendStatus.friend, 'Friends'),
+      (FriendStatus.sent, 'Waiting for an answer'),
+    ])
+      if (people.where((p) => p.status == status).toList() case final some
+          when some.isNotEmpty) ...[
+        _heading(heading),
+        for (final p in some) _person(p),
+      ],
+  ];
+
   List<Widget> _all(MyFriends mine) {
     final me = ref.watch(meProfileProvider).value;
     return [
-      if (mine.requests.isNotEmpty) ...[
-        _heading('Friend requests'),
-        for (final p in mine.requests) _person(p),
-      ],
-      if (mine.friends.isNotEmpty) ...[
-        _heading('Friends'),
-        for (final p in mine.friends) _person(p),
-      ],
-      if (mine.asked.isNotEmpty) ...[
-        _heading('Waiting for an answer'),
-        for (final p in mine.asked) _person(p),
-      ],
+      ..._known(mine.people),
       if (mine.people.isEmpty)
         const _NoFriendsYet()
       else
@@ -314,10 +317,7 @@ class _LibraryFriendsViewState extends ConsumerState<LibraryFriendsView> {
         if (!ids.contains(p.id) && p.matches(typed)) p,
     ];
     return [
-      if (known.isNotEmpty) ...[
-        _heading('Friends'),
-        for (final p in known) _person(p),
-      ],
+      ..._known(known),
       if (more.isNotEmpty) ...[
         _heading('Other people'),
         for (final p in more) _person(p),
