@@ -928,6 +928,11 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 - Two permissive policies for the same action and role are flagged too: merge them with `or`.
 **Rule:** run a server check that writes as **one `DO` block that always ends in `raise exception`** (`supabase/checks/shared_plans_rls.sql`): Postgres then rolls back every write whatever the CLI does with transactions, and success reads "ROLLED BACK: all N checks passed". Act as a user inside it with `set_config('role', 'authenticated', true)` and `set_config('request.jwt.claims', '{"sub": …}', true)`. Afterwards, count the rows read-only to confirm nothing stayed. Put row-level security helpers in `private`, never `public`.
 
+## L-297 (2026-12-28) Two features merged without a conflict, and still got each other wrong
+**Symptom:** after merging shared pantries with 1d2, analyze was clean and git showed no conflict in these places, but (1) a recipe page's "Shopping list" sheet counted food from every pantry, shared ones included, and (2) "Pantry it checks" on the chosen recipes' list said "Pantry for Chosen recipes" while it changed the pantry of your own meals.
+**Root cause:** 1d2 wrote a new `pantryCover(...)` call while the other branch was adding its optional `uses:` filter, and gave a second kind of list a `trip.name`, which the other branch took to mean "a shared plan".
+**Rule:** after merging two features, search for every use of what each one changed (here `pantryItemsProvider`, `pantryCover(`, `trip.name`) in the code the *other* one added, and write a test that uses both together. A new argument that must not be forgotten is better required than optional.
+
 ## L-296 (2026-12-28) A mutation "caught" for the wrong reason, and other traps while building in a worktree
 - **A mutation run counted three breaks as caught that weren't:** once the test file's name was wrong (`flutter test` fails on a missing file), once the unchanged tests were already failing. **Rule:** before a mutation run, run exactly the same test command on the unchanged code and see it pass; only then does a failure mean "caught".
 - **The Supabase CLI in a worktree isn't linked** (`supabase/.temp` is only in the main folder): pass `--remote=<project ref>` (the ref is in the app's Supabase URL).

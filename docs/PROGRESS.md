@@ -6,6 +6,29 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29 (session "Shared pantries", part 2: one build with 5c-3, 1d2 and D-284; to install on the phone)
+- **The owner** wants one install with everything ("are all merged so when i install it installs all?"), and said "go" to: combine, build, check on the emulator, then install on the phone once it's plugged in.
+- **Branch `combined-5c3-1d2`** (pushed), worktree `B:\Personal\Meal-Plan_pantry`: `phase-5c-shared-pantries` (`6011e40`) with `phase-1d2-shop-recipes` (`658671f`, which has `phase-5c-send-items`) merged in (`96346cc`). It contains `main` (`7eec10c`). **Schema v23.** This replaces the three branches' own install and merge steps below.
+- **Two bugs from the merge, fixed with a test** (L-297): the recipe page's Shopping list sheet counted every pantry; the pantry picker was named after the chosen recipes' list.
+- **1122 tests** pass, analyze and format clean.
+- **Emulator (2026-12-29 09:32, over 1d2's v23 build):** the omelette chosen with the cart; 6 to buy with My pantry, 8 with an empty shared pantry; the ⋮ menu with both new entries; picking an item to send (not sent); Stop sharing. No errors in logcat. Test picks and pantry removed (one more soft-deleted pantry on the server). It's shut down.
+- **The phone is still at v21** (`3fab54e`); it wasn't plugged in. **The build to install:** `B:\Personal\Meal-Plan_pantry\build\app\outputs\flutter-apk\app-arm64-v8a-release.apk` (2026-12-29 09:31, SHA-1 `3646d72e…e29c`, code of `96346cc`). After that, never a build without v23 (`main` is v21 until the merge).
+- **Next steps:**
+  1. Phone plugged in: `adb -s R5GL40DL5CR install -r <that APK>` (the owner said yes); check `firstInstallTime` is kept (2026-12-15 00:26:57).
+  2. The owner's try: Library → hold a recipe → the cart; Shopping → ⋮ → Send some items; Pantry → ⋮ → New shared pantry, then a second person joins with the code (the emulator, signed in to the owner's second account, can be that person). **Never tried on real devices:** two people in one pantry, Invite's share sheet.
+  3. When they say it works, merge `combined-5c3-1d2` into `main` and push. Then the three `phase-*` branches are merged too.
+- **Merge message:**
+  ```
+  Merge combined-5c3-1d2: shared pantries, shopping for recipes, sending items
+
+  - Shared pantries (5c-3, D-290, D-291): the Pantry tab switches between
+    My pantry and the ones you share; your meals and each shared plan pick
+    the pantry their shopping list checks.
+  - Shop for chosen recipes without planning them (1d2, D-300).
+  - Send some of the shopping list's items as text (D-284).
+  Schema v23. 1122 tests.
+  ```
+
 ## Status as of 2026-12-28, night (session "Shared pantries": 5c-3 built, waiting for the owner's try; D-290, D-291)
 - **Where:** branch **`phase-5c-shared-pantries`** (pushed), worktree **`B:\Personal\Meal-Plan_pantry`**, from `main` at `7eec10c`. **Schema v22.** Plan and build order: `docs/PLAN_5c3.md`, all steps done except the owner's try.
 - **Code:** `lib/features/pantry/shared_pantry.dart` (title switch, strip, sheets, `pickPantryFor`), `pantry_providers.dart` (`shownPantryProvider`), `lib/domain/pantry/pantry_choice.dart`, `shared_pantry_repository.dart`, `PantryRepository.move/pick/takeFor`, `sync_service.dart`.
