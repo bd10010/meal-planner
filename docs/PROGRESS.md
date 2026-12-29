@@ -11,7 +11,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **Built (D-304):** `lib/features/plan/day_totals.dart` (`DayTotalsRow`, `dayNumbers`, the sheet `showDayTotals`), in `_DaySection` in place of the wrapped line. `dayTotalsText` stays as what TalkBack reads.
 - **Checked:** **1177 tests** (6 new) pass; analyze (in pieces, L-310) and format clean. Rendered with real fonts at 384×832 dp, light and dark, and the sheet; at font size 2× nothing overflows. **Not seen on the emulator or the phone** (another session had the emulator; the phone wasn't plugged in).
 - **Next steps:**
-  1. The owner's OK, then the phone, once plugged in: `flutter build apk --release --split-per-abi --target-platform android-arm64` in the worktree, then `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (v24, as the phone has).
+  1. The owner's OK (asked 2026-12-29), then the phone, once plugged in. The build is ready in the worktree (18:17, code of `d2c724f`, SHA-1 `64ac1fb9…8e5f56`, the phone's signer): `adb -s R5GL40DL5CR install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (v24, as the phone has).
   2. The owner's try: Plan → List; tap a day's numbers. Then offer the same look for the result screen after Generate (`dayTargetText`).
   3. When they say it works: merge after 5d (this branch contains it). **`phase-5d-usernames` doesn't have this:** the build that has both needs the two merged first, or one undoes the other on the phone.
 - **Merge message:**
