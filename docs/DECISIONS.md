@@ -1958,3 +1958,8 @@ Entry format:
 - **Left for 5d-2:** friends seeing your week (PLAN.md, "their plan if they share it").
 **Rejected:** showing who liked a recipe; the server ranking by your ratings (they'd have to be uploaded).
 **Revisit if:** the server's 1 GB fills up (photos go up unshrunk), or "For you" gets slow with hundreds of recipes (it fetches the 200 newest and the 100 most liked).
+
+## D-303 (2026-12-29) When Friends asks the server again (Claude's choice, after the two-device try; amends D-302)
+- **Friend requests are asked for again** when the Friends tab is tapped, when its panel opens, and each time the app comes back. Before: only by pulling down, or after 10 minutes away, so a request could sit unseen behind an open panel. Home and the friends' recipes keep the 10 minutes.
+- **Someone else's recipe page:** no "Goes with" (it's read only, D-281), and "In your recipes" in place of "Save to my recipes" when one of yours has its name.
+**Rejected for now:** live updates for requests (one more thing on the live connection for something rare).

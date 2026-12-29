@@ -144,17 +144,26 @@ Future<void> pullAgain(WidgetRef ref, Refreshable<Future<Object?>> list) async {
   }
 }
 
-/// Back in the app after ten minutes or more: Home, Friends and the
-/// requests are asked for again, when they're next looked at.
+/// Someone may have asked or accepted since: asked for again when Friends
+/// or its panel opens and when the app comes back. What was there stays on
+/// screen meanwhile.
+void askFriendsAgain(WidgetRef ref) {
+  if (!ref.exists(myFriendsProvider)) return;
+  if (ref.read(myFriendsProvider).isLoading) return;
+  ref.invalidate(myFriendsProvider);
+}
+
+/// Back in the app: requests are asked for again, and after ten minutes or
+/// more Home and Friends too, when they're next looked at.
 void refreshSocialIfOld(WidgetRef ref) {
+  askFriendsAgain(ref);
   if (!ref.exists(forYouProvider)) return;
   final at = ref.read(forYouProvider).value?.at;
   final now = ref.read(clockProvider)();
   if (at != null && now.difference(at) < const Duration(minutes: 10)) return;
   ref
     ..invalidate(forYouProvider)
-    ..invalidate(friendRecipesProvider)
-    ..invalidate(myFriendsProvider);
+    ..invalidate(friendRecipesProvider);
 }
 
 /// Friendships changed: what depends on them is asked for again.

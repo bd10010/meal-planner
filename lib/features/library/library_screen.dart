@@ -63,6 +63,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   late final TextEditingController _search;
   Timer? _debounce;
 
+  /// The panel was opened to search: its keyboard comes up by itself.
+  bool _searchPeople = false;
+
   @override
   void initState() {
     super.initState();
@@ -192,7 +195,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         onTap: (i) {
           unfocus();
           ref.read(librarySelectionProvider.notifier).clear();
-          ref.read(libraryTabProvider.notifier).set(LibraryTab.values[i]);
+          final tab = LibraryTab.values[i];
+          ref.read(libraryTabProvider.notifier).set(tab);
+          if (tab == LibraryTab.friends) askFriendsAgain(ref);
         },
       ),
     ),
@@ -262,11 +267,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               bottom: _tabBar(),
             )
           : _selectionBar(selection, library.value ?? const []),
-      endDrawer: friendsPanel ? const FriendsPanel() : null,
+      endDrawer: friendsPanel ? FriendsPanel(autofocus: _searchPeople) : null,
+      onEndDrawerChanged: (open) {
+        if (open) {
+          askFriendsAgain(ref);
+        } else if (mounted && _searchPeople) {
+          setState(() => _searchPeople = false);
+        }
+      },
       body: switch (tab) {
         LibraryTab.home => const LibraryHomeView(),
         LibraryTab.mine => body,
-        LibraryTab.friends => const LibraryFriendsView(),
+        LibraryTab.friends => LibraryFriendsView(
+          onSearchPeople: () => setState(() => _searchPeople = true),
+        ),
       },
     );
   }

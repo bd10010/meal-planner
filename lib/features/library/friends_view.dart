@@ -22,7 +22,10 @@ import 'social_providers.dart';
 /// of friends, requests and the search for people are in [FriendsPanel],
 /// which opens from the side.
 class LibraryFriendsView extends ConsumerWidget {
-  const LibraryFriendsView({super.key});
+  const LibraryFriendsView({super.key, required this.onSearchPeople});
+
+  /// Called before "Search" opens the panel, so it opens ready to type.
+  final VoidCallback onSearchPeople;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -76,7 +79,10 @@ class LibraryFriendsView extends ConsumerWidget {
                   child: const Text('Type a code'),
                 ),
                 OutlinedButton(
-                  onPressed: openPanel,
+                  onPressed: () {
+                    onSearchPeople();
+                    openPanel();
+                  },
                   child: const Text('Search'),
                 ),
               ],
@@ -191,7 +197,10 @@ Future<void> addFriendByCode(BuildContext context, WidgetRef ref) async {
 /// The panel from the side of the Friends tab: who's asking, your
 /// friends, a search through them and then everyone, and your code.
 class FriendsPanel extends ConsumerStatefulWidget {
-  const FriendsPanel({super.key});
+  const FriendsPanel({super.key, this.autofocus = false});
+
+  /// Opened to search: the keyboard comes up at once.
+  final bool autofocus;
 
   @override
   ConsumerState<FriendsPanel> createState() => _FriendsPanelState();
@@ -279,6 +288,7 @@ class _FriendsPanelState extends ConsumerState<FriendsPanel> {
               child: SocialSearchField(
                 controller: _search,
                 hint: 'Search people',
+                autofocus: widget.autofocus,
                 onChanged: _onSearch,
               ),
             ),
@@ -347,6 +357,10 @@ class _FriendsPanelState extends ConsumerState<FriendsPanel> {
           ),
           IconButton.filled(
             tooltip: 'Accept',
+            // A ListTile colors the icons in it: dark on dark here.
+            style: IconButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
+            ),
             icon: const Icon(Icons.check),
             onPressed: () => _do((s) => s.accept(p.id)),
           ),

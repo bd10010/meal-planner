@@ -119,6 +119,8 @@ void main() {
     expect(find.text("Ben's recipe"), findsOneWidget);
     expect(find.text('Save to my recipes'), findsOneWidget);
     expect(find.text('Add to plan'), findsNothing);
+    // Read only (D-281).
+    expect(find.text('Goes with', skipOffstage: false), findsNothing);
 
     await tester.tap(find.bySemanticsLabel(RegExp('^Like')));
     await settle(tester);
@@ -145,6 +147,21 @@ void main() {
     await pressBack(tester);
     await pressBack(tester);
     expect(find.text('♥ 1'), findsOneWidget);
+  });
+
+  testWidgets("saved from its page, the button says it's yours", (
+    tester,
+  ) async {
+    await pumpSam(tester);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chili'));
+    await settle(tester);
+    expect(find.text('In your recipes'), findsNothing);
+    await tester.tap(find.text('Save to my recipes'));
+    await settle(tester);
+    expect(find.text('In your recipes'), findsOneWidget);
+    expect(find.text('Save to my recipes'), findsNothing);
   });
 
   testWidgets('search on Home finds by ingredient, and says when nothing '
@@ -220,13 +237,8 @@ void main() {
       return id;
     });
     expect(secret, isNotNull);
+    // Opening the tab asks again; no pulling down.
     await tab(tester, 'Friends');
-    await tester.fling(
-      find.text('Add your first friend'),
-      const Offset(0, 400),
-      1000,
-    );
-    await settle(tester);
     expect(find.text('Ben wants to be friends'), findsOneWidget);
     expect(
       find.descendant(of: find.byType(Badge), matching: find.text('1')),
@@ -234,11 +246,70 @@ void main() {
     );
     await tester.tap(find.text('Ben wants to be friends'));
     await tester.pumpAndSettle();
+    // Light on the dark button, not the ListTile's own color.
+    final accept = find.descendant(
+      of: find.byTooltip('Accept'),
+      matching: find.byIcon(Icons.check),
+    );
+    final context = tester.element(accept);
+    expect(
+      IconTheme.of(context).color,
+      Theme.of(context).colorScheme.onPrimary,
+    );
     await tester.tap(find.byTooltip('Accept'));
     await settle(tester);
     await pressBack(tester);
     expect(find.text('Secret stew'), findsOneWidget);
     expect(server.friendLinks.single.accepted, isTrue);
+  });
+
+  testWidgets('a request sent while Friends is open shows when the panel '
+      'opens', (tester) async {
+    await pumpSam(tester);
+    await tab(tester, 'Friends');
+    await tester.runAsync(() => jo.social.request('p-sam'));
+    await tester.tap(find.byTooltip('Friends and people'));
+    await settle(tester);
+    expect(find.text('Wants to be friends'), findsOneWidget);
+    // Not opened to search: no keyboard.
+    expect(tester.testTextInput.isVisible, isFalse);
+  });
+
+  testWidgets('back in the app after a moment, a new request shows on the '
+      'tab', (tester) async {
+    await pumpSam(tester);
+    await tester.runAsync(() => jo.social.request('p-sam'));
+    for (final s in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await settle(tester);
+    expect(
+      find.descendant(of: find.byType(Badge), matching: find.text('1')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Search opens the panel ready to type; its own button '
+      'doesn\'t bring up the keyboard', (tester) async {
+    await pumpSam(tester);
+    await tab(tester, 'Friends');
+    await tester.tap(find.text('Search'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FriendsPanel), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isTrue);
+    await pressBack(tester);
+    expect(find.byType(FriendsPanel), findsNothing);
+    await tester.tap(find.byTooltip('Friends and people'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FriendsPanel), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isFalse);
   });
 
   testWidgets('a friend\'s code: a wrong one says so in place, the right one '
