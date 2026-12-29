@@ -31,7 +31,7 @@ Short replies are just how the owner types. They don't mean impatience or unhapp
 ## Commands (Windows; `flutter` is on PATH)
 - `flutter pub get`: fetch packages
 - `flutter analyze`: static checks (must be clean)
-- `flutter test`: unit and widget tests. The whole suite in three parallel parts: L-288
+- `flutter test`: unit and widget tests. The whole suite in three parallel parts: L-288, started 12 s apart (L-308)
 - `dart format lib test`: format (D-014: all code is formatted, always)
 - `dart run build_runner build --force-jit`: regenerate Drift code after changing `lib/data/db/tables.dart` or `database.dart`. **`--force-jit` is required** (L-016). Commit the generated `database.g.dart`.
 - After a schema change (bump `schemaVersion`, add the `onUpgrade` step; a step that reads existing data uses plain SQL, `customSelect`, so later column changes can't break it, D-041): `dart run drift_dev schema dump lib/data/db/database.dart drift_schemas/`, then `dart run drift_dev schema generate drift_schemas/ test/generated_migrations/`, and add a case to `test/data/migration_test.dart` (D-032). Commit the snapshots and the generated test files.
@@ -64,7 +64,7 @@ Short replies are just how the owner types. They don't mean impatience or unhapp
 **Waiting for the owner's try: 5d, friends and browsing** (D-301, D-302, `docs/PLAN_5d.md`), branch `phase-5d-friends`, **schema v24**, server applied. Next steps and the merge message: PROGRESS, first section. Never widen the read policies on `recipes` or `profiles` (sync copies every row they allow): browsing goes through RPCs only.
 Google sign-in is in Testing: each friend's Gmail must be added as a test user first (D-276). Small follow-up: ask the owner to turn Supabase's Email provider off (PROGRESS, "Accounts and sync setup", part 2). **The emulator has v24 as an x86_64 split build (code 4001): install only split builds with v24 there.**
 Not built, ask the owner when it fits: whatever is left of 1e (meal times and reminders exist, D-091; check PLAN.md), 1g (backup zip), 1h part 2, D-060's notes (produce costs too low, Adjust's layout).
-**Doc numbers:** the next free ones are **D-303** and **L-308** (after the highest in the files; the gaps below stay unused).
+**Doc numbers:** the next free ones are **D-303** and **L-309** (after the highest in the files; the gaps below stay unused).
 **Old worktrees** (`B:\Personal\Meal-Plan_3b`, `_amount`, `_bought`, `_c1z`, `_drinks`, `_foods`, `_include`, `_items`, `_labels`, `_meals`, `_scan`, `_share`, `_sides`, `_sides2`, `_sidesearch`, `_split`, `_targets`, `_versions`, `_pantry`, `_shop`): every branch in them is merged. Remove one (`git worktree remove`) when no session is using it; `_share` (`phase-5a-send-recipe`) holds the Pixel 3a emulator's notes in PROGRESS.
 
 ## Rules from past lessons

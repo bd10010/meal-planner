@@ -986,3 +986,9 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Symptom:** `friends_rls.sql` failed at "unfriending" on the real server, though the fake server's tests passed.
 **Root cause:** the check, not the rule. `if remove_friend(x) ... or browse_recipes(true) ...` is one statement, and a `stable` function reads the data as it was when the statement calling it began. As separate statements it passes (64 checks).
 **Rule:** in a server check, a call that changes something gets its own statement, and what it changed is looked at in the next one. Give each condition its own message with the answer in it, so a failure says which part.
+
+## L-308 (2026-12-29) Two of three test shards never ran, and the command still said exit code 0
+**Symptom:** the suite's output had one "All tests passed!" and two empty lines. Shard 1's file held "Oops; flutter has exited unexpectedly: PathExistsException … NativeAssetsManifest.json"; shard 2's was empty.
+**Root cause:** right after a release build, every `flutter test` copies `native_assets.json` into `build/unit_test_assets/`. Three started in the same second collided. A plain `wait` returns 0 whatever the jobs did.
+**Fix:** start the shards 12 s apart (L-288's command, with a `sleep 12` between them), and `echo` each one's exit code.
+**Rule:** the suite passed only when every shard says "All tests passed!" and the counts add up to about the last total. Delete the `flutter_01.log` a crash leaves in the repo's folder.
