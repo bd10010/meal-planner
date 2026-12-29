@@ -159,6 +159,7 @@ class OtherRecipe {
     this.minutes,
     this.cuisine,
     this.tags = const {},
+    this.tagNames = const {},
     this.ingredients = const {},
     this.likes = const RecipeLikes(),
   });
@@ -168,10 +169,14 @@ class OtherRecipe {
     final prep = minutes('prep_minutes'), cook = minutes('cook_minutes');
     String? cuisine;
     final tags = <String>{};
+    final tagNames = <TagKind, Set<String>>{};
     for (final t in _maps(j['tags'])) {
       final name = t['name'];
       if (name is! String || name.trim().isEmpty) continue;
       if (t['kind'] == TagKind.cuisine.name) cuisine ??= name;
+      if (TagKind.values.asNameMap()['${t['kind']}'] case final kind?) {
+        (tagNames[kind] ??= {}).add(name.trim());
+      }
       tags.add(tasteTag('${t['kind']}', name));
     }
     return OtherRecipe(
@@ -186,6 +191,7 @@ class OtherRecipe {
           (prep == null && cook == null ? null : (prep ?? 0) + (cook ?? 0)),
       cuisine: cuisine,
       tags: tags,
+      tagNames: tagNames,
       ingredients: {
         if (j['ingredients'] case final List names)
           for (final n in names)
@@ -212,23 +218,30 @@ class OtherRecipe {
   /// For [recommend]: [tasteTag]s and [tasteIngredient]s.
   final Set<String> tags;
   final Set<String> ingredients;
+
+  /// The tags as their owner wrote them, to pick from.
+  final Map<TagKind, Set<String>> tagNames;
   final DateTime createdAt;
   final RecipeLikes likes;
 }
 
 /// Someone's page.
 class PersonPage {
-  const PersonPage({required this.person, required this.recipes});
+  const PersonPage({required this.person, required this.all});
 
   factory PersonPage.fromJson(Map<String, Object?> j) => PersonPage(
     person: Person.fromJson(j),
-    recipes: oncePerName([
-      for (final r in _maps(j['recipes'])) OtherRecipe.fromJson(r),
-    ]),
+    all: [for (final r in _maps(j['recipes'])) OtherRecipe.fromJson(r)],
   );
 
   final Person person;
-  final List<OtherRecipe> recipes;
+
+  /// Every one, two versions of a dish with one name too: a filter looks
+  /// through these, so it finds the version that matches.
+  final List<OtherRecipe> all;
+
+  /// As tiles.
+  List<OtherRecipe> get recipes => oncePerName(all);
 }
 
 /// One tile per name and person, the first: versions of a dish may share

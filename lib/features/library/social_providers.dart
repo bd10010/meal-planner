@@ -6,7 +6,7 @@ import '../../domain/recipes/recipe_names.dart';
 import '../../domain/sharing/social.dart';
 
 /// The Library's tabs (5d, D-301): other people's recipes, your own, and
-/// your friends'.
+/// people.
 enum LibraryTab { home, mine, friends }
 
 /// The tab picked, kept while the app runs; null: the usual one
@@ -48,13 +48,6 @@ final forYouProvider =
         return (recipes: await repo.forYou(), at: now());
       },
     );
-
-/// Friends' newest recipes, for the Friends tab.
-final friendRecipesProvider = FutureProvider<List<OtherRecipe>>(
-  retry: _noRetry,
-  (ref) async =>
-      await ref.watch(socialRepositoryProvider)?.fromFriends() ?? const [],
-);
 
 /// Your friends, requests, code and private switch; null signed out.
 final myFriendsProvider = FutureProvider<MyFriends?>(
@@ -145,7 +138,7 @@ Future<void> pullAgain(WidgetRef ref, Refreshable<Future<Object?>> list) async {
 }
 
 /// Someone may have asked or accepted since: asked for again when Friends
-/// or its panel opens and when the app comes back. What was there stays on
+/// opens and when the app comes back. What was there stays on
 /// screen meanwhile.
 void askFriendsAgain(WidgetRef ref) {
   if (!ref.exists(myFriendsProvider)) return;
@@ -154,23 +147,20 @@ void askFriendsAgain(WidgetRef ref) {
 }
 
 /// Back in the app: requests are asked for again, and after ten minutes or
-/// more Home and Friends too, when they're next looked at.
+/// more Home too, when it's next looked at.
 void refreshSocialIfOld(WidgetRef ref) {
   askFriendsAgain(ref);
   if (!ref.exists(forYouProvider)) return;
   final at = ref.read(forYouProvider).value?.at;
   final now = ref.read(clockProvider)();
   if (at != null && now.difference(at) < const Duration(minutes: 10)) return;
-  ref
-    ..invalidate(forYouProvider)
-    ..invalidate(friendRecipesProvider);
+  ref.invalidate(forYouProvider);
 }
 
 /// Friendships changed: what depends on them is asked for again.
 void refreshFriends(WidgetRef ref) {
   ref
     ..invalidate(myFriendsProvider)
-    ..invalidate(friendRecipesProvider)
     ..invalidate(forYouProvider)
     ..invalidate(personPageProvider)
     ..invalidate(peopleSearchProvider);

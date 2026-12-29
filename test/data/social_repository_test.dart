@@ -250,7 +250,7 @@ void main() {
   });
 
   test(
-    "search finds names and ingredients; a friend's come from Friends",
+    "search finds names and ingredients; a person's page has theirs alone",
     () async {
       await ben.recipe('Chili', lines: ['beef']);
       await sam.recipe('Tofu bowl', lines: ['tofu']);
@@ -264,7 +264,10 @@ void main() {
       expect(await find('zzz'), isEmpty);
       await befriend(sam, jo);
       expect(
-        [for (final r in await jo.social.fromFriends()) r.title],
+        [
+          for (final r in (await jo.social.personPage(sam.profileId)).recipes)
+            r.title,
+        ],
         ['Tofu bowl'],
       );
     },

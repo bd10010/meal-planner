@@ -4,7 +4,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
-import 'package:meal_planner/domain/sharing/social.dart';
 import 'package:meal_planner/features/library/friends_view.dart';
 
 import '../fake_account_backend.dart';
@@ -198,33 +197,65 @@ void main() {
     expect(find.text('Chili'), findsOneWidget);
   });
 
-  testWidgets('Friends: the panel finds someone by name and asks them; back '
-      'closes the panel first, then leaves the tab', (tester) async {
+  testWidgets('Friends: a search box, and the people under it, not recipes; '
+      'it finds someone by name and asks them (D-306)', (tester) async {
     final handles = recordBackHandling(tester);
-    await pumpSam(tester);
+    await pumpSam(tester, friends: true);
     await tab(tester, 'Friends');
-    expect(find.text('Add your first friend'), findsOneWidget);
     expect(find.byTooltip('Add a recipe'), findsNothing);
+    expect(find.text('Ben Ito'), findsOneWidget);
+    expect(find.text('@benito'), findsOneWidget);
+    expect(find.text('Chili'), findsNothing);
+    expect(find.text('Add your first friend'), findsNothing);
+    // Opening it brings up no keyboard.
+    expect(tester.testTextInput.isVisible, isFalse);
 
-    await tester.tap(find.byTooltip('Friends and people'));
-    await tester.pumpAndSettle();
-    expect(find.byType(FriendsPanel), findsOneWidget);
     await tester.enterText(fieldWithHint('Search people'), 'jo');
     await settle(tester);
     expect(find.text('Jo Park'), findsOneWidget);
+    expect(find.text('Ben Ito'), findsNothing);
     await tester.tap(find.widgetWithText(TextButton, 'Add'));
     await settle(tester);
     expect(find.text('Asked'), findsOneWidget);
-    expect(server.friendLinks.single.to, 'p-jo');
+    expect(server.friendLinks.last.to, 'p-jo');
 
-    await pressBack(tester);
-    expect(find.byType(FriendsPanel), findsNothing);
+    await tester.tap(find.byTooltip('Clear search'));
+    await settle(tester);
     expect(find.text('Waiting for an answer'), findsOneWidget);
-    // Android still sends back to the app, not out of it (L-014).
+    expect(find.text('Ben Ito'), findsOneWidget);
+    // Android sends back to the app, not out of it (L-014).
     expect(handles.last, isTrue);
     await pressBack(tester);
     expect(find.text('Waiting for an answer').hitTestable(), findsNothing);
-    expect(navTab('Plan'), findsOneWidget);
+  });
+
+  testWidgets('nobody yet: Friends says how to add someone', (tester) async {
+    await pumpSam(tester);
+    await tab(tester, 'Friends');
+    expect(find.text('Add your first friend'), findsOneWidget);
+    expect(find.text('Send my code').hitTestable(), findsOneWidget);
+    expect(find.text('Type a code').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('Friends offline: says so, and Try again brings the people', (
+    tester,
+  ) async {
+    await pumpSam(tester, friends: true);
+    server.offline = true;
+    // Asked for since the app started (the tab's badge): asked again here.
+    await tab(tester, 'Friends');
+    expect(find.text('Ben Ito'), findsOneWidget); // what was there stays
+    await tester.enterText(fieldWithHint('Search people'), 'jo');
+    await settle(tester);
+    expect(find.text("You're offline."), findsOneWidget);
+    server.offline = false;
+    await tester.fling(
+      find.text("You're offline."),
+      const Offset(0, 400),
+      1000,
+    );
+    await settle(tester);
+    expect(find.text('Jo Park'), findsOneWidget);
   });
 
   testWidgets('a request shows on the tab; Accept makes you friends, and '
@@ -240,13 +271,12 @@ void main() {
     expect(secret, isNotNull);
     // Opening the tab asks again; no pulling down.
     await tab(tester, 'Friends');
-    expect(find.text('Ben wants to be friends'), findsOneWidget);
+    expect(find.text('Friend requests'), findsOneWidget);
+    expect(find.text('Wants to be friends'), findsOneWidget);
     expect(
       find.descendant(of: find.byType(Badge), matching: find.text('1')),
       findsOneWidget,
     );
-    await tester.tap(find.text('Ben wants to be friends'));
-    await tester.pumpAndSettle();
     // Light on the dark button, not the ListTile's own color.
     final accept = find.descendant(
       of: find.byTooltip('Accept'),
@@ -259,21 +289,25 @@ void main() {
     );
     await tester.tap(find.byTooltip('Accept'));
     await settle(tester);
-    await pressBack(tester);
+    expect(find.text('Friend requests'), findsNothing);
+    await tester.tap(find.text('Ben Ito'));
+    await settle(tester);
     expect(find.text('Secret stew'), findsOneWidget);
     expect(server.friendLinks.single.accepted, isTrue);
   });
 
-  testWidgets('a request sent while Friends is open shows when the panel '
-      'opens', (tester) async {
+  testWidgets('a request sent while Friends is open shows after pulling '
+      'down', (tester) async {
     await pumpSam(tester);
     await tab(tester, 'Friends');
     await tester.runAsync(() => jo.social.request('p-sam'));
-    await tester.tap(find.byTooltip('Friends and people'));
+    await tester.fling(
+      find.text('Add your first friend'),
+      const Offset(0, 400),
+      1000,
+    );
     await settle(tester);
     expect(find.text('Wants to be friends'), findsOneWidget);
-    // Not opened to search: no keyboard.
-    expect(tester.testTextInput.isVisible, isFalse);
   });
 
   testWidgets('back in the app after a moment, a new request shows on the '
@@ -297,22 +331,6 @@ void main() {
     );
   });
 
-  testWidgets('Search opens the panel ready to type; its own button '
-      'doesn\'t bring up the keyboard', (tester) async {
-    await pumpSam(tester);
-    await tab(tester, 'Friends');
-    await tester.tap(find.text('Search'));
-    await tester.pumpAndSettle();
-    expect(find.byType(FriendsPanel), findsOneWidget);
-    expect(tester.testTextInput.isVisible, isTrue);
-    await pressBack(tester);
-    expect(find.byType(FriendsPanel), findsNothing);
-    await tester.tap(find.byTooltip('Friends and people'));
-    await tester.pumpAndSettle();
-    expect(find.byType(FriendsPanel), findsOneWidget);
-    expect(tester.testTextInput.isVisible, isFalse);
-  });
-
   testWidgets('a friend\'s code: a wrong one says so in place, the right one '
       'makes you friends', (tester) async {
     await pumpSam(tester);
@@ -332,9 +350,11 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await settle(tester);
     expect(server.friendLinks.single.accepted, isTrue);
-    expect(find.text('Jo'), findsOneWidget);
-    // Jo has no recipes.
-    expect(find.text('No recipes yet'), findsOneWidget);
+    await tester.tap(find.text('Jo Park'));
+    await settle(tester);
+    // Jo has no recipes, so nothing to search.
+    expect(find.text('No recipes to show'), findsOneWidget);
+    expect(find.byType(TextField).hitTestable(), findsNothing);
   });
 
   testWidgets('Who can see it: from the recipe\'s menu, and for several at '
@@ -409,8 +429,6 @@ void main() {
     await pumpSam(tester);
     server.addProfile('p-jo2', 'user-jo2', 'Jo Park');
     await tab(tester, 'Friends');
-    await tester.tap(find.byTooltip('Friends and people'));
-    await tester.pumpAndSettle();
     await tester.enterText(fieldWithHint('Search people'), 'jo');
     await settle(tester);
     expect(find.text('Jo Park'), findsNWidgets(2));
@@ -450,8 +468,6 @@ void main() {
           server.as('user-long').rpc('request_friend', {'p_profile': 'p-sam'}),
     );
     await tab(tester, 'Friends');
-    await tester.tap(find.byTooltip('Friends and people'));
-    await tester.pumpAndSettle();
     await tester.enterText(fieldWithHint('Search people'), 'barth');
     await settle(tester);
     expect(find.text('Wants to be friends'), findsOneWidget);
@@ -513,8 +529,6 @@ void main() {
     await pumpSam(tester);
     await tester.runAsync(() => ben.social.setPrivate(true));
     await tab(tester, 'Friends');
-    await tester.tap(find.byTooltip('Friends and people'));
-    await tester.pumpAndSettle();
     await tester.enterText(fieldWithHint('Search people'), 'ito');
     await settle(tester);
     expect(find.text('Private account'), findsOneWidget);
@@ -525,28 +539,173 @@ void main() {
     expect(find.text('Chili'), findsNothing);
   });
 
-  testWidgets('friends: the row names them, and Remove friend asks first', (
-    tester,
-  ) async {
+  testWidgets('Remove friend asks first', (tester) async {
     await pumpSam(tester, friends: true);
     await tab(tester, 'Friends');
-    expect(find.text('Ben'), findsNWidgets(3)); // the row and two tiles
-    await tester.tap(find.byTooltip('Friends and people'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Ben Ito'));
     await settle(tester);
-    await tester.tap(find.text('Friends'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Friends'));
     await tester.pumpAndSettle();
     expect(find.text('Stop being friends with Ben?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await settle(tester);
     expect(server.friendLinks, hasLength(1));
-    await tester.tap(find.text('Friends'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Friends'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove friend'));
     await settle(tester);
     expect(server.friendLinks, isEmpty);
     expect(find.text('Add friend'), findsOneWidget);
+  });
+
+  /// Ben's page. Chili (beef) and Tacos (tortillas) have no time and no
+  /// tags; Bean soup is Mexican, 60 min; Ramen Japanese, 20 min; Tofu bowl
+  /// takes 15 min.
+  Future<void> openBen(WidgetTester tester) async {
+    await pumpSam(tester, friends: true);
+    await tester.runAsync(() async {
+      final mexican = await tagId(ben.db, 'Mexican');
+      final japanese = await tagId(ben.db, 'Japanese');
+      await addRecipe(
+        ben.db,
+        'Bean soup',
+        ingredients: '1 can beans',
+        minutes: 60,
+        tagIds: {mexican},
+      );
+      await addRecipe(ben.db, 'Ramen', minutes: 20, tagIds: {japanese});
+      await addRecipe(ben.db, 'Tofu bowl', minutes: 15);
+      await ben.sync.syncNow();
+    });
+    await tab(tester, 'Friends');
+    await tester.tap(find.text('Ben Ito'));
+    await settle(tester);
+  }
+
+  /// The recipes on Ben's page, on screen or below it.
+  Set<String> shown() => {
+    for (final t in ['Chili', 'Tacos', 'Bean soup', 'Ramen', 'Tofu bowl'])
+      if (find.text(t, skipOffstage: false).evaluate().isNotEmpty) t,
+  };
+
+  testWidgets("a friend's page: search by name or ingredient, time and tags, "
+      'as under Mine (D-306)', (tester) async {
+    await openBen(tester);
+    expect(find.text('5 recipes'), findsOneWidget);
+    expect(find.text('Clear filters'), findsNothing);
+    await tester.enterText(fieldWithHint('Search recipes'), 'BEEF');
+    await tester.pumpAndSettle();
+    expect(shown(), {'Chili'});
+    expect(find.text('1 recipe'), findsOneWidget);
+    await tester.enterText(fieldWithHint('Search recipes'), 'zzz');
+    await tester.pumpAndSettle();
+    expect(shown(), isEmpty);
+    expect(find.text('No recipes match'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Clear filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('zzz'), findsNothing);
+    expect(find.text('Clear filters'), findsNothing);
+
+    await tester.tap(find.text('Time'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Less than 30 min'));
+    await tester.pumpAndSettle();
+    expect(shown(), {'Ramen', 'Tofu bowl'});
+
+    // Only the cuisines Ben's recipes have; both can be on.
+    await tester.drag(find.text('Less than 30 min'), const Offset(-250, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cuisine'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilterChip, 'Italian'), findsNothing);
+    await tester.tap(find.widgetWithText(FilterChip, 'Mexican'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip, 'Japanese'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cuisine · 2'), findsOneWidget);
+    expect(shown(), {'Ramen'});
+    // None of them has a method, so there's nothing to pick.
+    expect(find.text('Method', skipOffstage: false), findsNothing);
+
+    await tester.tap(find.text('Clear filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cuisine'), findsOneWidget);
+    expect(find.text('Time'), findsOneWidget);
+  });
+
+  testWidgets("a friend's page: Liked shows the ones you like, right after "
+      'liking one; the filter is still there on coming back', (tester) async {
+    await openBen(tester);
+    await tester.tap(find.text('Liked'));
+    await tester.pumpAndSettle();
+    expect(find.text('No recipes match'), findsOneWidget);
+    await tester.tap(find.text('Liked'));
+    await tester.pumpAndSettle();
+    await tester.enterText(fieldWithHint('Search recipes'), 'ramen');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ramen'));
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel(RegExp('^Like')));
+    await settle(tester);
+    await pressBack(tester);
+    expect(shown(), {'Ramen'});
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Liked'));
+    await tester.pumpAndSettle();
+    expect(shown(), {'Ramen'});
+  });
+
+  testWidgets("a friend's page: the search stays on screen while scrolling, "
+      'and a search shows its results from the top', (tester) async {
+    await openBen(tester);
+    await tester.runAsync(() async {
+      for (var i = 0; i < 20; i++) {
+        await addRecipe(ben.db, 'Stew $i');
+      }
+      await ben.sync.syncNow();
+    });
+    await tester.fling(find.text('Time'), const Offset(0, 400), 1000);
+    await settle(tester);
+    expect(find.text('25 recipes'), findsOneWidget);
+    await tester.drag(
+      find.byType(CustomScrollView).last,
+      const Offset(0, -1500),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('25 recipes').hitTestable(), findsNothing);
+    final box = fieldWithHint('Search recipes');
+    expect(box.hitTestable(), findsOneWidget);
+    final at = tester.getTopLeft(box);
+    // A tap in the box leaves the list where it is (L-313).
+    final list = tester
+        .widget<CustomScrollView>(find.byType(CustomScrollView).last)
+        .controller!;
+    final before = list.offset;
+    await tester.tap(box);
+    await tester.pumpAndSettle();
+    expect(list.offset, before);
+    await tester.enterText(box, 'stew');
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(box), at);
+    // The newest is first, and in full view.
+    expect(find.text('Stew 19').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('My page: search and filters too, without Liked', (tester) async {
+    await pumpSam(tester);
+    await tab(tester, 'Friends');
+    await tester.tap(find.text('My page'));
+    await settle(tester);
+    expect(find.text('Pancakes').hitTestable(), findsOneWidget);
+    expect(find.text('Time'), findsOneWidget);
+    expect(find.text('Liked'), findsNothing);
+    await tester.enterText(fieldWithHint('Search recipes'), 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.text('No recipes match'), findsOneWidget);
   });
 
   testWidgets('a like the server refuses is taken back', (tester) async {
@@ -581,19 +740,10 @@ void main() {
     expect(find.text('For you').hitTestable(), findsOneWidget);
     await tab(tester, 'Friends');
     expect(tester.takeException(), isNull);
-    expect(find.text('Chili'), findsOneWidget);
+    expect(find.text('Ben Ito'), findsOneWidget);
   });
 
-  test('the words for friends and requests', () {
-    Person p(String name) => Person(id: name, name: name);
-    expect(friendsText([p('Sam Lee')]), 'Sam');
-    expect(friendsText([p('Sam'), p('Alex')]), 'Sam and Alex');
-    expect(
-      friendsText([p('Sam'), p('Alex'), p('Jo'), p('Bo')]),
-      'Sam, Alex and 2 more',
-    );
-    expect(requestsText([p('Jo Park')]), 'Jo wants to be friends');
-    expect(requestsText([p('Jo'), p('Bo')]), '2 people want to be friends');
+  test('what Send my code sends', () {
     expect(friendCodeText('K7QM4X2P'), endsWith('Type a code: K7QM-4X2P'));
   });
 }

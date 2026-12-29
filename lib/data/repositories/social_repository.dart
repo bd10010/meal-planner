@@ -48,10 +48,6 @@ class SocialRepository {
     now: _now(),
   );
 
-  /// Your friends' recipes, newest first.
-  Future<List<OtherRecipe>> fromFriends() async =>
-      oncePerName(_recipes(await _call('browse_recipes', {'p_friends': true})));
-
   /// Everyone's recipes with [query] in the name or an ingredient.
   Future<List<OtherRecipe>> searchRecipes(String query) async => oncePerName(
     _recipes(await _call('search_recipes', {'p_query': query.trim()})),

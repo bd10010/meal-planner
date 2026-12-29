@@ -18,6 +18,7 @@ import '../common/snack.dart';
 import '../common/tag_picker.dart';
 import '../import/import_screen.dart';
 import '../shopping/chosen_recipes.dart';
+import 'filter_parts.dart';
 import 'friends_view.dart';
 import 'home_view.dart';
 import 'social_providers.dart';
@@ -62,9 +63,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   // is no longer allowed (L-020).
   late final TextEditingController _search;
   Timer? _debounce;
-
-  /// The panel was opened to search: its keyboard comes up by itself.
-  bool _searchPeople = false;
 
   @override
   void initState() {
@@ -232,12 +230,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           ),
           _FilterChips(filter: filter),
           if (!filter.isEmpty && cards != null)
-            _ResultsLine(count: cards.length, onClear: _clearFilters),
+            ResultsLine(count: cards.length, onClear: _clearFilters),
           Expanded(
             child: cards == null
                 ? const SizedBox.shrink()
                 : cards.isEmpty
-                ? _NoMatches(onClear: _clearFilters)
+                ? NoMatches(onClear: _clearFilters)
                 : _RecipeGrid(cards: cards, selection: selection),
           ),
         ],
@@ -246,41 +244,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
     final tab = libraryTabOf(ref);
     if (_tabs.index != tab.index) _tabs.index = tab.index;
-    final friendsPanel =
-        tab == LibraryTab.friends &&
-        ref.watch(socialRepositoryProvider) != null;
     return Scaffold(
       appBar: selection.isEmpty
           ? AppBar(
               title: const Text('Recipes'),
-              actions: [
-                if (tab == LibraryTab.mine) const _LibraryMenu(),
-                if (friendsPanel)
-                  Builder(
-                    builder: (context) => IconButton(
-                      tooltip: 'Friends and people',
-                      icon: const Icon(Icons.group_outlined),
-                      onPressed: () => Scaffold.of(context).openEndDrawer(),
-                    ),
-                  ),
-              ],
+              actions: [if (tab == LibraryTab.mine) const _LibraryMenu()],
               bottom: _tabBar(),
             )
           : _selectionBar(selection, library.value ?? const []),
-      endDrawer: friendsPanel ? FriendsPanel(autofocus: _searchPeople) : null,
-      onEndDrawerChanged: (open) {
-        if (open) {
-          askFriendsAgain(ref);
-        } else if (mounted && _searchPeople) {
-          setState(() => _searchPeople = false);
-        }
-      },
       body: switch (tab) {
         LibraryTab.home => const LibraryHomeView(),
         LibraryTab.mine => body,
-        LibraryTab.friends => LibraryFriendsView(
-          onSearchPeople: () => setState(() => _searchPeople = true),
-        ),
+        LibraryTab.friends => const LibraryFriendsView(),
       },
     );
   }
@@ -373,7 +348,7 @@ class _FilterChips extends ConsumerWidget {
                 notifier.set(current().copyWith(favoritesOnly: on)),
           ),
           const SizedBox(width: 8),
-          _MenuChip(
+          FilterMenuChip(
             label: switch (filter.maxMinutes) {
               null => 'Time',
               final m => 'Less than ${formatMinutes(m)}',
@@ -381,7 +356,7 @@ class _FilterChips extends ConsumerWidget {
             selected: filter.maxMinutes != null,
             onTap: () => showAppSheet<void>(
               context,
-              builder: (ctx) => _TimeSheet(
+              builder: (ctx) => ReadyInSheet(
                 current: current().maxMinutes,
                 onPick: (m) =>
                     notifier.set(current().copyWith(maxMinutes: () => m)),
@@ -390,7 +365,7 @@ class _FilterChips extends ConsumerWidget {
           ),
           for (final kind in _tagKinds) ...[
             const SizedBox(width: 8),
-            _MenuChip(
+            FilterMenuChip(
               label: switch (filter.tags[kind]?.length ?? 0) {
                 0 => kind.label,
                 final n => '${kind.label} · $n',
@@ -404,124 +379,6 @@ class _FilterChips extends ConsumerWidget {
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-/// "Ready in": a few common limits, any number of minutes ("Custom…"), or
-/// any time. A limit includes recipes that take exactly that long (D-024).
-class _TimeSheet extends StatelessWidget {
-  const _TimeSheet({required this.current, required this.onPick});
-
-  final int? current;
-  final ValueChanged<int?> onPick;
-
-  static const _presets = [15, 30, 45, 60, 90];
-
-  void _pick(BuildContext context, int? minutes) {
-    onPick(minutes);
-    Navigator.pop(context);
-  }
-
-  Future<void> _askCustom(BuildContext context, int? custom) async {
-    final text = await askText(
-      context,
-      title: 'Ready in less than',
-      hint: 'Minutes',
-      initial: custom?.toString() ?? '',
-      action: 'Set',
-      keyboardType: TextInputType.number,
-      suffix: 'min',
-    );
-    final minutes = int.tryParse(text ?? '');
-    if (minutes == null || minutes <= 0 || !context.mounted) return;
-    _pick(context, minutes);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final custom = _presets.contains(current) ? null : current;
-    ChoiceChip limit(int m) => ChoiceChip(
-      label: Text('Less than ${formatMinutes(m)}'),
-      selected: current == m,
-      onSelected: (_) => _pick(context, m),
-    );
-    return SheetScaffold(
-      title: 'Ready in',
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          ChoiceChip(
-            label: const Text('Any time'),
-            selected: current == null,
-            onSelected: (_) => _pick(context, null),
-          ),
-          for (final m in _presets) limit(m),
-          if (custom != null) limit(custom),
-          ActionChip(
-            avatar: const Icon(Icons.edit),
-            label: const Text('Custom…'),
-            onPressed: () => _askCustom(context, custom),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A filter chip that opens a sheet ("Cuisine ▾").
-class _MenuChip extends StatelessWidget {
-  const _MenuChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return FilterChip(
-      label: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [Text(label), const Icon(Icons.arrow_drop_down, size: 18)],
-      ),
-      showCheckmark: false,
-      selected: selected,
-      onSelected: (_) => onTap(),
-    );
-  }
-}
-
-/// "3 recipes · Clear filters", shown while any filter is on. It sits under
-/// the chips rather than among them, so the chips never move under a finger.
-class _ResultsLine extends StatelessWidget {
-  const _ResultsLine({required this.count, required this.onClear});
-
-  final int count;
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              count == 1 ? '1 recipe' : '$count recipes',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          TextButton(onPressed: onClear, child: const Text('Clear filters')),
         ],
       ),
     );
@@ -855,39 +712,6 @@ Future<void> loadSamplesInteractive(BuildContext context, WidgetRef ref) async {
         ? 'The sample recipes are already in your library'
         : 'Added $added sample recipes',
   );
-}
-
-class _NoMatches extends StatelessWidget {
-  const _NoMatches({required this.onClear});
-
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.search_off,
-              size: 48,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(height: 12),
-            Text('No recipes match', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 16),
-            OutlinedButton(
-              onPressed: onClear,
-              child: const Text('Clear filters'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 enum _MenuAction { loadSamples, removeSamples }
