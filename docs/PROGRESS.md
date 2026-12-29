@@ -13,13 +13,13 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **Tests:** **1171** pass, analyze and format clean. 12 mutations: 11 caught (3 only after new tests; one of those showed that no test covered a hidden recipe's photo leaving the server). The 12th, the heart filling before the server answers, can't be told apart with a fake server that answers at once.
 - **Emulator (12:15 to 12:21, real server, the owner's second account):** v23 to v24 on real data; its 29 recipes went up for everyone; Home's empty state and card; Friends, the panel, searching people, a person's page, My page; Only me (the server's row emptied) and back to Everyone; the Account switch; dark mode. No errors in logcat. Shut down since.
 - **Tried by Claude with two accounts, phone + emulator, real server (17:07 to 17:11, the owner's OK), on the 13:36 build:** v23 to v24 on the phone's real data (8 recipes, the plan there); its 8 recipes went up for everyone; Ben's recipes on Home; finding Ben by name (no email), Add, the request with its badge, Accept, both sides see each other's recipes with photos; opening one, liking and taking it back, saving (Only me, not on the server) and deleting the copy; live updates reconnected after an expired sign-in. **The two accounts are friends now**, left so; no likes or copies left. Home's information card on the phone was left for the owner.
-- **Found and fixed after it (D-303, L-309), not on the phone yet, seen only in tests:** new requests showed only after pulling down; the Accept tick was dark on dark; "Search" opened the panel without the keyboard; "Pick sides" and "Save to my recipes" (after saving) on someone else's recipe.
+- **Found and fixed after it (D-303, L-309), seen only in tests:** new requests showed only after pulling down; the Accept tick was dark on dark; "Search" opened the panel without the keyboard; "Pick sides" and "Save to my recipes" (after saving) on someone else's recipe.
 - **Not tried on a device:** adding by code, Send my code's share sheet, Friends / Only me seen from the other side.
 - **The emulator has v24 now** (x86_64 split, SHA-1 `4825ff09…4760`): no older build can go on it.
 - **On the phone since 2026-12-29 13:36:17** (the owner: "yes install"; `install -r` over `1af6fd8`, `firstInstallTime` kept): `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (SHA-1 `d7b422dc…0db5`, the same on the phone), v24. Opened at 17:07, so no v23 build (`main` until the merge) can go back on.
-- **Next build ready** (the fixes below): the same path, SHA-1 `ae7eca87…b43a` (x86_64 `fd3e3c33…e173`).
+- **On the phone since 2026-12-29 17:31:04: the build with the fixes** (the owner: "yes install it"; code of `3e10946`, `firstInstallTime` kept): the same path, SHA-1 `ae7eca87…b43a`. It starts without errors; the fixes themselves weren't looked at there. The emulator still has the build without them (the new one: x86_64 `fd3e3c33…e173`).
 - **Next steps:**
-  1. Ask the owner, then install the next build on the phone.
+  1. ✅ Installed, with the fixes (above).
   2. The owner's try: Library → Home, Friends → the panel → Send my code; hold recipes under Mine → the eye. The emulator can be the friend.
   3. When they say it works, merge into `main` and push.
   4. Then ask what's next: 5d-2 (friends see your week) or something else in PLAN.md.
