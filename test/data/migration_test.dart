@@ -33,6 +33,7 @@ import '../generated_migrations/schema_v16.dart' as v16;
 import '../generated_migrations/schema_v17.dart' as v17;
 import '../generated_migrations/schema_v19.dart' as v19;
 import '../generated_migrations/schema_v20.dart' as v20;
+import '../generated_migrations/schema_v21.dart' as v21;
 import 'sync_trigger_checks.dart';
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
@@ -1066,6 +1067,48 @@ void main() {
     expect(await db.select(db.syncState).get(), isEmpty);
     expect(await db.select(db.syncApplying).get(), isEmpty);
     await checkSyncTriggers(db);
+    await db.close();
+  });
+
+  test('v21 → v22: shared pantries; the food at home stays in My pantry, '
+      'nothing is queued, and the triggers work (5c-3, D-291)', () async {
+    final schema = await verifier.schemaAt(21);
+    final old = v21.DatabaseAtV21(schema.newConnection());
+    const at = "'2026-12-28T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me, '
+      "user_id) VALUES ('me', $at, $at, 'Ben', 1, 'u1')",
+    );
+    await sql(
+      'INSERT INTO pantry_items (id, created_at, updated_at, name, item_key, '
+      'quantity, unit, share_left, place, added_on, expires_on) VALUES '
+      "('milk', $at, $at, 'milk', 'milk', 1, 'gal', 0.5, 'fridge', "
+      "'2026-12-26', '2027-01-02')",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 22);
+    final milk = await db
+        .customSelect(
+          'SELECT name, quantity, share_left, expires_on, shared_pantry_id, '
+          'added_by FROM pantry_items',
+        )
+        .getSingle();
+    expect(
+      (
+        milk.read<String>('name'),
+        milk.read<double>('quantity'),
+        milk.read<double>('share_left'),
+        milk.read<String>('expires_on'),
+        milk.readNullable<String>('shared_pantry_id'),
+        milk.readNullable<String>('added_by'),
+      ),
+      ('milk', 1.0, 0.5, '2027-01-02', null, null),
+    );
+    expect(await outbox(db), isEmpty);
+    await checkPantryTriggers(db);
     await db.close();
   });
 }

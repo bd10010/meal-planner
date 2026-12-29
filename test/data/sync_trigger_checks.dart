@@ -113,6 +113,67 @@ Future<void> checkSyncTriggers(AppDatabase db) async {
   expect(await outbox(db), {'planned_meals:brownies': 1});
 }
 
+/// The pantry's outbox triggers (v22, D-291), checked on [db] as
+/// [checkSyncTriggers] is: only a shared pantry's food goes up.
+Future<void> checkPantryTriggers(AppDatabase db) async {
+  Future<void> sql(String s) => db.customStatement(s);
+  const at = "'2027-01-02T12:00:00.000'";
+  await sql('DELETE FROM sync_outbox');
+  await sql(
+    'INSERT INTO shared_pantries (id, created_at, updated_at, name, '
+    "invite_code) VALUES ('flat', $at, $at, 'Apartment', 'K7QM4X2P')",
+  );
+  Future<void> add(String id, {String? pantry}) => sql(
+    'INSERT INTO pantry_items (id, created_at, updated_at, name, item_key, '
+    'place, added_on, shared_pantry_id) VALUES '
+    "('$id', $at, $at, 'milk', 'milk', 'fridge', '2027-01-02', "
+    "${pantry == null ? 'NULL' : "'$pantry'"})",
+  );
+
+  // My pantry's food stays on the phone, whatever happens to it.
+  await add('mine');
+  await sql("UPDATE pantry_items SET share_left = 0.5 WHERE id = 'mine'");
+  expect(await outbox(db), isEmpty, reason: 'My pantry stays on the phone');
+
+  // Shared food: put in, then once more for each real change.
+  await add('ours', pantry: 'flat');
+  expect(await outbox(db), {'pantry_items:ours': 1});
+  await sql("UPDATE pantry_items SET share_left = 0.5 WHERE id = 'ours'");
+  await sql("UPDATE pantry_items SET share_left = 0.5 WHERE id = 'ours'");
+  expect(await outbox(db), {'pantry_items:ours': 2});
+  for (final (i, change) in [
+    "name = 'oat milk'",
+    "item_key = 'oat milk'",
+    'quantity = 2',
+    "unit = 'cup'",
+    "place = 'freezer'",
+    "added_on = '2027-01-01'",
+    "expires_on = '2027-01-09'",
+    'gone_at = $at',
+    "gone_reason = 'used'",
+    "added_by = 'me'",
+    'deleted_at = $at',
+  ].indexed) {
+    await sql("UPDATE pantry_items SET $change WHERE id = 'ours'");
+    expect(await outbox(db), {'pantry_items:ours': 3 + i}, reason: change);
+  }
+
+  // My food brought into the shared pantry goes up.
+  await sql('DELETE FROM sync_outbox');
+  await sql(
+    "UPDATE pantry_items SET shared_pantry_id = 'flat' WHERE id = 'mine'",
+  );
+  expect(await outbox(db), {'pantry_items:mine': 1});
+
+  // While sync applies server rows, nothing is queued.
+  await sql('DELETE FROM sync_outbox');
+  await sql('INSERT INTO sync_applying (id) VALUES (1)');
+  await add('fromServer', pantry: 'flat');
+  await sql("UPDATE pantry_items SET share_left = 0.1 WHERE id = 'mine'");
+  expect(await outbox(db), isEmpty, reason: 'applying server rows');
+  await sql('DELETE FROM sync_applying');
+}
+
 /// The v21 columns' values on an existing dish.
 Future<List<Object?>> sharedColumnsOf(AppDatabase db, String mealId) async {
   final r = await db

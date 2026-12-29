@@ -6,7 +6,7 @@ import 'sync_trigger_checks.dart';
 
 /// The outbox triggers on a new database (`sync.drift`, made by
 /// `createAll`). `migration_test.dart` runs the same checks after the
-/// v20 → v21 upgrade.
+/// v20 → v21 and v21 → v22 upgrades.
 void main() {
   test('the outbox queues shared rows only, once per change, never while '
       'applying server rows (D-271)', () async {
@@ -19,6 +19,7 @@ void main() {
       "VALUES ('r1', $at, $at, 'me', 'Tacos')",
     );
     await checkSyncTriggers(db);
+    await checkPantryTriggers(db);
     await db.close();
   });
 }

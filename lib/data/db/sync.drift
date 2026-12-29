@@ -1,8 +1,8 @@
 -- The sync outbox's triggers (5c-1, D-271, D-281): every change to a
 -- shared row queues (table, row id), so no repository can forget one.
 -- None fires while the sync service applies server rows (a row in
--- sync_applying). Upgrade step 21 in database.dart has the same SQL: keep
--- the two in step (the generated migration test compares them).
+-- sync_applying). Upgrade steps 21 and 22 in database.dart have the same
+-- SQL: keep them in step (the generated migration test compares them).
 --
 -- Repositories never set a shared dish's shared_plan_id back to null
 -- (the server's column is NOT NULL): taking a dish off a plan ("Just me",
@@ -98,6 +98,37 @@ WHEN NOT EXISTS (SELECT 1 FROM sync_applying)
 BEGIN
   INSERT INTO sync_outbox (row_table, row_id, version, queued_at)
   VALUES ('recipes', new.id, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  ON CONFLICT (row_table, row_id) DO UPDATE
+  SET version = version + 1, queued_at = excluded.queued_at;
+END;
+
+-- Food put in a shared pantry (5c-3, D-291). My pantry's never goes up.
+CREATE TRIGGER pantry_items_sync_insert AFTER INSERT ON pantry_items
+WHEN new.shared_pantry_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM sync_applying)
+BEGIN
+  INSERT INTO sync_outbox (row_table, row_id, version, queued_at)
+  VALUES ('pantry_items', new.id, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  ON CONFLICT (row_table, row_id) DO UPDATE
+  SET version = version + 1, queued_at = excluded.queued_at;
+END;
+
+CREATE TRIGGER pantry_items_sync_update AFTER UPDATE ON pantry_items
+WHEN new.shared_pantry_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM sync_applying)
+  AND (old.name IS NOT new.name OR old.item_key IS NOT new.item_key
+    OR old.quantity IS NOT new.quantity OR old.unit IS NOT new.unit
+    OR old.share_left IS NOT new.share_left OR old.place IS NOT new.place
+    OR old.added_on IS NOT new.added_on
+    OR old.expires_on IS NOT new.expires_on
+    OR old.gone_at IS NOT new.gone_at
+    OR old.gone_reason IS NOT new.gone_reason
+    OR old.deleted_at IS NOT new.deleted_at
+    OR old.shared_pantry_id IS NOT new.shared_pantry_id
+    OR old.added_by IS NOT new.added_by)
+BEGIN
+  INSERT INTO sync_outbox (row_table, row_id, version, queued_at)
+  VALUES ('pantry_items', new.id, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
   ON CONFLICT (row_table, row_id) DO UPDATE
   SET version = version + 1, queued_at = excluded.queued_at;
 END;

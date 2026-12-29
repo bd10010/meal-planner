@@ -370,7 +370,8 @@ class MealEaters extends Table with SyncedRow {
 /// again while sending.
 @DataClassName('SyncOutboxRow')
 class SyncOutbox extends Table {
-  /// The table's name (`planned_meals`, `meal_eaters`, `recipes`).
+  /// The table's name (`planned_meals`, `meal_eaters`, `recipes`,
+  /// `pantry_items`).
   TextColumn get rowTable => text()();
   TextColumn get rowId => text()();
   IntColumn get version => integer().withDefault(const Constant(1))();
@@ -447,6 +448,27 @@ class ShoppingPrefs extends Table with SyncedRow {
   TextColumn get aisle => textEnum<Aisle>().nullable()();
 }
 
+/// A pantry shared with other people (5c-3, schema v22, D-290, D-291):
+/// "Apartment". Written only by the sync service, from the server; it has
+/// no owner. My pantry isn't one: its items have no [PantryItems.sharedPantryId].
+@DataClassName('SharedPantryRow')
+class SharedPantries extends Table with SyncedRow {
+  TextColumn get name => text()();
+
+  /// 8 characters, shown as `K7QM-4X2P`.
+  TextColumn get inviteCode => text()();
+}
+
+/// Someone in a shared pantry ([deletedAt]: they left). Written only by
+/// the sync service.
+@DataClassName('PantryMemberRow')
+class PantryMembers extends Table with SyncedRow {
+  TextColumn get pantryId => text().references(SharedPantries, #id)();
+
+  /// No foreign key, as for [SharedPlans.ownerId].
+  TextColumn get profileId => text()();
+}
+
 /// Something at home (2a, schema v6, D-065). Rows are `PantryItemRow`:
 /// `PantryItem` is the domain's (L-039).
 @DataClassName('PantryItemRow')
@@ -474,6 +496,17 @@ class PantryItems extends Table with SyncedRow {
   /// Gone items stay as a record ([deletedAt] is for mistakes).
   DateTimeColumn get goneAt => dateTime().nullable()();
   TextColumn get goneReason => textEnum<PantryGone>().nullable()();
+
+  // Added in schema v22 (5c-3, D-291).
+
+  /// The shared pantry it's in; null: My pantry, never sent anywhere.
+  /// Never changed once set: moving it makes a copy (`PantryRepository.move`).
+  TextColumn get sharedPantryId =>
+      text().nullable().references(SharedPantries, #id)();
+
+  /// Who put it in the shared pantry (a profile's id). No foreign key, as
+  /// for [SharedPlans.ownerId].
+  TextColumn get addedBy => text().nullable()();
 }
 
 /// What marking a meal Made took from the pantry (D-065), so un-marking
