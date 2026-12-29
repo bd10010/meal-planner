@@ -1934,3 +1934,32 @@ Entry format:
 **Rejected:** copying ticks to the next period (Tacos' onions would look bought because Chili's were); a hidden planned meal without a day (every plan query would need to leave it out).
 **Known:** planning a recipe that's also chosen counts it twice, until its × is tapped.
 **Revisit if:** the owner plans what they've already chosen and minds the double count, or wants to pick which period a recipe joins.
+
+## D-301 (2026-12-29) Friends and browsing (5d): the owner's answers
+1. **Where other people's recipes are** (the owner's words): "in recipe library, there needs to be a home tab, that shows recommended recipes from across the users (most highly rated? most similar to your tastes?? might have to implement some sort of likes system). needs to be a search bar to search for recipes here. should be able to save recipes found here. another tab needs to show all your personally saved recipes (this is the library view we already have). another tab should be the friends tab. when in this tab, a panel that opens from the side should list friends, and searchable. when friend is clicked on, brings to their recipes page. can also search for non friends here. if not private, should be able to look at their recipes page too. can send friend requests."
+2. **What a new friend sees of your existing recipes:** all of them, later ones too. The odd one can be set to Only me.
+3. **Typing someone's friend code:** "You're friends right away."
+4. **A stranger who finds you by name:** sees your recipes too. **Accounts start public**; Private account is a switch.
+5. **The Library opens on Home.**
+6. **Server:** the owner said yes to the tables and rules for friends, and to likes, friend requests and searching people by name, once built and tested. Promised: only additions, a check with made-up people that undoes itself, and emails never shown.
+**Builds on D-005** (`visibility`): it now has Friends too, and a new recipe starts as Everyone. Until now nothing used it and every recipe was private.
+**Revisit if:** people the owner doesn't know start using the app (public by default is a choice made for a small group).
+
+## D-302 (2026-12-29) Friends and browsing as built (Claude's choices; `docs/PLAN_5d.md`, schema v24)
+- **Library:** Home | Mine | Friends. Signed out it opens on Mine; the last tab is kept while the app runs. The "+" is hidden on Friends. The Friends tab counts the people asking.
+- **Who can see it:** Everyone / Friends / Only me, in a recipe's menu and for several at once (the eye while selecting), for the whole dish with its versions, with Undo. **Private account** (More → Account) caps everything at friends.
+- **Browsing is online, only through RPCs.** The read policies on `recipes` and `profiles` are never widened: sync copies every row they allow to the phone.
+- **Only me or deleted** empties the recipe on the server and removes its photos, unless a shared plan has ever used it.
+- **Likes** are separate from your own stars: a count on the recipe, never who. Stars, favorites and what you cook never leave the phone, so "For you" is sorted on the phone.
+- **A recipe saved from someone is a copy that starts as Only me,** so a friends-only recipe isn't passed on.
+- **Photos** are readable only with a recipe you may see (before: any account could read all of them, D-280).
+- **Tightened:** a shared plan lets its people read a recipe only when the recipe's owner is or was on that plan.
+- **Told once:** a card on Home says other people can see your recipes too, and the sign-in says so.
+- **Left for 5d-2:** friends seeing your week (PLAN.md, "their plan if they share it").
+**Rejected:** showing who liked a recipe; the server ranking by your ratings (they'd have to be uploaded).
+**Revisit if:** the server's 1 GB fills up (photos go up unshrunk), or "For you" gets slow with hundreds of recipes (it fetches the 200 newest and the 100 most liked).
+
+## D-303 (2026-12-29) When Friends asks the server again (Claude's choice, after the two-device try; amends D-302)
+- **Friend requests are asked for again** when the Friends tab is tapped, when its panel opens, and each time the app comes back. Before: only by pulling down, or after 10 minutes away, so a request could sit unseen behind an open panel. Home and the friends' recipes keep the 10 minutes.
+- **Someone else's recipe page:** no "Goes with" (it's read only, D-281), and "In your recipes" in place of "Save to my recipes" when one of yours has its name.
+**Rejected for now:** live updates for requests (one more thing on the live connection for something rare).

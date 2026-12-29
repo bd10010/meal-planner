@@ -11,6 +11,7 @@ import 'account/account_backend.dart';
 import 'db/database.dart';
 import 'import/recipe_importer.dart';
 import 'photos/photo_store.dart';
+import 'photos/remote_photos.dart';
 import 'repositories/account_repository.dart';
 import 'repositories/chosen_recipe_repository.dart';
 import 'repositories/food_log_repository.dart';
@@ -25,6 +26,7 @@ import 'repositories/shared_pantry_repository.dart';
 import 'repositories/shared_plan_repository.dart';
 import 'repositories/settings_repository.dart';
 import 'repositories/shopping_repository.dart';
+import 'repositories/social_repository.dart';
 import 'repositories/tag_repository.dart';
 import 'repositories/weight_repository.dart';
 import 'sharing/recipe_files.dart';
@@ -46,6 +48,7 @@ export 'repositories/settings_repository.dart';
 export 'repositories/shared_pantry_repository.dart';
 export 'repositories/shared_plan_repository.dart';
 export 'repositories/shopping_repository.dart';
+export 'repositories/social_repository.dart';
 export 'repositories/weight_repository.dart';
 export 'repositories/tag_repository.dart';
 export 'sync/sync_backend.dart';
@@ -344,6 +347,26 @@ final sharedPantryRepositoryProvider = Provider<SharedPantryRepository?>((ref) {
     ref.watch(pantryRepositoryProvider),
   );
 });
+
+/// Friends and other people's recipes (5d): null while signed out.
+final socialRepositoryProvider = Provider<SocialRepository?>((ref) {
+  final sync = ref.watch(syncServiceProvider);
+  if (sync == null) return null;
+  return SocialRepository(
+    ref.watch(databaseProvider),
+    ref.watch(syncBackendProvider),
+    sync,
+    now: ref.watch(clockProvider),
+  );
+});
+
+/// Other people's photos, for the tiles (5d).
+final remotePhotosProvider = Provider<RemotePhotos>(
+  (ref) => RemotePhotos(
+    ref.watch(photoStoreProvider),
+    ref.watch(syncBackendProvider),
+  ),
+);
 
 /// What the people strip says about syncing.
 final syncStatusProvider = StreamProvider<SyncStatus>((ref) {

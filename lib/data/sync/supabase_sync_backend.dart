@@ -83,6 +83,12 @@ class SupabaseSyncBackend implements SyncBackend {
   });
 
   @override
+  Future<void> deletePhotos(List<String> paths) => _guard(() async {
+    if (paths.isEmpty) return;
+    await _client.storage.from('photos').remove(paths);
+  });
+
+  @override
   Stream<void> get nudges => _live.nudges;
 
   @override

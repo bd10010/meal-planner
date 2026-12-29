@@ -12,6 +12,7 @@ import '../features/calendar/reminder_providers.dart';
 import '../features/common/snack.dart';
 import '../features/import/import_screen.dart';
 import '../features/import/received_recipe_screen.dart';
+import '../features/library/social_providers.dart';
 import '../features/timers/timer_providers.dart';
 import '../features/timers/timer_widgets.dart';
 import '../features/weight/weight_providers.dart';
@@ -66,6 +67,8 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
     onResume: () {
       // Shared plans: whatever changed while the app was away (5c-1).
       ref.read(syncServiceProvider)?.wake();
+      // New recipes and friend requests (5d).
+      refreshSocialIfOld(ref);
       _refreshTimers();
       _countPastMeals();
       ref.read(reminderTickProvider.notifier).bump();

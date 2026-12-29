@@ -975,3 +975,26 @@ Also seen on the emulator in the same session (L-038 again): with the keyboard u
 **Root cause:** Riverpod 3 pauses a hidden tab's providers and catches up when the tab wakes, in the middle of a build. A derived provider that recomputes then notifies the next derived one, which asks for a rebuild mid-build. The new code had three in a row (usual period, chosen list, its recipes). In a release build the assertion is off, so nobody would see it say so.
 **Fix:** they're plain functions taking `Ref`, called inside the providers the screen watches.
 **Rule:** share logic between providers with a function, not one more provider in between. For anything on a tab, test: open the tab, leave, change the data, open it again (`shop_recipes_test.dart` does it for four changes). And read the error a probe fails with before drawing a conclusion: the first probe "failed on main too" only because it saved the same recipe twice.
+
+## L-306 (2026-12-29) A download that waited for itself: `whenComplete` with an arrow function
+**Symptom:** a test of the other people's photos cache hung until its 30 s timeout.
+**Root cause:** `_running[path] = work().whenComplete(() => _running.remove(path))`. `Map.remove` returns the value it removes, here the future itself, and `whenComplete` waits for a future its callback returns. So it waited for itself.
+**Fix:** a block body, `() { _running.remove(path); }`.
+**Rule:** give `whenComplete` a block body whenever the callback touches a map or list of futures. An arrow returns the value, and a returned future is awaited.
+
+## L-307 (2026-12-29) A server check that unfriended and looked in the same SQL statement still saw the friend
+**Symptom:** `friends_rls.sql` failed at "unfriending" on the real server, though the fake server's tests passed.
+**Root cause:** the check, not the rule. `if remove_friend(x) ... or browse_recipes(true) ...` is one statement, and a `stable` function reads the data as it was when the statement calling it began. As separate statements it passes (64 checks).
+**Rule:** in a server check, a call that changes something gets its own statement, and what it changed is looked at in the next one. Give each condition its own message with the answer in it, so a failure says which part.
+
+## L-308 (2026-12-29) Two of three test shards never ran, and the command still said exit code 0
+**Symptom:** the suite's output had one "All tests passed!" and two empty lines. Shard 1's file held "Oops; flutter has exited unexpectedly: PathExistsException … NativeAssetsManifest.json"; shard 2's was empty.
+**Root cause:** right after a release build, every `flutter test` copies `native_assets.json` into `build/unit_test_assets/`. Three started in the same second collided. A plain `wait` returns 0 whatever the jobs did.
+**Fix:** start the shards 12 s apart (L-288's command, with a `sleep 12` between them), and `echo` each one's exit code.
+**Rule:** the suite passed only when every shard says "All tests passed!" and the counts add up to about the last total. Delete the `flutter_01.log` a crash leaves in the repo's folder.
+
+## L-309 (2026-12-29) The Accept tick was dark on a dark button
+**Symptom:** on the emulator, the tick in the friend request's filled Accept button could hardly be seen. The tests passed: they only tapped it.
+**Root cause:** a `ListTile` sets the color of every `IconButton` inside it, `IconButton.filled` too, whose own icon color (`onPrimary`) then loses.
+**Fix:** the button gets its `foregroundColor` in its own `style`; the test compares the icon's color with `onPrimary`.
+**Rule:** a filled icon button inside a `ListTile` needs its own `foregroundColor`. Look at every new button in a real screenshot, not only in tests.

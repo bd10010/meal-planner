@@ -71,7 +71,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 23;
+  int get schemaVersion => 24;
 
   /// v19's step (D-241): `own_foods` again with `kcal`, `protein`, `fat`
   /// and `carbs` nullable, every other column as it was; a food whose four
@@ -391,6 +391,21 @@ class AppDatabase extends _$AppDatabase {
           '"bought" TEXT NOT NULL DEFAULT \'[]\', PRIMARY KEY (id))',
         );
       }
+      // v24 (5d, D-301): recipes others can see. The outbox triggers first,
+      // then every recipe of yours that isn't deleted becomes Everyone, as
+      // new ones start (the column was never shown before), which queues
+      // it to go up once signed in.
+      if (step(24)) {
+        for (final sql in [
+          'DROP TRIGGER recipes_sync_update',
+          ..._syncTriggersV24,
+          "UPDATE recipes SET visibility = 'public' "
+              'WHERE own_food_id IS NULL AND deleted_at IS NULL '
+              'AND owner_id IN (SELECT id FROM profiles WHERE is_me = 1)',
+        ]) {
+          await customStatement(sql);
+        }
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -479,6 +494,28 @@ class AppDatabase extends _$AppDatabase {
         "OR old.shared_pantry_id IS NOT new.shared_pantry_id "
         "OR old.added_by IS NOT new.added_by) BEGIN "
         "${_queueV21('pantry_items')} END",
+  ];
+
+  /// The recipes' outbox triggers, as `sync.drift` had them at v24.
+  static final _syncTriggersV24 = [
+    "CREATE TRIGGER recipes_sync_insert AFTER INSERT ON recipes "
+        "WHEN NOT EXISTS (SELECT 1 FROM sync_applying) "
+        "AND new.own_food_id IS NULL AND new.visibility <> 'private' "
+        "AND new.deleted_at IS NULL "
+        "AND new.owner_id IN (SELECT p.id FROM profiles p WHERE p.is_me = 1) "
+        "BEGIN ${_queueV21('recipes')} END",
+    "CREATE TRIGGER recipes_sync_update AFTER UPDATE ON recipes "
+        "WHEN NOT EXISTS (SELECT 1 FROM sync_applying) "
+        "AND new.rating IS old.rating AND new.is_favorite IS old.is_favorite "
+        "AND new.times_cooked IS old.times_cooked "
+        "AND new.last_cooked_at IS old.last_cooked_at "
+        "AND new.owner_id IN (SELECT p.id FROM profiles p WHERE p.is_me = 1) "
+        "AND ((new.own_food_id IS NULL "
+        "AND (new.visibility <> 'private' OR old.visibility <> 'private')) "
+        "OR EXISTS (SELECT 1 FROM planned_meals pm "
+        "WHERE pm.recipe_id = new.id AND pm.shared_plan_id IS NOT NULL "
+        "AND pm.deleted_at IS NULL)) BEGIN "
+        "${_queueV21('recipes')} END",
   ];
 
   /// Fills the new shopping periods from the saved plans, the meals and

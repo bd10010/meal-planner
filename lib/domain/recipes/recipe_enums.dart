@@ -3,9 +3,17 @@
 /// doesn't.
 library;
 
-/// Who can see a recipe once sharing exists (D-005). Everything is private
-/// for now.
-enum RecipeVisibility { private, public }
+/// Who can see a recipe (D-270, D-301), once its owner is signed in: only
+/// them, their friends, or everyone who uses the app. A private account's
+/// recipes are never seen by more than friends, whatever this says.
+enum RecipeVisibility {
+  private('Only me'),
+  friends('Friends'),
+  public('Everyone');
+
+  const RecipeVisibility(this.label);
+  final String label;
+}
 
 enum Effort {
   easy('Easy'),

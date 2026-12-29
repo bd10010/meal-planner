@@ -6,7 +6,8 @@ import '../../common/snack.dart';
 import 'shared_format.dart';
 
 /// Continue with Google, right where signing in is needed (Plan → Shared,
-/// sharing a pantry). Says why when it can't.
+/// sharing a pantry, Library → Home). Says why when it can't, and what
+/// signing in shows to other people (D-301).
 class ContinueWithGoogle extends ConsumerStatefulWidget {
   const ContinueWithGoogle({super.key});
 
@@ -46,6 +47,8 @@ class _ContinueWithGoogleState extends ConsumerState<ContinueWithGoogle> {
           const SizedBox(height: 12),
           const LinearProgressIndicator(),
         ],
+        const SizedBox(height: 8),
+        const SignInNote(),
         if (!account.available) ...[
           const SizedBox(height: 8),
           Text(
@@ -56,6 +59,23 @@ class _ContinueWithGoogleState extends ConsumerState<ContinueWithGoogle> {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// What signing in shows to other people: accounts start public (D-301).
+class SignInNote extends StatelessWidget {
+  const SignInNote({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      'Once you sign in, everyone who uses the app can see your recipes. '
+      'You can hide any of them, or make your account private.',
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
     );
   }
 }

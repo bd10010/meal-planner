@@ -183,7 +183,9 @@ class RecipeFiles {
   /// "Save to my recipes" on someone else's recipe (5c-1, D-281): a copy
   /// of it as your own, with new ids and its own copy of the photo.
   /// Returns the copy's id, or null when the recipe is gone. Throws
-  /// [DuplicateRecipeName] when you have one of that name (D-027).
+  /// [DuplicateRecipeName] when you have one of that name (D-027). The copy
+  /// is Only me until you say otherwise: theirs may be for friends only
+  /// (D-302).
   Future<String?> saveAsMine(String id) async {
     final sent = await sentRecipe(id, photo: (path) => path);
     if (sent == null) return null;
@@ -207,7 +209,7 @@ class RecipeFiles {
       photoPaths: photoPaths,
       keepIds: false,
     );
-    return _recipes.saveRecipe(draft);
+    return _recipes.saveRecipe(draft, visibility: RecipeVisibility.private);
   }
 
   /// A recipe from the server (someone else's, on a shared plan, 5c-1),

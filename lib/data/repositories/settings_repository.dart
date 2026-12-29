@@ -93,6 +93,14 @@ class SettingsRepository {
   /// The owner's height, birth year, sex, activity and goal, as JSON.
   static const bodyProfile = 'body_profile';
 
+  /// "Other people can see your recipes" on Home was read (5d, D-302).
+  static const seenByOthersRead = 'seen_by_others_read';
+
+  Stream<bool> watchSeenByOthersRead() =>
+      _watch(seenByOthersRead).map((v) => v != null);
+
+  Future<void> setSeenByOthersRead() => _set(seenByOthersRead, 'yes');
+
   Stream<String?> _watch(String name) =>
       (_db.select(_db.appSettings)..where((s) => s.name.equals(name)))
           .watchSingleOrNull()

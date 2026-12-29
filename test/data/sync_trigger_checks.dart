@@ -113,6 +113,79 @@ Future<void> checkSyncTriggers(AppDatabase db) async {
   expect(await outbox(db), {'planned_meals:brownies': 1});
 }
 
+/// The recipes' outbox triggers (v24, D-301), checked on [db] as
+/// [checkSyncTriggers] is, with its me profile `me`: yours go up unless
+/// they're Only me.
+Future<void> checkRecipeTriggers(AppDatabase db) async {
+  Future<void> sql(String s) => db.customStatement(s);
+  const at = "'2027-01-02T12:00:00.000'";
+  await sql('DELETE FROM sync_outbox');
+  await sql(
+    'INSERT OR IGNORE INTO profiles (id, created_at, updated_at, '
+    "display_name, is_me) VALUES ('alex', $at, $at, 'Alex', 0)",
+  );
+  Future<void> add(
+    String id, {
+    String owner = 'me',
+    String visibility = 'public',
+    bool item = false,
+  }) => sql(
+    'INSERT INTO recipes (id, created_at, updated_at, owner_id, title, '
+    "visibility, own_food_id) VALUES ('$id', $at, $at, '$owner', '$id', "
+    "'$visibility', ${item ? "'chips'" : 'NULL'})",
+  );
+  Future<void> change(String id, String what) =>
+      sql("UPDATE recipes SET $what WHERE id = '$id'");
+  Future<void> clear() => sql('DELETE FROM sync_outbox');
+
+  // New: everyone's and friends' go up. Not Only me, a single item, or
+  // someone else's.
+  await add('soup');
+  await add('stew', visibility: 'friends');
+  await add('secret', visibility: 'private');
+  await add('chips', item: true);
+  await add('theirs', owner: 'alex');
+  expect(await outbox(db), {'recipes:soup': 1, 'recipes:stew': 1});
+
+  // Changed: the same ones.
+  await clear();
+  for (final id in ['soup', 'stew', 'secret', 'chips', 'theirs']) {
+    await change(id, "title = '$id 2'");
+  }
+  expect(await outbox(db), {'recipes:soup': 1, 'recipes:stew': 1});
+
+  // What's yours alone sends nothing.
+  await clear();
+  for (final what in [
+    'rating = 5',
+    'is_favorite = 1',
+    'times_cooked = 1',
+    'last_cooked_at = $at',
+  ]) {
+    await change('soup', what);
+  }
+  expect(await outbox(db), isEmpty, reason: 'ratings stay on the phone');
+
+  // Becoming Only me goes up once more (to be emptied there), then never.
+  await change('soup', "visibility = 'private'");
+  expect(await outbox(db), {'recipes:soup': 1});
+  await clear();
+  await change('soup', "title = 'My soup'");
+  expect(await outbox(db), isEmpty);
+  // And back; and deleted.
+  await change('soup', "visibility = 'public'");
+  await change('soup', 'deleted_at = $at');
+  expect(await outbox(db), {'recipes:soup': 2});
+  await clear();
+
+  // Not while applying server rows.
+  await sql('INSERT INTO sync_applying (id) VALUES (1)');
+  await add('fromServer');
+  await change('stew', "title = 'Stew'");
+  await sql('DELETE FROM sync_applying');
+  expect(await outbox(db), isEmpty, reason: 'applying server rows');
+}
+
 /// The pantry's outbox triggers (v22, D-291), checked on [db] as
 /// [checkSyncTriggers] is: only a shared pantry's food goes up.
 Future<void> checkPantryTriggers(AppDatabase db) async {
