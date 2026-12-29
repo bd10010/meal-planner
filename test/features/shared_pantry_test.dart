@@ -6,11 +6,13 @@ import 'package:meal_planner/domain/pantry/pantry_choice.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/features/pantry/shared_pantry.dart';
+import 'package:meal_planner/features/receipts/receipt_providers.dart';
 
 import '../fake_account_backend.dart';
 import '../fake_sync_server.dart';
 import '../helpers.dart';
 import '../sync_phone.dart';
+import 'receipts_test.dart' show FakeScanner, kroger;
 
 /// Shared pantries on the Pantry tab (5c-3, PLAN_5c3), through the real
 /// app: the phone is Sam's; Ben is another phone on the same fake server.
@@ -51,6 +53,7 @@ void main() {
         'p_code': pantryCode(server, id),
       });
     }
+    final scanner = FakeScanner([kroger]);
     final db = testDatabase();
     final pantry = PantryRepository(db, now: now);
     for (final m in mine) {
@@ -68,6 +71,8 @@ void main() {
         clockProvider.overrideWithValue(now),
         accountBackendProvider.overrideWithValue(account),
         syncBackendProvider.overrideWithValue(server.as('user-sam')),
+        receiptScannerProvider.overrideWithValue(scanner),
+        receiptTextLogProvider.overrideWithValue(scanner),
       ],
     );
     await settle(tester);
@@ -167,6 +172,13 @@ void main() {
   testWidgets('"+" and a swipe work on the pantry shown, and reach the other '
       'phone', (tester) async {
     final w = await pumpSam(tester, flat: true);
+    await PlanRepository(w.db, now: now).addMeal(
+      day: Day(2027, 1, 8),
+      slot: MealSlot.dinner,
+      recipeId: await addRecipe(w.db, 'Tacos', ingredients: '8 tortillas'),
+      servings: 4,
+      people: 1,
+    );
     await switchTo(tester, 'Apartment');
     await tester.tap(find.byTooltip('Add to the pantry'));
     await tester.pumpAndSettle();
@@ -175,6 +187,13 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.text('Butter'), findsWidgets);
+    // Something off the shopping list goes in the same one.
+    final chip = find.descendant(
+      of: find.byType(FilterChip),
+      matching: find.textContaining('ortillas'),
+    );
+    await tester.tap(chip.hitTestable());
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Done'));
     await tester.pumpAndSettle();
 
@@ -184,10 +203,33 @@ void main() {
     await settle(tester);
     await tester.runAsync(ben.sync.syncNow);
     expect(
-      {for (final i in await ben.pantry.items()) i.name},
-      {'eggs', 'butter'},
+      {for (final i in await ben.pantry.items()) i.name.toLowerCase()},
+      {'eggs', 'butter', 'tortillas'},
     );
     expect((await w.pantry.items()).every((i) => i.pantryId == w.flat), isTrue);
+
+    // Food you put in yourself doesn't say who added it.
+    await tester.tap(find.text('Butter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Move to My pantry'), findsOneWidget);
+    expect(find.textContaining('added by'), findsNothing);
+  });
+
+  testWidgets('a scanned receipt goes to the pantry shown, and says which', (
+    tester,
+  ) async {
+    final w = await pumpSam(tester, flat: true);
+    await switchTo(tester, 'Apartment');
+    await tester.tap(find.byTooltip('Add to the pantry'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scan a receipt'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('to Apartment').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining(RegExp(r'^Added .* to Apartment$')), findsOne);
+    final items = await w.pantry.items();
+    expect(items.length, greaterThan(2));
+    expect(items.every((i) => i.pantryId == w.flat), isTrue);
   });
 
   testWidgets("someone else's food says who added it; Move takes it to My "
