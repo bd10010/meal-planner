@@ -67,7 +67,8 @@ Not built, ask the owner when it fits: whatever is left of 1e (meal times and re
 **Merged with it, also to be confirmed: 1ac, a day's nutrition in columns on Plan → List** (D-304; no schema change), worktree `B:\Personal\Meal-Plan_totals`. Built for the phone, not installed yet.
 **Built on top, not in `main` and not on the phone:** branch **`phase-5d-people-list`** (`B:\Personal\Meal-Plan_people`): Friends as a list of people, with someone's recipes sifted like Mine (D-306), and **usernames** (D-305, from `phase-5d-usernames`). It contains `main` with 5d and 1ac: **the one build to install**, still v24, 1198 tests. Next steps: PROGRESS, first section.
 **Being built on top of that:** 5e, an Explore tab and Home as a feed (`phase-5e-explore`, `B:\Personal\Meal-Plan_feed`, schema v25).
-**Doc numbers:** up to D-306 and L-314 are used (L-311 is free); 5e takes D-310 to D-319 and L-320 to L-329. The next free ones are **D-307** and **L-315**.
+**Also on top of `phase-5d-people-list`:** 5f part A, Boards in the bottom bar and Pantry inside Shopping (`phase-5f-boards`, `B:\Personal\Meal-Plan_boards`, D-320 to D-322, `docs/PLAN_5f.md`, no schema change). **Its server migration isn't applied**: no phone build with it before that. Next steps: PROGRESS, the session "Boards".
+**Doc numbers:** up to D-306 and L-314 are used (L-311 is free); 5e takes D-310 to D-319 and L-320 to L-329, 5f D-320 to D-329 and L-330 to L-339 (used up to D-322 and L-331). The next free ones are **D-307** and **L-315**.
 **Old worktrees** (`B:\Personal\Meal-Plan_3b`, `_amount`, `_bought`, `_c1z`, `_drinks`, `_foods`, `_include`, `_items`, `_labels`, `_meals`, `_scan`, `_share`, `_sides`, `_sides2`, `_sidesearch`, `_split`, `_targets`, `_versions`, `_pantry`, `_shop`): every branch in them is merged. Remove one (`git worktree remove`) when no session is using it; `_share` (`phase-5a-send-recipe`) holds the Pixel 3a emulator's notes in PROGRESS.
 
 ## Rules from past lessons

@@ -6,6 +6,31 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, night (session "Boards": 5f part A built; server NOT applied; not on a device; D-320 to D-322)
+- **What:** Boards in the bottom bar in Pantry's place (posts, nested replies, up and down votes, boards people make), and Pantry as a tab inside Shopping. All of it: `docs/PLAN_5f.md`.
+- **Where:** branch **`phase-5f-boards`**, worktree **`B:\Personal\Meal-Plan_boards`**, from `phase-5d-people-list` at `466ab76`. **No schema change (v24).**
+- **Server: not applied.** `supabase/migrations/20261230200000_boards.sql`; tried on the real server and rolled back with its check, 95 checks (L-312). The owner hasn't been asked yet. **Without it the Boards tab only shows an error**, and Pantry has already moved: no phone build with 5f before it's applied.
+- **Tests:** @@SUITE@@ Analyze (in pieces, L-310) and format clean. 14 rules broken on purpose, all caught.
+- **Seen only as pictures from a widget test** (real fonts, light and dark): Shopping's tabs, the list, one board, its menu, a post, deep replies, the reply sheet, writing, All boards. **Not on the emulator or the phone.** Links have only been opened in a test.
+- **Next to 5e:** both had `/post/:id` and a `PostScreen`; Boards uses `/board-post/:id` and `BoardPostScreen` (L-331). The two migrations define none of the same functions.
+- **Next steps:**
+  1. The owner's OK for the server, then `db push --dry-run`, then for real (5e's two migrations have earlier dates: apply them first or together), then every file in `supabase/checks/` and `db advisors`.
+  2. Put the owner's profile in `app_admins`, by one command, not in the repo: then they can take down any post.
+  3. The emulator with the second account, light and dark (x86_64 split build; message the other sessions first). Remove the test posts after.
+  4. With the owner's OK, the phone (arm64 split, L-284).
+  5. The owner's try (scene): Shopping → Pantry → swipe the milk away. Boards → + Post "Why is my rice always mushy?" in Questions. Answer from the emulator, vote on the answer, reply to it. Make a board "Air fryer", post in it from the emulator, and take that post down.
+  6. Then part B: bell, photos, polls, "This helped".
+- **Merge message:**
+  ```
+  Merge phase-5f-boards: Boards, and Pantry inside Shopping
+
+  Boards is a tab of its own: posts from every board or one, sorted by
+  Active, New or Top, with search, nested replies, up and down votes, an
+  attached recipe, links and @names. People make their own boards.
+  Shopping has the tabs List and Pantry. Online only, no schema change.
+  D-320 to D-322.
+  ```
+
 ## Status as of 2026-12-29, evening (session "Recipes friends view redesign": Friends is a list of people; the one build with everything; waiting for the owner's OK to install; D-306)
 - **The owner**, after opening 5d on the phone: Friends should be a search bar with the list of people under it; a tap opens their recipes (if not private), to sift through like your own.
 - **Where:** branch **`phase-5d-people-list`** (pushed), worktree **`B:\Personal\Meal-Plan_people`**. It contains `phase-5d-usernames` and `main` at `47023e7` (5d, 1ac). **Schema v24, no server change.**

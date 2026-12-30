@@ -1028,3 +1028,8 @@ There's no local database (no Docker), and `db push --dry-run` only lists the fi
 **Symptom (found by reading, before anyone hit it):** a post reaches the server, the answer gets lost, the app says "You're offline". The writer changes a word and sends again. `on conflict (id) do nothing` keeps the first words, and the app drops the draft: the change is gone without a word.
 **Fix:** `BoardRepository.addPost` and `addReply` compare what comes back with what was sent, and send an edit when it differs.
 **Rule:** with "send it again, same id", ask what happens when the content changed between the two tries, and test it.
+
+## L-331 (2026-12-29) Two branches, one route: git merges it without a conflict, and the wrong page opens
+**Symptom (found before the merge):** 5e and 5f, built side by side, both had the route `/post/:id` and a class `PostScreen`. In `router.dart` the two routes sit in different places, so git reports nothing; go_router takes the first match, and a board post would have opened in the feed's page.
+**Fix:** Boards uses `/board-post/:id`, `BoardPostScreen`, `BoardPostDraft` and `boardAgoText`.
+**Rule:** before merging branches that were built side by side, compare the routes and top-level names of the new files, not only git's conflicts. Prefix a new route with its feature.
