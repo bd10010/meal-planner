@@ -6,6 +6,23 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, late (session "Single shared emulator for testing sessions": one combined emulator test instead of one per session, D-330)
+- **The owner** agreed to D-330. This session is the combining one. The sessions below were messaged: no emulator, say when ready to merge.
+- **Waiting for** (nothing merged yet; all from `main` at `99d591c` or just before it):
+
+| Branch | Worktree | Changes the schema or server? |
+|---|---|---|
+| `phase-5e-tile-counts` (`71bcde2`, D-307) | `_counts` | no |
+| `phase-5f-board-search` (`3d1c5ba`, D-323) | `_boardsearch` | no |
+| `phase-5g-friends-menu` | `_friendsmenu` | none so far |
+| `phase-2c-photo-recipes` | `_photo` | none so far |
+| `phase-5e-post-photos` | `_postphotos` | server: `20261230300000_post_photos.sql` |
+| `phase-5h-plan-invites` | `_invites` | server: `20261230400000_plan_invites.sql` |
+| `phase-3a-leftovers` | `_leftovers` | schema v26 |
+
+- **Likely conflicts:** `library_screen.dart` (friends menu, recipes from photos) and `feed_parts.dart` (tile counts, post photos).
+- **Next steps:** when 3 to 5 are ready, make a combined branch from `main` in a worktree of its own, merge them one at a time, run the whole suite, then the server migrations in date order (the owner's OK first), one x86_64 split build on the emulator, fixes, `main`, and the phone with the owner's OK.
+
 ## Status as of 2026-12-29, 21:00 (session "Phone install and Supabase update": the server is up to date and `main` is on the phone; waiting for the owner's try)
 - **The owner:** "install phone and update supabase". Both done. **This replaces every "server NOT applied" and "not on the phone" in the sections below** for usernames, Friends as a list, 1ac, 5e and 5f.
 - **Server: all three applied** (`db push --remote`): `20261230000000_explore.sql`, `20261230100000_feed.sql`, `20261230200000_boards.sql`. Every file in `supabase/checks/` as it is: 415 passed (boards 95, explore 59, feed 87, friends 64, photos 7, pantries 29, plans 36, usernames 38), no made-up rows left. `db advisors`: only the app's own functions and the known password note.
