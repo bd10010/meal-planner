@@ -6,6 +6,21 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, 23:25 (session "Recipe tile engagement counts": views, likes and comments on every recipe tile; done on its branch, waiting for the combined build; D-307)
+- **The owner:** "when looking at other peoples recipes, it should show number of views, likes, and comments under tile". The numbers were there but left out at 0; now always all three, on a line of their own.
+- **Where:** branch **`phase-5e-tile-counts`** (pushed), worktree `B:\Personal\Meal-Plan_counts`, from `main` at `99d591c`. Code: `RecipeTileCounts`, `SocialCounts` (`social_parts.dart`), `viewCountsProvider`; `_SmallTile` in `feed_parts.dart` uses it. **No schema or server change.**
+- **Checked:** all **1300** tests pass on `71bcde2` (`python tool/run_tests.py`); analyze (the folders touched, and `lib/app`, `lib/data`) and format clean; five breaks on purpose, all caught. Seen as test pictures with real fonts: Explore in light mode. **Not on the emulator or the phone, and no APK:** the build was stopped for D-330.
+- **Next steps:**
+  1. The combining session merges it (D-330). On the emulator: Library -> Explore, someone's page and Home's sideways rows, light and dark: eye, heart and bubble with numbers under each tile; open a recipe never opened before, go back: its views went up by one.
+  2. The owner's try, with the combined build on the phone.
+- **Merge message:**
+  ```
+  Merge phase-5e-tile-counts: views, likes and comments on every tile
+
+  Every tile of someone's recipe shows all three numbers, also at 0, on a
+  line of its own. Opening a recipe counts on its tile at once. D-307.
+  ```
+
 ## Status as of 2026-12-29, 21:00 (session "Phone install and Supabase update": the server is up to date and `main` is on the phone; waiting for the owner's try)
 - **The owner:** "install phone and update supabase". Both done. **This replaces every "server NOT applied" and "not on the phone" in the sections below** for usernames, Friends as a list, 1ac, 5e and 5f.
 - **Server: all three applied** (`db push --remote`): `20261230000000_explore.sql`, `20261230100000_feed.sql`, `20261230200000_boards.sql`. Every file in `supabase/checks/` as it is: 415 passed (boards 95, explore 59, feed 87, friends 64, photos 7, pantries 29, plans 36, usernames 38), no made-up rows left. `db advisors`: only the app's own functions and the known password note.
