@@ -6,6 +6,27 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, late (session "Recipes from photos": 2c built; not on a device; D-355)
+- **The owner:** "do recipes from a photo". Built as D-355: Library → "+" → From a photo, and Add a version → From a photo.
+- **Where:** branch **`phase-2c-photo-recipes`**, worktree **`B:\Personal\Meal-Plan_photo`**, from `main` at `99d591c`. **No schema or server change, no new package.** Numbers: D-355, L-355, L-356.
+- **Code:** `lib/importers/recipe_page_text.dart` (reading order), `photo_recipe_parser.dart`, `lib/features/import/photo_recipe_screen.dart`; small changes in `text_recipe_parser.dart` (`RecipeSection`, `recipeSectionOf`, `photo:`), `router.dart`, `library_screen.dart` (the "+" sheet), `versions_parts.dart`, `import_screen.dart`, `receipt_providers.dart`.
+- **Tests:** 19 new (14 for the reader, 5 for the screens); they, the other importer tests, `import_test` and `versions_test` pass. Analyze (in pieces, L-310) and format clean. **The full suite hasn't run on this branch yet** (waiting its turn). No mutation check.
+- **Read so far:** five drawn layouts, through Windows' text recognition. **Not through ML Kit, and no real cookbook page.** Not seen on a device.
+- **Next steps:**
+  1. The combining session (D-330) merges it. `library_screen.dart` also changes on `phase-5g-friends-menu`.
+  2. On the emulator: put the test pages in its gallery (`B:\Personal\Meal-Plan_photo\scratch\pages\*.jpg`; `python tool/recipe_photos/draw_pages.py` after `mkdir -p scratch/pages` draws them again), then "+" → From a photo → the gallery. What should come out is in `test/importers/photo_recipe_parser_test.dart`, "whole pages". ragu1 and ragu2 are two pages of one recipe.
+  3. Pull what ML Kit read (`/sdcard/Android/data/com.personal.meal_planner/files/recipes/`), put it next to the fixtures as `<name>_mlkit.json`, and fix the rules on it.
+  4. The owner's try: a page from a cookbook of theirs, and a screenshot of a recipe. If one comes out wrong, that file (with their OK) is what to fix it on.
+- **Merge message:**
+  ```
+  Merge phase-2c-photo-recipes: recipes from a photo
+
+  "+" -> From a photo scans a cookbook page, a card or a screenshot (up to
+  5 pages), reads it on the phone and fills in the editor to check. Takes
+  columns apart and joins wrapped lines. Also under Add a version. No
+  schema change. D-355.
+  ```
+
 ## Status as of 2026-12-29, 21:00 (session "Phone install and Supabase update": the server is up to date and `main` is on the phone; waiting for the owner's try)
 - **The owner:** "install phone and update supabase". Both done. **This replaces every "server NOT applied" and "not on the phone" in the sections below** for usernames, Friends as a list, 1ac, 5e and 5f.
 - **Server: all three applied** (`db push --remote`): `20261230000000_explore.sql`, `20261230100000_feed.sql`, `20261230200000_boards.sql`. Every file in `supabase/checks/` as it is: 415 passed (boards 95, explore 59, feed 87, friends 64, photos 7, pantries 29, plans 36, usernames 38), no made-up rows left. `db advisors`: only the app's own functions and the known password note.

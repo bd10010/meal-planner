@@ -17,6 +17,7 @@ import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../common/tag_picker.dart';
 import '../import/import_screen.dart';
+import '../import/photo_recipe_screen.dart';
 import '../shopping/chosen_recipes.dart';
 import 'activity_screen.dart';
 import 'explore_view.dart';
@@ -770,7 +771,7 @@ class _LibraryMenu extends ConsumerWidget {
 }
 
 /// The Library tab's "+" button (shown by `HomeShell`): new recipe now;
-/// from a link (1b) and from a photo (Phase 2) later.
+/// from a link (1b), pasted (D-026) or from a photo (2c, D-355).
 class LibraryFab extends StatelessWidget {
   const LibraryFab({super.key});
 
@@ -810,11 +811,14 @@ class LibraryFab extends StatelessWidget {
                 pasteRecipe(context);
               },
             ),
-            const ListTile(
-              enabled: false,
-              leading: Icon(Icons.photo_camera_outlined),
-              title: Text('From a photo'),
-              subtitle: Text('Coming soon'),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('From a photo'),
+              subtitle: const Text('A cookbook page, a card or a screenshot'),
+              onTap: () {
+                Navigator.pop(ctx);
+                recipeFromPhoto(context);
+              },
             ),
           ],
         ),

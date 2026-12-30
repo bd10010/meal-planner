@@ -2051,3 +2051,24 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 - **Hiding a board** leaves it out of your All; "All boards" brings it back.
 **Left out for now:** joining boards, private boards, direct messages.
 **Revisit if:** a post gets hundreds of replies (`board_thread` sends them all).
+
+## D-355 (2026-12-29) Recipes from a photo (2c): the scanner, the page put in reading order, then the copied-text rules (no schema change)
+**The owner:** "do recipes from a photo". The details are Claude's, within D-004 (on the phone, rules, always a review) and D-026 (photos become text for the same reader).
+**Decision:**
+- **Where:** Library → "+" → **From a photo** ("A cookbook page, a card or a screenshot"), and a recipe's ⋮ → Add a version → From a photo (D-230). It opens Google's document scanner (D-066): take a photo or pick one from the gallery, up to 5 pages of **one** recipe. Backing out does nothing.
+- **Then** "Reading the recipe…" (`/recipe/photo`, `PhotoRecipeScreen`), then the usual editor, filled in: "Filled in from the photo. Check the amounts and the steps against it, then Save." Nothing is saved before that. Text that can't be sorted is all in Notes, as with pasted text. No text at all: tips, Scan again, Type it in instead.
+- **The photos are deleted once read.** The page isn't used as the recipe's picture. The text read is kept in `files/recipes/<time>.json` on the phone (`recipeTextLogProvider`), saved or not, for improving the rules on real pages, as D-068 does for receipts.
+- **Reading order** (`lib/importers/recipe_page_text.dart`, pure Dart), from where each printed line is:
+  - the page is put straight; page numbers, running heads and a screenshot's clock go;
+  - the name is the biggest print, when it's clearly bigger than the rest;
+  - times and servings are taken out first, wherever they are ("PREP TIME" over "10 mins" too);
+  - an amount or a step number in a column of its own joins the line beside it;
+  - columns are found by an empty strip with lines side by side, and read one after the other; a heading under two columns comes after both;
+  - wrapped lines are joined: a line ended where the next word would still have fitted; an amount starts a new ingredient, a number a new step; words cut by a hyphen are mended; a step can go on over the page; overlapping screenshots count once;
+  - without a "Method" heading, "1. …" starts the steps and the sentences right above it become the description.
+- **Slips put right only where one reading makes sense:** "l cup" → 1 cup, "11b beef" → 1 lb, "11/2 tsp" → 1 1/2, "4250F" → 425°F. Others stay for the owner to see.
+- `TextRecipeParser.parse(photo: true)`: source `photo`; a printed web address isn't the source link; the introduction becomes the description.
+**Why:** the scanner, recognition and text rules were all there. What a page adds is columns and wrapped lines.
+**Rejected:** a cloud AI (D-004: later, if the rules aren't good enough); the page as the recipe's picture (a page of text on a tile); a camera of the app's own (a permission).
+**Known limits:** handwriting (the recognizer is made for print); an introduction above steps without numbers comes in as the first step; amounts can be misread, which is why the notice says to check them.
+**Revisit if:** the owner's own books read badly (calibrate on `files/recipes/`); they want to share a screenshot straight to the app; they'd like the photo in view while checking.

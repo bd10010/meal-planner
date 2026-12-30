@@ -1055,3 +1055,14 @@ There's no local database (no Docker), and `db push --dry-run` only lists the fi
 **Root cause:** two recipes with the same score are sorted by id, and ids are random. Half the time the one looked for stood above the list's place, and `homeDownTo` only scrolled down.
 **Fix:** `homeDownTo` (`test/social_app.dart`) starts from the top: 12 of 12.
 **Rule:** before blaming a merge, run the failing test several times on both sides. And read `run_tests.py`'s last line ("ALL PASSED"), never just the number of passes: that number went into the docs once with a failure next to it.
+
+## L-355 (2026-12-29) One more row made a sheet too tall: "Add a version" overflowed by 30 px
+**Symptom:** a fifth row (From a photo) in the "Add a version" sheet: `RenderFlex overflowed by 30 pixels` in a widget test at the phone's size.
+**Root cause:** a bottom sheet without `isScrollControlled` gets at most 9/16 of the screen, here about 358 dp of content. A plain `Column` doesn't scroll.
+**Fix:** `scrollControlled: true` and a `SingleChildScrollView`.
+**Rule:** a sheet with five rows or more gets both. Give each sheet a row is added to a widget test that opens it with `pumpApp`.
+
+## L-356 (2026-12-29) Trying text recognition without a phone or emulator
+Rules written on ideal line positions passed at once. Real recognition then showed "11b" for 1 lb, "11/2" for 1½, "4250F", and a two-line name with lines of different heights.
+**What works:** Windows has text recognition built in (`Windows.Media.Ocr`), with places. `tool/recipe_photos/draw_pages.py` draws recipe pages, `read_pages.ps1 <folder>` reads them into the app's `OcrPage` JSON in `<folder>/win/`; `test/fixtures/recipe_photos/` comes from it. It isn't ML Kit: the phone's own slips can differ, so real scans still decide (D-068).
+**Rule:** give a reader of scanned text at least one round of real recognition before calling it done.
