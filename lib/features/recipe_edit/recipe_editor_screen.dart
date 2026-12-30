@@ -1323,14 +1323,14 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
       if (t.kind == TagKind.course && _tagIds.contains(t.id)) t.name,
   ]);
 
-  /// "Goes with" (D-190): what the recipe page shows, the sides as chips
+  /// "Suggested sides" (D-190): what the recipe page shows, the sides as chips
   /// that come off with their ×, and "Pick sides" for the sheet.
   Widget _goesWithSection() {
     final tags = ref.watch(tagsProvider).value ?? const <Tag>[];
     if (_isSideOnly(tags)) return const SizedBox.shrink();
     return FoldSection(
       icon: Icons.dinner_dining_outlined,
-      title: 'Goes with',
+      title: 'Suggested sides',
       initiallyExpanded: _sides.isNotEmpty || _sideCount > 0,
       children: [
         MutedText(
@@ -1389,14 +1389,13 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
       FoldSection(
         icon: Icons.alt_route,
         title: 'Cooking methods',
+        info:
+            'For a recipe you can make more than one way, like in the oven '
+            'or an air fryer.\n'
+            'Each way can have its own times, and a step can belong to just '
+            'one way (its ⋮ menu).',
         initiallyExpanded: _variants.isNotEmpty,
         children: [
-          Text(
-            'For a recipe you can make more than one way (oven or air '
-            'fryer). Each way can have its own times, and a step can '
-            'belong to just one way (its ⋮ menu).',
-            style: theme.textTheme.bodySmall,
-          ),
           for (final v in _variants)
             VariantCard(
               key: ValueKey(v.id),
@@ -1589,10 +1588,9 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
         children: [
           Text(
             o.nutritionSource == NutritionSource.site
-                ? 'Per serving. These came with the recipe from its site. '
-                      "An empty box uses the app's estimate (in grey)."
-                : "Per serving. An empty box uses the app's estimate "
-                      '(in grey), worked out from the ingredients.',
+                ? "Per serving, from the recipe's site. Empty boxes use the "
+                      'estimate in grey.'
+                : 'Per serving. Empty boxes use the estimate in grey.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

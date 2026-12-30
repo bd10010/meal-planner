@@ -136,7 +136,7 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
         r.visibility == RecipeVisibility.private &&
         r.copiedFrom == null;
     return SheetScaffold(
-      title: 'Share what you made',
+      title: 'New post',
       avoidKeyboard: true,
       footer: FilledButton(
         onPressed: _sending || r == null ? null : _send,

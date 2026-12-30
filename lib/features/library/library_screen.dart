@@ -165,7 +165,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             onPressed: () => notifier.selectAll(cards.map((c) => c.id)),
           ),
         IconButton(
-          tooltip: 'Who can see these',
+          tooltip: 'Visibility',
           icon: const Icon(Icons.visibility_outlined),
           onPressed: () async {
             await showWhoCanSee(context, ref, selection);
@@ -747,7 +747,7 @@ Future<void> loadSamplesInteractive(BuildContext context, WidgetRef ref) async {
   showSnackOn(
     messenger,
     added == 0
-        ? 'The sample recipes are already in your library'
+        ? 'The sample recipes are all here already'
         : 'Added $added sample recipes',
   );
 }

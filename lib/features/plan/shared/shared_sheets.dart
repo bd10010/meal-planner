@@ -259,8 +259,7 @@ class _PlanSheetState extends State<_PlanSheet> {
               contentPadding: EdgeInsets.zero,
               title: Text('Bring my ${plural(widget.myMeals, 'meal')}'),
               subtitle: const Text(
-                "They go on the shared plan. Nobody's making them until "
-                "someone says so.",
+                "Someone still has to say they'll make each one",
               ),
               value: _bring,
               onChanged: (v) => setState(() => _bring = v),
@@ -566,7 +565,7 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
             const LinearProgressIndicator()
           else if (friends.isEmpty)
             Text(
-              'Friends you add in Library → Friends show up here.',
+              'Friends you add in Recipes → Friends show up here.',
               style: muted,
             )
           else

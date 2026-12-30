@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../domain/sharing/social.dart';
+import '../common/settings_parts.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../library/social_parts.dart';
@@ -55,9 +56,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             Text('Sign in', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             const Text(
-              'An account lets you plan meals together with friends or '
-              'housemates (Plan → Shared), and look through each other\'s '
-              'recipes (Library → Home and Friends).',
+              'Plan meals with friends or housemates, and look through each '
+              'other\'s recipes.',
             ),
             const SizedBox(height: 12),
             const SignInNote(),
@@ -105,11 +105,13 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           const SizedBox(height: 24),
           const Divider(),
           const SizedBox(height: 8),
-          Text(
-            'Your food log and weight always stay on this phone, and so do '
-            'your plans and pantry unless you share them. Recipes set to '
-            'Only me stay here too.',
-            style: TextStyle(color: muted),
+          const InfoLine(
+            'Your food log and weight stay on this phone.',
+            title: 'What stays on this phone',
+            info:
+                'Your food log and weight, always.\n'
+                'Your plans and pantry, unless you share them.\n'
+                'Recipes set to Only me.',
           ),
         ],
       ),
@@ -233,8 +235,7 @@ class _UsernameSheetState extends ConsumerState<_UsernameSheet> {
           if (_busy) const LinearProgressIndicator(),
           const SizedBox(height: 8),
           Text(
-            'Only you have it, so friends can find you and tell you from '
-            'someone with the same name.',
+            'Friends can find you by it. Nobody else has the same one.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

@@ -12,6 +12,7 @@ import '../../domain/shopping/aisles.dart';
 import '../../domain/shopping/shopping_list.dart';
 import '../../domain/shopping/shopping_trip.dart';
 import '../common/money.dart';
+import '../common/settings_parts.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../pantry/pantry_format.dart';
@@ -115,7 +116,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                           // but checks the pantry of your own meals.
                           planName: trip.isShared ? trip.name : null,
                         ),
-                        child: const Text('Pantry it checks'),
+                        child: const Text('Choose pantry'),
                       ),
                   ],
                 ),
@@ -554,25 +555,19 @@ class _NoPeriods extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 64, 32, 0),
-      child: Column(
-        children: [
-          Icon(Icons.shopping_cart_outlined, size: 48, color: muted),
-          const SizedBox(height: 12),
-          Text('No shopping period yet', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 4),
-          Text(
-            'Make one on the Plan tab: the days one shop is for. What their '
-            'meals need shows up here, by aisle.\n\nOr shop for a few recipes '
-            'without planning them: press and hold one in the Library, then '
-            'tap the cart.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-          ),
-          const SizedBox(height: 16),
+    return SingleChildScrollView(
+      child: EmptyPage(
+        icon: Icons.shopping_cart_outlined,
+        title: 'No shopping period yet',
+        text:
+            'Plan some meals, and everything they need shows up here, by '
+            'aisle.',
+        infoTitle: 'Shopping without a plan',
+        info:
+            'For a few recipes: under My recipes, press and hold one, then '
+            'tap the cart.\n'
+            'For anything else: tap +.',
+        actions: [
           FilledButton.tonal(
             onPressed: () => context.go(Paths.plan),
             child: const Text('Go to the plan'),

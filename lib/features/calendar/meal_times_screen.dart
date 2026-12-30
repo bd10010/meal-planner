@@ -9,6 +9,7 @@ import '../../data/providers.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/reminders/meal_reminders.dart';
+import '../common/settings_parts.dart';
 import '../plan/plan_format.dart';
 import '../timers/timer_providers.dart';
 import '../timers/timer_widgets.dart';
@@ -51,7 +52,7 @@ class MealTimesScreen extends ConsumerWidget {
     final on = ref.watch(notificationsOnProvider).value ?? true;
     final today = ref.watch(logTodayProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Meal times')),
+      appBar: AppBar(title: const Text('Meal times & reminders')),
       body: ListView(
         padding: EdgeInsets.only(
           bottom: 24 + MediaQuery.paddingOf(context).bottom,
@@ -59,12 +60,14 @@ class MealTimesScreen extends ConsumerWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Text(
-              'When you usually eat. You get a reminder '
-              "${headsUp.inMinutes} minutes before it's time to start "
-              'cooking, and to prep ahead, thaw and preheat. Change one '
-              "day's time in Plan → Month.",
-              style: muted,
+            child: InfoLine(
+              'When you usually eat. Tap a time to change it.',
+              title: 'Meal times & reminders',
+              info:
+                  'You get a reminder ${headsUp.inMinutes} minutes before '
+                  "it's time to start cooking, and to prep ahead, thaw and "
+                  'preheat.\n'
+                  "To change one day's time, go to Plan → Month.",
             ),
           ),
           if (!on)

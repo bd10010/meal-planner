@@ -269,8 +269,7 @@ class _Empty extends StatelessWidget {
             Text('No timers running', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             Text(
-              "Start one with New timer, or tap a step's time on a recipe. "
-              'Several can run at once.',
+              "Start one here, or tap a time in a recipe's steps.",
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,

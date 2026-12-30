@@ -6,6 +6,7 @@ import '../../app/router.dart';
 import '../../data/providers.dart';
 import '../../domain/sharing/explore.dart';
 import '../../domain/sharing/feed.dart';
+import '../common/settings_parts.dart';
 import '../plan/plan_pickers.dart';
 import '../plan/shared/shared_parts.dart';
 import 'feed_parts.dart';
@@ -24,8 +25,8 @@ class LibraryHomeView extends ConsumerWidget {
       return const SocialSignIn(
         title: 'See what others cook',
         text:
-            'Recipes from your friends and everyone else who uses the app, '
-            'the ones most like yours first. Save any of them to your own.',
+            'Recipes from your friends and everyone else who uses the app. '
+            'Save any of them to your own.',
       );
     }
     return RefreshIndicator(
@@ -282,16 +283,27 @@ class _SeenByOthersCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Other people can see your recipes too',
-              style: theme.textTheme.titleSmall,
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    'Other people can see your recipes too',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+                const InfoButton(
+                  title: 'Hiding your recipes',
+                  info:
+                      'To hide some, press and hold them under My recipes, '
+                      'then tap the eye.\n'
+                      'To show them only to friends, make your account '
+                      'private.',
+                ),
+              ],
             ),
-            const SizedBox(height: 4),
             Text(
-              'With their notes, but never your stars, or what you cook unless '
-              'you share it. '
-              'To hide some, press and hold them under My recipes and tap the eye. '
-              'To show them only to friends, make your account private.',
+              'With their notes, but never your stars, or what you cook '
+              'unless you share it.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

@@ -11,6 +11,7 @@ import '../../domain/planner/plan_enums.dart';
 import '../../domain/storage/shelf_life.dart';
 import '../calendar/calendar_providers.dart' show rangeLogProvider;
 import '../common/amount_parts.dart';
+import '../common/settings_parts.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../leftovers/leftover_parts.dart';
@@ -403,8 +404,8 @@ class ShareMadeTile extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     contentPadding: EdgeInsets.zero,
     leading: const Icon(Icons.celebration_outlined),
-    title: const Text('Share what you made'),
-    subtitle: const Text('With your friends, on Home'),
+    title: const Text('Make a post'),
+    subtitle: const Text('Show your friends what you made'),
     onTap: onTap,
   );
 }
@@ -445,9 +446,13 @@ class MealCounter extends StatelessWidget {
     required this.more,
     required this.onChanged,
     this.min = 1,
+    this.info,
   });
 
   final String label;
+
+  /// Behind an ⓘ after the label.
+  final String? info;
   final int value;
   final String fewer;
   final String more;
@@ -459,7 +464,17 @@ class MealCounter extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Text(label, style: Theme.of(context).textTheme.bodyLarge),
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+              ),
+              if (info case final text?) InfoButton(title: label, info: text),
+            ],
+          ),
         ),
         IconButton(
           tooltip: fewer,

@@ -6,6 +6,7 @@ import '../../domain/nutrition/serving_nutrition.dart';
 import '../../domain/nutrition/shown_nutrition.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../common/money.dart';
+import '../common/settings_parts.dart';
 import '../common/sheets.dart';
 import 'recipe_parts.dart';
 
@@ -224,8 +225,8 @@ class _NutritionSheet extends StatelessWidget {
             Text('Not counted', style: theme.textTheme.titleSmall),
             const SizedBox(height: 2),
             Text(
-              "The app doesn't know these foods, or couldn't tell how much. "
-              'Changing the line\'s name or amount in Edit can fix it.',
+              "The app doesn't know these, or how much it is. Changing the "
+              'name or amount in Edit can fix it.',
               style: muted,
             ),
             for (final l in missed)
@@ -235,12 +236,16 @@ class _NutritionSheet extends StatelessWidget {
               ),
           ],
           if (e.lines.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(
-              'Lines with no amount ("salt to taste") and optional ones count '
-              'as nothing. Nutrition: USDA FoodData Central. Prices: US '
-              'averages (BLS, USDA) or the app\'s guesses, not your store\'s.',
-              style: muted,
+            const SizedBox(height: 8),
+            const InfoLine(
+              'These are estimates.',
+              title: 'How it’s estimated',
+              info:
+                  'Nutrition: USDA FoodData Central.\n'
+                  'Prices: US averages (BLS, USDA) or the app’s guesses, not '
+                  'your store’s.\n'
+                  'Lines with no amount (“salt to taste”) and optional ones '
+                  'count as nothing.',
             ),
           ],
         ],
