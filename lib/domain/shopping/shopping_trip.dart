@@ -2,7 +2,7 @@ import '../planner/day.dart';
 import '../planner/periods.dart';
 
 /// One list on the Shopping tab: a shopping period's, your own
-/// while there's no period (D-300, D-365), or a shared plan's, for the dishes you said you'd make on days no period covers (D-283).
+/// while there's no period (D-300, D-390), or a shared plan's, for the dishes you said you'd make on days no period covers (D-283).
 /// Such a dish is on your list without a period; once one covers its day,
 /// it's on that period's list like any other.
 class ShoppingTrip {
@@ -16,7 +16,7 @@ class ShoppingTrip {
       isOwn = false;
 
   /// The list of the chosen recipes (D-300) and the items added by hand
-  /// (D-365), when there's no period from [today] on to put them with.
+  /// (D-390), when there's no period from [today] on to put them with.
   ShoppingTrip.own(Day today)
     : sharedPlanId = null,
       name = 'Your list',

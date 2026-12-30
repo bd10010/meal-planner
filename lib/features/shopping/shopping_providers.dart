@@ -188,7 +188,7 @@ class ShoppingPick extends Notifier<Set<String>?> {
 /// The lists the chips offer: the period under way and the next, another
 /// opened from its 🛒 on the calendar (D-038, D-040), your own when there's
 /// no period but there are chosen recipes (D-300) or items added by hand
-/// (D-365), then the shared plans with a list of their own (D-283), which
+/// (D-390), then the shared plans with a list of their own (D-283), which
 /// carry those items too. Empty when there are none; null while loading.
 final tripChoicesProvider = Provider.autoDispose<List<ShoppingTrip>?>((ref) {
   final periods = ref.watch(periodsProvider).value;
@@ -221,7 +221,7 @@ final tripChoicesProvider = Provider.autoDispose<List<ShoppingTrip>?>((ref) {
 /// The list shown: the one picked; else the usual period's
 /// ([_usualPeriod]). With no period under way, a shared plan's own
 /// list comes before a period that starts later than its first dish
-/// (D-283); with no period at all, your own (D-300, D-365) comes
+/// (D-283); with no period at all, your own (D-300, D-390) comes
 /// first. Null while loading, and when there's no list
 /// to show.
 final shownTripProvider = Provider.autoDispose<ShoppingTrip?>((ref) {

@@ -2067,7 +2067,7 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 **Cost:** a bug can be harder to trace to its feature, and layout problems, which tests mostly miss, show up later.
 **Revisit if:** the combined test keeps finding so much that fixing it takes longer than the separate checks did. A session working alone checks on the emulator as before.
 
-## D-365 (2026-12-29) "+" on the shopping list works without a shopping period (amends D-036, D-300)
+## D-390 (2026-12-29) "+" on the shopping list works without a shopping period (amends D-036, D-300)
 **The owner:** "hitting the plus button in shopping does nothing right now". With no period from today on, no chosen recipes and no shared plan's list, the button had no list to add to and was switched off, without looking it.
 - **"+" then starts your own list**, the one chosen recipes already had (D-300): now `ShoppingTrip.own`, titled **"Your list"** instead of "Chosen recipes", as it holds both.
 - **Items never bought from a period that ended** show there too. Until now they were hidden till the next period was made.

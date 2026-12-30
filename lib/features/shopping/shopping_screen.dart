@@ -378,7 +378,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
 
 /// The list's "+", in `HomeShell`'s Scaffold (L-018): adds an item
 /// by hand to the trip on screen, or with none to your own list, which it
-/// starts (D-365).
+/// starts (D-390).
 class ShoppingFab extends ConsumerWidget {
   const ShoppingFab({super.key});
 
