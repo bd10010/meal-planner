@@ -10,12 +10,12 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **The owner:** Boards needs a search, as there will be many boards and the tabs on top won't do.
 - **What:** a search box in the title's place that finds boards and posts, six chips at most with "N more", a search box in All boards, and the same list for a new post's board. Why and how: D-323.
 - **Where:** branch **`phase-5f-board-search`** (pushed), worktree **`B:\Personal\Meal-Plan_boardsearch`**, from `main` at `99d591c`. **Still v25, no server change.**
-- **Tests:** TESTS_LINE
+- **Tests:** all **1307** pass at `3d1c5ba` (9 new; `python tool/run_tests.py`, 333 s). Analyze clean on the changed folders, format clean. No mutation check was done.
 - **Seen only as pictures from a widget test** (light and dark, 11 boards). **Not on the emulator or the phone.**
 - **Next steps:**
-  1. The owner's OK, then the arm64 split build of this branch on the phone (L-284). If `main` has moved, merge it in first.
-  2. The owner's try (scene): Boards → tap the search box, type "gen" → General. The list icon → type "air fryer" → Make “air fryer”. + Post → Board → pick another.
-  3. When they say it works: merge into `main` and push.
+  1. The session "Single shared emulator for testing sessions" merges this branch into the combined branch and tests that on the emulator (D-330). Don't merge it into `main` or install it on its own.
+     **To look at there:** the search box in light and dark, also with the keyboard up; a board found by it; All boards → search a name that isn't there → Make; + Post → Board; with more than six boards, "N more" and the picked chip coming into sight (remove the test boards after).
+  2. The owner's try, once the combined build is on the phone (scene): Boards → tap the search box, type "gen" → General. The list icon → type "air fryer" → Make “air fryer”. + Post → Board → pick another.
 - **Merge message:**
   ```
   Merge phase-5f-board-search: find a board
