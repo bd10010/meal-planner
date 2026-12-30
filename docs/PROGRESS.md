@@ -6,6 +6,20 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-30, morning (session "Resume merging and building changes": the combining session now, D-330; round 1 is merged on the combined branch)
+- **The owner:** "I believe before you were merging and building each change. continue?" The session "Single shared emulator for testing sessions" handed over; **this one is the combining session.** All sessions stopped at 00:25 on the usage limit, and the PC restarted at 08:32. Nothing was lost.
+- **The turns for full test runs are over.** The merged code gets one full run on the combined branch in place of a run per branch.
+- **Round 1, on `combined-2026-12-29`** (worktree `B:\Personal\Meal-Plan_combined`; no schema and no server change): board search, recipes from photos, friends menu (its own full run passed: 1300), tile counts, no cook mode, add without a period, food tabs, unsave, home plus. Analyze and format are clean. What to look at on the emulator is in the section below.
+- **Round 2:**
+  - **Post photos** `ebdd8e8`, **plan invites** `c2e63a7`: finished, each needs its migration.
+  - **Leftovers** `2c29e5e` (v26): one test's fix never run.
+  - **Board photos** `ced1fe5` (pushed now), **person posts** `0e090a0`: tests never run; each needs its migration.
+  - **Recipe menu** `9e950ad` (it was uncommitted; saved and pushed as in progress): `timers_test`, `versions_test` and analyze never run.
+- **Server: none of the four new migrations is applied, and the owner hasn't been asked yet.** Order: 300000 post photos, 400000 plan invites, 500000 board photos, 600000 person posts. Tried and rolled back: post photos, and post photos with board photos. Plan invites and person posts: no trial known; try them first (L-312).
+- **Next steps:**
+  1. Round 1: the full run, the x86_64 split build on the emulator, fixes, `main`, then the phone with the owner's OK.
+  2. Round 2: finish the four unfinished ones, merge, one full run, ask the owner about the migrations, then as round 1.
+
 ## Status as of 2026-12-29, late (session "Single shared emulator for testing sessions": one combined emulator test instead of one per session, D-330)
 - **The owner** agreed to D-330. This session is the combining one. The sessions below were messaged: no emulator, say when ready to merge.
 - **Waiting for** (nothing merged yet; all from `main` at `99d591c` or just before it):
