@@ -10,7 +10,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **The owner:** "do recipes from a photo". Built as D-355: Library → "+" → From a photo, and Add a version → From a photo.
 - **Where:** branch **`phase-2c-photo-recipes`**, worktree **`B:\Personal\Meal-Plan_photo`**, from `main` at `99d591c`. **No schema or server change, no new package.** Numbers: D-355, L-355, L-356.
 - **Code:** `lib/importers/recipe_page_text.dart` (reading order), `photo_recipe_parser.dart`, `lib/features/import/photo_recipe_screen.dart`; small changes in `text_recipe_parser.dart` (`RecipeSection`, `recipeSectionOf`, `photo:`), `router.dart`, `library_screen.dart` (the "+" sheet), `versions_parts.dart`, `import_screen.dart`, `receipt_providers.dart`.
-- **Tests:** 19 new (14 for the reader, 5 for the screens); they, the other importer tests, `import_test` and `versions_test` pass. Analyze (in pieces, L-310) and format clean. **The full suite hasn't run on this branch yet** (waiting its turn). No mutation check.
+- **Tests:** all **1317** pass at `19fa106`, with `main` at `3905417` in it (`python tool/run_tests.py`); 19 are new (14 for the reader, 5 for the screens). Analyze (in pieces, L-310) and format clean. No mutation check.
 - **Read so far:** five drawn layouts, through Windows' text recognition. **Not through ML Kit, and no real cookbook page.** Not seen on a device.
 - **Next steps:**
   1. The combining session (D-330) merges it. `library_screen.dart` also changes on `phase-5g-friends-menu`.
