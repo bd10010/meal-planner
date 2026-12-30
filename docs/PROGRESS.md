@@ -12,7 +12,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **Code:** `lib/domain/nutrition/receipt_prices.dart` (the rules), `lib/data/repositories/price_repository.dart`, `usePrices` in `food_match.dart`, `lib/features/account/share_prices.dart` (the switch and the note), `_startOwnFoods` in `app.dart`.
 - **Server: not applied.** `supabase/migrations/20261231000000_food_prices.sql` with `supabase/checks/food_prices_rls.sql`: tried on the real server and rolled back (L-312), all 24 checks passed, nothing left behind. The app works without it: only your own receipts count then.
 - **Also fixed:** the "Goes with" sheet and a recipe page could share one stream (L-410).
-- **Tests:** 29 new; every file it touches passes, analyze and format clean. **Full run still to do** (it waits for its turn).
+- **Tests:** all **1440** pass at `654bb65` (29 new; `python tool/run_tests.py`, 396 s); after it only docs and a SQL comment changed. Analyze clean on the changed folders, format clean. No mutation check.
 - **Not on the emulator or the phone.** To look at there:
   1. Scan (or type in by a test receipt) "BELL PEPPER 1.29". Open a recipe with a bell pepper: its cost goes up. More → Foods → search "bell": "from your receipts". Undo the receipt: both go back.
   2. More → Account → "Share my food prices", light and dark; the note on a receipt's review, gone with the switch off.
