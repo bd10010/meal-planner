@@ -45,16 +45,14 @@ class MoreScreen extends ConsumerWidget {
           // The month calendar moved to the Plan tab's Month view (D-101).
           ListTile(
             leading: const Icon(Icons.notifications_active_outlined),
-            title: const Text('Meal times'),
-            subtitle: const Text(
-              'When you eat, and reminders to start cooking',
-            ),
+            title: const Text('Meal times & reminders'),
+            subtitle: const Text('When you eat, and when to start cooking'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push(Paths.mealTimes),
           ),
           // Progress (3c, D-102, named in D-150): a page here.
           ListTile(
-            leading: const Icon(Icons.monitor_weight_outlined),
+            leading: const Icon(Icons.show_chart),
             title: const Text('Progress'),
             subtitle: Text(
               weighIns == null || weighIns.isEmpty
@@ -71,7 +69,7 @@ class MoreScreen extends ConsumerWidget {
             leading: const Icon(Icons.egg_outlined),
             title: const Text('Foods'),
             subtitle: const Text(
-              'Your foods, restaurant and store food, with nutrition',
+              'Ingredients, takeout and ready-made food, with nutrition',
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push(Paths.foods),

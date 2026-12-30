@@ -12,7 +12,13 @@ import '../common/snack.dart';
 import 'foods_tab_bar.dart';
 import 'own_food_sheet.dart';
 
-/// More → Foods → My foods (D-104, D-375): the owner's own foods with their label's
+/// The ⓘ next to "Added foods".
+const _addedInfo =
+    'Foods you added, and the simple ones the app starts with, like a banana '
+    'or yogurt.\n'
+    'Tap one to change it. Swipe left to delete it.';
+
+/// More → Foods → Ingredients (D-104, D-375): the foods added, with their label's
 /// numbers (tap to change, swipe to delete with Undo, + to add), then the
 /// app's own foods in their groups, to look up or copy (D-250). One
 /// search goes through both.
@@ -82,16 +88,28 @@ class _OwnFoodsScreenState extends ConsumerState<OwnFoodsScreen> {
       if (all != null && all.isEmpty && q.isEmpty)
         () => Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Text(
-            'Foods you add with their nutrition show here, above the '
-            'app’s own. Add one with +, or from a recipe’s “Add '
-            'ingredient”. The ⋮ menu adds common single items: fruit, '
-            'nuts, canned goods, chips and breads.',
-            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionHeading(
+                'Added foods',
+                first: true,
+                info: _addedInfo,
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.playlist_add),
+                label: const Text('Add simple foods'),
+                onPressed: () => _addSimpleFoods(context, ref),
+              ),
+            ],
           ),
         ),
       if (mine != null && mine.isNotEmpty) ...[
-        () => _groupHeading(context, 'Yours'),
+        () => const Padding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: SectionHeading('Added foods', first: true, info: _addedInfo),
+        ),
         for (final f in mine) () => _OwnFoodTile(food: f),
       ],
       if (q.isNotEmpty && (mine?.isEmpty ?? true) && groups.isEmpty)
@@ -106,20 +124,12 @@ class _OwnFoodsScreenState extends ConsumerState<OwnFoodsScreen> {
         () => const Padding(
           padding: EdgeInsets.symmetric(horizontal: 16),
           child: SectionHeading(
-            'Built into the app',
+            'Built-in foods, per 100 g',
             info:
-                'Numbers from the USDA, for 100 g. Recipes, plans and '
-                'the shopping list use them without you typing anything. '
-                'Tap one to make your own copy to change: yours is used '
-                'in its place.',
-          ),
-        ),
-      if (groups.isNotEmpty)
-        () => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-          child: Text(
-            'Nutrition for 100 g of each.',
-            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                'Recipes, plans and the shopping list already use these. The '
+                'numbers are from the USDA.\n'
+                'Tap one to make your own copy to change. The app then uses '
+                'yours.',
           ),
         ),
       for (final g in groups) ...[
@@ -202,13 +212,13 @@ String tableFoodSummary(Food f) {
       '${n(f.fat)}\u00a0g fat · ${n(f.carbs)}\u00a0g carbs';
 }
 
-/// "1 cup = 140 g · 1 = 227 g · ≈ $0.91 per 100 g"; null with neither.
+/// "1 cup = 140 g · 1 piece = 227 g · ≈ $0.91 per 100 g"; null with neither.
 String? tableFoodMeasures(Food f) {
   String g(double v) => '${v.round()}\u00a0g';
   final cents = (f.centsPerKg / 10).round();
   final parts = [
     if (f.gramsPerCup case final c?) '1 cup = ${g(c)}',
-    if (f.gramsEach case final e?) '1 = ${g(e)}',
+    if (f.gramsEach case final e?) '1 piece = ${g(e)}',
     if (f.priced && cents > 0) '≈\u00a0${formatCents(cents)} per 100\u00a0g',
   ];
   return parts.isEmpty ? null : parts.join(' · ');
@@ -284,51 +294,45 @@ class _OwnFoodTile extends ConsumerWidget {
   }
 }
 
-enum _MenuAction { addStarters, removeStarters }
+String _simpleFoods(int n) => n == 1 ? '1 simple food' : '$n simple foods';
 
-String _items(int n) => n == 1 ? 'item' : 'items';
+/// Adds the simple foods the app has ready (D-130): the ones not there.
+Future<void> _addSimpleFoods(BuildContext context, WidgetRef ref) async {
+  final repo = ref.read(ownFoodRepositoryProvider);
+  final messenger = ScaffoldMessenger.of(context);
+  final added = await addStarterItems(repo);
+  showSnackOn(
+    messenger,
+    added == 0
+        ? 'The simple foods are all here already'
+        : 'Added ${_simpleFoods(added)}',
+  );
+}
 
-/// The app bar's ⋮ menu: add or remove the common single items (D-130).
+Future<void> _removeSimpleFoods(BuildContext context, WidgetRef ref) async {
+  final repo = ref.read(ownFoodRepositoryProvider);
+  final messenger = ScaffoldMessenger.of(context);
+  final ids = await removeStarterItems(repo);
+  showSnackOn(
+    messenger,
+    ids.isEmpty
+        ? 'There are no simple foods to remove'
+        : 'Removed ${_simpleFoods(ids.length)}',
+    actionLabel: ids.isEmpty ? null : 'Undo',
+    onAction: () => repo.restoreAll(ids),
+  );
+}
+
+/// The app bar's ⋮ menu: add or remove the simple foods (D-130, D-405).
 class _OwnFoodsMenu extends ConsumerWidget {
   const _OwnFoodsMenu();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return PopupMenuButton<_MenuAction>(
-      onSelected: (action) async {
-        final repo = ref.read(ownFoodRepositoryProvider);
-        final messenger = ScaffoldMessenger.of(context);
-        switch (action) {
-          case _MenuAction.addStarters:
-            final added = await addStarterItems(repo);
-            showSnackOn(
-              messenger,
-              added == 0
-                  ? 'The common single items are all here already'
-                  : 'Added $added common single ${_items(added)}',
-            );
-          case _MenuAction.removeStarters:
-            final ids = await removeStarterItems(repo);
-            showSnackOn(
-              messenger,
-              ids.isEmpty
-                  ? 'There are no common single items to remove'
-                  : 'Removed ${ids.length} common single ${_items(ids.length)}',
-              actionLabel: ids.isEmpty ? null : 'Undo',
-              onAction: () => repo.restoreAll(ids),
-            );
-        }
-      },
-      itemBuilder: (context) => const [
-        PopupMenuItem(
-          value: _MenuAction.addStarters,
-          child: Text('Add common single items'),
-        ),
-        PopupMenuItem(
-          value: _MenuAction.removeStarters,
-          child: Text('Remove common single items'),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => ReadyFoodsMenu(
+    add: 'Add simple foods',
+    examples: 'Fruit, nuts, chips, breads, drinks',
+    onAdd: () => _addSimpleFoods(context, ref),
+    remove: 'Remove simple foods',
+    onRemove: () => _removeSimpleFoods(context, ref),
+  );
 }

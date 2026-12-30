@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/share_receiver.dart';
 import '../../data/providers.dart';
 import '../../domain/pantry/pantry_choice.dart';
+import '../common/settings_parts.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../plan/plan_format.dart';
@@ -317,8 +318,7 @@ class _SignInSheet extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'One list of the food at home, for you and the people you live '
-            'with. When one of you uses the milk up, everyone sees it.',
+            'One list of the food at home, for everyone you live with.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -514,8 +514,7 @@ class _UseSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _SwitchRow(
     title: 'Use it for my meals',
-    subtitle:
-        'Your shopping list checks it, and marking a meal Made takes from it',
+    subtitle: "Your shopping list leaves out what's in it",
     initial: initial,
     onChanged: onChanged,
   );
@@ -781,16 +780,14 @@ class _PickSheet extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            plan == null
-                ? 'Your shopping list checks it, and marking a meal Made '
-                      'takes from it.'
-                : 'For the dishes you make: your shopping list checks it, and '
-                      'marking one Made takes from it. The others pick their '
-                      'own.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+          InfoLine(
+            "Your shopping list leaves out what's in it.",
+            title: 'Which pantry',
+            info: plan == null
+                ? 'Marking a meal Made takes what it used from this pantry.'
+                : 'This is for the dishes you make. Marking one Made takes '
+                      'what it used from this pantry.\n'
+                      'The others on the plan pick their own.',
           ),
           const SizedBox(height: 8),
           if (plan != null)

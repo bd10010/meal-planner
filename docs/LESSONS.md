@@ -1100,6 +1100,13 @@ Rules written on ideal line positions passed at once. Real recognition then show
 **Fix:** made in `initState`, as `library_screen.dart` already did.
 **Rule:** anything that takes `vsync: this` or `context` is made in `initState`, never as a lazy `late final`.
 
+## L-405 (2026-12-30) A clearer name is often a longer one: it was cut off at large text
+**Symptom:** pictures of the renamed screens at text size 1.5 showed "Takeout & ready-" on its tab, and at 2 "Regenera / te" on a half-width button. At normal size both fit, and no test failed: a tab fades its text out without an overflow error.
+**Also found that way:** the "+" sheet of My recipes overflowed at 1.5, from before this branch. Its four rows are taller than a plain sheet, which stops at 9/16 of the screen.
+**Fix:** `FittedBox(fit: BoxFit.scaleDown)` round the longest tab's label (as "My recipes" already had) and round a one-word button label; the "+" sheet scrolls.
+**Rule:** after renaming a tab or a button, look at a picture of it at text size 1.5 and 2, not only at the test result.
+**What cost time:** scripted multi-line replacements found nothing at first: the checked-out files have CRLF. Read with `newline=''`, compare on `\n`, write the file's own ending back.
+
 ## L-430 (2026-12-30) Titles set in the theme came out small: a ThemeData's own text styles have no sizes
 **Symptom:** with `appBarTheme: AppBarTheme(titleTextStyle: base.textTheme.titleLarge…)`, "Meal plan" was drawn at 14 instead of 22. The tests passed; a picture showed it.
 **Root cause:** `ThemeData(...).textTheme` holds only fonts and colors. `Theme.of` adds the sizes (`typography.englishLike`) when a widget asks, but a style put into `appBarTheme`, `dialogTheme` or a button's `ButtonStyle` never goes through that.

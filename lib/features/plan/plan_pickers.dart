@@ -269,7 +269,7 @@ class _RecipePickerSheetState extends ConsumerState<_RecipePickerSheet> {
                     padding: const EdgeInsets.all(24),
                     child: Text(
                       _search.text.trim().isEmpty
-                          ? 'No recipes yet. Add some in the Library first.'
+                          ? 'No recipes yet. Add some in Recipes first.'
                           : 'No recipes match',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(

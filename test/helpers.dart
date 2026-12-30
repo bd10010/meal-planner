@@ -101,7 +101,7 @@ Future<String> tagId(AppDatabase db, String name) async => (await (db.select(
 
 /// Opens the Library tab.
 Future<void> openLibrary(WidgetTester tester) async {
-  await tester.tap(navTab('Library'));
+  await tester.tap(navTab('Recipes'));
   await tester.pumpAndSettle();
 }
 

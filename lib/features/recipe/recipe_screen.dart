@@ -762,11 +762,10 @@ class ItemPage extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
           Text(switch (food?.bought) {
-            null => 'A single item from My foods',
+            null => 'A simple food from More → Foods',
             final b =>
               '${b.label} food'
-                  '${food!.place.trim().isEmpty ? '' : ' from ${food.place.trim()}'}'
-                  ' (More → Foods → Restaurant & store)',
+                  '${food!.place.trim().isEmpty ? '' : ' from ${food.place.trim()}'}',
           }, style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
           const SizedBox(height: 16),
           if (food != null) ...[

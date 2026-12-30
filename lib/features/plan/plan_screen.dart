@@ -334,7 +334,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     );
   }
 
-  /// Mine | Shared, 40 dp, text only (PLAN_5c1).
+  /// My plan | Shared, 40 dp, text only (PLAN_5c1).
   Widget _tabBar() {
     final invites = ref.watch(planInvitesProvider).value?.length ?? 0;
     return SizedBox(
@@ -342,7 +342,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       child: TabBar(
         controller: _tabs,
         tabs: [
-          const Tab(height: 40, text: 'Mine'),
+          const Tab(height: 40, text: 'My plan'),
           // How many friends ask you onto their plans (D-345).
           Tab(
             height: 40,
@@ -738,12 +738,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       days: shown.days,
       today: today,
       section: section,
-      top: [
-        if (shown.end.isBefore(today))
-          _PastPeriod(onNew: _newPeriod)
-        else if (meals.isEmpty)
-          const _Intro(),
-      ],
+      top: [if (shown.end.isBefore(today)) _PastPeriod(onNew: _newPeriod)],
     );
   }
 
@@ -897,7 +892,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       days: days,
       today: today,
       section: section,
-      top: [if (meals.isEmpty) const _SharedIntro()],
     );
   }
 
@@ -1240,9 +1234,8 @@ class _NoPeriods extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'A shopping period is the days one shop is for: a few days, '
-                  'a week or two. You shop on its first day. Make one, then '
-                  'fill its days with meals.',
+                  'The days one shop covers: a few days, a week or two. You '
+                  'shop on the first day.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -1285,66 +1278,6 @@ class _PastPeriod extends StatelessWidget {
           ),
           TextButton(onPressed: onNew, child: const Text('New period')),
         ],
-      ),
-    );
-  }
-}
-
-/// Shown above the days while nothing is planned in the period.
-class _Intro extends StatelessWidget {
-  const _Intro();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card.filled(
-      margin: const EdgeInsets.only(top: 8, bottom: 5),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Nothing planned yet', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              'Tap Plan meals to fill the days from your recipes. Or add '
-              'meals one at a time: + on a day, or Add to plan on a recipe.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Shown above a shared plan's days while nothing is planned on it.
-class _SharedIntro extends StatelessWidget {
-  const _SharedIntro();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card.filled(
-      margin: const EdgeInsets.only(top: 8, bottom: 5),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Nothing planned yet', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              'Add dishes with + on a day. Everyone in the plan sees them; '
-              "tap one to say who's eating and who's making it.",
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -2170,20 +2103,20 @@ class _MealRow extends StatelessWidget {
       if (details.isNotEmpty) details.join(' · '),
       ?note,
     ].join('\n');
-    // "Not claimed" stands out: nobody's making it yet.
+    // "Needs a cook" stands out: nobody's making it yet.
     final sharedSpan = shared == null
         ? null
-        : shared.unclaimed && shared.text.endsWith('Not claimed')
+        : shared.unclaimed && shared.text.endsWith(needsCook)
         ? TextSpan(
             children: [
               TextSpan(
                 text: shared.text.substring(
                   0,
-                  shared.text.length - 'Not claimed'.length,
+                  shared.text.length - needsCook.length,
                 ),
               ),
               TextSpan(
-                text: 'Not claimed',
+                text: needsCook,
                 style: TextStyle(
                   color: theme.colorScheme.tertiary,
                   fontWeight: FontWeight.w600,
