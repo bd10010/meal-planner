@@ -142,9 +142,9 @@ void main() {
     });
   });
 
-  test('agoText', () {
+  test('boardAgoText', () {
     final now = DateTime(2027, 1, 12, 12);
-    String ago(Duration d) => agoText(now.subtract(d), now);
+    String ago(Duration d) => boardAgoText(now.subtract(d), now);
     expect(ago(const Duration(seconds: 40)), 'now');
     expect(ago(const Duration(minutes: -3)), 'now');
     expect(ago(const Duration(minutes: 59)), '59 min');

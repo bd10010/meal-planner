@@ -151,8 +151,8 @@ class VoteChanges extends Notifier<Map<String, BoardVotes>> {
 /// What's being written, kept while the app runs, so going back, or a
 /// swipe that closes the sheet, never loses it. A post by its id, or
 /// [newPost] for a new one; a reply by [replyKey].
-class PostDraft {
-  const PostDraft({
+class BoardPostDraft {
+  const BoardPostDraft({
     required this.id,
     this.boardId,
     this.title = '',
@@ -169,12 +169,12 @@ class PostDraft {
   final String text;
   final String? recipeId;
 
-  PostDraft copyWith({
+  BoardPostDraft copyWith({
     String? boardId,
     String? title,
     String? text,
     String? Function()? recipeId,
-  }) => PostDraft(
+  }) => BoardPostDraft(
     id: id,
     boardId: boardId ?? this.boardId,
     title: title ?? this.title,
@@ -188,17 +188,17 @@ String replyKey(String postId, String? parentId) =>
     'reply:$postId/${parentId ?? ''}';
 
 final boardDraftsProvider =
-    NotifierProvider<BoardDrafts, Map<String, PostDraft>>(BoardDrafts.new);
+    NotifierProvider<BoardDrafts, Map<String, BoardPostDraft>>(BoardDrafts.new);
 
-class BoardDrafts extends Notifier<Map<String, PostDraft>> {
+class BoardDrafts extends Notifier<Map<String, BoardPostDraft>> {
   @override
-  Map<String, PostDraft> build() {
+  Map<String, BoardPostDraft> build() {
     // Signing out leaves nothing for the next person.
     ref.watch(boardRepositoryProvider);
     return const {};
   }
 
-  void keep(String key, PostDraft draft) => state = {...state, key: draft};
+  void keep(String key, BoardPostDraft draft) => state = {...state, key: draft};
 
   void drop(String key) => state = {...state}..remove(key);
 }

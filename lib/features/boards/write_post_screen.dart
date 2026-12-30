@@ -70,17 +70,17 @@ class _PostForm extends ConsumerStatefulWidget {
 
 class _PostFormState extends ConsumerState<_PostForm> {
   late final String _key = widget.post?.id ?? newPost;
-  late final PostDraft _start = switch (widget.post) {
-    final p? => PostDraft(
+  late final BoardPostDraft _start = switch (widget.post) {
+    final p? => BoardPostDraft(
       id: p.id,
       boardId: p.boardId,
       title: p.title,
       text: p.text,
       recipeId: p.recipeId,
     ),
-    null => PostDraft(id: newId()),
+    null => BoardPostDraft(id: newId()),
   };
-  late PostDraft _draft;
+  late BoardPostDraft _draft;
   late final TextEditingController _title;
   late final TextEditingController _text;
   String? _error;
@@ -111,7 +111,7 @@ class _PostFormState extends ConsumerState<_PostForm> {
       _draft.text.trim() != _start.text ||
       _draft.recipeId != _start.recipeId;
 
-  void _set(PostDraft draft) {
+  void _set(BoardPostDraft draft) {
     setState(() {
       _draft = draft;
       _error = null;

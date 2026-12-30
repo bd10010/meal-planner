@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/account/account_screen.dart';
 import '../features/boards/boards_screen.dart';
-import '../features/boards/post_screen.dart';
+import '../features/boards/board_post_screen.dart';
 import '../features/boards/write_post_screen.dart';
 import '../features/calendar/meal_times_screen.dart';
 import '../features/import/import_screen.dart';
@@ -95,12 +95,12 @@ abstract final class Paths {
   static String person(String id) => '/person/$id';
 
   /// A post on a board with its replies (5f).
-  static String boardPost(String id) => '/post/$id';
-  static String editBoardPost(String id) => '/post/$id/edit';
+  static String boardPost(String id) => '/board-post/$id';
+  static String editBoardPost(String id) => '/board-post/$id/edit';
 
   /// A new post; [recipe] goes with it.
   static String newBoardPost({String? recipe}) => Uri(
-    path: '/post/new',
+    path: '/board-post/new',
     queryParameters: recipe == null ? null : {'recipe': recipe},
   ).toString();
   static String editRecipe(String id) => '/recipe/$id/edit';
@@ -181,18 +181,19 @@ GoRouter buildRouter() => GoRouter(
       builder: (context, state) =>
           PersonScreen(id: state.pathParameters['id']!),
     ),
-    // Before '/post/:id', or "new" would be taken for an id.
+    // Before '/board-post/:id', or "new" would be taken for an id.
     GoRoute(
-      path: '/post/new',
+      path: '/board-post/new',
       builder: (context, state) =>
           WritePostScreen(recipeId: state.uri.queryParameters['recipe']),
     ),
     GoRoute(
-      path: '/post/:id',
-      builder: (context, state) => PostScreen(id: state.pathParameters['id']!),
+      path: '/board-post/:id',
+      builder: (context, state) =>
+          BoardPostScreen(id: state.pathParameters['id']!),
     ),
     GoRoute(
-      path: '/post/:id/edit',
+      path: '/board-post/:id/edit',
       builder: (context, state) =>
           WritePostScreen(postId: state.pathParameters['id']),
     ),

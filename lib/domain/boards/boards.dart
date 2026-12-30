@@ -285,7 +285,7 @@ const _months = [
 
 /// How long ago [at] was: "now", "5 min", "2 h", "3 days", "5 Jan",
 /// "5 Jan 2026". A phone whose clock is behind the server's says "now".
-String agoText(DateTime at, DateTime now) {
+String boardAgoText(DateTime at, DateTime now) {
   final gone = now.difference(at);
   if (gone.inMinutes < 1) return 'now';
   if (gone.inHours < 1) return '${gone.inMinutes} min';

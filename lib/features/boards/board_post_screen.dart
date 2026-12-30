@@ -15,16 +15,16 @@ import 'board_providers.dart';
 import 'board_sheets.dart';
 
 /// A post and its replies (5f, D-322).
-class PostScreen extends ConsumerStatefulWidget {
-  const PostScreen({super.key, required this.id});
+class BoardPostScreen extends ConsumerStatefulWidget {
+  const BoardPostScreen({super.key, required this.id});
 
   final String id;
 
   @override
-  ConsumerState<PostScreen> createState() => _PostScreenState();
+  ConsumerState<BoardPostScreen> createState() => _BoardPostScreenState();
 }
 
-class _PostScreenState extends ConsumerState<PostScreen> {
+class _BoardPostScreenState extends ConsumerState<BoardPostScreen> {
   /// Replies folded or opened by hand.
   final _tapped = <String>{};
 

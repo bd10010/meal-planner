@@ -170,7 +170,9 @@ class AuthorLine extends ConsumerWidget {
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 if (after != null) TextSpan(text: ' $after'),
-                TextSpan(text: ' · ${agoText(at, ref.watch(clockProvider)())}'),
+                TextSpan(
+                  text: ' · ${boardAgoText(at, ref.watch(clockProvider)())}',
+                ),
                 if (edited) const TextSpan(text: ' · edited'),
               ],
             ),

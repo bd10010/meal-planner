@@ -281,7 +281,10 @@ class _ReplySheetState extends ConsumerState<_ReplySheet> {
       widget.edit?.id ?? replyKey(widget.postId, widget.answers?.id);
   late final _draft =
       ref.read(boardDraftsProvider)[_key] ??
-      PostDraft(id: widget.edit?.id ?? newId(), text: widget.edit?.text ?? '');
+      BoardPostDraft(
+        id: widget.edit?.id ?? newId(),
+        text: widget.edit?.text ?? '',
+      );
   late final _text = TextEditingController(text: _draft.text);
   String? _error;
   bool _busy = false;
