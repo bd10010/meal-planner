@@ -1,6 +1,7 @@
 -- Privacy check for 5e part B: posts, their photos, likes and comments,
 -- and people you may know (docs/PLAN_5e.md, 20261230100000_feed.sql,
--- 20261230300000_post_photos.sql). Run:
+-- 20261230300000_post_photos.sql), and someone's posts on their page
+-- (20261230600000_person_posts.sql). Run:
 --   supabase db query --remote --yes -f supabase/checks/feed_rls.sql
 -- Like friends_rls.sql it is ONE statement that always ends in an error,
 -- so Postgres rolls back everything it wrote (L-285). Success is the error
@@ -72,6 +73,7 @@ begin
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   foreach one in array array[
     'select public.friend_posts()',
+    format('select public.person_posts(%L)', pb),
     format('select public.open_post(%L)', t_x),
     format('select public.add_post(%L, ''Chili'')', t_x),
     format('select public.remove_post(%L)', t_x),
@@ -158,7 +160,10 @@ begin
   if jsonb_array_length(answer) <> 2 then
     raise exception 'FAIL B''s posts: %', answer;
   end if;
-  checks := checks + 5;
+  if public.person_posts(pb) <> answer then
+    raise exception 'FAIL B''s own page: %', public.person_posts(pb);
+  end if;
+  checks := checks + 6;
 
   -- What a post may not be.
   foreach one in array array[
@@ -199,6 +204,12 @@ begin
     or answer::text ~ 'example\.invalid' then
     raise exception 'FAIL A''s feed: %', answer;
   end if;
+  -- B's page has the same two, the newest first; A's own page none.
+  if public.person_posts(pb) <> answer
+    or public.person_posts(pa) <> '[]'::jsonb then
+    raise exception 'FAIL A on B''s page: %', public.person_posts(pb);
+  end if;
+  checks := checks + 1;
   answer := public.open_post(t_copy);
   if answer -> 'recipe' <> 'null'::jsonb
     or answer -> 'recipe_id' <> 'null'::jsonb
@@ -228,6 +239,11 @@ begin
   answer := public.friend_posts();
   if answer <> '[]'::jsonb then raise exception 'FAIL C''s feed: %', answer;
   end if;
+  answer := public.person_posts(pb);
+  if answer <> '[]'::jsonb then
+    raise exception 'FAIL C on B''s page: %', answer;
+  end if;
+  checks := checks + 1;
   select count(*) into n from storage.objects where name in (photo, photo_2);
   if n <> 0 then raise exception 'FAIL C sees the photos'; end if;
   checks := checks + 2;
@@ -436,6 +452,10 @@ begin
   if jsonb_array_length(answer) <> 1 then
     raise exception 'FAIL a removed post is still there: %', answer;
   end if;
+  if public.person_posts(pb) <> answer then
+    raise exception 'FAIL a removed post is on B''s page';
+  end if;
+  checks := checks + 1;
   answer := public.my_activity();
   if exists (select 1 from jsonb_array_elements(answer) x where x ? 'post')
   then
@@ -492,6 +512,11 @@ begin
   if answer <> '[]'::jsonb then
     raise exception 'FAIL an ex-friend''s posts: %', answer;
   end if;
+  answer := public.person_posts(pb);
+  if answer <> '[]'::jsonb then
+    raise exception 'FAIL an ex-friend''s page: %', answer;
+  end if;
+  checks := checks + 1;
   begin
     perform public.open_post(t_copy);
     raise exception 'FAIL A opened an ex-friend''s post';

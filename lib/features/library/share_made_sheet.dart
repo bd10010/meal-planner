@@ -108,7 +108,7 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
       }
       return;
     }
-    container.invalidate(postsProvider);
+    refreshPosts(container);
     if (mounted) navigator.pop();
     showSnackOn(
       messenger,
@@ -116,7 +116,7 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
       actionLabel: 'Undo',
       onAction: () async {
         await trySocial(messenger, () => social.removePost(_draft.id));
-        container.invalidate(postsProvider);
+        refreshPosts(container);
       },
     );
   }

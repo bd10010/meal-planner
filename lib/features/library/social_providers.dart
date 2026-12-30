@@ -138,6 +138,21 @@ final postsProvider = FutureProvider<List<MadePost>>(
   (ref) async => await ref.watch(socialRepositoryProvider)?.posts() ?? const [],
 );
 
+/// One person's, for their page (D-395).
+final personPostsProvider = FutureProvider.autoDispose
+    .family<List<MadePost>, String>(
+      retry: _noRetry,
+      (ref, id) async =>
+          await ref.watch(socialRepositoryProvider)?.personPosts(id) ??
+          const [],
+    );
+
+/// The lists a post of yours is in: asked for again once one is added,
+/// taken away or put back.
+void refreshPosts(ProviderContainer container) => container
+  ..invalidate(postsProvider)
+  ..invalidate(personPostsProvider);
+
 /// One of them on its own page, from the bell.
 final postProvider = FutureProvider.autoDispose.family<MadePost?, String>(
   retry: _noRetry,
@@ -322,5 +337,6 @@ void refreshFriends(WidgetRef ref) {
     ..invalidate(postsProvider)
     ..invalidate(peopleYouMayKnowProvider)
     ..invalidate(personPageProvider)
+    ..invalidate(personPostsProvider)
     ..invalidate(peopleSearchProvider);
 }
