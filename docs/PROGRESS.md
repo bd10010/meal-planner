@@ -6,6 +6,15 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-30, 18:10 (session "Resume merging and building changes", the combining session: round 3 is in `main`, not on the phone; round 4 next; D-330)
+- **Round 3 is in `main`** (`7523b6d`; still **v26**, **1457 tests**, all passed on `d83d65a`, the same code): clear names, no help cards, receipt prices, the new look. The sections below that call these "waiting" are out of date; their names for screens are the new ones (D-405).
+- **Tried on the emulator** (real server, light and dark, text size 1.5): all five themes, Original against pictures from before, no flash of another theme at start; the new names on every tab, Foods, ⋮, Account and its ⓘ; Plan settings, Generate, Regenerate (not saved); a day without the help card; eggs priced "from your receipts" by the receipt already on it, and the omelette's cost with it. No errors in the log.
+- **Not tried on a device:** scanning a new receipt and undoing it, the note on a receipt's review, the sharing switch against the server (its table isn't there yet).
+- **Not a bug:** the shopping list keeps what a Made meal in this period needed.
+- **The phone has round 2** (`ba3e67b`, v26). **Round 3's build is ready, the owner's OK is needed:** `B:\Personal\Meal-Plan_combined\scratch\phone_r3\app-arm64-v8a-release.apk`, SHA-1 `2b4f07e3…4720`, the phone's signer. `adb -s R5GL40DL5CR install -r` (L-284).
+- **Server: `20261231000000_food_prices.sql` isn't applied; the owner hasn't said yes yet.** They've also been asked whether sharing starts on or off (it's on in the code).
+- **Round 4, on `combined-2026-12-30c`:** `phase-1ai-meal-formulas` (`19eff8a`, **v27**), then `phase-2d-plan-home-food` (`2dcc0ff`). Both change `planner.dart`: `pickFormula` needs `fit: homeFit(key, …)`, and a formula's dishes go through `add()`.
+
 ## Status as of 2026-12-30, evening (session "UI styling and color scheme refresh": a new look in four colors, with the old one a tap away; D-430)
 - **The owner:** "make the ui slightly more stylish and trendy in the way it looks and color scheme ... make sure it can be undone in case i dont like".
 - **Where:** branch **`phase-1ak-new-look`**, worktree **`B:\Personal\Meal-Plan_look`**, from `main` at `c7f5dc9`. No schema or server change, no new package; two fonts in `assets/fonts/` (0.5 MB). For the combined build (D-330). Not on a device.
@@ -75,7 +84,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
   ```
 
 ## Status as of 2026-12-30, 10:30 (session "Resume merging and building changes": rounds 1 and 2 of the combined build are in `main` and on the phone; D-330)
-- **This is the combining session.** Everything finished so far is merged. **The sections below that call these branches "waiting" or their server part "not applied" are out of date.**
+- **This is the combining session.** **The sections below that call these branches "waiting" or their server part "not applied" are out of date.**
 - **Round 2 is in `main`** (`affb8e6`; **schema v26**, **1411 tests**, all passed on `ba3e67b`, the same code): post photos, plan invites, leftovers, board photos, person posts, recipe menu.
 - **Tried on the emulator** (real server): v25 to v26 on its data; a post with several photos (add, take out, swipe, delete); a board post with photos (full screen, double-tap zoom, list picture, edit, delete); Posts on My page and on a friend's page; New shared plan, Invite, Invited taken back, delete; the recipe clock with the timer bar and Undo; Copy this recipe; leftovers by hand and from a meal marked Made. Dark mode for the recipe, timers, share sheet, plan and leftovers. Test posts, plan, meal and leftovers deleted again.
 - **Found and fixed there:** with photos added, the keyboard covered Post on "Share what you made" (`SheetScaffold` has a `footer` that stays in view). In the full run: a crash on leaving someone's page (L-395).
