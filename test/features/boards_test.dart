@@ -22,12 +22,16 @@ void main() {
   late AppDatabase db;
   late String pancakes;
 
+  /// How far the phone's clock is ahead.
+  late Duration later;
+
   /// Sam's phone, on the Boards tab. Ben asked about rice in Questions.
   Future<void> pumpSam(
     WidgetTester tester, {
     bool signedIn = true,
     bool post = true,
   }) async {
+    later = Duration.zero;
     server = FakeSyncServer()
       ..addProfile('p-sam', 'user-sam', 'Sam Lee')
       ..addProfile('p-ben', 'user-ben', 'Ben Ito')
@@ -57,6 +61,7 @@ void main() {
       overrides: [
         accountBackendProvider.overrideWithValue(account),
         syncBackendProvider.overrideWithValue(server.as('user-sam')),
+        clockProvider.overrideWithValue(() => DateTime.now().add(later)),
       ],
     );
     await settle(tester);
@@ -176,6 +181,7 @@ void main() {
     expect(post['title'], 'Best pan?');
     expect(post['board'], FakeBoards.general);
     expect(post['recipe'], pancakes);
+    expect(find.text('Your post is kept'), findsNothing);
     // On its page; back goes to the list, not to the empty form.
     expect(find.text('Write a reply'), findsOneWidget);
     expect(find.text('Your recipe', findRichText: true), findsWidgets);
@@ -327,6 +333,7 @@ void main() {
     await tapAndSettle(tester, find.widgetWithText(FilledButton, 'Save'));
     expect(find.text('Hello all'), findsOneWidget);
     expect(find.textContaining('edited'), findsOneWidget);
+    expect(find.text('Your changes are kept'), findsNothing);
 
     await tapAndSettle(tester, find.byTooltip('Show menu'));
     await tester.tap(find.text('Delete'));
@@ -475,8 +482,54 @@ void main() {
     expect(find.text('Post 2.'), findsOneWidget);
   });
 
-  testWidgets('new posts are there on coming back to the tab after a while '
-      '(L-305), and at once from the tab itself on pulling', (tester) async {
+  testWidgets('pulling down shows the votes others gave since yours', (
+    tester,
+  ) async {
+    await pumpSam(tester);
+    await tester.tap(find.byTooltip('Vote up'));
+    await tester.pumpAndSettle();
+    await jos.votePost('rice', 1);
+    expect(score(1), findsOneWidget);
+    await tester.drag(
+      find.text('Why is my rice always mushy?'),
+      const Offset(0, 400),
+    );
+    await settle(tester);
+    expect(score(2), findsOneWidget);
+  });
+
+  testWidgets('after five minutes, opening the tab or coming back to the '
+      'app asks again by itself', (tester) async {
+    await pumpSam(tester);
+    await tester.tap(navTab('Plan'));
+    await settle(tester);
+    await jos.addPost('soup', boardId: FakeBoards.general, title: 'Soup day');
+    later = const Duration(minutes: 6);
+    await tester.tap(navTab('Boards'));
+    await settle(tester);
+    expect(find.text('Soup day'), findsOneWidget);
+
+    await jos.addPost('eggs', boardId: FakeBoards.general, title: 'Egg day');
+    Future<void> awayAndBack() async {
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.paused)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await settle(tester);
+    }
+
+    await awayAndBack();
+    expect(find.text('Egg day'), findsNothing);
+    later = const Duration(minutes: 12);
+    await awayAndBack();
+    expect(find.text('Egg day'), findsOneWidget);
+  });
+
+  testWidgets('new posts are there on coming back to the tab and pulling '
+      'down (L-305)', (tester) async {
     await pumpSam(tester);
     await tester.tap(navTab('Plan'));
     await settle(tester);
