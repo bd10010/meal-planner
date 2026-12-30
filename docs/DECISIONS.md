@@ -2066,3 +2066,11 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 **Rejected:** an emulator per session (memory); merging straight into `main` before the test (`main` has to stay fit for the phone).
 **Cost:** a bug can be harder to trace to its feature, and layout problems, which tests mostly miss, show up later.
 **Revisit if:** the combined test keeps finding so much that fixing it takes longer than the separate checks did. A session working alone checks on the emulator as before.
+
+## D-365 (2026-12-29) "+" on the shopping list works without a shopping period (amends D-036, D-300)
+**The owner:** "hitting the plus button in shopping does nothing right now". With no period from today on, no chosen recipes and no shared plan's list, the button had no list to add to and was switched off, without looking it.
+- **"+" then starts your own list**, the one chosen recipes already had (D-300): now `ShoppingTrip.own`, titled **"Your list"** instead of "Chosen recipes", as it holds both.
+- **Items never bought from a period that ended** show there too. Until now they were hidden till the next period was made.
+- The next period takes over what isn't ticked, as any earlier trip's items carry over (D-036). A ticked item stays, struck through, for the rest of that day. A shared plan's own list carries these items itself, so there's no second list next to it.
+- No schema change: an item is stored under today's date.
+**Rejected:** asking for a period first (a bottle of milk needs no plan).

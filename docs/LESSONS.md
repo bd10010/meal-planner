@@ -1055,3 +1055,9 @@ There's no local database (no Docker), and `db push --dry-run` only lists the fi
 **Root cause:** two recipes with the same score are sorted by id, and ids are random. Half the time the one looked for stood above the list's place, and `homeDownTo` only scrolled down.
 **Fix:** `homeDownTo` (`test/social_app.dart`) starts from the top: 12 of 12.
 **Rule:** before blaming a merge, run the failing test several times on both sides. And read `run_tests.py`'s last line ("ALL PASSED"), never just the number of passes: that number went into the docs once with a failure next to it.
+
+## L-365 (2026-12-29) A "+" that did nothing: a disabled FloatingActionButton looks just like a working one
+**Symptom:** the owner tapped "+" on the shopping list and nothing happened, no message either.
+**Root cause:** `ShoppingFab` passed `onPressed: null` whenever there was no list to show, meant for loading, but also true with no shopping period. Material doesn't gray out a disabled floating button. The test for "no shopping period" never tapped it.
+**Fix:** D-365; null now only while loading.
+**Rule:** a floating button is never disabled for a state that lasts: it works, says why not, or isn't there. Test each screen's "+" in its empty state too.

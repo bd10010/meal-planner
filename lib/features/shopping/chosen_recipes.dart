@@ -60,7 +60,7 @@ class ChosenRecipesRow extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            trip.isChosen ? 'For' : 'Also for',
+            trip.isOwn ? 'For' : 'Also for',
             style: theme.textTheme.titleSmall,
           ),
           Wrap(

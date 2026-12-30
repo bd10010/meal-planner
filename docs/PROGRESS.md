@@ -6,6 +6,20 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, late (session "Shopping plus button": "+" works without a shopping period; D-365, L-365)
+- **The owner:** "hitting the plus button in shopping does nothing right now".
+- **Branch `phase-1ad-add-without-period`**, worktree `B:\Personal\Meal-Plan_additem`, from `main` at `3b180b7`. No schema or server change. Not on a device (D-330), not merged.
+- **Likely conflict:** `shopping_providers.dart` with `phase-3a-leftovers`.
+- **Look at on the emulator:** no period from today on: Shopping → "+" → "paper towels" → it's on "Your list"; tick it; Undo. Then make a period: it takes over what isn't ticked.
+- **Merge message:**
+  ```
+  Merge phase-1ad-add-without-period: "+" on the shopping list always works
+
+  Without a shopping period "+" was switched off without looking it. It now
+  starts "Your list", which also shows what was never bought from the last
+  period. The next period takes over. D-365, L-365.
+  ```
+
 ## Status as of 2026-12-29, late (session "Single shared emulator for testing sessions": one combined emulator test instead of one per session, D-330)
 - **The owner** agreed to D-330. This session is the combining one. The sessions below were messaged: no emulator, say when ready to merge.
 - **Waiting for** (nothing merged yet; all from `main` at `99d591c` or just before it):

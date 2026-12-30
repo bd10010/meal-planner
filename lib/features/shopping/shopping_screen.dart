@@ -192,7 +192,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
         else if (rows.isEmpty)
           _Empty(trip: trip)
         else ...[
-          if (rows.nothingPlanned) const _NoMeals(),
+          if (rows.nothingPlanned && !trip.isOwn) const _NoMeals(),
           for (final (aisle, list) in rows.byAisle)
             _AisleSection(
               key: ValueKey(aisle),
@@ -377,13 +377,17 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
 }
 
 /// The list's "+", in `HomeShell`'s Scaffold (L-018): adds an item
-/// by hand to the trip on screen.
+/// by hand to the trip on screen, or with none to your own list, which it
+/// starts (D-365).
 class ShoppingFab extends ConsumerWidget {
   const ShoppingFab({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final trip = ref.watch(shownTripProvider);
+    // Null while loading only: with no list at all, it's your own.
+    final trip = ref.watch(tripChoicesProvider)?.isEmpty ?? false
+        ? ShoppingTrip.own(Day.of(ref.watch(clockProvider)()))
+        : ref.watch(shownTripProvider);
     return FloatingActionButton(
       tooltip: 'Add an item',
       onPressed: trip == null
@@ -437,7 +441,7 @@ class _Header extends ConsumerWidget {
     final theme = Theme.of(context);
     final shop = shown.shoppingDay;
     final day = switch (shop.difference(today)) {
-      _ when shown.isChosen => 'No shopping period yet',
+      _ when shown.isOwn => 'No shopping period yet',
       // No period says when you shop (D-283): the days it's for.
       _ when shown.isShared =>
         'For ${switch (shown.range) {
@@ -526,7 +530,7 @@ class _Empty extends StatelessWidget {
           Text('Nothing to buy yet', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
           Text(
-            trip.isChosen
+            trip.isOwn
                 ? "The recipes you picked don't list any ingredients."
                 : 'Plan the meals for ${periodRange(trip.range)} and '
                       'everything they need shows up here, by aisle.',
