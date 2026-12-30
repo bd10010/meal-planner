@@ -34,8 +34,11 @@ enough on their own: you shouldn't need an earlier session's transcript.
   - `screenshot.jpg`: One-Pan Garlic Butter Chicken Thighs, serves 4, prep 10, cook 30, 7 ingredients, 4 steps.
   - `ragu1.jpg` + `ragu2.jpg`, two pages of one scan: Weeknight Beef Ragù, serves 6, 11 ingredients (the last 2 under Topping), 5 steps.
   - Never read with ML Kit yet, only with Windows' text recognition, so expect differences. Pull `/sdcard/Android/data/com.personal.meal_planner/files/recipes/*.json` and tell the session "Recipes from photos" where they are; it fixes the rules on them.
+- **Plan invites** is finished at `c2e63a7` (D-345), full run still to do. **Its SQL has never been run, not even rolled back:** try it with `supabase/checks/plan_invites_rls.sql` and roll back (L-312) before it's applied; that session is asking the owner about the trial. It renames `private.activity_of` to `social_activity_of` and wraps it: any later migration that changes `activity_of` has to know. Likely conflicts: `test/fake_sync_server.dart`, `social.dart`, `activity_screen.dart`.
+- **Plan invites, on the emulator** (two accounts that are friends, both on this build): a shared plan → Invite → Invite next to the name. The other account: Plan → Shared shows a number and a card with No and Join; the bell has a line that leads there. Also No, tapping Invited to take one back, Shared → Month with an invite waiting, and Send a code.
+- **Home plus** is finished at `b79b09b`; what to look at is in PROGRESS on its branch.
 - **Next free doc numbers: D-375 and L-375** (CLAUDE.md still says 365).
-- **Full test runs go by turns** given out by this session (the PC had 0.9 GB of memory free at 23:22): board search, recipes from photos, home plus, friends menu, post photos, then whoever asks.
+- **Full test runs go by turns** given out by this session (the PC had 0.9 GB of memory free at 23:22): board search, recipes from photos, home plus, friends menu, post photos, plan invites, then whoever asks.
 - **Likely conflicts:** `library_screen.dart` (friends menu, recipes from photos, home plus, which renames the Library's Mine to "My recipes") and `feed_parts.dart` (tile counts, post photos).
 - **Next steps:** when 3 to 5 are ready, make a combined branch from `main` in a worktree of its own, merge them one at a time, run the whole suite, then the server migrations in date order (the owner's OK first), one x86_64 split build on the emulator, fixes, `main`, and the phone with the owner's OK.
 
