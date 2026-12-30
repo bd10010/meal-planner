@@ -432,14 +432,12 @@ class _AttachedRecipe extends ConsumerWidget {
     final async = ref.watch(recipeProvider(id));
     final recipe = async.value?.recipe;
     final warning = switch (recipe?.visibility) {
-      null =>
-        async.isLoading ? null : "This recipe isn't in your library any more.",
+      null => async.isLoading ? null : "You don't have this recipe any more.",
       RecipeVisibility.private =>
-        'Only you can see this recipe. Others will only see that there is '
-            'one, not which.',
+        "Only you can open this recipe. Others won't see which one it is.",
       RecipeVisibility.friends =>
-        'Only your friends can see this recipe. Others will only see that '
-            'there is one, not which.',
+        "Only your friends can open this recipe. Others won't see which one "
+            'it is.',
       RecipeVisibility.public =>
         accountIsPrivate(ref)
             ? 'Your account is private: only friends can open this recipe.'

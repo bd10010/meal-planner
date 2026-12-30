@@ -6,6 +6,7 @@ import '../../domain/format/durations.dart';
 import '../../domain/ingredients/ingredient_line_parser.dart';
 import '../../domain/ingredients/scaler.dart';
 import '../common/recipe_photo.dart';
+import '../common/settings_parts.dart';
 
 /// One step while it's being edited.
 class StepEdit {
@@ -425,6 +426,8 @@ class _StepTileState extends State<StepTile> {
                     decoration: const InputDecoration(
                       hintText: 'What to do',
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
                     ),
                   ),
                 ),
@@ -663,10 +666,14 @@ class FoldSection extends StatelessWidget {
     required this.title,
     required this.children,
     this.initiallyExpanded = false,
+    this.info,
   });
 
   final IconData icon;
   final String title;
+
+  /// Behind an ⓘ after the title.
+  final String? info;
   final List<Widget> children;
   final bool initiallyExpanded;
 
@@ -674,7 +681,12 @@ class FoldSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return ExpansionTile(
       leading: Icon(icon),
-      title: Text(title),
+      title: Row(
+        children: [
+          Flexible(child: Text(title)),
+          if (info case final text?) InfoButton(title: title, info: text),
+        ],
+      ),
       initiallyExpanded: initiallyExpanded,
       shape: const Border(),
       tilePadding: EdgeInsets.zero,

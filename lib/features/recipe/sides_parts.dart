@@ -37,7 +37,7 @@ String sidesSummary({
       : 'Plans add $n with it, mostly from these.';
 }
 
-/// The recipe page's "Goes with" (D-115): how many sides a plan adds with
+/// The recipe page's "Suggested sides" (D-115, named in D-405): how many sides a plan adds with
 /// this recipe, and the side recipes and kinds of side that go with it.
 /// "Pick sides" opens [showSidesSheet].
 class GoesWithSection extends StatelessWidget {
@@ -56,7 +56,10 @@ class GoesWithSection extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text('Goes with', style: theme.textTheme.titleMedium),
+              child: Text(
+                'Suggested sides',
+                style: theme.textTheme.titleMedium,
+              ),
             ),
             TextButton.icon(
               icon: const Icon(Icons.edit_outlined, size: 18),
@@ -353,7 +356,7 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
         found.isEmpty;
 
     return SheetScaffold(
-      title: 'Goes with',
+      title: 'Suggested sides',
       avoidKeyboard: true,
       actions: [
         TextButton(
@@ -430,7 +433,7 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
               labelText: 'Search sides',
-              hintText: 'Recipes, single items, kinds',
+              hintText: 'Recipes, simple foods, kinds',
               prefixIcon: const Icon(Icons.search),
               suffixIcon: searching
                   ? IconButton(
@@ -451,7 +454,7 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
             const SizedBox(height: 8),
             ActionChip(
               avatar: const Icon(Icons.add),
-              label: const Text('New single item'),
+              label: const Text('New simple food'),
               onPressed: _newItem,
             ),
           ],
@@ -474,16 +477,17 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
           if (!searching || items.isNotEmpty) ...[
             // Chips, a banana: own ingredients as single items (D-108).
             const SectionHeading(
-              'Single items',
+              'Simple foods',
               info:
-                  'Foods from More → Foods → My foods, like chips or a banana.',
+                  'Foods that need no recipe, like chips or a banana. They '
+                  'are kept in More → Foods.',
             ),
             const SizedBox(height: 8),
             // "New" first: with the starter list there are some 50 items.
             _chips([
               ActionChip(
                 avatar: const Icon(Icons.add),
-                label: const Text('New single item'),
+                label: const Text('New simple food'),
                 onPressed: _newItem,
               ),
               for (final r in items)

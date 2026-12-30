@@ -21,7 +21,7 @@ import 'social_providers.dart';
 /// What Send my code sends.
 String friendCodeText(String code) =>
     "Add me as a friend in Meal Planner to see each other's recipes: "
-    'Library → Friends → ⋮ → Type a code: ${codeText(code)}';
+    "Recipes → Friends → ⋮ → Enter a friend's code: ${codeText(code)}";
 
 Future<void> sendFriendCode(BuildContext context, String code) async {
   final messenger = ScaffoldMessenger.of(context);
@@ -128,7 +128,7 @@ class FriendsMenu extends ConsumerWidget {
         item(
           _FriendsAction.typeCode,
           Icons.dialpad,
-          'Type a code',
+          "Enter a friend's code",
           subtitle: "You're friends right away",
         ),
         item(
@@ -399,8 +399,7 @@ class _NoFriendsYet extends ConsumerWidget {
           Text('Add your first friend', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
           Text(
-            'Search for their name above, or use a code. A tap on someone '
-            'shows their recipes.',
+            'Search for their name above, or send them your code.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
@@ -413,7 +412,7 @@ class _NoFriendsYet extends ConsumerWidget {
           const SizedBox(height: 4),
           TextButton(
             onPressed: () => addFriendByCode(context, ref),
-            child: const Text('Type a code'),
+            child: const Text("Enter a friend's code"),
           ),
         ],
       ),

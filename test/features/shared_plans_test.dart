@@ -118,7 +118,9 @@ void main() {
     expect(find.text('Thu 7 – Wed 13 Jan'), findsOneWidget);
     expect(find.text('Just you so far'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Invite'), findsOneWidget);
-    expect(find.text('Nothing planned yet'), findsOneWidget);
+    // No help card above the days (D-425).
+    expect(find.text('Nothing planned yet'), findsNothing);
+    expect(find.byTooltip("Add today's dinner"), findsOneWidget);
     expect(server.rows('shared_plans').single['name'], 'Game night');
   });
 
@@ -155,11 +157,11 @@ void main() {
     expect(find.text('You and Ben'), findsOneWidget);
     expect(find.textContaining("Ben's plan"), findsOneWidget);
     expect(find.text('Chili'), findsOneWidget);
-    expect(find.text('For 2 · Not claimed'), findsOneWidget);
+    expect(find.text('For 2 · Needs a cook'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Meal options'));
     await tester.pumpAndSettle();
-    expect(find.text('Not claimed yet'), findsOneWidget);
+    expect(find.text("Nobody's making it yet"), findsOneWidget);
     Finder servings() => find.descendant(
       of: find.ancestor(
         of: find.text('Servings to cook'),
@@ -235,7 +237,7 @@ void main() {
       'with Save to my recipes', (tester) async {
     final w = await pumpSam(tester, joined: true);
     expect(find.text('Chili'), findsOneWidget);
-    expect(find.text('Game night · for 2 · Not claimed'), findsOneWidget);
+    expect(find.text('Game night · for 2 · Needs a cook'), findsOneWidget);
     expect(find.byIcon(Icons.group), findsOneWidget);
 
     await tester.ensureVisible(find.byTooltip('Meal options'));
@@ -315,8 +317,8 @@ void main() {
 
     expect(find.text('Thu 7 – Wed 13 Jan'), findsOneWidget);
     expect(find.text('Soup'), findsOneWidget);
-    expect(find.text('For 1 · Not claimed'), findsOneWidget);
-    await tester.tap(find.widgetWithText(Tab, 'Mine'));
+    expect(find.text('For 1 · Needs a cook'), findsOneWidget);
+    await tester.tap(find.widgetWithText(Tab, 'My plan'));
     await tester.pumpAndSettle();
     expect(find.text('Soup'), findsOneWidget);
     expect(find.byIcon(Icons.group), findsOneWidget);
@@ -332,7 +334,7 @@ void main() {
     await tester.tap(find.text('9'));
     await tester.pumpAndSettle();
     expect(find.text('Chili'), findsOneWidget);
-    expect(find.text('Game night · for 2 · Not claimed'), findsOneWidget);
+    expect(find.text('Game night · for 2 · Needs a cook'), findsOneWidget);
   });
 
   testWidgets('People: who\'s in it and who owns it; Leave plan keeps a copy '
@@ -351,7 +353,7 @@ void main() {
     await settle(tester);
     expect(find.text('Plan together'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(Tab, 'Mine'));
+    await tester.tap(find.widgetWithText(Tab, 'My plan'));
     await tester.pumpAndSettle();
     expect(find.text('Chili'), findsOneWidget);
     expect(find.byIcon(Icons.group), findsNothing);

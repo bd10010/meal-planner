@@ -61,9 +61,8 @@ class SharedStart extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Plan meals with friends or housemates: everyone sees the '
-                  "same days, says who's eating, and picks what they'll "
-                  'make. What you make goes on your shopping list.',
+                  "With friends or housemates: say who's eating, and pick "
+                  "what you'll make.",
                   style: theme.textTheme.bodyMedium?.copyWith(color: muted),
                 ),
                 const SizedBox(height: 12),

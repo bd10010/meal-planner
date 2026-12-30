@@ -85,17 +85,20 @@ String? syncText(SyncStatus s) => switch (s) {
   SyncStatus.failed => "Couldn't sync",
 };
 
-/// Who's making a dish: "Not claimed", "You're making it", "Sam's making
+/// A shared dish nobody has said they'll make (D-280, named in D-405).
+const needsCook = 'Needs a cook';
+
+/// Who's making a dish: "Needs a cook", "You're making it", "Sam's making
 /// it".
 String claimText(String? claimedBy, String? meId, Map<String, String> names) =>
     switch (claimedBy) {
-      null => 'Not claimed',
+      null => needsCook,
       final id when id == meId => "You're making it",
       final id => "${firstName(names[id] ?? '')}'s making it",
     };
 
 /// The line about a shared dish on its row: "Game night · for 5 · 2 days
-/// · Not claimed" (on Mine, with its plan) or "For 3 · Not claimed" (on
+/// · Needs a cook" (on My plan, with its plan) or "For 3 · Needs a cook" (on
 /// Shared). [days] counts its leftovers' days too.
 ({String text, bool unclaimed}) sharedLine({
   String? planName,

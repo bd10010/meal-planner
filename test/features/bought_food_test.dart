@@ -22,23 +22,24 @@ OwnFood cheeseburger() => OwnFood(
 );
 
 void main() {
-  testWidgets('More → Foods → Restaurant & store: add one with its place, '
-      'listed under it; My foods doesn\'t list it (D-375)', (tester) async {
+  testWidgets('More → Foods → Takeout & ready-made: add one with its place, '
+      'listed under it; Ingredients doesn\'t list it (D-375)', (tester) async {
     final db = await pumpApp(tester);
     await tester.tap(navTab('More'));
     await tester.pumpAndSettle();
-    // One row for both, opening on My foods.
-    expect(find.text('My foods'), findsNothing);
-    expect(find.textContaining('Restaurant & store'), findsNothing);
+    // One row for both, opening on Ingredients.
+    expect(find.text('Ingredients'), findsNothing);
+    expect(find.textContaining('Takeout & ready-made'), findsNothing);
     await tester.tap(find.text('Foods'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('own-foods-search')), findsOneWidget);
-    await tester.tap(find.text('Restaurant & store'));
+    await tester.tap(find.text('Takeout & ready-made'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('own-foods-search')), findsNothing);
-    expect(find.textContaining('Food you buy ready to eat'), findsOneWidget);
+    expect(find.text('No takeout or ready-made food yet'), findsOneWidget);
+    expect(find.text('Add popular foods'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Add restaurant or store food'));
+    await tester.tap(find.byTooltip('Add takeout or ready-made food'));
     await tester.pumpAndSettle();
     final sheet = find.byType(BottomSheet);
     Finder box(String label) => find.descendant(
@@ -84,7 +85,7 @@ void main() {
     expect(find.text('Cheeseburger'), findsOneWidget);
 
     // A second one at the same place: the place is a chip to pick.
-    await tester.tap(find.byTooltip('Add restaurant or store food'));
+    await tester.tap(find.byTooltip('Add takeout or ready-made food'));
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
@@ -108,11 +109,11 @@ void main() {
     // Back leaves the page, not the tab; it opens again on the same tab.
     await pressBack(tester);
     await tester.pumpAndSettle();
-    expect(find.text('Meal times'), findsOneWidget);
+    expect(find.text('Meal times & reminders'), findsOneWidget);
     await tester.tap(find.text('Foods'));
     await tester.pumpAndSettle();
     expect(find.text('Cheeseburger'), findsOneWidget);
-    await tester.tap(find.text('My foods'));
+    await tester.tap(find.text('Ingredients'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('own-foods-search')), findsOneWidget);
     expect(find.text('Cheeseburger'), findsNothing);

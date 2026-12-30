@@ -159,7 +159,7 @@ void main() {
       expect(mealAt(r, MealSlot.breakfast), isEmpty);
       expect(
         r.warnings,
-        contains('No single items fit breakfast on Wed 23 Dec.'),
+        contains('No simple foods fit breakfast on Wed 23 Dec.'),
       );
     });
 

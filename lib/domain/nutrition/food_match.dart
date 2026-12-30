@@ -168,6 +168,34 @@ void useOwnFoods(List<Food> foods) {
   _ownById = {for (final f in foods) f.id: f};
 }
 
+/// The table's foods whose price receipts have changed, at that price, by
+/// id, as [usePrices] last set them.
+var _repriced = const <String, Food>{};
+
+/// Makes the table's foods cost [centsPerKg] (as bought, by food id)
+/// everywhere a name is matched, instead of the price they're built in
+/// with (D-410). The owner's own foods keep theirs. Called by the price
+/// repository whenever receipts or other people's prices change; tests
+/// reset it with an empty map.
+void usePrices(Map<String, double> centsPerKg) {
+  _repriced = {
+    for (final MapEntry(key: id, value: cents) in centsPerKg.entries)
+      if (_byId[id] case final food?) id: food.withPrice(cents),
+  };
+}
+
+/// The table's food with this id as it's built in, or null.
+Food? builtInFood(String id) => _byId[id];
+
+/// [food] of the table at the price that counts now ([usePrices]).
+Food atPriceNow(Food food) => _repriced[food.id] ?? food;
+
+/// The table's food an ingredient [name] means, as it's built in: the
+/// owner's own foods and [usePrices] don't count. What a receipt's line is
+/// a price of (D-410).
+Food? matchTableFood(String name, {String? unitKey}) =>
+    _formOf(_longest(matchWords(name), own: false), name, unitKey, builtInFood);
+
 /// The table's food whose phrase is exactly [name] ("Banana"), or null:
 /// what an own food of that name borrows (D-130, D-260).
 Food? tableFoodNamed(String name) =>
@@ -177,42 +205,56 @@ Food? tableFoodNamed(String name) =>
     };
 
 /// The food with this id (the owner's own or the table's), or null.
-Food? foodById(String id) => _ownById[id] ?? _byId[id];
+Food? foodById(String id) => _ownById[id] ?? _repriced[id] ?? _byId[id];
 
 /// The food an ingredient [name] means, or null when none of the table's
 /// phrases is in it. [unitKey] "can" switches to the food's canned form.
 /// Only the name: never the note ("rice, cooked" is rice to cook).
-Food? matchFood(String name, {String? unitKey}) {
-  final words = matchWords(name);
-  final food = _longest(words);
+Food? matchFood(String name, {String? unitKey}) =>
+    _formOf(_longest(matchWords(name), own: true), name, unitKey, foodById);
+
+/// [food], or its cooked or canned form ([byId]) when [name] or [unitKey]
+/// says it's that.
+Food? _formOf(
+  Food? food,
+  String name,
+  String? unitKey,
+  Food? Function(String id) byId,
+) {
   if (food == null) return null;
+  final words = matchWords(name);
   if (food.cooked != null && words.any(_cookedWords.contains)) {
-    return foodById(food.cooked!) ?? food;
+    return byId(food.cooked!) ?? food;
   }
   if (food.canned != null &&
       (unitKey == 'can' || words.any(_cannedWords.contains))) {
-    return foodById(food.canned!) ?? food;
+    return byId(food.canned!) ?? food;
   }
   return food;
 }
 
 /// The food of the longest phrase found as a run of whole [words]; of
-/// those as long, the owner's own first, then the one listed first.
-Food? _longest(List<String> words) {
-  final longest = _ownLongest > _longestPhrase ? _ownLongest : _longestPhrase;
+/// those as long, the owner's own first, then the one listed first. With
+/// [own] false, only the table's, as built in.
+Food? _longest(List<String> words, {required bool own}) {
+  final longest = own && _ownLongest > _longestPhrase
+      ? _ownLongest
+      : _longestPhrase;
   final most = words.length < longest ? words.length : longest;
   for (var length = most; length >= 1; length--) {
-    int? own;
+    int? mine;
     int? best;
     for (var start = 0; start + length <= words.length; start++) {
       final phrase = words.sublist(start, start + length).join(' ');
-      final o = _ownPhrases[phrase];
-      if (o != null && (own == null || o < own)) own = o;
+      final o = own ? _ownPhrases[phrase] : null;
+      if (o != null && (mine == null || o < mine)) mine = o;
       final i = _phrases[phrase];
       if (i != null && (best == null || i < best)) best = i;
     }
-    if (own != null) return _own[own];
-    if (best != null) return foodTable[best];
+    if (mine != null) return _own[mine];
+    if (best != null) {
+      return own ? atPriceNow(foodTable[best]) : foodTable[best];
+    }
   }
   return null;
 }

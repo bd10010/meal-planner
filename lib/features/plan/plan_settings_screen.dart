@@ -73,14 +73,14 @@ const _mealLeftoversInfo =
 String _dishesInfo(String meal) =>
     'How many of each dish every $meal gets. Each fits the time and effort '
     'set below.\n'
-    'Main dish: single items are foods in More → Foods marked for '
-    '$meal, like a banana or yogurt. Fill to calories adds items until '
-    "the meal reaches its share of the day's calories "
-    '(${Dishes.defaultItems} items with no calorie target).\n'
-    'Sides: Per recipe takes the number each main suggests. Matching sides '
-    'come from its Goes with list.\n'
-    'Drinks: every meal but a snack gets one, from the foods in More → My '
-    'foods marked as a drink for $meal, or recipes tagged Drink. Drinks '
+    'Main dish: simple foods need no recipe, like a banana or yogurt. They '
+    'come from More → Foods. Fill to calorie goal adds them until the meal '
+    "reaches its share of the day's calories (${Dishes.defaultItems} foods "
+    'with no calorie target).\n'
+    'Sides: Auto adds as many as each recipe suggests. Suggested sides come '
+    "from the recipe's own list.\n"
+    'Drinks: every meal but a snack gets one, from the foods in More → '
+    'Foods marked as a drink for $meal, or recipes tagged Drink. Drinks '
     'you add here come every time.';
 
 Set<T> _toggled<T>(Set<T> set, T value) =>
@@ -319,17 +319,21 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
-          Text(
+          InfoLine(
             [
-              '${plural(args.days.length, 'day')}: ${periodRange(args.days)}.',
-              preset == null
-                  ? 'Only for this plan. To reuse them, save a preset (⋮).'
-                  : 'From ${preset.name}. Changes are only for this '
-                        'plan until you save them (⋮).',
-            ].join(' '),
-            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+              periodRange(args.days),
+              plural(args.days.length, 'day'),
+              if (preset != null) 'from ${preset.name}',
+            ].join(' · '),
+            title: 'Plan settings',
+            info: preset == null
+                ? 'These settings are only for this plan.\n'
+                      'To use them again, save them as a preset: ⋮ at the top.'
+                : 'These settings started from ${preset.name}. What you '
+                      'change is only for this plan.\n'
+                      'To keep it, save it to a preset: ⋮ at the top.',
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
           SegmentedButton<bool>(
             segments: const [
               ButtonSegment(value: false, label: Text('Same every day')),
@@ -481,7 +485,7 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
             value: s.allowAdvancePrep,
             onChanged: (v) => _set(s.copyWith(allowAdvancePrep: v)),
           ),
-          subheading('Recipes with versions', info: _versionsInfo),
+          subheading('Which version to cook', info: _versionsInfo),
           chips([
             for (final c in VersionChoice.values)
               ChoiceChip(
@@ -918,7 +922,7 @@ class _MealSheetState extends State<_MealSheet> {
             value: dishes.mains,
             onChanged: (n) => _setDishes(dishes.copyWith(mains: n)),
           ),
-          // Where the main comes from: a recipe, or single items (D-108).
+          // Where the main comes from: a recipe, or simple foods (D-108).
           if (dishes.mains > 0) ...[
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -941,9 +945,9 @@ class _MealSheetState extends State<_MealSheet> {
               const SizedBox(height: 8),
               chips([
                 ChoiceChip(
-                  label: const Text('Fill to calories'),
+                  label: const Text('Fill to calorie goal'),
                   tooltip:
-                      "Items until the meal reaches its share of the "
+                      "Adds foods until the meal reaches its share of the "
                       "day's calories",
                   selected: dishes.items == null,
                   onSelected: (_) =>
@@ -966,8 +970,8 @@ class _MealSheetState extends State<_MealSheet> {
           ),
           chips([
             ChoiceChip(
-              label: const Text('Per recipe'),
-              tooltip: 'As many as each main says',
+              label: const Text('Auto'),
+              tooltip: 'As many as each recipe suggests',
               selected: dishes.sides == null,
               onSelected: (_) => _setDishes(dishes.copyWith(sides: () => null)),
             ),
@@ -982,13 +986,13 @@ class _MealSheetState extends State<_MealSheet> {
             const SizedBox(height: 8),
             chips([
               ChoiceChip(
-                label: const Text('Matching sides'),
+                label: const Text('Suggested sides'),
                 selected: dishes.sidesFromList,
                 onSelected: (_) =>
                     _setDishes(dishes.copyWith(sidesFromList: true)),
               ),
               ChoiceChip(
-                label: const Text('Random sides'),
+                label: const Text('Any sides'),
                 selected: !dishes.sidesFromList,
                 onSelected: (_) =>
                     _setDishes(dishes.copyWith(sidesFromList: false)),

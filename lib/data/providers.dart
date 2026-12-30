@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../domain/nutrition/estimate.dart';
 import '../domain/nutrition/own_food.dart';
+import '../domain/nutrition/receipt_prices.dart';
 
 import 'account/account_backend.dart';
 import 'db/database.dart';
@@ -22,6 +23,7 @@ import 'repositories/own_food_repository.dart';
 import 'repositories/period_repository.dart';
 import 'repositories/plan_repository.dart';
 import 'repositories/pantry_repository.dart';
+import 'repositories/price_repository.dart';
 import 'repositories/receipt_repository.dart';
 import 'repositories/recipe_repository.dart';
 import 'repositories/shared_pantry_repository.dart';
@@ -46,6 +48,7 @@ export 'repositories/meal_time_repository.dart';
 export 'repositories/period_repository.dart';
 export 'repositories/plan_repository.dart';
 export 'repositories/pantry_repository.dart';
+export 'repositories/price_repository.dart';
 export 'repositories/receipt_repository.dart';
 export 'repositories/recipe_repository.dart';
 export 'repositories/settings_repository.dart';
@@ -174,6 +177,26 @@ final foodLogRepositoryProvider = Provider<FoodLogRepository>(
 /// The owner's own ingredients (D-104).
 final ownFoodRepositoryProvider = Provider<OwnFoodRepository>(
   (ref) => OwnFoodRepository(ref.watch(databaseProvider)),
+);
+
+/// What food costs now, from receipts (D-410).
+final priceRepositoryProvider = Provider<PriceRepository>(
+  (ref) => PriceRepository(
+    ref.watch(databaseProvider),
+    ref.watch(ownFoodRepositoryProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+/// The foods whose price isn't the built-in one, by the food table's id.
+/// `app.dart` listens and makes every estimate use them.
+final pricesNowProvider = StreamProvider<Map<String, PriceNow>>(
+  (ref) => ref.watch(priceRepositoryProvider).watch(),
+);
+
+/// Whether the owner's prices go to everyone's average.
+final sharePricesProvider = StreamProvider<bool>(
+  (ref) => ref.watch(priceRepositoryProvider).watchSharing(),
 );
 
 /// Whether the app's first start adds the common single items to My

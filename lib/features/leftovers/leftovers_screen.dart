@@ -200,8 +200,8 @@ class _Empty extends StatelessWidget {
           Text('No leftovers', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
           Text(
-            'Mark a meal Made on the plan, and the servings nobody ate show '
-            'up here with how long they keep. Tap + for anything else.',
+            'Mark a meal Made on the plan, and what nobody ate shows up '
+            'here. Tap + to add anything else.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),

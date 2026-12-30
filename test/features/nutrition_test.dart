@@ -246,10 +246,7 @@ void main() {
     await open(tester, 'Chili');
     await openEditor(tester);
     expect(find.text('16'), findsOneWidget); // fat, shown whole
-    expect(
-      find.textContaining('These came with the recipe from its site'),
-      findsOneWidget,
-    );
+    expect(find.textContaining("from the recipe's site"), findsOneWidget);
 
     // Saved untouched: still the site's, to the hundredth.
     await save(tester);

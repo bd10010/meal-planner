@@ -176,7 +176,7 @@ enum MainFrom {
   either('Either'),
 
   /// Single items only: a banana and a yogurt for breakfast.
-  items('Single items');
+  items('Simple foods');
 
   const MainFrom(this.label);
   final String label;

@@ -105,10 +105,7 @@ Future<void> generateInteractive(
     targets: targets,
   );
   if (plan == null) {
-    showSnackOn(
-      messenger,
-      'Add some recipes first: plans are made from your library',
-    );
+    showSnackOn(messenger, 'Add some recipes first: plans are made from them');
     return;
   }
   if (context.mounted) context.push(Paths.planWeek, extra: plan);
@@ -356,8 +353,7 @@ class _PlanSheetState extends ConsumerState<_PlanSheet> {
           ),
           if (plans.isNotEmpty)
             Text(
-              'Generate keeps meals you locked, made or added yourself, and '
-              'replaces the rest.',
+              'Keeps meals you locked, made or added. Replaces the rest.',
               style: mutedStyle(),
             ),
           const SectionHeading(

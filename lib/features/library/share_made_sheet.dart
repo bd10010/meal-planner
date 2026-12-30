@@ -13,8 +13,9 @@ import 'post_photos.dart';
 import 'social_parts.dart';
 import 'social_providers.dart';
 
-/// "Share what you made" (5e, D-312): photos and a line about [recipeId]
-/// for your friends. Nothing is ever posted without its Post button.
+/// "New post" from a recipe or a meal (5e, D-312): photos and a line about
+/// [recipeId] for your friends. Nothing is ever posted without its Post
+/// button.
 Future<void> showShareMade(BuildContext context, {required String recipeId}) =>
     showAppSheet<void>(
       context,
@@ -136,7 +137,7 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
         r.visibility == RecipeVisibility.private &&
         r.copiedFrom == null;
     return SheetScaffold(
-      title: 'Share what you made',
+      title: 'New post',
       avoidKeyboard: true,
       footer: FilledButton(
         onPressed: _sending || r == null ? null : _send,

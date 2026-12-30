@@ -209,6 +209,9 @@ class _SharedMealSheet extends ConsumerWidget {
           if (meal.mode == MealMode.cook)
             MealCounter(
               label: 'Servings to cook',
+              info:
+                  'Everyone eating counts as 1 serving. So does everyone who '
+                  'eats its leftovers.',
               value: meal.servings,
               fewer: 'Fewer servings',
               more: 'More servings',
@@ -219,11 +222,6 @@ class _SharedMealSheet extends ConsumerWidget {
                       meal.extraServings + n - meal.servings,
                     ),
             ),
-          Text(
-            'Everyone eating counts 1 serving, and so do the leftovers\' '
-            'eaters.',
-            style: theme.textTheme.bodySmall?.copyWith(color: muted),
-          ),
           if (eating && meal.mode != MealMode.skip)
             mealAmountTile(ref, view, today, (e) => Navigator.pop(context, e)),
           const SizedBox(height: 8),
@@ -323,7 +321,7 @@ class _ClaimCard extends StatelessWidget {
     final theme = Theme.of(context);
     final mine = claimedBy != null && claimedBy == meId;
     final text = switch (claimedBy) {
-      null => 'Not claimed yet',
+      null => "Nobody's making it yet",
       _ when mine => "You're making it · on your list",
       _ => claimText(claimedBy, meId, names),
     };
