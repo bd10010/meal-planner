@@ -2,10 +2,13 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/account/account_screen.dart';
+import '../domain/planner/plan_enums.dart';
 import '../features/boards/boards_screen.dart';
 import '../features/boards/board_post_screen.dart';
 import '../features/boards/write_post_screen.dart';
 import '../features/calendar/meal_times_screen.dart';
+import '../features/formulas/formula_editor_screen.dart';
+import '../features/formulas/formulas_screen.dart';
 import '../features/import/import_screen.dart';
 import '../features/import/photo_recipe_screen.dart';
 import '../features/import/received_recipe_screen.dart';
@@ -62,6 +65,14 @@ abstract final class Paths {
 
   /// More → Foods: My foods | Restaurant & store (D-375).
   static const foods = '/foods';
+
+  /// More → Meal formulas (D-415), a new one (for a meal) and one to change.
+  static const formulas = '/formulas';
+  static String newFormula({MealSlot? meal}) => Uri(
+    path: '/formulas/new',
+    queryParameters: meal == null ? null : {'meal': meal.name},
+  ).toString();
+  static String formula(String id) => '/formulas/$id';
 
   /// More → Account: Continue with Google (5b, D-272).
   static const account = '/account';
@@ -177,6 +188,23 @@ GoRouter buildRouter() => GoRouter(
     GoRoute(
       path: Paths.foods,
       builder: (context, state) => const FoodsScreen(),
+    ),
+    GoRoute(
+      path: Paths.formulas,
+      builder: (context, state) => const FormulasScreen(),
+    ),
+    GoRoute(
+      path: '/formulas/new',
+      builder: (context, state) => FormulaEditorScreen(
+        meal: MealSlot.values
+            .where((m) => m.name == state.uri.queryParameters['meal'])
+            .firstOrNull,
+      ),
+    ),
+    GoRoute(
+      path: '/formulas/:id',
+      builder: (context, state) =>
+          FormulaEditorScreen(formulaId: state.pathParameters['id']),
     ),
     GoRoute(
       path: Paths.account,

@@ -7,10 +7,13 @@ import 'package:meal_planner/domain/pantry/pantry.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/nutrition/own_food.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
+import 'package:meal_planner/domain/planner/planner.dart'
+    show FormulaPart, MealFormula;
 import 'package:meal_planner/domain/receipts/receipt_match.dart';
 import 'package:meal_planner/domain/reminders/meal_reminders.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 import 'package:meal_planner/data/repositories/chosen_recipe_repository.dart';
+import 'package:meal_planner/data/repositories/formula_repository.dart';
 import 'package:meal_planner/data/repositories/own_food_repository.dart';
 import 'package:meal_planner/data/repositories/plan_repository.dart';
 import 'package:meal_planner/data/repositories/recipe_repository.dart';
@@ -40,6 +43,7 @@ import '../generated_migrations/schema_v22.dart' as v22;
 import '../generated_migrations/schema_v23.dart' as v23;
 import '../generated_migrations/schema_v24.dart' as v24;
 import '../generated_migrations/schema_v25.dart' as v25;
+import '../generated_migrations/schema_v26.dart' as v26;
 import 'sync_trigger_checks.dart';
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
@@ -1272,6 +1276,40 @@ void main() {
     await PlanRepository(db).setStatus('new', MealStatus.made);
     final dish = await db.select(db.leftovers).getSingle();
     expect((dish.title, dish.servingsLeft), ('Chili', 3.0));
+    await db.close();
+  });
+
+  test('v26 → v27: no meal formulas to start, and one can be saved; the '
+      'recipes stay (1ai, D-415)', () async {
+    final schema = await verifier.schemaAt(26);
+    final old = v26.DatabaseAtV26(schema.newConnection());
+    const at = "'2026-12-30T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
+      "VALUES ('me', $at, $at, 'Ben', 1)",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, owner_id, title) '
+      "VALUES ('r1', $at, $at, 'me', 'Chili')",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 27);
+    expect((await db.select(db.recipes).getSingle()).title, 'Chili');
+    final repo = FormulaRepository(db);
+    expect(await repo.all(), isEmpty);
+    const f = MealFormula(
+      id: '',
+      name: 'Chili night',
+      meals: {MealSlot.dinner},
+      parts: [
+        FormulaPart(recipeIds: ['r1']),
+      ],
+    );
+    final id = await repo.save(f);
+    expect((await repo.all()).single, f.copyWith(id: id));
     await db.close();
   });
 }

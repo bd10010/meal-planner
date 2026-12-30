@@ -26,6 +26,11 @@ class ShoppingRepository {
     _db.plannedMeals.day.isBetweenValues(period.start.iso, period.end.iso),
   ).watch();
 
+  /// The same, once: what a new plan finds taken already (D-420).
+  Future<List<ShoppingSource>> sources(PlanPeriod period) => _sources(
+    _db.plannedMeals.day.isBetweenValues(period.start.iso, period.end.iso),
+  ).get();
+
   /// The same for the shared plan [planId]'s own list (D-283): the dishes
   /// you said you'd make, from [today] on, on days no period covers.
   Stream<List<ShoppingSource>> watchSharedSources(String planId, Day today) =>
@@ -399,14 +404,18 @@ class ShoppingRepository {
   // The owner's choices about items.
 
   Stream<Map<String, ShoppingPref>> watchPrefs() =>
-      (_db.select(
-        _db.shoppingPrefs,
-      )..where((p) => p.deletedAt.isNull())).watch().map(
-        (rows) => {
-          for (final p in rows)
-            p.itemKey: ShoppingPref(staple: p.staple, aisle: p.aisle),
-        },
-      );
+      _livePrefs().watch().map(_prefsOf);
+
+  Future<Map<String, ShoppingPref>> prefs() async =>
+      _prefsOf(await _livePrefs().get());
+
+  SimpleSelectStatement<$ShoppingPrefsTable, ShoppingPrefRow> _livePrefs() =>
+      _db.select(_db.shoppingPrefs)..where((p) => p.deletedAt.isNull());
+
+  static Map<String, ShoppingPref> _prefsOf(List<ShoppingPrefRow> rows) => {
+    for (final p in rows)
+      p.itemKey: ShoppingPref(staple: p.staple, aisle: p.aisle),
+  };
 
   /// Marks [key] as always at home, or not (null: back to the default).
   Future<void> setStaple(String key, bool? staple) =>

@@ -11,6 +11,7 @@ import '../../domain/body/trend.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_editor.dart';
+import '../../domain/planner/plan_enums.dart';
 import '../../domain/planner/plan_settings.dart';
 import '../../domain/planner/planner.dart';
 import '../../domain/storage/shelf_life.dart';
@@ -67,6 +68,7 @@ Future<NewPlan?> makePlan(
     settings: settings,
     period: days,
     recipes: recipes,
+    formulas: await repo.mealFormulas(),
     kept: await repo.keptMeals(days),
     recentMeals: await repo.recentMeals(days.start, settings.noRepeatDays),
     // Planned after the shop, its food is bought now: the first day
@@ -75,6 +77,7 @@ Future<NewPlan?> makePlan(
     // No marinade that should have started already (D-051).
     now: now,
     targets: targets,
+    home: settings.useHome == UseHome.off ? null : await repo.homeFood(days),
     seed: Random().nextInt(1 << 31),
   );
   return NewPlan(editor: editor, shoppingDay: shoppingDay, presetId: presetId);

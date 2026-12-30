@@ -108,6 +108,8 @@ void main() {
 
     await tester.tap(navTab('More'));
     await tester.pumpAndSettle();
+    // Below the fold since More got Meal formulas (D-415).
+    await scrollTo(tester, find.text('Theme'));
     expect(find.text('Matcha'), findsOneWidget);
     await tester.tap(find.text('Theme'));
     await tester.pumpAndSettle();

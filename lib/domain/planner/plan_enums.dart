@@ -118,3 +118,19 @@ enum LeftoverRule {
     return slot != null && meals.contains(slot) ? slot : null;
   }
 }
+
+/// How much a plan leans on the food at home (D-420). Stored by name (D-020):
+/// never rename one.
+enum UseHome {
+  off('Off'),
+
+  /// Recipes that use it come up more, the sooner it goes off the more.
+  prefer('Prefer'),
+
+  /// Whatever uses the most of it nearly always wins, and leftovers in the
+  /// freezer are eaten too.
+  most('As much as possible');
+
+  const UseHome(this.label);
+  final String label;
+}

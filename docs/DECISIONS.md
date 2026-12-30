@@ -1241,7 +1241,7 @@ Entry format:
 **Revisit if:** the owner wants to reorder rows by dragging, barcodes or label photos (D-063), or to change the app's own foods' numbers.
 **After the emulator check (same session):** the price boxes have labels ("Price", "For how much", hint "blank: 1 bar") instead of hints that looked filled in; "≈" is held to the amount with a no-break space (L-114); an own ingredient by the typed name says "Your ingredient" (else "Counted as … (yours)"); the pop-up's nutrition line has a visible background; More's row has an egg icon. A suggestion shows only what it counts as, not its numbers: the numbers show once it's picked, for the amount typed.
 
-## D-105 (2026-12-21) Meal parts and meal formulas: the plan (not built yet)
+## D-105 (2026-12-21) Meal parts and meal formulas: the plan (meal formulas built as D-415)
 **The owner**, while D-104 was being built: "in calendar, if no meal planned for day, can add "ingredients" so you can track nutrition. can this be similar to adding ingredients to recipe? with exception of you can add "combinations" like milk and cereal or pb&j sandwich... can we add tags for these "comibinations" in library so we can easily construct calendar or even meals from them". Then, asked whether the planner should pick these on its own: "i want to add functionality where you can construct a meal from combo ingredients. for instance, for lunch, i often eat a sandwhich, but not always the same type of sandwhich. and the sides are not always the same either (sometimes chips, sometimes yogurt, etc.) ... you create a meal consisting of a sandwich combo, but you dont specify the type of sandwich, and say 3 lunch sides ... could pick any of your current sides assuming they dont overlap (chips, cheese stick, and raisins, but not chips chips and chips) ... dinners ill often have chicken, some sort of grain, and canned goods. chicken will get one of a number of seasonings i like, grain can be butter toast, rice, etc, cans can be beans, veggies, potatos, etc... so generating a meal generates one randomly from these subsets".
 **Their answers** (AskUserQuestion, as scenes):
 - The calendar's "+" on a meal with nothing planned uses D-104's pop-up; what's added there can be saved, named, as a small food with ingredients and no steps. **Called "Meal part" for now** ("still dont know what to name"); "Combo" isn't clear to them. **The Library gets a view of its own for meal parts** (apart from recipes).
@@ -2289,6 +2289,48 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 **Not built, told to the owner:** nutrition fixes ("Suggest a fix" for basic foods; for fast food, the new number once two people entered the same), restaurant prices (receipts are only read for groceries), and **the owner's "later thing": tap almonds in More and see prices by store and brand**. The store is already kept on the server for it; brands aren't, as receipts often don't print them.
 - **Receipts already scanned** in the last six months are sent too, the first time a signed-in phone runs a build with this.
 **Revisit if:** prices look off for a food (first check which package size it assumed); more people join (raise the 2 in `food_prices`); or there are enough people for prices by area.
+
+## D-415 (2026-12-30) Meal formulas: a meal built from parts, which plans fill in (builds D-105; schema v27, no server change)
+**The owner:** "implement meal formulas". What one is comes from D-105 (their two examples); D-107 and D-108 made the parts recipes and simple foods.
+- **A formula** has a name, the meals it's for, and up to any number of **parts**; each part picks 1 to 6 different dishes. The first part is the main dish. No dish twice in a meal, versions of a dish counted as one.
+- **What a part picks from** (any mix of these): recipes with a tag ("Any Sandwich"), recipes and simple foods by name, and **Any side** (recipes tagged Side, and simple foods marked as good for that meal). By name is new against D-105: chips and raisins became simple foods (D-108), and those can't have tags.
+- **Where:** More → **Meal formulas** (list, swipe or the bin to delete with Undo). Without a name it's called after its parts ("Any Sandwich and any side"). A part that can't be filled says "Only 2 dishes to pick from".
+- **In plans, mixed with recipes:** a formula is as likely as the average recipe that fits the meal, and half as likely for each time it's already planned within the no-repeat days. One that can't be filled within the rules never comes up. A formula stands in for the meal's mains and sides; its drinks and desserts stay.
+- **Only formulas:** Plan settings → a meal → Main dish → **Meal formulas** (`MainFrom.formulas`). Mains and Sides are hidden then, as the formula sets them. With none that fits, the meal stays empty and the plan says why; with too few dishes, the meal is short and says so. Automatic leftovers never take its place.
+- **The rules hold for every part:** Leave out, time, effort, food that keeps. **"Let the planner pick it" off doesn't matter:** butter toast isn't a dinner, but it can be a chicken dinner's grain. Restaurant food never. The main isn't repeated within the no-repeat days while there's another; sides vary, but may repeat.
+- **Must include wins:** a meal with one is a recipe meal, as with simple foods (D-108). With targets, a formula's meal gets no extra sides (D-140), only portions.
+- **On the proposed plan:** the formula's name is on its first dish. ⇄ swaps a dish for another of the same part; the dish's sheet has **Swap all dishes**, with Undo.
+- **Claude's choices:** the place (More), Any side, dishes by name, the odds, hiding Mains and Sides, and ignoring "Let the planner pick it".
+- **Data:** table `meal_formulas` (name, meals, parts as JSON). Only on this phone, not synced. Deleted dishes and tags stay in the JSON, so Undo brings them back; they're skipped until then.
+**Not in it:** after Save plan, a meal no longer knows its formula, so Swap recipe on the Plan tab offers any recipe. Keeping it needs a column on `planned_meals`, which syncs with shared plans (a server migration).
+**Rejected:** formulas in the Recipes tab (they aren't something to cook from); a "Lunch side" tag for simple foods (the meals they're marked for already say it).
+**Revisit if:** the owner swaps dishes of a saved plan often, wants a formula more or less often, or wants formulas on a second device.
+
+## D-420 (2026-12-30) Plans use the food at home: the pantry's and the leftovers list's (rest of 2a's and 3a's plan; no schema change)
+**The owner:** "implement planning around food that we already have". The details are Claude's; the owner hasn't tried it yet.
+**Decision:**
+- **A setting, on by default:** Plan settings → **Food you have**: Off · **Prefer** · As much as possible. Kept with presets and Last used (`PlanSettings.useHome`); presets from before count as Prefer.
+- **The pantry:** a recipe is likelier to be picked the more of its ingredients are at home, and much likelier when it uses something close to its date. Mains, sides, desserts, drinks and single items alike.
+  - "At home" is what the shopping list means by it (D-065): the same matching, only while the item is good on that day, an item without an amount counts as enough. Staples and optional lines count for nothing.
+  - Each dish takes its share, so two dinners don't both count on the same chicken. Food that other meals take first is left out: those before the plan, and those in it that Generate keeps. Must include's dishes take theirs before the rest is picked.
+  - Which pantry: the one your own meals use (D-290), so a shared one works too.
+  - How strong: 41 recipes, one of which uses spinach that's good for two more days (its other two ingredients aren't there). Out of 200 plans of a week, it came in time 13 times with Off, 155 with Prefer, 200 with As much as possible. When it uses only a quarter of the spinach: 13, 119, 200. Using half of an item counts as saving it, because a dinner for one rarely finishes a pack.
+  - Everything else still holds: no repeats, limits, Leave out, targets, budget.
+- **Leftovers first:** dishes on the leftovers list go on the plan before anything is cooked, the soonest date first, one meal a day, on the meal the Leftovers setting sends extra servings to (lunch when lunches are planned, else dinner). Also on a meal set to eat leftovers when no earlier meal of the plan can give it any.
+  - Sides cooked with the dish come along. Only when there's enough for everyone eating. Never past its date, on a Must include meal, a meal that leaves that dish out, or with "No leftovers". Not on a lunch that's over.
+  - A dish eaten as leftovers isn't cooked fresh within "no repeats" of that day (a frozen one from weeks ago would otherwise come up again).
+  - The planned meal points at the cooked one (`leftoverOfId`), so D-350's rules do the rest: the list says "Planned for…", and marking it Made takes the servings off.
+  - The freezer's only with As much as possible: they keep, and may be saved for a busy day.
+- **The proposed plan says so:** at the top "Uses 3 foods and 1 meal of leftovers you have." and "Won't keep and not in this plan: milk (use by Fri 18)."; on a dish "Uses your spinach and eggs", or "Leftovers you have". What's at home in full isn't "to freeze when you shop" there.
+**Not yet:**
+- Dishes added to Leftovers by hand ("Mom's lasagna"): a planned meal can't point at one without a schema change.
+- The budget counts food you have at its full price.
+- The Plan tab's own "Freeze when you shop" doesn't look at the pantry.
+- Leftovers take the earliest day they can, even when raw food goes off sooner.
+- 3a's warning before something expires, and picking a dish for a "From the freezer" meal by hand.
+**Rejected:** a separate "What can I make?" screen (a second place to decide what to eat); planning only what's fully at home (few recipes ever are).
+**Revisit if:** plans feel samey because the same foods are always there, or food still goes to waste with Prefer.
+- **With meal formulas (D-415, settled when the two were merged):** a formula's dishes are picked for the food at home as well, also when a whole one is suggested for an empty meal. Leftovers at home don't take a meal that is only Meal formulas, as automatic leftovers don't (D-415); a meal set to eat leftovers still gets them.
 
 ## D-425 (2026-12-30) No help cards above content that already works without them
 **The owner:** "not fan of the help bubbles like "nothing planned yet"...".
