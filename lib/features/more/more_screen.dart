@@ -78,9 +78,7 @@ class MoreScreen extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.dashboard_customize_outlined),
             title: const Text('Meal formulas'),
-            subtitle: const Text(
-              'Mix-and-match meals, like a sandwich and 3 sides',
-            ),
+            subtitle: const Text('Like a sandwich and any 3 sides'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push(Paths.formulas),
           ),
