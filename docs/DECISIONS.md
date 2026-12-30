@@ -2066,3 +2066,11 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 **Rejected:** an emulator per session (memory); merging straight into `main` before the test (`main` has to stay fit for the phone).
 **Cost:** a bug can be harder to trace to its feature, and layout problems, which tests mostly miss, show up later.
 **Revisit if:** the combined test keeps finding so much that fixing it takes longer than the separate checks did. A session working alone checks on the emulator as before.
+
+## D-400 (2026-12-29) A second tap on a filled bookmark takes the saved recipe back (5j, no schema or server change; amends D-303)
+**The owner:** "i bookmarked a recipe from friends view, but i cant unbookmark from tapping the icon again". A filled bookmark was a switched-off button.
+- **Everywhere there's a bookmark:** tiles (Explore, someone's page), Home's posts ("Saved"), the recipe's page ("In your recipes") and the recipe with a board post, whose bookmark now fills in too.
+- **It deletes your copy** (the usual soft delete) at once, with Undo and no question, as deleting from the recipe's page. Changes you made to the copy go with it; Undo brings them back.
+- **Only a copy of that very recipe** (`recipes.copied_from`, D-312). The bookmark is filled by name (D-303), so it can stand for a recipe you wrote yourself: that one is never removed; the message says "You have your own recipe called “Chili”", with Open.
+- **Copies saved before v25** don't know where they came from, so they count as your own: delete them from their page.
+**Rejected:** asking first (Undo is enough); filling the bookmark by `copied_from` alone (saving a second recipe with the same name is refused, D-027).

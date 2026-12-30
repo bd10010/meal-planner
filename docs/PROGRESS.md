@@ -6,6 +6,20 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, 23:55 (session "Recipe unbookmark from friends view": a second tap on a bookmark takes the recipe back; D-400)
+- **Branch `phase-5j-unsave`,** worktree `B:\Personal\Meal-Plan_unsave`, from `main` at `53c46cc`. No schema or server change. For the combined build (D-330).
+- **Tests:** `social_test`, `boards_test`, `explore_test`, `feed_test`, `shared_plans_test` and `recipe_repository_test` pass; analyze and format clean. **Full run still to do** (by turns).
+- **When merging:** `unsaveOther` in `social_parts.dart` is called by `_OtherTile` (tile counts changes the lines around it), `_SaveButton` in `feed_parts.dart` (post photos), the recipe page and `PostRecipeCard` in `board_parts.dart` (board photos). None of these buttons may go back to `saved ? null`.
+- **On the emulator:** Library → Friends → a person → tap a recipe's bookmark, tap it again: "Removed from your recipes", and it's gone from Mine; Undo brings it back. The same on Home's Saved, on the recipe's page and on a board post with a recipe. A recipe of your own with the same name stays.
+- **Merge message:**
+  ```
+  Merge phase-5j-unsave: a second tap on a bookmark takes the recipe back
+
+  A filled bookmark on someone else's recipe removes the copy you saved,
+  with Undo. A recipe of your own that only has the same name is never
+  removed. Board posts' bookmarks fill in too. D-400.
+  ```
+
 ## Status as of 2026-12-29, late (session "Single shared emulator for testing sessions": one combined emulator test instead of one per session, D-330)
 - **The owner** agreed to D-330. This session is the combining one. The sessions below were messaged: no emulator, say when ready to merge.
 - **Waiting for** (nothing merged yet; all from `main` at `99d591c` or just before it):
