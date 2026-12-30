@@ -6,6 +6,18 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, 21:00 (session "Phone install and Supabase update": the server is up to date and `main` is on the phone; waiting for the owner's try)
+- **The owner:** "install phone and update supabase". Both done. **This replaces every "server NOT applied" and "not on the phone" in the sections below** for usernames, Friends as a list, 1ac, 5e and 5f.
+- **Server: all three applied** (`db push --remote`): `20261230000000_explore.sql`, `20261230100000_feed.sql`, `20261230200000_boards.sql`. Every file in `supabase/checks/` as it is: 415 passed (boards 95, explore 59, feed 87, friends 64, photos 7, pantries 29, plans 36, usernames 38), no made-up rows left. `db advisors`: only the app's own functions and the known password note.
+- **`app_admins`** holds the owner's profile: the phone's account (the first one made, 8 recipes), not the emulator's.
+- **On the phone since 21:00:27:** `main` at `8ca2753`, **v25**, arm64 split (2001), SHA-1 `6091d4c0…3d68` (the same on the phone), `firstInstallTime` kept. **Not opened there by Claude**, so v24 to v25 on the phone's own data hasn't been watched. No v24 build can go back on once it has been opened.
+- **On the emulator:** the same code, x86_64 split, SHA-1 `0c62769a…cff1`. v24 to v25 on its real data was fine; Plan with 1ac, Home, Explore, Mine, Friends with usernames, Boards, Shopping and Pantry all load from the real server, light mode, no errors in logcat (the expired sign-in line at the start is L-298's).
+- **Not tried on any device:** writing anything: a post with a photo, comments, likes, the bell, a board post, replies, votes, taking a post down, making a board. Dark mode for the new screens.
+- **Next steps:**
+  1. The owner's try: the scenes in the sections below (Boards step 5, 5e step 4, usernames step 2, people list step 2, 1ac step 2). Fix on a new branch from `main`.
+  2. If they want it, Claude does the two-account tries first (phone + emulator; ask before driving the phone, remove the test data after).
+  3. Then ask what's next: 5f part B (bell, photos, polls, "This helped") or something else in PLAN.md.
+
 ## Status as of 2026-12-29, night (session "Next steps": everything is merged into `main`; the server's three migrations wait for the owner's OK)
 - **The owner:** "make sure everything is merged to main first". Merged and pushed: `phase-5d-people-list` (with `phase-5d-usernames`), `phase-5e-feed` (with `phase-5e-explore`) and `phase-5f-boards`. **1298 tests** passed on exactly this code (`91af925`). Merged on the owner's word: they haven't tried 5d, 1ac, usernames, Friends as a list, 5e or 5f.
 - **`main` is schema v25 and needs three server migrations that aren't applied:** `20261230000000_explore.sql`, `20261230100000_feed.sql`, `20261230200000_boards.sql`. **No build of `main` goes on the phone before they are:** Library -> Home and Boards would only show errors. The phone has v24 (5d, `3e10946`).
