@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../domain/nutrition/estimate.dart';
 import '../domain/nutrition/own_food.dart';
 import '../domain/nutrition/receipt_prices.dart';
+import '../domain/planner/planner.dart' show MealFormula;
 
 import 'account/account_backend.dart';
 import 'db/database.dart';
@@ -17,6 +18,7 @@ import 'repositories/board_repository.dart';
 import 'repositories/account_repository.dart';
 import 'repositories/chosen_recipe_repository.dart';
 import 'repositories/food_log_repository.dart';
+import 'repositories/formula_repository.dart';
 import 'repositories/leftover_repository.dart';
 import 'repositories/meal_time_repository.dart';
 import 'repositories/own_food_repository.dart';
@@ -43,6 +45,7 @@ export 'repositories/board_repository.dart';
 export 'repositories/account_repository.dart';
 export 'repositories/chosen_recipe_repository.dart';
 export 'repositories/food_log_repository.dart';
+export 'repositories/formula_repository.dart';
 export 'repositories/leftover_repository.dart';
 export 'repositories/meal_time_repository.dart';
 export 'repositories/period_repository.dart';
@@ -302,6 +305,23 @@ final drinkChoicesProvider =
     StreamProvider.autoDispose<List<({String id, String title})>>(
       (ref) => ref.watch(recipeRepositoryProvider).watchDrinkChoices(),
     );
+
+/// Meal formulas (D-105, D-415).
+final formulaRepositoryProvider = Provider<FormulaRepository>(
+  (ref) => FormulaRepository(
+    ref.watch(databaseProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+final formulasProvider = StreamProvider.autoDispose<List<MealFormula>>(
+  (ref) => ref.watch(formulaRepositoryProvider).watchAll(),
+);
+
+/// What a formula's parts can pick from, with their names (D-415).
+final formulaChoicesProvider = StreamProvider.autoDispose<FormulaChoices>(
+  (ref) => ref.watch(formulaRepositoryProvider).watchChoices(),
+);
 
 /// A recipe's nutrition and cost per serving, estimated from its
 /// ingredients (1h, D-080, D-082): worked out when shown, never stored

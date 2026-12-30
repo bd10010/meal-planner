@@ -63,6 +63,7 @@ part 'database.g.dart';
     ChosenRecipes,
     Leftovers,
     LeftoverUses,
+    MealFormulas,
   ],
   include: {'sync.drift'},
 )
@@ -74,7 +75,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 26;
+  int get schemaVersion => 27;
 
   /// v19's step (D-241): `own_foods` again with `kcal`, `protein`, `fat`
   /// and `carbs` nullable, every other column as it was; a food whose four
@@ -440,6 +441,17 @@ class AppDatabase extends _$AppDatabase {
         ]) {
           await customStatement(sql);
         }
+      }
+
+      // v27 (1ai, D-415): meal formulas. Plain SQL (L-087). None to start.
+      if (step(27)) {
+        await customStatement(
+          'CREATE TABLE "meal_formulas" ("id" TEXT NOT NULL, '
+          '"created_at" TEXT NOT NULL, "updated_at" TEXT NOT NULL, '
+          '"deleted_at" TEXT NULL, "name" TEXT NOT NULL, '
+          '"meals" TEXT NOT NULL DEFAULT \'\', '
+          '"parts" TEXT NOT NULL DEFAULT \'[]\', PRIMARY KEY (id))',
+        );
       }
     },
     beforeOpen: (details) async {

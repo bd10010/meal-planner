@@ -498,8 +498,7 @@ void countMadeTests() {
     await tester.pumpAndSettle();
     final tile = find.widgetWithText(SwitchListTile, 'Auto-mark meals as made');
     // Below the fold since More got its Account row (5b).
-    await tester.ensureVisible(tile);
-    await tester.pumpAndSettle();
+    await scrollTo(tester, tile);
     expect(tester.widget<SwitchListTile>(tile).value, isFalse);
     await tester.tap(tile);
     await tester.pumpAndSettle();

@@ -16,6 +16,7 @@ import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/storage/shelf_life.dart';
 import '../db/database.dart';
 import '../sharing/shared_meals.dart';
+import 'formula_repository.dart';
 import 'leftover_repository.dart';
 import 'pantry_repository.dart';
 import 'recipe_models.dart';
@@ -96,6 +97,9 @@ class PlanRepository {
 
   // ---------------------------------------------------------------------
   // What the planner needs.
+
+  /// The meal formulas plans mix in (D-415).
+  Future<List<MealFormula>> mealFormulas() => FormulaRepository(_db).all();
 
   /// The library as the planner sees it: recipes that aren't deleted,
   /// with their tags, ingredient names and ways to cook.

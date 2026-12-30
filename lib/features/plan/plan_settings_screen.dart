@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../app/router.dart';
 import '../../data/providers.dart';
 import '../../domain/format/durations.dart';
 import '../../domain/planner/day.dart';
@@ -75,7 +77,8 @@ String _dishesInfo(String meal) =>
     'Main dish: simple foods need no recipe, like a banana or yogurt. They '
     'come from More → Foods. Fill to calorie goal adds them until the meal '
     "reaches its share of the day's calories (${Dishes.defaultItems} foods "
-    'with no calorie target).\n'
+    'with no calorie target). Meal formulas makes every $meal from one you '
+    'set up in More → Meal formulas, like a sandwich and 3 sides.\n'
     'Sides: Auto adds as many as each recipe suggests. Suggested sides come '
     "from the recipe's own list.\n"
     'Drinks: every meal but a snack gets one, from the foods in More → '
@@ -777,6 +780,49 @@ class _MealRow extends StatelessWidget {
   }
 }
 
+/// Under "Meal formulas" (D-415): the ones for this meal, and the way to
+/// make or change them.
+class _FormulaNames extends ConsumerWidget {
+  const _FormulaNames({required this.slot});
+
+  final MealSlot slot;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final all = ref.watch(formulasProvider).value;
+    if (all == null) return const SizedBox(height: 8);
+    final fit = [
+      for (final f in all)
+        if (f.isFor(slot)) f.name,
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            fit.isEmpty
+                ? 'No meal formula for ${slot.label.toLowerCase()} yet.'
+                : 'Picks from: ${fit.join(', ')}',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            icon: Icon(fit.isEmpty ? Icons.add : Icons.edit_outlined),
+            label: Text(fit.isEmpty ? 'New meal formula' : 'Meal formulas'),
+            onPressed: () => context.push(
+              fit.isEmpty ? Paths.newFormula(meal: slot) : Paths.formulas,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// One meal's options (D-110), on every day or on one day: its dishes,
 /// people, leftovers, time, effort, Must include and Leave out. It shows
 /// what applies ([MealRule.applyTo] over [above], the level up); a value
@@ -879,6 +925,7 @@ class _MealSheetState extends State<_MealSheet> {
     final ask = _ask;
     final dishes = ask.dishes;
     final meal = widget.slot.label.toLowerCase();
+    final byFormula = dishes.mains > 0 && dishes.mainFrom == MainFrom.formulas;
     Widget label(String text, {String? info, bool first = false}) => Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: SectionHeading(text, info: info, first: first),
@@ -912,11 +959,13 @@ class _MealSheetState extends State<_MealSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           label('Dishes', first: true, info: _dishesInfo(meal)),
-          _CountRow(
-            label: 'Mains',
-            value: dishes.mains,
-            onChanged: (n) => _setDishes(dishes.copyWith(mains: n)),
-          ),
+          // A formula says how many dishes itself (D-415).
+          if (!byFormula)
+            _CountRow(
+              label: 'Mains',
+              value: dishes.mains,
+              onChanged: (n) => _setDishes(dishes.copyWith(mains: n)),
+            ),
           // Where the main comes from: a recipe, or simple foods (D-108).
           if (dishes.mains > 0) ...[
             Padding(
@@ -928,6 +977,7 @@ class _MealSheetState extends State<_MealSheet> {
                 MainFrom.recipe,
                 MainFrom.items,
                 MainFrom.either,
+                MainFrom.formulas,
               ])
                 ChoiceChip(
                   label: Text(from.label),
@@ -936,7 +986,9 @@ class _MealSheetState extends State<_MealSheet> {
                       _setDishes(dishes.copyWith(mainFrom: from)),
                 ),
             ]),
-            if (dishes.mainFrom != MainFrom.recipe) ...[
+            if (byFormula) _FormulaNames(slot: widget.slot),
+            if (dishes.mainFrom == MainFrom.items ||
+                dishes.mainFrom == MainFrom.either) ...[
               const SizedBox(height: 8),
               chips([
                 ChoiceChip(
@@ -959,25 +1011,29 @@ class _MealSheetState extends State<_MealSheet> {
             ],
             const SizedBox(height: 4),
           ],
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Text('Sides', style: theme.textTheme.bodyLarge),
-          ),
-          chips([
-            ChoiceChip(
-              label: const Text('Auto'),
-              tooltip: 'As many as each recipe suggests',
-              selected: dishes.sides == null,
-              onSelected: (_) => _setDishes(dishes.copyWith(sides: () => null)),
+          if (!byFormula) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text('Sides', style: theme.textTheme.bodyLarge),
             ),
-            for (var n = 0; n <= Dishes.most; n++)
+            chips([
               ChoiceChip(
-                label: Text('$n'),
-                selected: dishes.sides == n,
-                onSelected: (_) => _setDishes(dishes.copyWith(sides: () => n)),
+                label: const Text('Auto'),
+                tooltip: 'As many as each recipe suggests',
+                selected: dishes.sides == null,
+                onSelected: (_) =>
+                    _setDishes(dishes.copyWith(sides: () => null)),
               ),
-          ]),
-          if (dishes.sides != 0) ...[
+              for (var n = 0; n <= Dishes.most; n++)
+                ChoiceChip(
+                  label: Text('$n'),
+                  selected: dishes.sides == n,
+                  onSelected: (_) =>
+                      _setDishes(dishes.copyWith(sides: () => n)),
+                ),
+            ]),
+          ],
+          if (!byFormula && dishes.sides != 0) ...[
             const SizedBox(height: 8),
             chips([
               ChoiceChip(
