@@ -199,7 +199,7 @@ class MadePost {
     this.recipeId,
     this.recipe,
     this.text = '',
-    this.photo,
+    this.photos = const [],
     this.likes = const RecipeLikes(),
     this.comments = 0,
   });
@@ -216,7 +216,7 @@ class MadePost {
       _ => null,
     },
     text: (j['text'] as String? ?? '').trim(),
-    photo: j['photo'] as String?,
+    photos: [...(j['photos'] as List? ?? const []).cast<String>()],
     createdAt: _time(j['created_at']),
     likes: RecipeLikes.fromJson(j),
     comments: _count(j['comments']),
@@ -238,8 +238,8 @@ class MadePost {
   final OtherRecipe? recipe;
   final String text;
 
-  /// The post's own photo, in the bucket.
-  final String? photo;
+  /// The post's own photos in the bucket, in the order they're shown.
+  final List<String> photos;
   final DateTime createdAt;
   final RecipeLikes likes;
   final int comments;
@@ -273,6 +273,9 @@ class MaybeFriend {
 /// The most a comment holds: the server's rule too (`social_comments`). A
 /// post's text as well.
 const maxCommentLength = 1000;
+
+/// The most photos a post has (D-360): the server's rule too (`add_post`).
+const maxPostPhotos = 10;
 
 /// A comment others can see. (The recipe page's own notes, `Comments` in
 /// the phone's database, are never sent.)

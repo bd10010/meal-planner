@@ -6,6 +6,23 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, late (session "Multiple photos in posts": several photos in an "I made this" post; server NOT applied; waiting for the combined build; D-360)
+- **What:** the owner wants several photos in a post. Library -> Home -> "What did you make?" takes up to ten; the post swipes through them. Details: D-360 and `docs/PLAN_5e.md`. Board posts have no photos here: `phase-5f-board-photos` adds them, on top of this branch.
+- **Where:** branch **`phase-5e-post-photos`** (pushed), worktree `B:\Personal\Meal-Plan_postphotos`, from `main` at `99d591c`. **Phone schema unchanged: v25.**
+- **Server: not applied.** `supabase/migrations/20261230300000_post_photos.sql`. Tried on the real server and rolled back (L-312): 92 checks, and existing posts keep their photo. The combining session applies it, with the owner's OK (D-330), **before** `20261230400000_plan_invites.sql`, `20261230500000_board_photos.sql` and any phone build with this. The build on the phone now (v25) keeps posting and showing one photo with it; from a post with several it shows the first, and clearing away such a post from that build would leave its other photos in the bucket.
+- **Tests:** the post and feed tests pass (3 new), analyze (in pieces, L-310) and format clean. **The full suite hasn't run on this branch** (one run at a time on this PC).
+- **Seen only as pictures from a widget test** (light and dark). Not on the emulator or the phone; the real gallery picking several hasn't been tried.
+- **To look at on the emulator:** pick 3 from the gallery at once, take one more with the camera, × one out, Post; swipe through it on Home; the second account sees all of them; a post with one photo and one with none look as before; delete the post.
+- **Next steps:** the full suite and the emulator in the combined build (D-330), the owner's OK for the server, then `main` and the phone. The owner's try (scene): cook something, Made -> Share what you made -> three photos -> Post.
+- **Merge message:**
+  ```
+  Merge phase-5e-post-photos: several photos in an "I made this" post
+
+  Pick up to ten photos at once, take any out again, and swipe through
+  them in the post. Needs the server's 20261230300000_post_photos.sql;
+  still schema v25. D-360.
+  ```
+
 ## Status as of 2026-12-29, 21:00 (session "Phone install and Supabase update": the server is up to date and `main` is on the phone; waiting for the owner's try)
 - **The owner:** "install phone and update supabase". Both done. **This replaces every "server NOT applied" and "not on the phone" in the sections below** for usernames, Friends as a list, 1ac, 5e and 5f.
 - **Server: all three applied** (`db push --remote`): `20261230000000_explore.sql`, `20261230100000_feed.sql`, `20261230200000_boards.sql`. Every file in `supabase/checks/` as it is: 415 passed (boards 95, explore 59, feed 87, friends 64, photos 7, pantries 29, plans 36, usernames 38), no made-up rows left. `db advisors`: only the app's own functions and the known password note.

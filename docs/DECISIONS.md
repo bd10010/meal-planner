@@ -2017,7 +2017,7 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 - **For friends only**, on a public account too: what you cook has been private until now. The card about being seen says "unless you share it".
 - **Whose recipe:** a post about a copy you saved leads to the original while you can open it (`recipes.copied_from`, schema v25, on this phone only). Copies saved before v25 lead to your copy.
 - **An Only me recipe:** friends see its name and can't open it; the sheet says so.
-- A photo is optional; without one the recipe's own is shown. No editing: delete it and post again.
+- A photo is optional (several since D-360); without one the recipe's own is shown. No editing: delete it and post again.
 **Rejected:** posting on Made (the owner chose "posts you choose to share").
 
 ## D-313 (2026-12-29) People you may know (5e)
@@ -2051,3 +2051,12 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 - **Hiding a board** leaves it out of your All; "All boards" brings it back.
 **Left out for now:** joining boards, private boards, direct messages.
 **Revisit if:** a post gets hundreds of replies (`board_thread` sends them all).
+
+## D-360 (2026-12-29) Several photos in an "I made this" post (5e; amends D-312)
+**The owner:** "when posting, i want ability to include multiple photos in a post".
+- Pick several at once from the gallery, or take them one by one. They stand in a row in the sheet, each with ×; the button to add more stays beside them.
+- On Home and on the post's page you swipe through them, with "2/3" in the corner and dots. A tap still opens the recipe. The first one picked shows first, and in the bell.
+- **Claude's choices:** ten at most (`maxPostPhotos`, and `add_post` on the server); no changing their order: take one out and add it again.
+- The server keeps them in `posts.photos` in place of `posts.photo`. Builds from before this still send and read one photo.
+**Rejected:** a grid of small photos in the post (each would be too small to see the food on a phone).
+**Revisit if:** the owner wants another order, or a tap to see a photo full screen.
