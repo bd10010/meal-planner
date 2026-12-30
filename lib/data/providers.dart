@@ -16,6 +16,7 @@ import 'repositories/board_repository.dart';
 import 'repositories/account_repository.dart';
 import 'repositories/chosen_recipe_repository.dart';
 import 'repositories/food_log_repository.dart';
+import 'repositories/leftover_repository.dart';
 import 'repositories/meal_time_repository.dart';
 import 'repositories/own_food_repository.dart';
 import 'repositories/period_repository.dart';
@@ -40,6 +41,7 @@ export 'repositories/board_repository.dart';
 export 'repositories/account_repository.dart';
 export 'repositories/chosen_recipe_repository.dart';
 export 'repositories/food_log_repository.dart';
+export 'repositories/leftover_repository.dart';
 export 'repositories/meal_time_repository.dart';
 export 'repositories/period_repository.dart';
 export 'repositories/plan_repository.dart';
@@ -131,6 +133,14 @@ final chosenRecipeRepositoryProvider = Provider<ChosenRecipeRepository>(
 
 final pantryRepositoryProvider = Provider<PantryRepository>(
   (ref) => PantryRepository(
+    ref.watch(databaseProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+/// Cooked dishes that are left over (3a, D-350).
+final leftoverRepositoryProvider = Provider<LeftoverRepository>(
+  (ref) => LeftoverRepository(
     ref.watch(databaseProvider),
     now: ref.watch(clockProvider),
   ),

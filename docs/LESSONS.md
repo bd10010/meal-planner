@@ -1055,6 +1055,11 @@ There's no local database (no Docker), and `db push --dry-run` only lists the fi
 **Root cause:** two recipes with the same score are sorted by id, and ids are random. Half the time the one looked for stood above the list's place, and `homeDownTo` only scrolled down.
 **Fix:** `homeDownTo` (`test/social_app.dart`) starts from the top: 12 of 12.
 **Rule:** before blaming a merge, run the failing test several times on both sides. And read `run_tests.py`'s last line ("ALL PASSED"), never just the number of passes: that number went into the docs once with a failure next to it.
+## L-350 (2026-12-29) The empty shopping list overflows at 2× text size (found, not fixed)
+**Symptom:** a widget test of the Leftovers tab at text scale 2 failed with "A RenderFlex overflowed by 712 pixels on the bottom". Leftovers was fine: the overflow came from Shopping → List with no shopping period, which the test passes through on its way.
+**Not fixed:** it's older than this branch, and the owner's phone doesn't use 2× text. The empty state needs to scroll (as `leftovers_screen.dart`'s `_Empty` does).
+**Rule:** when testing large text, set `textScaleFactorTestValue` once the screen under test is open, and call `takeException()` after each step to see which screen it was.
+
 ## L-355 (2026-12-29) One more row made a sheet too tall: "Add a version" overflowed by 30 px
 **Symptom:** a fifth row (From a photo) in the "Add a version" sheet: `RenderFlex overflowed by 30 pixels` in a widget test at the phone's size.
 **Root cause:** a bottom sheet without `isScrollControlled` gets at most 9/16 of the screen, here about 358 dp of content. A plain `Column` doesn't scroll.

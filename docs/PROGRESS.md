@@ -101,6 +101,30 @@ enough on their own: you shouldn't need an earlier session's transcript.
   new name of the tab Mine. D-365.
   ```
 
+## Status as of 2026-12-29, night (session "Leftovers list": 3a's list built, schema v26; for the combined emulator test; D-350)
+- **The owner:** "do leftovers list". They haven't seen or tried it.
+- **Where:** branch **`phase-3a-leftovers`** (pushed), worktree **`B:\Personal\Meal-Plan_leftovers`**, from `main` at `3b180b7`. **Schema v26** (two new tables, starts empty). **No server change.**
+- **What:** Shopping → **Leftovers**, a third tab. Marking a meal Made puts the servings nobody ate there; "Ate 1", swipes, a sheet and "+". A made meal's sheet has "Servings left over". All of it, and why: D-350.
+- **Code:** `lib/domain/leftovers/`, `lib/features/leftovers/`, `LeftoverRepository` (its `mealChanged` is called by `PlanRepository` in the same transaction as the change), `PlanRepository.eatLeftover`/`undoEat`. The pantry's section and swipe backgrounds moved to `lib/features/pantry/stored_parts.dart` so both tabs share them.
+- **Changed on the way:** `PlanRepository._shareServings` leaves a meal that's Made alone (deleting a planned leftovers lunch no longer lowers the servings of a dinner already cooked).
+- **Tests:** the 28 new ones (4 domain, 18 repository, 1 migration, 5 widget) and the plan, pantry, period and shared-plan files passed, except one plan test that was then changed with the made meal's sheet (not run again yet). **No full run yet: waiting for its turn (D-330).** Seen as pictures from a widget test, light and dark; not on a device.
+- **What to look at on the emulator:**
+  1. The upgrade v25 → v26 on the emulator's real data; Plan and Pantry as before.
+  2. Plan → ⋮ on tonight's dinner → Made → "Servings left over", + once → Shopping → Leftovers shows it with its date.
+  3. "Ate 1", Undo; swipe right, Undo; swipe left, Undo. The swipe must not fight with switching tabs.
+  4. Its sheet: Freezer, then back to Fridge (a new date).
+  5. A plan with leftovers: the dish says "Planned for tomorrow's lunch"; mark that lunch Made and the servings go.
+  6. "+" with the keyboard up; light and dark.
+- **Next steps:** the combining session merges it (D-330). Then the owner's try (scene): cook the chili, tap Made, open Shopping → Leftovers; tomorrow tap "Ate 1". Ask then: should food eaten from the list that wasn't planned count in the day's calories? After that, the rest of 3a (PLAN.md).
+- **Merge message:**
+  ```
+  Merge phase-3a-leftovers: the leftovers list
+
+  Shopping -> Leftovers lists cooked dishes nobody has eaten yet, with how
+  long they keep. Marking a meal Made fills it; "Ate 1", a swipe or a
+  planned leftovers meal empties it. Schema v26, no server change. D-350.
+  ```
+
 ## Status as of 2026-12-29, late (session "Single shared emulator for testing sessions": one combined emulator test instead of one per session, D-330)
 - **The owner** agreed to D-330. This session is the combining one. The sessions below were messaged: no emulator, say when ready to merge.
 - **Waiting for** (nothing merged yet; all from `main` at `99d591c` or just before it):

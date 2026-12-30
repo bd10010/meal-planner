@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:drift/drift.dart';
 
+import '../../domain/leftovers/leftovers.dart';
 import '../../domain/nutrition/estimate.dart';
 import '../../domain/nutrition/own_food.dart';
 import '../../domain/planner/day.dart';
@@ -15,6 +16,7 @@ import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/storage/shelf_life.dart';
 import '../db/database.dart';
 import '../sharing/shared_meals.dart';
+import 'leftover_repository.dart';
 import 'pantry_repository.dart';
 import 'recipe_models.dart';
 import 'recipe_repository.dart' show versionLetters;
@@ -78,13 +80,17 @@ class PlanRepository {
   /// (D-050), so tests set it.
   PlanRepository(this._db, {DateTime Function()? now})
     : _now = now ?? DateTime.now,
-      _pantry = PantryRepository(_db, now: now);
+      _pantry = PantryRepository(_db, now: now),
+      _leftovers = LeftoverRepository(_db, now: now);
 
   final AppDatabase _db;
   final DateTime Function() _now;
 
   /// Marking a meal Made takes its food off the pantry (D-065).
   final PantryRepository _pantry;
+
+  /// ...and puts what nobody ate on the leftovers list (3a, D-350).
+  final LeftoverRepository _leftovers;
 
   static const lastUsedName = 'Last used';
 
@@ -729,23 +735,30 @@ class PlanRepository {
               locked: const Value(true),
             ),
           );
+          await _leftovers.mealChanged(id);
           return;
         }
         await _write(id, change.copyWith(locked: const Value(true)));
+        await _leftovers.mealChanged(id);
         await (_db.update(_db.plannedMeals)
               ..where((m) => m.leftoverOfId.equals(id) & m.deletedAt.isNull()))
             .write(change.copyWith(updatedAt: Value(DateTime.now())));
       });
 
   /// Changes the servings of the meal [leftovers] come from by [by] (its
-  /// extra servings were for them), never below the people it feeds.
+  /// extra servings were for them), never below the people it feeds. Not
+  /// once that meal is made: what's cooked is cooked.
   Future<void> _shareServings(PlannedMeal leftovers, int by) async {
     final sourceId = leftovers.leftoverOfId;
     if (sourceId == null) return;
     final source = await (_db.select(
       _db.plannedMeals,
     )..where((m) => m.id.equals(sourceId))).getSingleOrNull();
-    if (source == null || source.deletedAt != null) return;
+    if (source == null ||
+        source.deletedAt != null ||
+        source.status == MealStatus.made) {
+      return;
+    }
     await _write(
       sourceId,
       PlannedMealsCompanion(
@@ -771,13 +784,17 @@ class PlanRepository {
   Future<PlannedMeal> _meal(String id) =>
       (_db.select(_db.plannedMeals)..where((m) => m.id.equals(id))).getSingle();
 
-  Future<void> setServings(String id, int servings, {int? people}) => _write(
-    id,
-    PlannedMealsCompanion(
-      servings: Value(servings),
-      people: people == null ? const Value.absent() : Value(people),
-    ),
-  );
+  Future<void> setServings(String id, int servings, {int? people}) =>
+      _db.transaction(() async {
+        await _write(
+          id,
+          PlannedMealsCompanion(
+            servings: Value(servings),
+            people: people == null ? const Value.absent() : Value(people),
+          ),
+        );
+        await _leftovers.mealChanged(id);
+      });
 
   /// How much of a dish the owner eats, in servings ([portion], D-140,
   /// D-260). What's cooked follows it in whole servings: a cooked dish's
@@ -810,6 +827,7 @@ class PlanRepository {
         if (meal.mode == MealMode.leftovers && by != 0) {
           await _shareServings(meal, by);
         }
+        await _leftovers.mealChanged(id);
       });
 
   /// How many people eat a meal. Its servings change by as many, so a
@@ -836,12 +854,13 @@ class PlanRepository {
   /// Made, skipped or back to planned. Making a cooked meal counts as
   /// cooking its recipe (times cooked, last cooked) and takes its food off
   /// the pantry (D-065); undoing that takes the count back and puts the
-  /// food back.
+  /// food back. The leftovers list follows ([LeftoverRepository]).
   Future<void> setStatus(String id, MealStatus status) =>
       _db.transaction(() async {
         final meal = await _meal(id);
         if (meal.status == status) return;
         await _write(id, PlannedMealsCompanion(status: Value(status)));
+        await _leftovers.mealChanged(id, marked: true);
         final recipeId = meal.recipeId;
         if (meal.mode != MealMode.cook || recipeId == null) return;
         final made = status == MealStatus.made;
@@ -868,6 +887,32 @@ class PlanRepository {
           ),
         );
       });
+
+  /// Eats from [dish] on the leftovers list (D-350): one tap's servings,
+  /// or [all] of it. When today has a meal planned from it, that's the
+  /// meal: it becomes Made, so it isn't taken off a second time. Returns
+  /// what to give [undoEat].
+  Future<EatenLeftover> eatLeftover(LeftoverDish dish, {bool all = false}) =>
+      _db.transaction(() async {
+        final today = Day.of(_now());
+        final before = await _leftovers.row(dish.id);
+        final meal = dish.mealToday(today);
+        if (meal != null) await setStatus(meal.mealId, MealStatus.made);
+        if (all) {
+          await _leftovers.markGone(dish.id, LeftoverGone.eaten);
+        } else if (meal == null) {
+          await _leftovers.setLeft(
+            dish.id,
+            before.servingsLeft - dish.bite(today),
+          );
+        }
+        return (before: before, mealId: meal?.mealId);
+      });
+
+  Future<void> undoEat(EatenLeftover eaten) => _db.transaction(() async {
+    if (eaten.mealId case final id?) await setStatus(id, MealStatus.planned);
+    await _leftovers.putBack(eaten.before);
+  });
 
   /// The owner's "Count meals as made" (D-065): the meals from the day it
   /// was turned on up to yesterday that are still planned (any mode but
@@ -1130,6 +1175,10 @@ class PlanRepository {
         c.copyWith(updatedAt: Value(DateTime.now())),
       );
 }
+
+/// What [PlanRepository.eatLeftover] did: the dish as it was, and today's
+/// meal it marked Made.
+typedef EatenLeftover = ({LeftoverRow before, String? mealId});
 
 /// A serving's nutrition and cost for the planner (D-140); null: not known.
 typedef _Numbers = ({

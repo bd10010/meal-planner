@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 import '../../domain/body/weight.dart';
+import '../../domain/leftovers/leftovers.dart';
 import '../../domain/pantry/pantry.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
@@ -60,6 +61,8 @@ part 'database.g.dart';
     SyncState,
     SyncApplying,
     ChosenRecipes,
+    Leftovers,
+    LeftoverUses,
   ],
   include: {'sync.drift'},
 )
@@ -71,7 +74,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 25;
+  int get schemaVersion => 26;
 
   /// v19's step (D-241): `own_foods` again with `kcal`, `protein`, `fat`
   /// and `carbs` nullable, every other column as it was; a food whose four
@@ -409,6 +412,35 @@ class AppDatabase extends _$AppDatabase {
 
       // v25 (5e, D-312): the recipe a saved copy came from.
       if (step(25)) await m.addColumn(recipes, recipes.copiedFrom);
+
+      // v26 (3a, D-350): cooked dishes that are left over. Plain SQL
+      // (L-087). It starts empty: what past meals left isn't known.
+      if (step(26)) {
+        const row =
+            '"id" TEXT NOT NULL, "created_at" TEXT NOT NULL, '
+            '"updated_at" TEXT NOT NULL, "deleted_at" TEXT NULL, ';
+        for (final sql in const [
+          'CREATE TABLE "leftovers" ($row'
+              '"title" TEXT NOT NULL, '
+              '"recipe_id" TEXT NULL REFERENCES recipes (id), '
+              '"meal_id" TEXT NULL REFERENCES planned_meals (id), '
+              '"counted" REAL NOT NULL DEFAULT 0.0, '
+              '"servings_left" REAL NOT NULL, '
+              '"made_on" TEXT NOT NULL, "place" TEXT NOT NULL, '
+              '"expires_on" TEXT NULL, "gone_at" TEXT NULL, '
+              '"gone_reason" TEXT NULL, PRIMARY KEY (id))',
+          'CREATE INDEX leftovers_meal ON leftovers (meal_id)',
+          'CREATE TABLE "leftover_uses" ($row'
+              '"meal_id" TEXT NOT NULL REFERENCES planned_meals (id), '
+              '"leftover_id" TEXT NOT NULL REFERENCES leftovers (id), '
+              '"taken" REAL NOT NULL, '
+              '"finished" INTEGER NOT NULL DEFAULT 0 '
+              'CHECK ("finished" IN (0, 1)), PRIMARY KEY (id))',
+          'CREATE INDEX leftover_uses_meal ON leftover_uses (meal_id)',
+        ]) {
+          await customStatement(sql);
+        }
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

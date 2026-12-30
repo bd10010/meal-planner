@@ -15,6 +15,7 @@ import '../shopping/shopping_tab_bar.dart';
 import 'pantry_format.dart';
 import 'pantry_providers.dart';
 import 'shared_pantry.dart';
+import 'stored_parts.dart';
 
 /// Shopping → Pantry (2a, D-065, D-321): what's at home, "Use soon" first, then by
 /// place. Swipe right when it's used up, left when it's thrown out; a tap
@@ -135,7 +136,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                                 shown,
                                 today,
                               ))
-                                _Section(
+                                StoredSection(
                                   key: ValueKey(title),
                                   title: title,
                                   children: [
@@ -405,45 +406,6 @@ class _Empty extends StatelessWidget {
   }
 }
 
-/// A section's heading and its rows, as the shopping list's aisles.
-class _Section extends StatelessWidget {
-  const _Section({super.key, required this.title, required this.children});
-
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Text(
-              title,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ),
-          Card.filled(
-            margin: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Column(children: children),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The green of "Used up" behind a row swiped right.
-const _usedGreen = Color(0xFF2E7D32);
-
 /// One food: its name, how long it keeps, how much is left. Swipe right:
 /// used up; left: thrown out. The same food bought more than once is one
 /// row: the dates are the first one's, a swipe takes the first one.
@@ -471,14 +433,14 @@ class _ItemRow extends StatelessWidget {
     final keeps = keepsText(item, today);
     return Dismissible(
       key: ValueKey('swipe:${item.id}'),
-      background: _SwipeBack(
-        color: _usedGreen,
+      background: SwipeBack(
+        color: usedGreen,
         onColor: Colors.white,
         icon: Icons.check_circle_outline,
         label: 'Used up',
         start: true,
       ),
-      secondaryBackground: _SwipeBack(
+      secondaryBackground: SwipeBack(
         color: scheme.error,
         onColor: scheme.onError,
         icon: Icons.delete_outline,
@@ -509,49 +471,6 @@ class _ItemRow extends StatelessWidget {
                 ),
               ),
         onTap: onTap,
-      ),
-    );
-  }
-}
-
-/// What shows behind a row while it's swiped.
-class _SwipeBack extends StatelessWidget {
-  const _SwipeBack({
-    required this.color,
-    required this.onColor,
-    required this.icon,
-    required this.label,
-    required this.start,
-  });
-
-  final Color color;
-  final Color onColor;
-  final IconData icon;
-  final String label;
-
-  /// Shown at the start (left) edge: the row is swiped right.
-  final bool start;
-
-  @override
-  Widget build(BuildContext context) {
-    final parts = [
-      Icon(icon, color: onColor),
-      const SizedBox(width: 8),
-      Text(
-        label,
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(color: onColor),
-      ),
-    ];
-    return ColoredBox(
-      color: color,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Row(
-          mainAxisAlignment: start
-              ? MainAxisAlignment.start
-              : MainAxisAlignment.end,
-          children: start ? parts : parts.reversed.toList(),
-        ),
       ),
     );
   }

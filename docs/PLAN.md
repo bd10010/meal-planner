@@ -232,6 +232,7 @@ From Phase 2, it subtracts what's in the pantry at the chosen location, labels i
 
 ### Phase 3: Cooked meals, leftovers, and a food and health log
 **3a. Cooked meals and leftovers**
+*The list is built (D-350, 2026-12-29, branch `phase-3a-leftovers`). Left: the planner using real leftovers first, warnings before they expire, and frozen dishes for "From the freezer" meals.*
 - **"I made this"** on a planned meal adds the dish to the fridge. Fridge life comes from the recipe's fridge days, or a default.
 - **Quick buttons:** ate N servings, moved to freezer, threw out, not made.
 - **Fridge view** sorted by expiry, with the same swipe-to-remove as the pantry.

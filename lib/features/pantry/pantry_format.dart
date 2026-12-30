@@ -1,3 +1,4 @@
+import '../../domain/leftovers/leftovers.dart';
 import '../../domain/pantry/pantry.dart';
 import '../../domain/planner/day.dart';
 import '../plan/plan_format.dart';
@@ -18,6 +19,11 @@ String keepsText(PantryItem item, Day today) {
   if (until == null) {
     return 'Added ${_when(item.addedOn, today).toLowerCaseFirst}';
   }
+  return keepsUntilText(until, today);
+}
+
+/// How long something good until [until] keeps, food or a cooked dish.
+String keepsUntilText(Day until, Day today) {
   final days = until.difference(today);
   if (days < 0) return 'Past its date: ${_when(until, today)}';
   if (days <= useSoonDays) {
@@ -63,6 +69,15 @@ String atHomeText(List<PantryItem> items) {
   ];
   final where = 'In the ${places.join(' and ')}';
   return amounts.isEmpty ? where : '$where · ${amounts.join(' + ')}';
+}
+
+/// How long a cooked dish keeps, for its row (3a): as a pantry item, or
+/// "Frozen · made Sat 19", "Made today" with no date.
+String leftoverKeepsText(LeftoverDish dish, Day today) {
+  final made = 'made ${_when(dish.madeOn, today).toLowerCaseFirst}';
+  if (dish.place == PantryPlace.freezer) return 'Frozen · $made';
+  final until = dish.expiresOn;
+  return until == null ? capitalized(made) : keepsUntilText(until, today);
 }
 
 extension on String {

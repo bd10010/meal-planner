@@ -143,8 +143,9 @@ List<ChosenRecipe>? _chosenOn(Ref ref, ShoppingTrip trip) {
 final tripChosenProvider = Provider.autoDispose
     .family<List<ChosenRecipe>?, ShoppingTrip>(_chosenOn);
 
-/// The Shopping tab's own tabs (D-321): what to buy, and what's at home.
-enum ShoppingTab { list, pantry }
+/// The Shopping tab's own tabs (D-321): what to buy, what's at home, and
+/// the cooked dishes left over (D-350).
+enum ShoppingTab { list, pantry, leftovers }
 
 /// The one shown, kept while the app runs; the app starts on List.
 final shoppingTabProvider = NotifierProvider<ShoppingTabChoice, ShoppingTab>(
