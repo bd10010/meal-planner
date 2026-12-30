@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,7 @@ import '../../domain/recipes/recipe_enums.dart';
 import '../common/recipe_photo.dart';
 import '../common/snack.dart';
 import '../library/home_view.dart';
+import '../library/post_photos.dart';
 import '../library/social_parts.dart';
 import '../plan/plan_pickers.dart';
 import 'board_parts.dart';
@@ -78,6 +81,7 @@ class _PostFormState extends ConsumerState<_PostForm> {
       title: p.title,
       text: p.text,
       recipeId: p.recipeId,
+      photos: [for (final path in p.photos) BoardPhoto.sent(path)],
     ),
     null => BoardPostDraft(id: newId()),
   };
@@ -110,7 +114,11 @@ class _PostFormState extends ConsumerState<_PostForm> {
   bool get _changed =>
       _draft.title.trim() != _start.title ||
       _draft.text.trim() != _start.text ||
-      _draft.recipeId != _start.recipeId;
+      _draft.recipeId != _start.recipeId ||
+      _draft.photos.length != _start.photos.length ||
+      [
+        for (final (i, p) in _draft.photos.indexed) p.isSame(_start.photos[i]),
+      ].contains(false);
 
   void _set(BoardPostDraft draft) {
     setState(() {
@@ -126,6 +134,39 @@ class _PostFormState extends ConsumerState<_PostForm> {
     if (card != null && mounted) {
       _set(_draft.copyWith(recipeId: () => card.id));
     }
+  }
+
+  Future<void> _addPhotos() async {
+    final room = maxBoardPhotos - _draft.photos.length;
+    try {
+      final picked = await choosePhotos(context, ref, max: room);
+      if (picked.isEmpty || !mounted) return;
+      _set(
+        _draft.copyWith(
+          photos: [
+            ..._draft.photos,
+            // Not every phone's gallery keeps to the limit.
+            for (final p in picked.take(room)) BoardPhoto.picked(p),
+          ],
+        ),
+      );
+      if (picked.length > room) {
+        showSnack(
+          context,
+          'A post has up to $maxBoardPhotos photos; the rest were left out',
+        );
+      }
+    } on Object catch (e) {
+      debugPrint('Photos for a post: $e');
+      if (mounted) showSnack(context, "Couldn't get the photos");
+    }
+  }
+
+  void _removePhoto(int i) {
+    final photo = _draft.photos[i];
+    _set(_draft.copyWith(photos: [..._draft.photos]..removeAt(i)));
+    // One that went up in a try that failed.
+    unawaited(ref.read(boardRepositoryProvider)?.dropPhotos([photo]));
   }
 
   /// Everyone can open the recipe from now on.
@@ -159,6 +200,8 @@ class _PostFormState extends ConsumerState<_PostForm> {
           title: d.title,
           text: d.text,
           recipeId: d.recipeId,
+          photos: d.photos,
+          had: widget.post!.photos,
         );
       } else {
         await repo.addPost(
@@ -167,6 +210,7 @@ class _PostFormState extends ConsumerState<_PostForm> {
           title: d.title,
           text: d.text,
           recipeId: d.recipeId,
+          photos: d.photos,
         );
         await app.read(settingsRepositoryProvider).setBoardsNoteRead();
       }
@@ -190,11 +234,16 @@ class _PostFormState extends ConsumerState<_PostForm> {
   void _left() {
     if (_posted || !_changed) return;
     final app = ProviderScope.containerOf(context, listen: false);
+    final repo = ref.read(boardRepositoryProvider);
+    final photos = _draft.photos;
     showSnack(
       context,
       widget.post == null ? 'Your post is kept' : 'Your changes are kept',
       actionLabel: 'Throw away',
-      onAction: () => app.read(boardDraftsProvider.notifier).drop(_key),
+      onAction: () {
+        app.read(boardDraftsProvider.notifier).drop(_key);
+        unawaited(repo?.dropPhotos(photos));
+      },
     );
   }
 
@@ -276,6 +325,28 @@ class _PostFormState extends ConsumerState<_PostForm> {
                 ),
               ),
               const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: PhotoStrip(
+                  photos: [
+                    for (final p in _draft.photos)
+                      (
+                        key: p.picked?.bytes ?? p.remote!,
+                        image: switch (p.picked) {
+                          final picked? => PickedPhoto(picked),
+                          null => RemotePhoto(
+                            remote: p.remote,
+                            title: _draft.title,
+                          ),
+                        },
+                      ),
+                  ],
+                  max: maxBoardPhotos,
+                  onAdd: _busy ? null : _addPhotos,
+                  onRemove: _busy ? null : _removePhoto,
+                ),
+              ),
+              const SizedBox(height: 12),
               if (_draft.recipeId case final id?)
                 _AttachedRecipe(
                   id: id,

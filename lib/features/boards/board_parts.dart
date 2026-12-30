@@ -11,6 +11,7 @@ import '../../domain/boards/post_text.dart';
 import '../../domain/format/durations.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
+import '../library/post_photos.dart';
 import '../library/social_parts.dart';
 import '../library/social_providers.dart';
 import '../plan/plan_format.dart' show plural;
@@ -429,22 +430,40 @@ class PostTile extends StatelessWidget {
               at: p.createdAt,
               before: showBoard ? p.boardName : null,
             ),
-            Text(
-              p.title,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleMedium,
-            ),
-            if (p.text.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(
-                  p.text.replaceAll(RegExp(r'\s*\n\s*'), ' '),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        p.title,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      if (p.text.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            p.text.replaceAll(RegExp(r'\s*\n\s*'), ' '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: muted,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
+                if (p.photos.isNotEmpty) ...[
+                  const SizedBox(width: 12),
+                  _Thumbnail(post: p),
+                ],
+              ],
+            ),
             if (p.recipe case final recipe?)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -470,6 +489,41 @@ class PostTile extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A post's first photo in the list, and how many there are.
+class _Thumbnail extends StatelessWidget {
+  const _Thumbnail({required this.post});
+
+  final BoardPost post;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = post.photos.length;
+    return Semantics(
+      image: true,
+      label: plural(count, 'photo', 'photos'),
+      child: SizedBox.square(
+        dimension: 72,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ExcludeSemantics(
+                child: RemotePhoto(
+                  remote: post.photos.first,
+                  title: post.title,
+                ),
+              ),
+              if (count > 1)
+                Positioned(right: 4, bottom: 4, child: PhotoCount('$count')),
+            ],
+          ),
         ),
       ),
     );

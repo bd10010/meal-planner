@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
@@ -23,7 +25,7 @@ void main() {
     sam = Phone(server, profileId: 'p-sam', userId: 'u-sam');
     await ben.signIn('Ben Ito');
     await sam.signIn('Sam Lee');
-    bens = BoardRepository(server.as('u-ben'));
+    bens = BoardRepository(server.as('u-ben'), userId: () async => 'u-ben');
     sams = BoardRepository(server.as('u-sam'));
   });
   tearDown(() async {
@@ -194,6 +196,157 @@ void main() {
     );
     expect((all.posts.length, all.more), (32, false));
   });
+
+  BoardPhoto photo(int n, {String extension = '.jpg'}) =>
+      BoardPhoto.picked((bytes: Uint8List.fromList([n]), extension: extension));
+  Future<Uint8List?> seen(String path) =>
+      server.as('u-sam').downloadPhoto(path);
+
+  test('photos go up in their order, and everyone sees them until the post '
+      'is taken down', () async {
+    final post = await bens.addPost(
+      'p1',
+      boardId: FakeBoards.questions,
+      title: 'Is this done?',
+      photos: [
+        photo(1),
+        photo(2, extension: '.png'),
+      ],
+    );
+    expect(post.photos, hasLength(2));
+    expect(post.photos.last, matches(r'^u-ben/[0-9a-f-]{36}\.png$'));
+    // Sam and Ben aren't friends.
+    expect((await sams.feed()).posts.single.photos, post.photos);
+    expect(await seen(post.photos.first), [1]);
+    expect(await seen(post.photos.last), [2]);
+    await bens.removePost('p1');
+    expect(await seen(post.photos.first), isNull);
+    await bens.restorePost('p1');
+    expect(await seen(post.photos.first), [1]);
+  });
+
+  test('changing a post: the photos left stay, one taken off is deleted, a '
+      'new one goes up', () async {
+    final post = await bens.addPost(
+      'p1',
+      boardId: FakeBoards.questions,
+      title: 'Bread',
+      photos: [photo(1), photo(2)],
+    );
+    final [first, second] = post.photos;
+    final edited = await bens.editPost(
+      'p1',
+      title: 'Bread',
+      photos: [BoardPhoto.sent(second), photo(3)],
+      had: post.photos,
+    );
+    await pumpEventQueue();
+    expect(edited.edited, isTrue);
+    expect(edited.photos.first, second);
+    expect(await seen(edited.photos.last), [3]);
+    expect(server.photos.keys, unorderedEquals(edited.photos));
+    expect(server.photos.keys, isNot(contains(first)));
+    expect(server.photoUploads, hasLength(3));
+  });
+
+  test('sent again after the answer got lost: no photo goes up twice, and '
+      'one taken off meanwhile is deleted', () async {
+    final a = photo(1), b = photo(2);
+    server.loseAnswerTo = 'add_board_post';
+    await expectLater(
+      bens.addPost(
+        'p1',
+        boardId: FakeBoards.questions,
+        title: 'Bread',
+        photos: [a, b],
+      ),
+      says("You're offline.", offline: true),
+    );
+    // The post may be there with them: throwing it away leaves the files.
+    await bens.dropPhotos([a, b]);
+    expect(server.photos, hasLength(2));
+    final post = await bens.addPost(
+      'p1',
+      boardId: FakeBoards.questions,
+      title: 'Bread',
+      photos: [b],
+    );
+    await pumpEventQueue();
+    expect(post.photos, [b.remote]);
+    expect(server.photoUploads, hasLength(2));
+    expect(server.photos.keys, [b.remote]);
+  });
+
+  test('a post the server refuses: thrown away, its photos go too', () async {
+    final a = photo(1);
+    await expectLater(
+      bens.addPost('p1', boardId: 'gone', title: 'Bread', photos: [a]),
+      says('This board is gone.'),
+    );
+    expect(server.photos, hasLength(1));
+    await bens.dropPhotos([a]);
+    expect(server.photos, isEmpty);
+    // Wanted after all: it goes up again.
+    await bens.addPost(
+      'p1',
+      boardId: FakeBoards.questions,
+      title: 'Bread',
+      photos: [a],
+    );
+    expect(await seen(a.remote!), [1]);
+  });
+
+  test('a photo that can\'t be sent says which; the others aren\'t sent '
+      'twice', () async {
+    final good = photo(1);
+    final huge = BoardPhoto.picked((
+      bytes: Uint8List(10485761),
+      extension: '.jpg',
+    ));
+    await expectLater(
+      bens.addPost(
+        'p1',
+        boardId: FakeBoards.questions,
+        title: 'Bread',
+        photos: [good, huge],
+      ),
+      says("Photo 2 can't be sent. Try another."),
+    );
+    expect(server.boards.posts, isEmpty);
+    await bens.addPost(
+      'p1',
+      boardId: FakeBoards.questions,
+      title: 'Bread',
+      photos: [good],
+    );
+    expect(server.photoUploads, hasLength(1));
+  });
+
+  test(
+    'photos of a post long gone are deleted, once, at the next start',
+    () async {
+      final post = await bens.addPost(
+        'p1',
+        boardId: FakeBoards.questions,
+        title: 'Bread',
+        photos: [photo(1)],
+      );
+      await bens.removePost('p1');
+      await bens.boards();
+      await pumpEventQueue();
+      // Undo may still come.
+      expect(server.photos.keys, post.photos);
+      server.boards.longGone.add('p1');
+      // Not by someone else's phone.
+      await sams.boards();
+      await pumpEventQueue();
+      expect(server.photos.keys, post.photos);
+      await BoardRepository(server.as('u-ben')).boards();
+      await pumpEventQueue();
+      expect(server.photos, isEmpty);
+      expect(server.boards.posts['p1']!['photos'], isEmpty);
+    },
+  );
 
   test('offline says so, and nothing is posted', () async {
     server.offline = true;
