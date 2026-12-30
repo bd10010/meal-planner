@@ -74,18 +74,19 @@ Future<void> befriendSam(FakeSyncServer server, Phone phone) async {
   });
 }
 
-/// Scrolls the Library's Home until [f] is in sight.
+/// Scrolls the Library's Home until [f] is in sight, from the top: two
+/// recipes with the same score are sorted by their random ids, so [f] can
+/// be above where the list stands (L-332).
 Future<void> homeDownTo(WidgetTester tester, Finder f) async {
-  await tester.scrollUntilVisible(
-    f,
-    200,
-    scrollable: find
-        .descendant(
-          of: find.byKey(const PageStorageKey('library-home')),
-          matching: find.byType(Scrollable),
-        )
-        .first,
-  );
+  final list = find
+      .descendant(
+        of: find.byKey(const PageStorageKey('library-home')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  tester.state<ScrollableState>(list).position.jumpTo(0);
+  await tester.pumpAndSettle();
+  await tester.scrollUntilVisible(f, 200, scrollable: list);
   await tester.pumpAndSettle();
 }
 
