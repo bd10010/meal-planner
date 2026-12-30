@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app/app.dart';
+import 'app/looks.dart';
 import 'data/account/supabase_account_backend.dart';
 import 'data/sync/supabase_sync_backend.dart';
 import 'data/providers.dart';
@@ -71,6 +72,18 @@ Future<void> main() async {
       weighInAlertsProvider.overrideWithValue(weighIns),
     ],
   );
+
+  // The look is read before the first frame, so the app never opens in one
+  // and changes to another (D-430). If that fails, it opens in the standard
+  // look.
+  container.listen(savedLookProvider, (_, _) {});
+  try {
+    await container
+        .read(savedLookProvider.future)
+        .timeout(const Duration(seconds: 3));
+  } catch (e, st) {
+    debugPrint('Look unavailable: $e\n$st');
+  }
 
   // A tap on a meal reminder opens its recipe; on the weigh-in reminder,
   // the Weight page.

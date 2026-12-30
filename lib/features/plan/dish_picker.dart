@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/looks.dart';
 import '../../data/providers.dart';
 import '../../domain/format/durations.dart';
 import '../../domain/planner/day.dart';
@@ -302,7 +303,7 @@ class _DishPickerSheetState extends ConsumerState<_DishPickerSheet> {
                     borderRadius: BorderRadius.circular(28),
                     borderSide: BorderSide.none,
                   ),
-                ),
+                ).borderless,
               ),
             ),
             Expanded(

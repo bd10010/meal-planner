@@ -51,7 +51,7 @@ Entry format:
 **Decision:**
 - Database: `drift` + `drift_flutter` (reactive queries, migrations). *(The FTS5 full-text search first planned here is superseded by D-019.)*
 - State: `flutter_riverpod`. Navigation: `go_router`, with bottom tabs Plan · Library · Shopping · Pantry · More. *(Boards takes Pantry's place, and Pantry is a tab in Shopping: D-321.)*
-- UI: Material 3 with the wallpaper colors through `dynamic_color`, **pinned to 1.8.1** (L-008), and `table_calendar`.
+- UI: Material 3 with the wallpaper colors through `dynamic_color`, **pinned to 1.8.1** (L-008), and `table_calendar`. *(Wallpaper colors are now only the look Original's: D-430.)*
 **Why:** The app has many related tables and live-updating screens (plan, shopping list, pantry), which Drift's reactive queries and Riverpod handle well.
 **Rejected:** a plain ChangeNotifier store as in Reminders (D-016 there). Fine for a prototype, but this app's data is bigger and more relational from the start.
 **Revisit if:** Riverpod adds more friction than it removes.
@@ -2300,3 +2300,16 @@ The "+" on each empty meal and the Plan meals button are right there.
 **Claude's reading of "like":** a card of explanation over a screen that works without it. **Kept:** cards that hold the way forward (New shopping period, Plan together, Continue with Google), Home's "Other people can see your recipes too" (said once, then OK), and the message in the middle of a page that is otherwise blank (Shopping, Pantry, Leftovers, Timers).
 **From now on:** don't add a help card above content.
 **Revisit if:** the owner wants the blank pages' messages gone or shorter too.
+
+## D-430 (2026-12-30) A new look in four colors, and a switch back to the old one: More → Theme (amends D-006's wallpaper colors; no schema change)
+**The owner:** "is there a way we can make the ui slightly more stylish and trendy in the way it looks and color scheme... maybe when you implement this, make sure it can be undone in case i dont like".
+- **More → Theme** has five looks; a tap changes the whole app at once. **Matcha** (leaf green, butter yellow; the standard one), **Raspberry** (deep pink, pistachio), **Blueberry** (blue violet, pink), **Tangerine** (orange, mint), and **Original**: exactly the app from before, wallpaper color and Android's font included. Going back is one tap, with nothing to install.
+- **What the new looks share** (`lib/app/looks.dart`): titles in Bricolage Grotesque and the rest in Figtree (both in `assets/fonts/`, open license); white cards on a very pale page instead of one tint over everything (dark mode: nearly black, with lifted cards); the "+" and what's chosen in the full accent color; chips, segments and search boxes as pills without lines; rounder cards, boxes and tick boxes.
+- **"Slightly":** only colors, fonts and shapes. Nothing moved and no spacing or text size changed, so every screen works as the owner knows it.
+- **Colors go through the same Material roles as before** (D-061), so a screen never asks which look is on. A new screen gets all five for free, as long as it takes its colors from `Theme.of(context).colorScheme` and doesn't name its own.
+- **Every text and background pair is tested** for contrast (4.5 or more), in each look, light and dark (`test/features/look_test.dart`).
+- **Saved** as `look` in `app_settings`. It's read before the first frame, so the app never opens in one look and jumps to another. Light or dark still follows the phone.
+- **A search box** (filled, round, no line) ends its decoration with `.borderless`, or the new looks draw a line around it: they set `enabledBorder` for all text boxes, which wins over a box's own `border`.
+**Claude's choices:** the colors and their names, the fonts, and that the new look is on after the update (the owner asked for it; Original is there for not liking it).
+**Rejected:** only a git revert as the way back (the owner would have to ask and wait for an install); wallpaper colors in the new style (they'd undo the picked color pairs; offer it if they miss their wallpaper's color); a new layout ("slightly").
+**Revisit if:** the owner settles on one (the others could go), wants their wallpaper's color in the new style, or never goes back to Original.

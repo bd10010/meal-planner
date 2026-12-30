@@ -1116,3 +1116,15 @@ Rules written on ideal line positions passed at once. Real recognition then show
 ## L-411 (2026-12-30) The example promised to the owner was the one the rule threw out
 **Symptom:** the limit for a counted item's price was 2 times the built-in one, which sounded careful. The $1.29 pepper from the question to the owner is 2.3 times.
 **Rule:** the first test of a rule is the very example the owner was given, before the edge cases.
+
+## L-430 (2026-12-30) Titles set in the theme came out small: a ThemeData's own text styles have no sizes
+**Symptom:** with `appBarTheme: AppBarTheme(titleTextStyle: base.textTheme.titleLarge…)`, "Meal plan" was drawn at 14 instead of 22. The tests passed; a picture showed it.
+**Root cause:** `ThemeData(...).textTheme` holds only fonts and colors. `Theme.of` adds the sizes (`typography.englishLike`) when a widget asks, but a style put into `appBarTheme`, `dialogTheme` or a button's `ButtonStyle` never goes through that.
+**Fix:** those parts' styles come from `base.typography.englishLike.merge(textTheme)`.
+**Rule:** a text style given to a part's theme needs its size in it. `look_test.dart` checks a few.
+
+## L-431 (2026-12-30) Changing the theme while the app runs crashed on text styles that can't blend
+**Symptom:** the first tap from a new look to Original threw "Failed to interpolate TextStyles with different inherit values".
+**Root cause:** `MaterialApp` blends the old theme into the new one. The styles from L-430's merge have `inherit: false`; a plain `ThemeData.textTheme`'s have `inherit: true`.
+**Fix:** `ThemeData.textTheme` gets the styles without the merge; only the parts' own styles get the merged ones.
+**Rule:** a theme that can be changed in the app is tested by changing it, through every look and back. Opening the app in each one doesn't show this.

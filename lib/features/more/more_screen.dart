@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/looks.dart';
 import '../../app/router.dart';
 
 import '../../data/providers.dart';
@@ -83,6 +84,14 @@ class MoreScreen extends ConsumerWidget {
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => openTimers(context),
+          ),
+          // How the app looks (D-430).
+          ListTile(
+            leading: const Icon(Icons.palette_outlined),
+            title: const Text('Theme'),
+            subtitle: Text(ref.watch(lookProvider).label),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Paths.looks),
           ),
           // The owner's setting (D-064, D-065): on from the day it's
           // turned on; meals before then are never touched.

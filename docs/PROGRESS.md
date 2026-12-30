@@ -6,6 +6,27 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-30, evening (session "UI styling and color scheme refresh": a new look in four colors, with the old one a tap away; D-430)
+- **The owner:** "make the ui slightly more stylish and trendy in the way it looks and color scheme ... make sure it can be undone in case i dont like".
+- **Where:** branch **`phase-1ak-new-look`**, worktree **`B:\Personal\Meal-Plan_look`**, from `main` at `c7f5dc9`. No schema or server change, no new package; two fonts in `assets/fonts/` (0.5 MB). For the combined build (D-330). Not on a device.
+- **What:** More → **Theme**: Matcha (standard), Raspberry, Blueberry, Tangerine, and Original, the app exactly as it was. All of it, and why: D-430. Code: `lib/app/looks.dart`, `lib/features/more/look_screen.dart`.
+- **Tests:** **all 1428 passed** (`python tool/run_tests.py`, 290 s) at `60d84d9`, which has `combined-2026-12-30b` (`ea56be8`: clear names and no help cards) in it, so this run counts for those two as well. 16 are new. Analyze (in pieces: the whole of `lib/features` at once crashed again, L-310) and format clean.
+- **Seen as pictures from a widget test** (`scratch/pics.sh` in the worktree): 29 screens in Matcha, light; the same in Blueberry, dark; the main ones in the rest. After the merge the main screens again, in all five, and at 1.5 times the text size in Matcha and Original: both cut off the same few things (filter chips, a day's heading), so the new fonts make nothing worse.
+- **When merging:**
+  - The app's theme is no longer `buildTheme` in `app.dart` but `themeFor` in `looks.dart`. `_originalTheme` there must stay as it is.
+  - A new search box on another branch (filled, round, `BorderSide.none`) needs `.borderless` after its `InputDecoration(...)`, or it gets a line around it. A text box with `InputBorder.none` needs that as `enabledBorder` and `focusedBorder` too.
+  - Likely conflicts, all small: the imports of `library_screen.dart`, `social_parts.dart`, `dish_picker.dart`, `plan_pickers.dart`, `pantry_screen.dart` (one line each); `more_screen.dart` with `phase-1ah-clear-names` (Theme sits after Timers).
+- **On the emulator:** the app opens in Matcha; More → Theme, tap each one: the whole app changes at once. Close the app and open it again: no flash of another look. Original: compare with a picture from before (wallpaper color, Android's font). Dark mode. The largest font size on Plan and Shopping. A photo recipe's page and Home with real photos.
+- **To ask the owner:** which one they like, and whether they miss their wallpaper's color.
+- **Merge message:**
+  ```
+  Merge phase-1ak-new-look: a new look in four colors, the old one kept
+
+  New fonts, white cards on a pale page, pill-shaped chips and a full
+  accent color. More -> Theme picks Matcha, Raspberry, Blueberry or
+  Tangerine, or Original, which is the app exactly as it was. No schema
+  change. D-430, L-430, L-431.
+
 ## Status as of 2026-12-30, evening (session "Clearer labels": new names and shorter texts across the app; D-405, D-406, L-405)
 - **The owner:** "library should say recipes instead … my foods implies i own all them … go through the app and see where labels can be made more [intuitive] … long descriptive text, consider either shortening or maybe better putting in a help button", and "if there are any visual elements that might be made more intuitive, feel free to do that as well".
 - **Where:** branch **`phase-1ah-clear-names`**, worktree **`B:\Personal\Meal-Plan_names`**, from `main` at `f243738`. **No schema or server change (v26).** Not on the emulator or the phone. The combining session merges it (D-330), **before** `phase-1ai-meal-formulas` and `phase-5k-receipt-prices`. `phase-1aj-no-help-cards` (from `main`) can go before or after it: where they conflict (`_Intro`, `_SharedIntro` in `plan_screen.dart`), take its deletion.

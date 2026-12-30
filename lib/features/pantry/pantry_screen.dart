@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/looks.dart';
 import '../../data/providers.dart';
 import '../../domain/pantry/pantry.dart';
 import '../../domain/pantry/pantry_choice.dart';
@@ -687,7 +688,7 @@ class _SearchField extends StatelessWidget {
             borderRadius: BorderRadius.circular(28),
             borderSide: BorderSide.none,
           ),
-        ),
+        ).borderless,
       ),
     );
   }
