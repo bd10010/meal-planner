@@ -6,6 +6,19 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, night (session "Remove cook mode option": cook mode is gone, D-380; waits for the combined build)
+- **The owner:** "can we get rid of/hide cook mode option. not a fan". Branch **`phase-1af-no-cook-mode`**, worktree **`B:\Personal\Meal-Plan_nocook`**, from `main` at `3905417`. No schema or server change.
+- **Tests:** analyze clean; `recipe_cooking_test.dart` (was `cook_mode_test.dart`), `timers_test.dart` and `editor_test.dart` pass (22). **Full run still to do**, by turns. Not on a device.
+- **On the emulator:** a recipe's ⋮ has Edit, then Send, no Cook mode. Start a timer from a step: the snack sits above the timer bar.
+- **Conflicts:** `phase-1ag-recipe-menu` (the timer button) changes `recipe_screen.dart` and `timers_test.dart` next to what's removed here: keep its corner-clock test, drop the "cook mode" one.
+- **Merge message:**
+  ```
+  Merge phase-1af-no-cook-mode: cook mode is removed
+
+  The recipe page is the only page to cook from (D-380). It still keeps
+  the screen on and has the step timers.
+  ```
+
 ## Status as of 2026-12-29, late (session "Single shared emulator for testing sessions": one combined emulator test instead of one per session, D-330)
 - **The owner** agreed to D-330. This session is the combining one. The sessions below were messaged: no emulator, say when ready to merge.
 - **Waiting for** (nothing merged yet; all from `main` at `99d591c` or just before it):

@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 /// Keeps the phone's screen on while any page that asked for it is open
-/// (the recipe page, cook mode). Counted, so closing cook mode doesn't let
-/// the screen sleep while the recipe page under it is still open.
+/// (the recipe page). Counted, so closing a recipe opened from another one
+/// doesn't let the screen sleep while the first is still open.
 ///
 /// Best effort: if the plugin fails (or in widget tests, which have no
 /// plugins), the screen just dims as usual. Android drops the flag by itself

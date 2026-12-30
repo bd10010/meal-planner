@@ -155,25 +155,15 @@ class ServingsStepper extends StatelessWidget {
 
 /// Ingredients with amounts scaled by [factor], under their group headings.
 class IngredientList extends StatelessWidget {
-  const IngredientList({
-    super.key,
-    required this.ingredients,
-    this.factor = 1,
-    this.large = false,
-  });
+  const IngredientList({super.key, required this.ingredients, this.factor = 1});
 
   final List<RecipeIngredient> ingredients;
   final double factor;
 
-  /// Bigger text, for cook mode.
-  final bool large;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final style = large
-        ? theme.textTheme.titleLarge
-        : theme.textTheme.bodyLarge;
+    final style = theme.textTheme.bodyLarge;
     final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant);
     final children = <Widget>[];
     String? group;
@@ -202,7 +192,7 @@ class IngredientList extends StatelessWidget {
       );
       children.add(
         Padding(
-          padding: EdgeInsets.symmetric(vertical: large ? 6 : 3),
+          padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

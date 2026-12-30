@@ -1,6 +1,6 @@
 // Timers on screen (1f, D-070, D-071): the Timers screen and its cards, the
 // timer bar, the chips on a recipe's steps, the recipe page's Timer button,
-// cook mode, asking for notifications, and the ways a notification reaches
+// asking for notifications, and the ways a notification reaches
 // the app (a tap, a button, coming back to the app).
 
 import 'package:flutter/material.dart';
@@ -299,6 +299,11 @@ void main() {
     expect(inChips('20:00'), findsOneWidget);
     expect(inBar(find.text('Chili · step 2')), findsOneWidget);
     expect(inBar(find.text('20:00')), findsOneWidget);
+    // The snack's Undo floats above the bar, not over it (L-073).
+    expect(
+      tester.getRect(find.byType(SnackBar)).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(TimerBar)).top),
+    );
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
@@ -377,52 +382,6 @@ void main() {
     expect(inBar(find.text('Chili')), findsOneWidget);
     expect(inBar(find.text('2:30')), findsOneWidget);
     expect(inBar(find.text('+1')), findsOneWidget);
-  });
-
-  testWidgets("cook mode: a step's time starts a timer, and the bar sits "
-      'above Back and Next', (tester) async {
-    final db = await pumpApp(tester, overrides: [clock]);
-    await addRecipe(db, 'Chili', steps: ['Simmer 20 to 25 minutes.', 'Serve.']);
-    await openRecipe(tester, 'Chili');
-    await tester.tap(find.byTooltip('Show menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Cook mode'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Start'));
-    await tester.pumpAndSettle();
-    expect(find.text('Step 1 of 2'), findsOneWidget);
-    expect(inBar(find.byType(InkWell)), findsNothing);
-
-    await tester.tap(find.byTooltip('Start a 20 min timer'));
-    await tester.pumpAndSettle();
-    expect(find.text('Started Chili · step 1 · 20 min'), findsOneWidget);
-    expect(inChips('20:00'), findsOneWidget);
-    expect(inBar(find.text('Chili · step 1')), findsOneWidget);
-
-    Rect button(String label) => tester.getRect(
-      find
-          .ancestor(
-            of: find.text(label),
-            matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
-          )
-          .first,
-    );
-    final bar = tester.getRect(find.byType(TimerBar));
-    expect(bar.height, greaterThanOrEqualTo(48));
-    expect(bar.bottom, lessThanOrEqualTo(button('Back').top));
-    expect(bar.bottom, lessThanOrEqualTo(button('Next').top));
-    // The snack's Undo floats above them, not over Next (L-073).
-    expect(
-      tester.getRect(find.byType(SnackBar)).bottom,
-      lessThanOrEqualTo(bar.top),
-    );
-
-    // It stays while going through the steps (Next taps through the snack's
-    // time on screen).
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    expect(find.text('Step 2 of 2'), findsOneWidget);
-    expect(inBar(find.text('Chili · step 1')), findsOneWidget);
   });
 
   testWidgets('notifications refused: the timer runs anyway; a snack and the '

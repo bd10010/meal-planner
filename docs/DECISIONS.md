@@ -166,6 +166,7 @@ Entry format:
 **Revisit if:** the owner wants pull requests on GitHub again. Then install `gh` (`winget install GitHub.cli`) and have the owner run `gh auth login` once.
 
 ## D-024 (2026-12-15) Changes after the owner's first try on the phone
+**Superseded in part by D-380:** cook mode is gone from the ⋮ menu too.
 **Decision:**
 - **No Cook button on the recipe page.** The owner found cook mode (one step per full screen) pointless and prefers to cook from the normal scrolling page. Cook mode stays reachable from the recipe page's ⋮ menu. The recipe page itself now **keeps the screen on while it's open** (`ScreenAwake`, counted, so closing cook mode doesn't undo it). "Add to plan" (1c) stays where the buttons were. The owner suggested a **timer button** there instead; it comes with timers (1f, D-010).
 - **Time filter says "Less than …" and takes any number.** The sheet ("Ready in") offers Any time, Less than 15 min / 30 min / 45 min / 1 h / 1 h 30 min, a "Custom…" chip that asks for minutes, and the custom value as a chosen chip when set. The filter chip reads "Less than 25 min". A limit still **includes** recipes that take exactly that long (recipe times are estimates; "less than 30 min" should show the 30-minute meals).
@@ -1003,6 +1004,7 @@ Entry format:
 **Revisit if:** the text times pick up wrong numbers in the owner's recipes, or the owner wants the bar somewhere else.
 
 ## D-072 (2026-12-16) No Cook mode switch: the recipe page keeps the screen on whenever it's open
+**Superseded in part by D-380:** ⋮ → Cook mode is gone; the screen still stays on.
 **Decision:** The owner, asked by the timers session in session 18: "screen should stay on whenever recipe is open. dont worry about the switch again like i said i forgot you were implementing when screen is on feature". So there's no Cook mode switch: the recipe page keeps the screen on while it's open, as it has since D-024 (`ScreenAwake`), and ⋮ → Cook mode keeps its name. Whether the screen really stays on on the phone is still unchecked (the owner: "havent checked actually").
 **Supersedes** D-053 item 2's switch.
 **Why:** the owner's words.
@@ -2066,3 +2068,9 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 **Rejected:** an emulator per session (memory); merging straight into `main` before the test (`main` has to stay fit for the phone).
 **Cost:** a bug can be harder to trace to its feature, and layout problems, which tests mostly miss, show up later.
 **Revisit if:** the combined test keeps finding so much that fixing it takes longer than the separate checks did. A session working alone checks on the emulator as before.
+
+## D-380 (2026-12-29) Cook mode is removed (finishes D-024; amends D-072; no schema change)
+**Decision:** The owner: "can we get rid of/hide cook mode option. not a fan". ⋮ → Cook mode, its screen (`cook_mode_screen.dart`), its route (`/recipe/:id/cook`) and `IngredientList`'s `large` are gone. The recipe page is the only page to cook from: it still keeps the screen on, scales the amounts, shows the chosen method's steps, and has the step timers and the timer bar.
+**Why:** the owner's words, for the second time (D-024). Nothing else used the screen.
+**Rejected:** only hiding the menu entry (a screen nobody can reach still has to be kept working).
+**Revisit if:** the owner asks for bigger text while cooking. Make the recipe page's text bigger then; the old screen is in git before this branch.
