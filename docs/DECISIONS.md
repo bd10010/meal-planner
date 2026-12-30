@@ -2233,3 +2233,28 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 - **Only a copy of that very recipe** (`recipes.copied_from`, D-312). The bookmark is filled by name (D-303), so it can stand for a recipe you wrote yourself: that one is never removed; the message says "You have your own recipe called “Chili”", with Open.
 - **Copies saved before v25** don't know where they came from, so they count as your own: delete them from their page.
 **Rejected:** asking first (Undo is enough); filling the bookmark by `copied_from` alone (saving a second recipe with the same name is refused, D-027).
+
+## D-420 (2026-12-30) Plans use the food at home: the pantry's and the leftovers list's (rest of 2a's and 3a's plan; no schema change)
+**The owner:** "implement planning around food that we already have". The details are Claude's; the owner hasn't tried it yet.
+**Decision:**
+- **A setting, on by default:** Plan settings → **Food you have**: Off · **Prefer** · As much as possible. Kept with presets and Last used (`PlanSettings.useHome`); presets from before count as Prefer.
+- **The pantry:** a recipe is likelier to be picked the more of its ingredients are at home, and much likelier when it uses something close to its date. Mains, sides, desserts, drinks and single items alike.
+  - "At home" is what the shopping list means by it (D-065): the same matching, only while the item is good on that day, an item without an amount counts as enough. Staples and optional lines count for nothing.
+  - Each dish takes its share, so two dinners don't both count on the same chicken. Food that other meals take first is left out: those before the plan, and those in it that Generate keeps. Must include's dishes take theirs before the rest is picked.
+  - Which pantry: the one your own meals use (D-290), so a shared one works too.
+  - How strong: 41 recipes, one of which uses spinach that's good for two more days (its other two ingredients aren't there). Out of 200 plans of a week, it came in time 13 times with Off, 155 with Prefer, 200 with As much as possible. When it uses only a quarter of the spinach: 13, 119, 200. Using half of an item counts as saving it, because a dinner for one rarely finishes a pack.
+  - Everything else still holds: no repeats, limits, Leave out, targets, budget.
+- **Leftovers first:** dishes on the leftovers list go on the plan before anything is cooked, the soonest date first, one meal a day, on the meal the Leftovers setting sends extra servings to (lunch when lunches are planned, else dinner). Also on a meal set to eat leftovers when no earlier meal of the plan can give it any.
+  - Sides cooked with the dish come along. Only when there's enough for everyone eating. Never past its date, on a Must include meal, a meal that leaves that dish out, or with "No leftovers". Not on a lunch that's over.
+  - A dish eaten as leftovers isn't cooked fresh within "no repeats" of that day (a frozen one from weeks ago would otherwise come up again).
+  - The planned meal points at the cooked one (`leftoverOfId`), so D-350's rules do the rest: the list says "Planned for…", and marking it Made takes the servings off.
+  - The freezer's only with As much as possible: they keep, and may be saved for a busy day.
+- **The proposed plan says so:** at the top "Uses 3 foods and 1 meal of leftovers you have." and "Won't keep and not in this plan: milk (use by Fri 18)."; on a dish "Uses your spinach and eggs", or "Leftovers you have". What's at home in full isn't "to freeze when you shop" there.
+**Not yet:**
+- Dishes added to Leftovers by hand ("Mom's lasagna"): a planned meal can't point at one without a schema change.
+- The budget counts food you have at its full price.
+- The Plan tab's own "Freeze when you shop" doesn't look at the pantry.
+- Leftovers take the earliest day they can, even when raw food goes off sooner.
+- 3a's warning before something expires, and picking a dish for a "From the freezer" meal by hand.
+**Rejected:** a separate "What can I make?" screen (a second place to decide what to eat); planning only what's fully at home (few recipes ever are).
+**Revisit if:** plans feel samey because the same foods are always there, or food still goes to waste with Prefer.

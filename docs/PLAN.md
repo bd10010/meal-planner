@@ -228,11 +228,11 @@ From Phase 2, it subtracts what's in the pantry at the chosen location, labels i
 - **Shelf life** comes from bundled USDA FoodKeeper data (by category and storage) and can be changed per item. Spoiled items count as unavailable and go back on shopping lists.
 - **Receipt scan:** document scanner → OCR → line parser (item, quantity, price) → review screen with a best-guess ingredient match. Saving creates pantry items and records prices. Every correction is remembered in `receipt_aliases`.
 - **Recipe from a photo:** the same scanner and OCR, then rules (Ingredients/Directions headings, lines that start with quantities) fill the recipe form.
-- **Planner and shopping list now use the pantry:** they prefer soon-to-expire items and subtract what you already have. Recipe costs are estimated from your price history.
+- **Planner and shopping list now use the pantry:** they prefer soon-to-expire items and subtract what you already have. Recipe costs are estimated from your price history. *(The planner's half is built: D-420, `phase-2d-plan-home-food`.)*
 
 ### Phase 3: Cooked meals, leftovers, and a food and health log
 **3a. Cooked meals and leftovers**
-*The list is built (D-350, 2026-12-29, branch `phase-3a-leftovers`). Left: the planner using real leftovers first, warnings before they expire, and frozen dishes for "From the freezer" meals.*
+*The list is built (D-350, 2026-12-29, branch `phase-3a-leftovers`). The planner puts them on the plan first (D-420). Left: warnings before they expire, dishes added by hand in plans, and picking a frozen dish for a "From the freezer" meal.*
 - **"I made this"** on a planned meal adds the dish to the fridge. Fridge life comes from the recipe's fridge days, or a default.
 - **Quick buttons:** ate N servings, moved to freezer, threw out, not made.
 - **Fridge view** sorted by expiry, with the same swipe-to-remove as the pantry.

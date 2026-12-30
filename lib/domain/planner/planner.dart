@@ -5,11 +5,13 @@ import '../recipes/versions.dart';
 import '../storage/shelf_life.dart';
 import 'aim.dart';
 import 'day.dart';
+import 'home_food.dart';
 import 'plan_enums.dart';
 import 'plan_settings.dart';
 import 'sides.dart';
 
 export 'aim.dart';
+export 'home_food.dart';
 
 /// A recipe as the planner sees it. The data layer fills it in from the
 /// library; [ingredientNames] are lower-case.
@@ -346,6 +348,7 @@ class PlannedMealDraft {
     required this.servings,
     required this.people,
     this.leftoverOf,
+    this.madeMealId,
     this.position = 0,
     this.course = DishCourse.main,
     this.portion = 1,
@@ -370,6 +373,10 @@ class PlannedMealDraft {
   /// [position]).
   final MealKey? leftoverOf;
 
+  /// For leftovers that are at home already (D-420): the cooked meal on
+  /// the calendar they're from. [leftoverOf] is null then.
+  final String? madeMealId;
+
   /// Its place among the meal's dishes, from 0.
   final int position;
 
@@ -392,6 +399,7 @@ class PlannedMealDraft {
     int? servings,
     int? people,
     MealKey? Function()? leftoverOf,
+    String? Function()? madeMealId,
     int? position,
     double? portion,
   }) => PlannedMealDraft(
@@ -403,6 +411,7 @@ class PlannedMealDraft {
     servings: servings ?? this.servings,
     people: people ?? this.people,
     leftoverOf: leftoverOf == null ? this.leftoverOf : leftoverOf(),
+    madeMealId: madeMealId == null ? this.madeMealId : madeMealId(),
     position: position ?? this.position,
     course: course,
     portion: portion ?? this.portion,
@@ -413,7 +422,8 @@ class PlannedMealDraft {
       '$day ${slot.name}#$position ${course.name} ${mode.name} $recipeId'
       '${variantId == null ? '' : '/$variantId'} ×$servings'
       '${portion == 1 ? '' : ' you×$portion'}'
-      '${leftoverOf == null ? '' : ' of ${leftoverOf!.$1} ${leftoverOf!.$2.name}'}';
+      '${leftoverOf == null ? '' : ' of ${leftoverOf!.$1} ${leftoverOf!.$2.name}'}'
+      '${madeMealId == null ? '' : ' of $madeMealId'}';
 }
 
 /// One dish's place in the calendar: its meal and its position there.
@@ -522,6 +532,15 @@ const _leftoverSources = {MealSlot.brunch, MealSlot.lunch, MealSlot.dinner};
 /// of the plan's share of it, and portions grow only while the plan is
 /// within it. Servings are worked out at the end ([settleServings]).
 ///
+/// Food at home (D-420): with [home] and [PlanSettings.useHome] on, every
+/// pick is weighted by what the dish would use of the pantry
+/// ([homeWeight]), less what the plan's dishes so far took ([HomePool]).
+/// What the leftovers list has goes on the plan before anything is cooked,
+/// soonest date first: a meal a day, where the leftovers rule sends them
+/// (with [UseHome.most] any brunch, lunch or dinner, and from the freezer
+/// too), and on meals that ask to eat leftovers and have no meal of the
+/// plan to get them from. Never where Must include put a dish.
+///
 /// [kept] meals keep their slots; [recentMeals] (day, recipe id) are what
 /// was planned or cooked before, for the no-repeat window.
 PlanResult generatePlan({
@@ -533,6 +552,7 @@ PlanResult generatePlan({
   Day? shoppingDay,
   DateTime? now,
   PlanTargets? targets,
+  HomeFood? home,
   required int seed,
 }) {
   final random = Random(seed);
@@ -581,6 +601,8 @@ PlanResult generatePlan({
   // Leftovers the meals ask for: source → the meal eating them.
   final feeds = <MealKey, MealKey>{};
   final wanted = <MealKey>{};
+  // Meals asking for leftovers that no meal of the plan can give them.
+  final unfed = <MealKey>[];
   for (final key in slots) {
     final l = asks[key]!.leftovers;
     if (l == null || l.choice != LeftoverChoice.cookExtra) continue;
@@ -618,10 +640,7 @@ PlanResult generatePlan({
       }
     }
     if (source == null) {
-      warnings.add(
-        'No meal before ${_mealOn(want)} to make leftovers from: '
-        "it's cooked fresh.",
-      );
+      unfed.add(want);
     } else {
       feeds[source] = want;
       wanted.add(want);
@@ -730,6 +749,23 @@ PlanResult generatePlan({
       if (byId[k.recipeId]?.ingredientNames case final names?) ...names,
   }..removeAll(_staples);
 
+  // The food at home (D-420), less what each dish planned so far takes.
+  final useHome = settings.useHome;
+  final atHome = home == null || useHome == UseHome.off || home.items.isEmpty
+      ? null
+      : HomePool(home);
+
+  /// [fit] with what a dish of the meal at [key] would use from home; as
+  /// it is without any.
+  double Function(PlannerRecipe)? homeFit(
+    MealKey key,
+    double Function(PlannerRecipe)? fit,
+  ) => atHome == null
+      ? fit
+      : (r) =>
+            (fit?.call(r) ?? 1) *
+            homeWeight(atHome.use(r.id, asks[key]!.people, key.$1), useHome);
+
   /// The recipes of [pool] that may be a [course] dish of the meal at
   /// [key], with its limits and what it leaves out (see [_candidates]);
   /// [eatenOn]: the meal its leftovers are eaten at, which mustn't leave it
@@ -783,6 +819,7 @@ PlanResult generatePlan({
       onThisMeal: onThisMeal,
     ));
     planned.addAll(choice.recipe.ingredientNames.difference(_staples));
+    atHome?.take(choice.recipe.id, asks[key]!.people, key.$1);
   }
 
   bool holds(MealKey key, String id) =>
@@ -901,6 +938,92 @@ PlanResult generatePlan({
       storageRelaxed: storageRelaxed,
     ), onThisMeal: false);
   }
+
+  // Leftovers at home (D-420), before anything is cooked.
+  final eatUp = <MealKey, List<HomeLeftover>>{};
+  if (home != null && useHome != UseHome.off) {
+    var there = [
+      for (final l in home.leftovers)
+        if (byId.containsKey(l.recipeId) &&
+            (useHome == UseHome.most || !l.frozen))
+          l,
+    ]..sort(HomeLeftover.byDate);
+
+    /// Whether leftovers of its own go on the meal at [key].
+    bool takesLeftovers(MealKey key) {
+      final (day, slot) = key;
+      final dishes = asks[key]!.dishes;
+      if (!isOpen(key) ||
+          reserved.containsKey(key) ||
+          wanted.contains(key) ||
+          feeds.containsKey(key) ||
+          dishes.mains == 0 ||
+          dishes.mainFrom == MainFrom.items ||
+          choiceAt(key) == LeftoverChoice.never ||
+          choiceAt(key) == LeftoverChoice.cookExtra) {
+        return false;
+      }
+      // Lunch is over by the evening.
+      if (now != null &&
+          slot.timeOn(day).add(const Duration(hours: 2)).isBefore(now)) {
+        return false;
+      }
+      if (unfed.contains(key)) return true;
+      return useHome == UseHome.most
+          ? settings.leftovers != LeftoverRule.off &&
+                _leftoverSources.contains(slot)
+          : slot == settings.leftovers.targetFor(settings.mealsOn(day));
+    }
+
+    for (final key in slots) {
+      if (there.isEmpty || !takesLeftovers(key)) continue;
+      final (day, slot) = key;
+      final people = asks[key]!.people.toDouble();
+      bool fits(HomeLeftover l) =>
+          l.servings >= people - 1e-9 &&
+          l.goodOn(day) &&
+          !_leavesOut(asks[key]!.leaveOut, byId[l.recipeId]!);
+      final main = there.where((l) {
+        final r = byId[l.recipeId]!;
+        return fits(l) &&
+            !r.sideOnly &&
+            (fitsMeal(r, slot) ||
+                (_leftoverSources.contains(slot) &&
+                    (fitsMeal(r, MealSlot.lunch) ||
+                        fitsMeal(r, MealSlot.dinner)))) &&
+            // Not the same dish twice in a day.
+            !eatUp.entries.any(
+              (e) =>
+                  e.key.$1 == day &&
+                  e.value.any((x) => x.recipeId == l.recipeId),
+            );
+      }).firstOrNull;
+      if (main == null) continue;
+      final meal = [
+        main,
+        for (final l in there)
+          if (l.cookedOn == main.cookedOn &&
+              l.cookedFor == main.cookedFor &&
+              byId[l.recipeId]!.sideOnly &&
+              fits(l))
+            l,
+      ];
+      eatUp[key] = meal;
+      // Not cooked fresh a few days before or after it either.
+      for (final l in meal) {
+        use(l.recipeId, day);
+      }
+      there = [for (final l in there) meal.contains(l) ? l.less(people) : l];
+    }
+  }
+  for (final want in unfed) {
+    if (eatUp.containsKey(want)) continue;
+    warnings.add(
+      'No meal before ${_mealOn(want)} to make leftovers from: '
+      "it's cooked fresh.",
+    );
+  }
+
   // Nor another version of an included dish (D-230).
   final includedDishes = {for (final id in included) byId[id]?.dishKey ?? id};
   final others = included.isEmpty
@@ -987,7 +1110,7 @@ PlanResult generatePlan({
       planned,
       daysAfter,
       random,
-      fit: fit,
+      fit: homeFit(key, fit),
     );
     return (
       recipe: recipe,
@@ -1045,7 +1168,7 @@ PlanResult generatePlan({
         planned,
         daysAfter,
         random,
-        fit: fit,
+        fit: homeFit(key, fit),
       );
       picked.add((
         recipe: recipe,
@@ -1108,7 +1231,7 @@ PlanResult generatePlan({
           candidates: [for (final (r, _) in options.values) r],
           rng: random,
           alreadyUsed: sidesPlanned,
-          weigh: fit,
+          weigh: homeFit(key, fit),
         );
         for (final side in sides) {
           picked.add((
@@ -1173,7 +1296,7 @@ PlanResult generatePlan({
           planned,
           daysAfter,
           random,
-          fit: fit,
+          fit: homeFit(key, fit),
         );
         picked.add(choice(o));
         taken.add(o.$1.id);
@@ -1201,12 +1324,15 @@ PlanResult generatePlan({
         planned,
         daysAfter,
         random,
-        fit: (r) => targetFit(
-          r.kcal,
-          r.protein,
-          want: rest,
-          wantProtein: wantProtein == null ? null : wantProtein - protein,
-          spread: 0.6,
+        fit: homeFit(
+          key,
+          (r) => targetFit(
+            r.kcal,
+            r.protein,
+            want: rest,
+            wantProtein: wantProtein == null ? null : wantProtein - protein,
+            spread: 0.6,
+          ),
         ),
       );
       picked.add(choice(o));
@@ -1296,7 +1422,10 @@ PlanResult generatePlan({
           DayMeal(
             k.$2,
             [for (final d in dishesOf(k)) byId[d.recipeId]],
-            fixed: mealInfo[k]!.items || mealInfo[k]!.eatenOut,
+            fixed:
+                mealInfo[k]!.items ||
+                mealInfo[k]!.eatenOut ||
+                eatUp.containsKey(k),
             people: asks[k]!.people,
           ),
       ];
@@ -1373,6 +1502,7 @@ PlanResult generatePlan({
       use(c.recipe.id, day);
       planned.addAll(c.recipe.ingredientNames.difference(_staples));
       sidesPlanned.add(c.recipe.id);
+      atHome?.take(c.recipe.id, ask.people, day);
       unitsLeft -= ask.people * dishShare(DishCourse.side);
       meals.insert(
         meals.indexOf(ds.last) + 1,
@@ -1432,15 +1562,39 @@ PlanResult generatePlan({
       continue;
     }
     if (onlyLeftovers.contains(key)) continue;
+    if (eatUp[key] case final there?) {
+      for (final (i, l) in there.indexed) {
+        final r = byId[l.recipeId]!;
+        meals.add(
+          PlannedMealDraft(
+            day: day,
+            slot: slot,
+            mode: MealMode.leftovers,
+            recipeId: r.id,
+            servings: ask.people,
+            people: ask.people,
+            madeMealId: l.mealId,
+            position: i,
+            course: i == 0 ? DishCourse.main : DishCourse.side,
+          ),
+        );
+        eat(day, r);
+      }
+      unitsLeft -= ask.people * mealUnits(ask.dishes);
+      mealInfo[key] = const _MealInfo(linked: true);
+      continue;
+    }
 
     final dishes = ask.dishes;
     final chosen = <(_Choice, DishCourse)>[];
     final inMeal = <String>{};
     final want = wantAt(key);
     var mealHas = Nutrients.zero;
-    void add(_Choice c, DishCourse course) {
+    // [reserved]: its food was taken from what's at home then.
+    void add(_Choice c, DishCourse course, {bool reserved = false}) {
       chosen.add((c, course));
       inMeal.add(c.recipe.id);
+      if (!reserved) atHome?.take(c.recipe.id, ask.people, day);
       mealHas += c.recipe.nutrients;
       unitsLeft -= ask.people * dishShare(course);
     }
@@ -1583,7 +1737,7 @@ PlanResult generatePlan({
         mustInclude: mustInclude,
         onThisMeal: mustInclude && mustHave[m].onThisMeal,
       );
-      add(choice, DishCourse.main);
+      add(choice, DishCourse.main, reserved: mustInclude);
     }
     final mains = chosen.where((c) => c.$2 == DishCourse.main).length;
 
@@ -1697,6 +1851,7 @@ PlanResult generatePlan({
                 _leavesOut(asks[k]!.leaveOut, c.$1.recipe),
           ) &&
           !reserved.containsKey(k) &&
+          !eatUp.containsKey(k) &&
           !claimed.containsKey(k) &&
           !wanted.contains(k) &&
           !feeds.containsKey(k)) {
@@ -1712,6 +1867,7 @@ PlanResult generatePlan({
       // Extra servings for the people eating the leftovers (D-062), of
       // each dish that keeps until then.
       final feedsLater = days != null && c.recipe.leftoversKeep >= days;
+      if (feedsLater) atHome?.take(c.recipe.id, asks[target]!.people, day);
       eat(day, c.recipe);
       final draft = PlannedMealDraft(
         day: day,

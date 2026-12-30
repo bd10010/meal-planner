@@ -836,6 +836,7 @@ class PlanSettings {
     this.favoritesFirst = true,
     this.allowAdvancePrep = true,
     this.versionChoice = VersionChoice.bestTasting,
+    this.useHome = UseHome.prefer,
     this.aim = const Aim(),
   });
 
@@ -915,6 +916,10 @@ class PlanSettings {
   /// Which version of a dish with several (Chili A, B, C) is planned
   /// (D-230): the best tasting, the quickest, or any.
   final VersionChoice versionChoice;
+
+  /// How much the plan leans on the food at home: the pantry's and the
+  /// leftovers list's (D-420).
+  final UseHome useHome;
 
   /// Adjust → Targets (D-140): aiming at targets, which numbers, how a
   /// day splits, a weekly budget. Presets keep it.
@@ -1061,6 +1066,7 @@ class PlanSettings {
     bool? favoritesFirst,
     bool? allowAdvancePrep,
     VersionChoice? versionChoice,
+    UseHome? useHome,
     Aim? aim,
   }) => PlanSettings(
     shoppingDay: shoppingDay ?? this.shoppingDay,
@@ -1088,6 +1094,7 @@ class PlanSettings {
     favoritesFirst: favoritesFirst ?? this.favoritesFirst,
     allowAdvancePrep: allowAdvancePrep ?? this.allowAdvancePrep,
     versionChoice: versionChoice ?? this.versionChoice,
+    useHome: useHome ?? this.useHome,
     aim: aim ?? this.aim,
   );
 
@@ -1120,6 +1127,7 @@ class PlanSettings {
     'favoritesFirst': favoritesFirst,
     'allowAdvancePrep': allowAdvancePrep,
     'versionChoice': versionChoice.name,
+    'useHome': useHome.name,
     if (!aim.isPlain) 'aim': aim.toJson(),
   };
 
@@ -1235,6 +1243,7 @@ class PlanSettings {
       versionChoice:
           enumByName(VersionChoice.values, json['versionChoice']) ??
           d.versionChoice,
+      useHome: enumByName(UseHome.values, json['useHome']) ?? d.useHome,
       aim: Aim.fromJson(json['aim']),
     );
   }
