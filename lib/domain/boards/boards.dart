@@ -2,6 +2,7 @@
 /// D-322). None of it is kept in the phone's database.
 library;
 
+import '../nutrition/food_match.dart' show foldAccents;
 import '../sharing/social.dart';
 
 /// The longest each may be; the server has the same limits
@@ -68,6 +69,64 @@ String? boardNameProblem(String name) {
   if (length < 2) return 'Use 2 letters or more.';
   if (length > boardNameLength) return 'Use $boardNameLength letters or fewer.';
   return null;
+}
+
+/// How many boards have a chip of their own; the rest are found by
+/// searching (D-323).
+const boardChips = 6;
+
+/// The boards with a chip: the ones you opened last ([opened], the newest
+/// first), then the first of [boards] (the busiest). In [boards]' own order,
+/// so a tap never moves them. The one [shown] always has one, also when it's
+/// hidden.
+List<Board> chipBoards(
+  List<Board> boards, {
+  List<String> opened = const [],
+  String? shown,
+}) {
+  final byId = {
+    for (final b in boards)
+      if (!b.hidden || b.id == shown) b.id: b,
+  };
+  final picked = {
+    ?shown,
+    ...opened,
+    ...byId.keys,
+  }.where(byId.containsKey).take(boardChips).toSet();
+  return [
+    for (final b in byId.values)
+      if (picked.contains(b.id)) b,
+  ];
+}
+
+/// The boards with every word of [query] in their name or line, the best
+/// first: the name starts with it, a word of the name does, it's somewhere
+/// in the name, it's in the line. Capitals and accents don't count.
+/// Everything, as it was, for no words.
+List<Board> findBoards(List<Board> boards, String query) {
+  String plain(String text) => foldAccents(text.toLowerCase());
+  final words = plain(
+    query,
+  ).split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  if (words.isEmpty) return boards;
+  final asked = words.join(' ');
+  int? rank(Board b) {
+    final name = plain(b.name);
+    final about = plain(b.about);
+    if (!words.every((w) => name.contains(w) || about.contains(w))) {
+      return null;
+    }
+    if (name.startsWith(asked)) return 0;
+    if (words.every((w) => ' $name'.contains(' $w'))) return 1;
+    return words.every(name.contains) ? 2 : 3;
+  }
+
+  final ranks = [for (final b in boards) rank(b)];
+  return [
+    for (var r = 0; r <= 3; r++)
+      for (final (i, b) in boards.indexed)
+        if (ranks[i] == r) b,
+  ];
 }
 
 /// Ups minus downs, and your own vote: 1, -1 or 0.

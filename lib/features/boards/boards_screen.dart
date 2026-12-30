@@ -7,12 +7,12 @@ import 'package:go_router/go_router.dart';
 import '../../app/router.dart';
 import '../../data/providers.dart';
 import '../../domain/boards/boards.dart';
-import '../common/sheets.dart';
+import '../common/sheets.dart' show unfocus;
 import '../library/home_view.dart';
 import '../library/social_parts.dart';
 import '../library/social_providers.dart';
-import '../plan/plan_format.dart' show plural;
 import 'board_parts.dart';
+import 'board_picker.dart';
 import 'board_providers.dart';
 import 'board_sheets.dart';
 
@@ -75,16 +75,21 @@ class _BoardsScreenState extends ConsumerState<BoardsScreen> {
       sort: ref.watch(boardSortProvider),
       query: searching ? _query : '',
     );
+    final hint = 'Search ${board?.name ?? 'posts and boards'}';
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: searching ? null : 16,
         title: searching
             ? SocialSearchField(
                 controller: _search,
-                hint: 'Search ${board?.name ?? 'posts'}',
+                hint: hint,
                 autofocus: true,
                 onChanged: _typed,
               )
-            : const Text('Boards'),
+            : _SearchButton(
+                hint: hint,
+                onTap: () => ref.read(boardSearchProvider.notifier).set(true),
+              ),
         leading: searching
             ? IconButton(
                 tooltip: 'Close search',
@@ -97,12 +102,6 @@ class _BoardsScreenState extends ConsumerState<BoardsScreen> {
             ? const [SizedBox(width: 8)]
             : [
                 IconButton(
-                  tooltip: 'Search posts',
-                  icon: const Icon(Icons.search),
-                  onPressed: () =>
-                      ref.read(boardSearchProvider.notifier).set(true),
-                ),
-                IconButton(
                   tooltip: 'All boards',
                   icon: const Icon(Icons.format_list_bulleted),
                   onPressed: () => showAllBoards(context),
@@ -114,7 +113,14 @@ class _BoardsScreenState extends ConsumerState<BoardsScreen> {
           _BoardChips(boards: boards, shown: board),
           Expanded(
             // A list of its own for each choice, from its first post.
-            child: _Posts(key: ValueKey(asked), asked: asked, board: board),
+            child: _Posts(
+              key: ValueKey(asked),
+              asked: asked,
+              board: board,
+              found: asked.query.isEmpty
+                  ? const []
+                  : findBoards(boards, asked.query),
+            ),
           ),
         ],
       ),
@@ -122,7 +128,53 @@ class _BoardsScreenState extends ConsumerState<BoardsScreen> {
   }
 }
 
-/// All, then the boards, then [+]. Press and hold one for its menu.
+/// Looks like the search box, in the title's place, so it can't be missed
+/// (D-323); a tap starts the search. The bottom bar already says "Boards".
+class _SearchButton extends StatelessWidget {
+  const _SearchButton({required this.hint, required this.onTap});
+
+  final String hint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    return Semantics(
+      button: true,
+      child: Material(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(28),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(
+              children: [
+                const SizedBox(width: 12),
+                Icon(Icons.search, color: color),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    hint,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyLarge?.copyWith(color: color),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// All, a few boards ([chipBoards]), how many more there are, then [+].
+/// Press and hold a board for its menu.
 class _BoardChips extends ConsumerWidget {
   const _BoardChips({required this.boards, required this.shown});
 
@@ -132,50 +184,122 @@ class _BoardChips extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pick = ref.read(pickedBoardProvider.notifier).pick;
+    final chips = chipBoards(
+      boards,
+      opened: ref.watch(boardsOpenedProvider).value ?? const [],
+      shown: shown?.id,
+    );
+    final more = boards.where((b) => !b.hidden && !chips.contains(b)).length;
     return SizedBox(
       height: 48,
-      child: ListView(
+      child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        children: [
-          ChoiceChip(
-            label: const Text('All'),
-            showCheckmark: false,
-            selected: shown == null,
-            onSelected: (_) => pick(null),
-          ),
-          for (final b in boards)
-            // A hidden one only while it's picked, from "All boards".
-            if (!b.hidden || b.id == shown?.id) ...[
-              const SizedBox(width: 8),
-              GestureDetector(
+        child: Row(
+          spacing: 8,
+          children: [
+            _Chip(
+              key: const ValueKey('all'),
+              label: 'All',
+              selected: shown == null,
+              onSelected: (_) => pick(null),
+            ),
+            for (final b in chips)
+              _Chip(
+                key: ValueKey(b.id),
+                label: b.name,
+                selected: b.id == shown?.id,
+                // Again: back to All.
+                onSelected: (on) => pick(on ? b.id : null),
                 onLongPress: () => showBoardMenu(context, b),
-                child: ChoiceChip(
-                  label: Text(b.name),
-                  showCheckmark: false,
-                  selected: b.id == shown?.id,
-                  // Again: back to All.
-                  onSelected: (on) => pick(on ? b.id : null),
-                ),
               ),
-            ],
-          const SizedBox(width: 8),
-          ActionChip(
-            label: const Icon(Icons.add, size: 18),
-            tooltip: 'Make a board',
-            onPressed: () => showBoardEditor(context),
-          ),
-        ],
+            if (more > 0)
+              ActionChip(
+                avatar: const Icon(Icons.search, size: 18),
+                label: Text('$more more'),
+                tooltip: 'Find a board',
+                onPressed: () => showAllBoards(context),
+              ),
+            ActionChip(
+              label: const Icon(Icons.add, size: 18),
+              tooltip: 'Make a board',
+              onPressed: () => showBoardEditor(context),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
+/// A chip that comes into sight once it's picked, also from a list.
+class _Chip extends StatefulWidget {
+  const _Chip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+    this.onLongPress,
+  });
+
+  final String label;
+  final bool selected;
+  final ValueChanged<bool> onSelected;
+  final VoidCallback? onLongPress;
+
+  @override
+  State<_Chip> createState() => _ChipState();
+}
+
+class _ChipState extends State<_Chip> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.selected) _show();
+  }
+
+  @override
+  void didUpdateWidget(_Chip old) {
+    super.didUpdateWidget(old);
+    if (widget.selected && !old.selected) _show();
+  }
+
+  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    unawaited(
+      Scrollable.ensureVisible(
+        context,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 200),
+      ),
+    );
+  });
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onLongPress: widget.onLongPress,
+    child: ChoiceChip(
+      label: Text(widget.label),
+      showCheckmark: false,
+      selected: widget.selected,
+      onSelected: widget.onSelected,
+    ),
+  );
+}
+
 class _Posts extends ConsumerWidget {
-  const _Posts({super.key, required this.asked, required this.board});
+  const _Posts({
+    super.key,
+    required this.asked,
+    required this.board,
+    required this.found,
+  });
 
   final PostsAsked asked;
   final Board? board;
+
+  /// The boards that match the search, above the posts that do.
+  final List<Board> found;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -191,6 +315,10 @@ class _Posts extends ConsumerWidget {
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
+          if (found.isNotEmpty)
+            SliverToBoxAdapter(
+              child: _FoundBoards(found: found, query: asked.query),
+            ),
           SliverToBoxAdapter(
             child: _Heading(board: board, sort: asked.sort),
           ),
@@ -232,9 +360,9 @@ class _Posts extends ConsumerWidget {
   }
 
   Widget _empty(BuildContext context) => asked.query.isNotEmpty
-      ? const SocialMessage(
+      ? SocialMessage(
           icon: Icons.search_off,
-          title: 'Nothing found',
+          title: found.isEmpty ? 'Nothing found' : 'No posts found',
           text: 'Try another word.',
         )
       : const SocialMessage(
@@ -242,6 +370,54 @@ class _Posts extends ConsumerWidget {
           title: 'No posts here yet',
           text: 'Ask something, or tell what you cooked.',
         );
+}
+
+/// The boards a search found, a few at first; a tap opens one and ends the
+/// search.
+class _FoundBoards extends ConsumerWidget {
+  const _FoundBoards({required this.found, required this.query});
+
+  final List<Board> found;
+  final String query;
+
+  static const _few = 3;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Text(text, style: theme.textTheme.titleSmall),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        label('Boards'),
+        for (final b in found.take(_few))
+          BoardRow(
+            board: b,
+            onTap: () {
+              unfocus();
+              ref.read(pickedBoardProvider.notifier).pick(b.id);
+              ref.read(boardSearchProvider.notifier).set(false);
+            },
+          ),
+        if (found.length > _few)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: TextButton(
+                onPressed: () => showAllBoards(context, search: query),
+                child: Text('All ${found.length} boards'),
+              ),
+            ),
+          ),
+        const Divider(),
+        label('Posts'),
+      ],
+    );
+  }
 }
 
 /// What the board is about, how the posts are sorted, and its menu.
@@ -356,77 +532,6 @@ class _MoreState extends ConsumerState<_More> {
           : const CircularProgressIndicator(),
     ),
   );
-}
-
-/// Every board, the hidden ones too: a tap opens one, the eye hides it.
-Future<void> showAllBoards(BuildContext context) => showAppSheet<void>(
-  context,
-  scrollControlled: true,
-  builder: (_) => const _AllBoardsSheet(),
-);
-
-class _AllBoardsSheet extends ConsumerWidget {
-  const _AllBoardsSheet();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(boardListProvider);
-    final boards = async.value?.boards;
-    return SheetScaffold(
-      title: 'All boards',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (boards == null)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: async.isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : OutlinedButton(
-                      onPressed: () => ref.invalidate(boardListProvider),
-                      child: const Text("Couldn't load them. Try again"),
-                    ),
-            )
-          else
-            for (final b in boards)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(b.name),
-                subtitle: Text(
-                  [
-                    if (b.about.isNotEmpty) b.about,
-                    plural(b.posts, 'post'),
-                    if (b.hidden) 'hidden',
-                  ].join(' · '),
-                ),
-                trailing: IconButton(
-                  tooltip: b.hidden ? 'Show in All' : 'Hide from All',
-                  icon: Icon(
-                    b.hidden
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                  ),
-                  onPressed: () => hideBoard(context, b, hide: !b.hidden),
-                ),
-                onTap: () {
-                  ref.read(pickedBoardProvider.notifier).pick(b.id);
-                  Navigator.pop(context);
-                },
-              ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.add),
-            title: const Text('Make a board'),
-            onTap: () {
-              final outer = Navigator.of(context, rootNavigator: true).context;
-              Navigator.pop(context);
-              showBoardEditor(outer);
-            },
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// "+ Post" (in the shell's Scaffold, see `HomeShell`).

@@ -58,6 +58,26 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **Likely conflicts:** `library_screen.dart` (friends menu, recipes from photos, tile counts, home plus, which renames the Library's Mine to "My recipes"), `recipe_screen.dart` and `router.dart` (food tabs, no cook mode, recipe menu) and `feed_parts.dart` (tile counts, post photos).
 - **Next steps:** when 3 to 5 are ready, make a combined branch from `main` in a worktree of its own, merge them one at a time, run the whole suite, then the server migrations in date order (the owner's OK first), one x86_64 split build on the emulator, fixes, `main`, and the phone with the owner's OK.
 
+## Status as of 2026-12-29, late (session "Board search": search for boards; not merged, not on a device; D-323)
+- **The owner:** Boards needs a search, as there will be many boards and the tabs on top won't do.
+- **What:** a search box in the title's place that finds boards and posts, six chips at most with "N more", a search box in All boards, and the same list for a new post's board. Why and how: D-323.
+- **Where:** branch **`phase-5f-board-search`** (pushed), worktree **`B:\Personal\Meal-Plan_boardsearch`**, from `main` at `99d591c`. **Still v25, no server change.**
+- **Tests:** all **1307** pass at `3d1c5ba` (9 new; `python tool/run_tests.py`, 333 s). Analyze clean on the changed folders, format clean. No mutation check was done.
+- **Seen only as pictures from a widget test** (light and dark, 11 boards). **Not on the emulator or the phone.**
+- **Next steps:**
+  1. The session "Single shared emulator for testing sessions" merges this branch into the combined branch and tests that on the emulator (D-330). Don't merge it into `main` or install it on its own.
+     **To look at there:** the search box in light and dark, also with the keyboard up; a board found by it; All boards → search a name that isn't there → Make; + Post → Board; with more than six boards, "N more" and the picked chip coming into sight (remove the test boards after).
+  2. The owner's try, once the combined build is on the phone (scene): Boards → tap the search box, type "gen" → General. The list icon → type "air fryer" → Make “air fryer”. + Post → Board → pick another.
+- **Merge message:**
+  ```
+  Merge phase-5f-board-search: find a board
+
+  Boards has a search box in its title's place that finds boards and
+  posts. At most six boards have a chip: those opened last, then the
+  busiest. All boards has a search box, and a new post's board is picked
+  from the same list. No server or schema change. D-323.
+  ```
+
 ## Status as of 2026-12-29, 21:00 (session "Phone install and Supabase update": the server is up to date and `main` is on the phone; waiting for the owner's try)
 - **The owner:** "install phone and update supabase". Both done. **This replaces every "server NOT applied" and "not on the phone" in the sections below** for usernames, Friends as a list, 1ac, 5e and 5f.
 - **Server: all three applied** (`db push --remote`): `20261230000000_explore.sql`, `20261230100000_feed.sql`, `20261230200000_boards.sql`. Every file in `supabase/checks/` as it is: 415 passed (boards 95, explore 59, feed 87, friends 64, photos 7, pantries 29, plans 36, usernames 38), no made-up rows left. `db advisors`: only the app's own functions and the known password note.
