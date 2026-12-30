@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 import 'package:meal_planner/features/library/friends_view.dart';
+import 'package:meal_planner/features/plan/shared/shared_format.dart';
 
 import '../fake_sync_server.dart';
 import '../helpers.dart';
@@ -214,6 +215,51 @@ void main() {
     expect(find.text('Add your first friend'), findsOneWidget);
     expect(find.text('Send my code').hitTestable(), findsOneWidget);
     expect(find.text('Type a code').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('codes and My page are in the menu on Friends, not under the '
+      'people (D-340)', (tester) async {
+    await pumpSam(tester, friends: true);
+    final menu = find.byTooltip('Friend codes and my page');
+    expect(menu, findsNothing); // Home
+    await tab(tester, 'Friends');
+    expect(find.text('Ben Ito'), findsOneWidget);
+    for (final t in ['Type a code', 'Send my code', 'My page']) {
+      expect(find.text(t, skipOffstage: false), findsNothing);
+    }
+
+    Future<String> code() async {
+      final mine = await tester.runAsync(
+        () => server.as('user-sam').rpc('my_friends', {}),
+      );
+      return (mine! as Map)['code'] as String;
+    }
+
+    final old = await code();
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    expect(find.text('My page').hitTestable(), findsOneWidget);
+    expect(find.text(codeText(old)).hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Make a new code'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'New code'));
+    await settle(tester);
+    final fresh = await code();
+    expect(fresh, isNot(old));
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    expect(find.text(codeText(fresh)).hitTestable(), findsOneWidget);
+
+    await tester.tap(find.text('Type a code'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add a friend'), findsOneWidget);
+  });
+
+  testWidgets('signed out, Friends has no menu', (tester) async {
+    await pumpSam(tester, signedIn: false);
+    await tab(tester, 'Friends');
+    expect(find.text('Add your friends'), findsOneWidget);
+    expect(find.byTooltip('Friend codes and my page'), findsNothing);
   });
 
   testWidgets('Friends offline: says so, and Try again brings the people', (
@@ -694,6 +740,8 @@ void main() {
   testWidgets('My page: search and filters too, without Liked', (tester) async {
     await pumpSam(tester);
     await tab(tester, 'Friends');
+    await tester.tap(find.byTooltip('Friend codes and my page'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('My page'));
     await settle(tester);
     expect(find.text('Pancakes').hitTestable(), findsOneWidget);

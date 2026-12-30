@@ -1991,7 +1991,7 @@ The owner asked whether names are unique "so can search for people and distingui
 
 ## D-306 (2026-12-29) Friends is a list of people, and someone's page can be sifted like Mine (replaces D-301's side panel; no server or schema change)
 The owner, after opening it on the phone: "before i select a freind, it shows a bunch of recipes... i think freinds view should have search bar and list of people below, and when person clicked on, opens their recipes (if not private), has option to sift through their recipes like sifting through your own".
-- **Friends tab:** a search box, then the people: requests, friends, waiting; then Type a code, Send my code, My page. Typing finds friends at once and everyone else by name or @username. The side panel, its app bar button and the mixed grid of friends' newest recipes are gone. Home still has friends' recipes among everyone's.
+- **Friends tab:** a search box, then the people: requests, friends, waiting; then Type a code, Send my code, My page *(in the ⋮ menu now: D-340)*. Typing finds friends at once and everyone else by name or @username. The side panel, its app bar button and the mixed grid of friends' newest recipes are gone. Home still has friends' recipes among everyone's.
 - **Someone's page:** the search (names and ingredients) and Mine's chips, by the same rules (`BrowseFilter`, `lib/domain/sharing/browse_filter.dart`). They stay on screen while scrolling. Someone private who isn't a friend: "Ben's account is private", no search.
 - **Claude's choices:** "Liked" in place of Favorites, which are for your own recipes; only the tags that person's recipes have, so no choice is a dead end; a kind of tag none of them has gets no chip. The filter works on the phone, on what the page fetched. My page has it too, without Liked.
 **Rejected:** a filter for friends' recipes on Home (not asked for).
@@ -2060,6 +2060,28 @@ The owner: "there needs to be a search in boards. i forsee there being a lot of 
 **Rejected:** no chips at all: one tap more for the boards used every day.
 **Revisit if:** there are so many boards (thousands) that sending them all is slow: then the server has to search.
 
+## D-330 (2026-12-29) Parallel sessions merge first, then one emulator test of everything together (amends D-012, D-023 and D-054's "ask before driving the emulator")
+**The owner** asked: "would it be faster if, instead of doing an emulator for each session, have sessions finish their work, merge, and test full thing in just 1 emulator, and then if something is broke then fix?" and said yes to this version of it.
+**Decision,** when more than one session builds at the same time:
+1. **Each session finishes on its own branch without the emulator:** code, tests, analyze, format, docs, commit, push. Then it tells the combining session: branch, commit, test result, any schema or server change, and **what to look at on the emulator**.
+2. **The combining session merges the branches one at a time** into a combined branch from `main` (`git merge --no-ff`), about 3 to 5 features at once, not into `main`. The whole test suite passes there before the emulator.
+3. **One emulator test of the combined build:** every new feature, plus Plan, Shopping and Pantry.
+4. **What's broken is fixed on the combined branch** by the combining session, which can ask the session that wrote it.
+5. **Then it goes into `main` and, with the owner's OK, on the phone.** The owner tries it there.
+**Schema and server changes go in one at a time, in order.** The first schema change merged takes the next version; a later one is renumbered (snapshot, generated tests, migration test). Only the combining session applies server migrations, with the owner's OK.
+**Doc numbers:** each session gets a block, as in D-054.
+**Why:** the sessions share one emulator and take turns, each with its own build and up to 30 minutes of checking, and the merged build had to be checked again anyway. The PC hasn't the memory for several emulators.
+**Rejected:** an emulator per session (memory); merging straight into `main` before the test (`main` has to stay fit for the phone).
+**Cost:** a bug can be harder to trace to its feature, and layout problems, which tests mostly miss, show up later.
+**Revisit if:** the combined test keeps finding so much that fixing it takes longer than the separate checks did. A session working alone checks on the emulator as before.
+
+## D-340 (2026-12-29) Friends: codes and My page are in a ⋮ menu, not under the people (amends D-306; no server or schema change)
+The owner: "the type a code, send my code, my page things are just tacked at the bottom of friends in library. could we add an optins icon or something that when clicked lets us see these things".
+- **The ⋮ is at the top right on Friends,** where Mine has its own: Type a code, Send my code (with the code under it), Make a new code (it was a small icon on that row; still asks first), My page. Not there when signed out.
+- **Claude's choice:** with nobody on the list yet, Send my code and Type a code are also buttons under "Add your first friend", as that's all there is to do there.
+- The text sent with a code now says "Library → Friends → ⋮ → Type a code".
+**Revisit if:** the owner looks for My page somewhere else, such as under More.
+
 ## D-355 (2026-12-29) Recipes from a photo (2c): the scanner, the page put in reading order, then the copied-text rules (no schema change)
 **The owner:** "do recipes from a photo". The details are Claude's, within D-004 (on the phone, rules, always a review) and D-026 (photos become text for the same reader).
 **Decision:**
@@ -2080,18 +2102,3 @@ The owner: "there needs to be a search in boards. i forsee there being a lot of 
 **Rejected:** a cloud AI (D-004: later, if the rules aren't good enough); the page as the recipe's picture (a page of text on a tile); a camera of the app's own (a permission).
 **Known limits:** handwriting (the recognizer is made for print); an introduction above steps without numbers comes in as the first step; amounts can be misread, which is why the notice says to check them.
 **Revisit if:** the owner's own books read badly (calibrate on `files/recipes/`); they want to share a screenshot straight to the app; they'd like the photo in view while checking.
-
-## D-330 (2026-12-29) Parallel sessions merge first, then one emulator test of everything together (amends D-012, D-023 and D-054's "ask before driving the emulator")
-**The owner** asked: "would it be faster if, instead of doing an emulator for each session, have sessions finish their work, merge, and test full thing in just 1 emulator, and then if something is broke then fix?" and said yes to this version of it.
-**Decision,** when more than one session builds at the same time:
-1. **Each session finishes on its own branch without the emulator:** code, tests, analyze, format, docs, commit, push. Then it tells the combining session: branch, commit, test result, any schema or server change, and **what to look at on the emulator**.
-2. **The combining session merges the branches one at a time** into a combined branch from `main` (`git merge --no-ff`), about 3 to 5 features at once, not into `main`. The whole test suite passes there before the emulator.
-3. **One emulator test of the combined build:** every new feature, plus Plan, Shopping and Pantry.
-4. **What's broken is fixed on the combined branch** by the combining session, which can ask the session that wrote it.
-5. **Then it goes into `main` and, with the owner's OK, on the phone.** The owner tries it there.
-**Schema and server changes go in one at a time, in order.** The first schema change merged takes the next version; a later one is renumbered (snapshot, generated tests, migration test). Only the combining session applies server migrations, with the owner's OK.
-**Doc numbers:** each session gets a block, as in D-054.
-**Why:** the sessions share one emulator and take turns, each with its own build and up to 30 minutes of checking, and the merged build had to be checked again anyway. The PC hasn't the memory for several emulators.
-**Rejected:** an emulator per session (memory); merging straight into `main` before the test (`main` has to stay fit for the phone).
-**Cost:** a bug can be harder to trace to its feature, and layout problems, which tests mostly miss, show up later.
-**Revisit if:** the combined test keeps finding so much that fixing it takes longer than the separate checks did. A session working alone checks on the emulator as before.
