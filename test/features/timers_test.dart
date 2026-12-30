@@ -310,6 +310,9 @@ void main() {
     await tester.pumpAndSettle();
     await wait(tester, const Duration(minutes: 5));
     expect(inChips('15:00'), findsOneWidget);
+    // The message floats above the corner button; it's gone in seconds.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Open timers'));
     await tester.pumpAndSettle();
     expect(find.byType(TimersScreen), findsOneWidget);
@@ -377,6 +380,55 @@ void main() {
     expect(inBar(find.text('Chili')), findsOneWidget);
     expect(inBar(find.text('2:30')), findsOneWidget);
     expect(inBar(find.text('+1')), findsOneWidget);
+  });
+
+  testWidgets('the clock in the corner of a recipe stays while scrolling and '
+      'starts a timer (D-385)', (tester) async {
+    final db = await pumpApp(tester, overrides: [clock]);
+    await addRecipe(
+      db,
+      'Chili',
+      steps: ['Brown the beef.', 'Simmer 20 to 25 minutes.'],
+    );
+    await openRecipe(tester, 'Chili');
+    final clockButton = find.byTooltip('New timer');
+    Rect button() => tester.getRect(clockButton);
+    final atTop = button();
+    expect(atTop.right, greaterThan(384 - 24));
+    expect(atTop.bottom, greaterThan(832 - 100));
+
+    // At the end of the page it's still there, clear of the note box.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -4000));
+    await tester.pumpAndSettle();
+    expect(button(), atTop);
+    final note = fieldWithHint('Add a note');
+    expect(tester.getRect(note).bottom, lessThanOrEqualTo(button().top));
+
+    // Out of the way while the keyboard is up.
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 300 * tester.view.devicePixelRatio,
+    );
+    await tester.pumpAndSettle();
+    expect(clockButton, findsNothing);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+
+    await tester.tap(clockButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Timer for Chili'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ActionChip, '10 min'));
+    await tester.pumpAndSettle();
+    expect(find.text('Started Chili · 10 min'), findsOneWidget);
+    expect(inBar(find.text('10:00')), findsOneWidget);
+    // Above the bar, and the message above it: nothing covers Undo.
+    expect(
+      button().bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(TimerBar)).top),
+    );
+    expect(
+      tester.getRect(find.text('Undo')).bottom,
+      lessThanOrEqualTo(button().top),
+    );
   });
 
   testWidgets("cook mode: a step's time starts a timer, and the bar sits "

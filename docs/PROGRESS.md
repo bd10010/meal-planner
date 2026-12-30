@@ -6,6 +6,22 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, late (session "Recipe timer button": the recipe page's clock button, menu names, copying a recipe as a version; D-385 to D-387)
+- **Where:** branch **`phase-1ag-recipe-menu`**, worktree **`B:\Personal\Meal-Plan_timercorner`**, from `main` at `3905417`. No schema or server change. **Not on the emulator or the phone.** The combining session merges it (D-330).
+- **What:** a clock button at the bottom right of an open recipe (D-385); ⋮ says Share, Make a post, Visibility (D-386); Add a version → Copy this recipe (D-387).
+- **Tests:** TESTS_LINE
+- **Conflicts to expect:** `phase-1af-no-cook-mode` takes Cook mode out of `recipe_screen.dart`, `router.dart` and `timers_test.dart` (keep the corner clock test, drop the cook mode one). `phase-2c-photo-recipes` adds a line to the Add a version sheet (`versions_parts.dart`), which is a scrolling `SheetScaffold` now: its line goes in the list with `contentPadding: EdgeInsets.zero`.
+- **On the emulator:** open a recipe with a photo and scroll down: the clock stays at the bottom right, clear of the 3-button bar. Start 1 min from it: the button moves up above the timer bar, and Undo isn't covered. Tap "Add a note": the clock hides while the keyboard is up. ⋮ → Add a version → Copy this recipe: change an ingredient, Save → B opens with the photo, and A is as it was. The new names in ⋮, light and dark.
+- **Next steps:** the full test run (the combining session gives the turn), then its merge. Ask the owner whether the old Timer button next to Add to plan should go.
+- **Merge message:**
+  ```
+  Merge phase-1ag-recipe-menu: a clock button on recipes, copy as a version
+
+  A clock button at the bottom right of an open recipe starts a timer.
+  The recipe menu says Share, Make a post and Visibility. Add a version
+  can copy the recipe to change it. No schema change. D-385 to D-387.
+  ```
+
 ## Status as of 2026-12-29, late (session "Single shared emulator for testing sessions": one combined emulator test instead of one per session, D-330)
 - **The owner** agreed to D-330. This session is the combining one. The sessions below were messaged: no emulator, say when ready to merge.
 - **Waiting for** (nothing merged yet; all from `main` at `99d591c` or just before it):

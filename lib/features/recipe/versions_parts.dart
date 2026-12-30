@@ -102,57 +102,71 @@ class VersionsRow extends ConsumerWidget {
   }
 }
 
-/// "Add a version": from a link, pasted, typed in, or a recipe already
-/// saved (D-230).
+/// "Add a version": a copy of this one to change (D-387), from a link,
+/// pasted, typed in, or a recipe already saved (D-230).
 Future<void> showAddVersionSheet(
   BuildContext context,
   WidgetRef ref,
   String recipeId,
 ) => showAppSheet<void>(
   context,
-  builder: (ctx) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-        child: Text('Add a version', style: Theme.of(ctx).textTheme.titleLarge),
-      ),
-      ListTile(
-        leading: const Icon(Icons.link),
-        title: const Text('From a link'),
-        onTap: () {
-          Navigator.pop(ctx);
-          importFromLink(context, versionOf: recipeId);
-        },
-      ),
-      ListTile(
-        leading: const Icon(Icons.content_paste),
-        title: const Text('Paste a recipe'),
-        subtitle: const Text('Copy its text on any page first'),
-        onTap: () {
-          Navigator.pop(ctx);
-          pasteRecipe(context, versionOf: recipeId);
-        },
-      ),
-      ListTile(
-        leading: const Icon(Icons.edit_note),
-        title: const Text('Type it in'),
-        onTap: () {
-          Navigator.pop(ctx);
-          context.push(Paths.newVersion(recipeId));
-        },
-      ),
-      ListTile(
-        leading: const Icon(Icons.library_books_outlined),
-        title: const Text('One I already have'),
-        subtitle: const Text('A recipe in your Library'),
-        onTap: () {
-          Navigator.pop(ctx);
-          _joinHere(context, ref, recipeId);
-        },
-      ),
-    ],
+  // Taller than half the screen, and it scrolls on a small one.
+  scrollControlled: true,
+  builder: (ctx) => SheetScaffold(
+    title: 'Add a version',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.copy),
+          title: const Text('Copy this recipe'),
+          subtitle: const Text('Then change what you like'),
+          onTap: () {
+            Navigator.pop(ctx);
+            context.push(Paths.copyAsVersion(recipeId));
+          },
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.link),
+          title: const Text('From a link'),
+          onTap: () {
+            Navigator.pop(ctx);
+            importFromLink(context, versionOf: recipeId);
+          },
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.content_paste),
+          title: const Text('Paste a recipe'),
+          subtitle: const Text('Copy its text on any page first'),
+          onTap: () {
+            Navigator.pop(ctx);
+            pasteRecipe(context, versionOf: recipeId);
+          },
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.edit_note),
+          title: const Text('Type it in'),
+          onTap: () {
+            Navigator.pop(ctx);
+            context.push(Paths.newVersion(recipeId));
+          },
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.library_books_outlined),
+          title: const Text('One I already have'),
+          subtitle: const Text('A recipe in your Library'),
+          onTap: () {
+            Navigator.pop(ctx);
+            _joinHere(context, ref, recipeId);
+          },
+        ),
+      ],
+    ),
   ),
 );
 

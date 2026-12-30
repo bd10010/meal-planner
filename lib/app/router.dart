@@ -76,6 +76,12 @@ abstract final class Paths {
   static String newVersion(String of) =>
       Uri(path: newRecipe, queryParameters: {'versionOf': of}).toString();
 
+  /// The same, filled in with a copy of [of] to change (D-387).
+  static String copyAsVersion(String of) => Uri(
+    path: newRecipe,
+    queryParameters: {'versionOf': of, 'copy': 'true'},
+  ).toString();
+
   /// [versionOf]: saved as another version of that recipe's dish (D-230).
   static String importRecipe(String url, {String? versionOf}) => Uri(
     path: '/recipe/import',
@@ -231,8 +237,10 @@ GoRouter buildRouter() => GoRouter(
     // for ids.
     GoRoute(
       path: Paths.newRecipe,
-      builder: (context, state) =>
-          RecipeEditorScreen(versionOf: state.uri.queryParameters['versionOf']),
+      builder: (context, state) => RecipeEditorScreen(
+        versionOf: state.uri.queryParameters['versionOf'],
+        copy: state.uri.queryParameters['copy'] == 'true',
+      ),
     ),
     GoRoute(
       path: '/recipe/import',

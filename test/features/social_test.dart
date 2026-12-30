@@ -343,7 +343,7 @@ void main() {
     expect(find.byType(TextField).hitTestable(), findsNothing);
   });
 
-  testWidgets('Who can see it: from the recipe\'s menu, and for several at '
+  testWidgets('Visibility: from the recipe\'s menu, and for several at '
       'once in the Library, with Undo', (tester) async {
     final db = await pumpSam(tester);
     Future<RecipeVisibility> now() async => (await (db.select(
@@ -355,7 +355,7 @@ void main() {
     await tester.tap(find.byWidgetPredicate((w) => w is PopupMenuButton).last);
     await tester.pumpAndSettle();
     expect(find.text('Everyone'), findsOneWidget);
-    await tester.tap(find.text('Who can see it'));
+    await tester.tap(find.text('Visibility'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Friends').last);
     await settle(tester);
