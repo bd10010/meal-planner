@@ -242,6 +242,7 @@ class RecipeRepository {
       cents: cents,
       costIsEstimate: own == null && cents != null,
       versions: versions,
+      visibility: r.visibility,
     );
   }
 

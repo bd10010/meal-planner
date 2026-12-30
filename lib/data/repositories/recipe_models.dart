@@ -68,6 +68,7 @@ class RecipeCard {
     this.cents,
     this.costIsEstimate = false,
     this.versions = 1,
+    this.visibility = RecipeVisibility.private,
   });
 
   final String id;
@@ -95,6 +96,7 @@ class RecipeCard {
   /// How many versions its dish has (D-230): the tile stands for all of
   /// them and shows the best tasting one ([id]). 1: no versions.
   final int versions;
+  final RecipeVisibility visibility;
 }
 
 /// One version of a dish (Chili A, B, C; D-230), for the recipe page's

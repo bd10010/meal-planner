@@ -497,6 +497,9 @@ class OtherRecipe {
   /// How many people opened it, each once.
   final int views;
 
+  RecipeSocial get social =>
+      RecipeSocial(likes: likes, comments: comments, views: views);
+
   /// Likes given in the last seven days.
   final int weekLikes;
   final int servings;

@@ -102,6 +102,13 @@ final peopleSearchProvider = FutureProvider.autoDispose
           const [],
     );
 
+/// Views, likes and comments of your own recipes, by id, for Mine (D-307);
+/// null signed out.
+final mySocialProvider = FutureProvider<Map<String, RecipeSocial>?>(
+  retry: _noRetry,
+  (ref) async => ref.watch(socialRepositoryProvider)?.mySocial(),
+);
+
 /// A recipe's likes, comments and views as the server has them; null when
 /// it won't say (offline, Only me, or one you know only from a shared
 /// plan).
@@ -218,6 +225,24 @@ class CommentCounts extends Notifier<Map<String, int>> {
   }
 }
 
+/// How many people opened recipes, as last seen on their pages: opening
+/// one counts a view the lists don't have yet.
+final viewCountsProvider = NotifierProvider<ViewCounts, Map<String, int>>(
+  ViewCounts.new,
+);
+
+class ViewCounts extends Notifier<Map<String, int>> {
+  @override
+  Map<String, int> build() {
+    ref.watch(socialRepositoryProvider);
+    return const {};
+  }
+
+  void put(String id, int count) {
+    if (state[id] != count) state = {...state, id: count};
+  }
+}
+
 /// A bucket photo's path on this phone, fetched the first time.
 final remotePhotoProvider = FutureProvider.autoDispose.family<String?, String>(
   retry: _noRetry,
@@ -264,11 +289,20 @@ void askFriendsAgain(WidgetRef ref) {
   ref.invalidate(myFriendsProvider);
 }
 
+/// Someone may have looked at your recipes since: asked for again when Mine
+/// opens and when the app comes back.
+void askMySocialAgain(WidgetRef ref) {
+  if (!ref.exists(mySocialProvider)) return;
+  if (ref.read(mySocialProvider).isLoading) return;
+  ref.invalidate(mySocialProvider);
+}
+
 /// Back in the app: requests and the bell's number are asked for again, and
 /// after ten minutes or more Home and Explore too, when they're next looked
 /// at.
 void refreshSocialIfOld(WidgetRef ref) {
   askFriendsAgain(ref);
+  askMySocialAgain(ref);
   if (ref.exists(activityCountProvider)) ref.invalidate(activityCountProvider);
   if (!ref.exists(browsedProvider)) return;
   final at = ref.read(browsedProvider).value?.at;
