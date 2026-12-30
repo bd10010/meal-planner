@@ -126,6 +126,17 @@ class SettingsRepository {
 
   Future<void> setBoardsNoteRead() => _set(boardsNoteRead, 'yes');
 
+  /// The boards you opened last, the newest first: they keep a chip (D-323).
+  static const boardsOpened = 'boards_opened';
+
+  Stream<List<String>> watchBoardsOpened() =>
+      _watch(boardsOpened).map((v) => _idsOf(v).toList());
+
+  Future<void> addBoardOpened(String id) => _db.transaction(() async {
+    final before = _idsOf(await _get(boardsOpened));
+    await _set(boardsOpened, {id, ...before}.take(20).join(','));
+  });
+
   Stream<String?> _watch(String name) =>
       (_db.select(_db.appSettings)..where((s) => s.name.equals(name)))
           .watchSingleOrNull()

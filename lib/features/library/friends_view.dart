@@ -21,7 +21,7 @@ import 'social_providers.dart';
 /// What Send my code sends.
 String friendCodeText(String code) =>
     "Add me as a friend in Meal Planner to see each other's recipes: "
-    'Library → Friends → Type a code: ${codeText(code)}';
+    'Library → Friends → ⋮ → Type a code: ${codeText(code)}';
 
 Future<void> sendFriendCode(BuildContext context, String code) async {
   final messenger = ScaffoldMessenger.of(context);
@@ -51,9 +51,114 @@ Future<void> addFriendByCode(BuildContext context, WidgetRef ref) async {
   showSnackOn(messenger, "You and ${firstName(name)} are friends now");
 }
 
+/// Asks first, as the old code may be on its way to someone.
+Future<void> makeNewCode(BuildContext context, WidgetRef ref) async {
+  final sure = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Make a new code?'),
+      content: const Text(
+        'The old one stops working. Your friends stay your friends.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('New code'),
+        ),
+      ],
+    ),
+  );
+  if (sure != true || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  final social = ref.read(socialRepositoryProvider);
+  if (social == null) return;
+  if (await trySocial(messenger, social.newCode) && context.mounted) {
+    ref.invalidate(myFriendsProvider);
+  }
+}
+
+enum _FriendsAction { typeCode, sendCode, newCode, myPage }
+
+/// The ⋮ in the app bar on Friends (D-340): friend codes and your own page,
+/// so the tab itself is only people.
+class FriendsMenu extends ConsumerWidget {
+  const FriendsMenu({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Not there until the server has answered once.
+    final code = ref.watch(myFriendsProvider).value?.code;
+    final me = ref.watch(meProfileProvider).value;
+    PopupMenuItem<_FriendsAction> item(
+      _FriendsAction action,
+      IconData icon,
+      String title, {
+      String? subtitle,
+      bool enabled = true,
+    }) => PopupMenuItem(
+      value: action,
+      enabled: enabled,
+      child: ListTile(
+        enabled: enabled,
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: subtitle == null ? null : Text(subtitle),
+      ),
+    );
+    return PopupMenuButton<_FriendsAction>(
+      tooltip: 'Friend codes and my page',
+      onOpened: unfocus,
+      onSelected: (action) {
+        switch (action) {
+          case _FriendsAction.typeCode:
+            addFriendByCode(context, ref);
+          case _FriendsAction.sendCode:
+            if (code != null) sendFriendCode(context, code);
+          case _FriendsAction.newCode:
+            makeNewCode(context, ref);
+          case _FriendsAction.myPage:
+            if (me != null) context.push(Paths.person(me.id));
+        }
+      },
+      itemBuilder: (context) => [
+        item(
+          _FriendsAction.typeCode,
+          Icons.dialpad,
+          'Type a code',
+          subtitle: "You're friends right away",
+        ),
+        item(
+          _FriendsAction.sendCode,
+          Icons.share,
+          'Send my code',
+          subtitle: code == null ? null : codeText(code),
+          enabled: code != null,
+        ),
+        item(
+          _FriendsAction.newCode,
+          Icons.refresh,
+          'Make a new code',
+          enabled: code != null,
+        ),
+        if (me != null)
+          item(
+            _FriendsAction.myPage,
+            Icons.person_outline,
+            'My page',
+            subtitle: 'What others see',
+          ),
+      ],
+    );
+  }
+}
+
 /// Library → Friends (5d, D-306): a search for people, and under it who's
-/// asking, your friends, and your code. A tap on someone opens their page,
-/// with their recipes.
+/// asking and your friends. A tap on someone opens their page, with their
+/// recipes. Codes and your own page are in [FriendsMenu].
 class LibraryFriendsView extends ConsumerStatefulWidget {
   const LibraryFriendsView({super.key});
 
@@ -101,35 +206,6 @@ class _LibraryFriendsViewState extends ConsumerState<LibraryFriendsView> {
   void _open(Person p) {
     unfocus();
     context.push(Paths.person(p.id));
-  }
-
-  Future<void> _newCode() async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Make a new code?'),
-        content: const Text(
-          'The old one stops working. Your friends stay your friends.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('New code'),
-          ),
-        ],
-      ),
-    );
-    if (sure != true || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final social = ref.read(socialRepositoryProvider);
-    if (social == null) return;
-    if (await trySocial(messenger, social.newCode) && mounted) {
-      ref.invalidate(myFriendsProvider);
-    }
   }
 
   @override
@@ -263,44 +339,10 @@ class _LibraryFriendsViewState extends ConsumerState<LibraryFriendsView> {
       ],
   ];
 
-  List<Widget> _all(MyFriends mine) {
-    final me = ref.watch(meProfileProvider).value;
-    return [
-      ..._known(mine.people),
-      if (mine.people.isEmpty)
-        const _NoFriendsYet()
-      else
-        const Divider(height: 24),
-      ListTile(
-        leading: const Icon(Icons.dialpad),
-        title: const Text('Type a code'),
-        subtitle: const Text("A friend's: you're friends right away"),
-        onTap: () => addFriendByCode(context, ref),
-      ),
-      ListTile(
-        leading: const Icon(Icons.share),
-        title: const Text('Send my code'),
-        subtitle: Text(codeText(mine.code)),
-        trailing: IconButton(
-          tooltip: 'New code',
-          icon: const Icon(Icons.refresh),
-          onPressed: _newCode,
-        ),
-        onTap: () => sendFriendCode(context, mine.code),
-      ),
-      if (me != null)
-        ListTile(
-          leading: PersonAvatar(
-            profileId: me.id,
-            name: me.displayName,
-            size: 24,
-          ),
-          title: const Text('My page'),
-          subtitle: const Text('What others see'),
-          onTap: () => context.push(Paths.person(me.id)),
-        ),
-    ];
-  }
+  List<Widget> _all(MyFriends mine) => [
+    ..._known(mine.people),
+    if (mine.people.isEmpty) _NoFriendsYet(code: mine.code),
+  ];
 
   List<Widget> _found(MyFriends? mine, String typed) {
     final known = [
@@ -337,12 +379,15 @@ class _LibraryFriendsViewState extends ConsumerState<LibraryFriendsView> {
   }
 }
 
-/// Nobody yet: what the box above and the rows below are for.
-class _NoFriendsYet extends StatelessWidget {
-  const _NoFriendsYet();
+/// Nobody yet: what the box above is for, and the codes without opening
+/// the menu.
+class _NoFriendsYet extends ConsumerWidget {
+  const _NoFriendsYet({required this.code});
+
+  final String code;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     return Padding(
@@ -358,6 +403,17 @@ class _NoFriendsYet extends StatelessWidget {
             'shows their recipes.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+          ),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: () => sendFriendCode(context, code),
+            icon: const Icon(Icons.share),
+            label: const Text('Send my code'),
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: () => addFriendByCode(context, ref),
+            child: const Text('Type a code'),
           ),
         ],
       ),

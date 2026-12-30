@@ -166,6 +166,7 @@ Entry format:
 **Revisit if:** the owner wants pull requests on GitHub again. Then install `gh` (`winget install GitHub.cli`) and have the owner run `gh auth login` once.
 
 ## D-024 (2026-12-15) Changes after the owner's first try on the phone
+**Superseded in part by D-380:** cook mode is gone from the ⋮ menu too.
 **Decision:**
 - **No Cook button on the recipe page.** The owner found cook mode (one step per full screen) pointless and prefers to cook from the normal scrolling page. Cook mode stays reachable from the recipe page's ⋮ menu. The recipe page itself now **keeps the screen on while it's open** (`ScreenAwake`, counted, so closing cook mode doesn't undo it). "Add to plan" (1c) stays where the buttons were. The owner suggested a **timer button** there instead; it comes with timers (1f, D-010).
 - **Time filter says "Less than …" and takes any number.** The sheet ("Ready in") offers Any time, Less than 15 min / 30 min / 45 min / 1 h / 1 h 30 min, a "Custom…" chip that asks for minutes, and the custom value as a chosen chip when set. The filter chip reads "Less than 25 min". A limit still **includes** recipes that take exactly that long (recipe times are estimates; "less than 30 min" should show the 30-minute meals).
@@ -1003,6 +1004,7 @@ Entry format:
 **Revisit if:** the text times pick up wrong numbers in the owner's recipes, or the owner wants the bar somewhere else.
 
 ## D-072 (2026-12-16) No Cook mode switch: the recipe page keeps the screen on whenever it's open
+**Superseded in part by D-380:** ⋮ → Cook mode is gone; the screen still stays on.
 **Decision:** The owner, asked by the timers session in session 18: "screen should stay on whenever recipe is open. dont worry about the switch again like i said i forgot you were implementing when screen is on feature". So there's no Cook mode switch: the recipe page keeps the screen on while it's open, as it has since D-024 (`ScreenAwake`), and ⋮ → Cook mode keeps its name. Whether the screen really stays on on the phone is still unchecked (the owner: "havent checked actually").
 **Supersedes** D-053 item 2's switch.
 **Why:** the owner's words.
@@ -1991,11 +1993,20 @@ The owner asked whether names are unique "so can search for people and distingui
 
 ## D-306 (2026-12-29) Friends is a list of people, and someone's page can be sifted like Mine (replaces D-301's side panel; no server or schema change)
 The owner, after opening it on the phone: "before i select a freind, it shows a bunch of recipes... i think freinds view should have search bar and list of people below, and when person clicked on, opens their recipes (if not private), has option to sift through their recipes like sifting through your own".
-- **Friends tab:** a search box, then the people: requests, friends, waiting; then Type a code, Send my code, My page. Typing finds friends at once and everyone else by name or @username. The side panel, its app bar button and the mixed grid of friends' newest recipes are gone. Home still has friends' recipes among everyone's.
+- **Friends tab:** a search box, then the people: requests, friends, waiting; then Type a code, Send my code, My page *(in the ⋮ menu now: D-340)*. Typing finds friends at once and everyone else by name or @username. The side panel, its app bar button and the mixed grid of friends' newest recipes are gone. Home still has friends' recipes among everyone's.
 - **Someone's page:** the search (names and ingredients) and Mine's chips, by the same rules (`BrowseFilter`, `lib/domain/sharing/browse_filter.dart`). They stay on screen while scrolling. Someone private who isn't a friend: "Ben's account is private", no search.
 - **Claude's choices:** "Liked" in place of Favorites, which are for your own recipes; only the tags that person's recipes have, so no choice is a dead end; a kind of tag none of them has gets no chip. The filter works on the phone, on what the page fetched. My page has it too, without Liked.
 **Rejected:** a filter for friends' recipes on Home (not asked for).
 **Revisit if:** the owner misses seeing friends' newest recipes in one place, or someone has so many recipes that their page loads slowly (it fetches all of them).
+
+## D-307 (2026-12-29) Every recipe tile shows its views, likes and comments, also at 0 (no server or schema change)
+The owner: "when looking at other peoples recipes, it should show number of views, likes, and comments under tile".
+- **What was wrong:** 5e had the numbers, but left out the ones at 0. With a few people nearly all are, so tiles showed nothing.
+- **Now:** eye, heart, speech bubble, in the owner's order, always all three, on a line of their own under the tile: Explore, a person's page, My page, For you and Home's sideways rows. The heart is filled once anyone likes it.
+- **Claude's choices:** a line of its own, so it no longer shares its width with the bookmark; made smaller rather than cut off when the numbers or the phone's text are big; opening a recipe shows your view on its tile at once (`viewCountsProvider`), as likes and comments did.
+- **Under your own recipes too** (Mine; the owner: "my rcipes should also show views, likes, and comments"). Asked from the server (`person_page` for yourself, `mySocialProvider`) when Mine opens and when the app comes back; offline it keeps what it had. Claude's choices: "Only me" with a lock in place of the numbers on a recipe nobody else can see; nothing until the server has answered, and no line at all signed out. A tile with versions shows the numbers of the version on it.
+- **Mine's search box** is as far down as Explore's and Friends' (the owner: "a little high up"): 8 above it, was 0.
+- **Not changed:** Home's full posts say likes and comments in words, only when there are some, and no views; the recipe page leaves out 0 likes and 0 views.
 
 ## D-310 (2026-12-29) Comments, views and names on likes (5e; amends D-302's "never who")
 The owner's answers: friends' names on likes, everyone else counted; new comments told when the app is opened.
@@ -2051,6 +2062,14 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 - **Hiding a board** leaves it out of your All; "All boards" brings it back.
 **Left out for now:** joining boards, private boards, direct messages.
 **Revisit if:** a post gets hundreds of replies (`board_thread` sends them all).
+## D-323 (2026-12-29) Finding a board when there are many (amends D-322; no server or schema change)
+The owner: "there needs to be a search in boards. i forsee there being a lot of boards in the future., so the tabs up top prob arent going to cut it...". The rest is Claude's choice:
+- **A search box in the title's place**, always in sight (it was an icon for posts only). It finds boards by name or line, above the posts that match. Three boards at first, then "All N boards". A tap opens one and ends the search. With a board picked, the box searches that board's posts, and still finds every board.
+- **Six chips at most:** the boards opened last, then the busiest, in the server's order so a tap never moves them. Then "N more" and [+]. The boards opened are kept on the phone (`app_settings`, `boards_opened`).
+- **All boards** has its own box, and makes a board with the name that wasn't found. New post picks its board from the same list, not from a dropdown.
+- **Searched on the phone:** `board_list` already sends every board. Capitals and accents don't count.
+**Rejected:** no chips at all: one tap more for the boards used every day.
+**Revisit if:** there are so many boards (thousands) that sending them all is slow: then the server has to search.
 
 ## D-330 (2026-12-29) Parallel sessions merge first, then one emulator test of everything together (amends D-012, D-023 and D-054's "ask before driving the emulator")
 **The owner** asked: "would it be faster if, instead of doing an emulator for each session, have sessions finish their work, merge, and test full thing in just 1 emulator, and then if something is broke then fix?" and said yes to this version of it.
@@ -2066,3 +2085,73 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 **Rejected:** an emulator per session (memory); merging straight into `main` before the test (`main` has to stay fit for the phone).
 **Cost:** a bug can be harder to trace to its feature, and layout problems, which tests mostly miss, show up later.
 **Revisit if:** the combined test keeps finding so much that fixing it takes longer than the separate checks did. A session working alone checks on the emulator as before.
+## D-340 (2026-12-29) Friends: codes and My page are in a ⋮ menu, not under the people (amends D-306; no server or schema change)
+The owner: "the type a code, send my code, my page things are just tacked at the bottom of friends in library. could we add an optins icon or something that when clicked lets us see these things".
+- **The ⋮ is at the top right on Friends,** where Mine has its own: Type a code, Send my code (with the code under it), Make a new code (it was a small icon on that row; still asks first), My page. Not there when signed out.
+- **Claude's choice:** with nobody on the list yet, Send my code and Type a code are also buttons under "Add your first friend", as that's all there is to do there.
+- The text sent with a code now says "Library → Friends → ⋮ → Type a code".
+**Revisit if:** the owner looks for My page somewhere else, such as under More.
+
+## D-355 (2026-12-29) Recipes from a photo (2c): the scanner, the page put in reading order, then the copied-text rules (no schema change)
+**The owner:** "do recipes from a photo". The details are Claude's, within D-004 (on the phone, rules, always a review) and D-026 (photos become text for the same reader).
+**Decision:**
+- **Where:** Library → "+" → **From a photo** ("A cookbook page, a card or a screenshot"), and a recipe's ⋮ → Add a version → From a photo (D-230). It opens Google's document scanner (D-066): take a photo or pick one from the gallery, up to 5 pages of **one** recipe. Backing out does nothing.
+- **Then** "Reading the recipe…" (`/recipe/photo`, `PhotoRecipeScreen`), then the usual editor, filled in: "Filled in from the photo. Check the amounts and the steps against it, then Save." Nothing is saved before that. Text that can't be sorted is all in Notes, as with pasted text. No text at all: tips, Scan again, Type it in instead.
+- **The photos are deleted once read.** The page isn't used as the recipe's picture. The text read is kept in `files/recipes/<time>.json` on the phone (`recipeTextLogProvider`), saved or not, for improving the rules on real pages, as D-068 does for receipts.
+- **Reading order** (`lib/importers/recipe_page_text.dart`, pure Dart), from where each printed line is:
+  - the page is put straight; page numbers, running heads and a screenshot's clock go;
+  - the name is the biggest print, when it's clearly bigger than the rest;
+  - times and servings are taken out first, wherever they are ("PREP TIME" over "10 mins" too);
+  - an amount or a step number in a column of its own joins the line beside it;
+  - columns are found by an empty strip with lines side by side, and read one after the other; a heading under two columns comes after both;
+  - wrapped lines are joined: a line ended where the next word would still have fitted; an amount starts a new ingredient, a number a new step; words cut by a hyphen are mended; a step can go on over the page; overlapping screenshots count once;
+  - without a "Method" heading, "1. …" starts the steps and the sentences right above it become the description.
+- **Slips put right only where one reading makes sense:** "l cup" → 1 cup, "11b beef" → 1 lb, "11/2 tsp" → 1 1/2, "4250F" → 425°F. Others stay for the owner to see.
+- `TextRecipeParser.parse(photo: true)`: source `photo`; a printed web address isn't the source link; the introduction becomes the description.
+**Why:** the scanner, recognition and text rules were all there. What a page adds is columns and wrapped lines.
+**Rejected:** a cloud AI (D-004: later, if the rules aren't good enough); the page as the recipe's picture (a page of text on a tile); a camera of the app's own (a permission).
+**Known limits:** handwriting (the recognizer is made for print); an introduction above steps without numbers comes in as the first step; amounts can be misread, which is why the notice says to check them.
+**Revisit if:** the owner's own books read badly (calibrate on `files/recipes/`); they want to share a screenshot straight to the app; they'd like the photo in view while checking.
+
+## D-356 (2026-12-30) Recipes from a photo: amounts that can't be known are named, not guessed (adds to D-355)
+**Why now:** the first try with Android's own text recognition, on the emulator (L-357). It reads small printed fractions badly: 1½ teaspoons became "12 teaspoons", ¼ tsp salt "4 tsp salt", ¾ cup milk "A cup milk".
+**Decision** (Claude's, within D-355's "only where one reading makes sense"):
+- **Put right:** "V2", "V3", "V4", "V8" and "VA" before a measure (½, ⅓, ¼, ⅛, ¼), "12 teaspoons" (1½: nobody writes twelve teaspoons), "l egg", "I lemon" (in the ingredients only), "15-0unce".
+- **Named in the notice over the editor,** at most three: "These were hard to read: “4 tsp salt”, “A cup milk”." They are four teaspoons or more, a cup or tablespoon amount like 12 or 14 (1½, 1¼), a letter for a number, and a measure without a number. A right one now and then ("12 tbsp butter") is named too: it costs a glance.
+**Rejected:** guessing ¼ for "4 tsp": a wrong guess looks checked.
+**Revisit if:** the owner's own books bring other slips (`files/recipes/`), or the notice names right amounts too often.
+
+## D-365 (2026-12-29) "+" is each Library tab's own, and Mine is called My recipes (amends D-311)
+**The owner:** "the plus button should only add recipe in mine tab (also, mine tab should be renamed to something more intuitive, like my recipes or something). plus button should add a post in home".
+- **My recipes** (was Mine): "+" adds a recipe. **Home:** "+" starts a post, the same as "What did you make?" at the top, from anywhere in the feed. **Explore and Friends:** no "+", as before.
+- **Claude's choices:** the box at the top of Home stays; no "+" on Home while signed out, where there's nothing to post with; the name shrinks to fit with a big text size. The Plan tab's Mine | Shared keeps its names.
+- Older entries and plans that say Library → Mine mean My recipes. In code it's still `LibraryTab.mine`.
+
+## D-375 (2026-12-29) More has one "Foods" row, with the tabs My foods | Restaurant & store (the owner's request; amends D-104, D-180)
+**The owner:** "i want my foods and restaurant and store food to be combined in more -- one clickable option in more that when opened has tabs up top that allow switching between".
+- **More → Foods** (`foods_screen.dart`, route `/foods`; `/my-ingredients` and `/bought-food` are gone). The title is "Foods", the tabs are under it, as Shopping's List | Pantry (D-321). The two screens stay two screens, each with its own search, + and ⋮.
+- **Claude's choices:** the names "Foods" and "Restaurant & store"; the app starts on My foods and remembers the tab while it runs; tabs change by a tap only, since a swipe deletes a food; a search is cleared when the tab changes.
+- Texts that point there say "More → Foods" (Plan settings, a food's page, Pick sides). The pickers' heading "Restaurant & store food" is unchanged.
+**Revisit if:** the owner wants one search through both, or Restaurant and Store as separate tabs.
+
+## D-380 (2026-12-29) Cook mode is removed (finishes D-024; amends D-072; no schema change)
+**Decision:** The owner: "can we get rid of/hide cook mode option. not a fan". ⋮ → Cook mode, its screen (`cook_mode_screen.dart`), its route (`/recipe/:id/cook`) and `IngredientList`'s `large` are gone. The recipe page is the only page to cook from: it still keeps the screen on, scales the amounts, shows the chosen method's steps, and has the step timers and the timer bar.
+**Why:** the owner's words, for the second time (D-024). Nothing else used the screen.
+**Rejected:** only hiding the menu entry (a screen nobody can reach still has to be kept working).
+**Revisit if:** the owner asks for bigger text while cooking. Make the recipe page's text bigger then; the old screen is in git before this branch.
+
+## D-390 (2026-12-29) "+" on the shopping list works without a shopping period (amends D-036, D-300)
+**The owner:** "hitting the plus button in shopping does nothing right now". With no period from today on, no chosen recipes and no shared plan's list, the button had no list to add to and was switched off, without looking it.
+- **"+" then starts your own list**, the one chosen recipes already had (D-300): now `ShoppingTrip.own`, titled **"Your list"** instead of "Chosen recipes", as it holds both.
+- **Items never bought from a period that ended** show there too. Until now they were hidden till the next period was made.
+- The next period takes over what isn't ticked, as any earlier trip's items carry over (D-036). A ticked item stays, struck through, for the rest of that day. A shared plan's own list carries these items itself, so there's no second list next to it.
+- No schema change: an item is stored under today's date.
+**Rejected:** asking for a period first (a bottle of milk needs no plan).
+
+## D-400 (2026-12-29) A second tap on a filled bookmark takes the saved recipe back (5j, no schema or server change; amends D-303)
+**The owner:** "i bookmarked a recipe from friends view, but i cant unbookmark from tapping the icon again". A filled bookmark was a switched-off button.
+- **Everywhere there's a bookmark:** tiles (Explore, someone's page), Home's posts ("Saved"), the recipe's page ("In your recipes") and the recipe with a board post, whose bookmark now fills in too.
+- **It deletes your copy** (the usual soft delete) at once, with Undo and no question, as deleting from the recipe's page. Changes you made to the copy go with it; Undo brings them back.
+- **Only a copy of that very recipe** (`recipes.copied_from`, D-312). The bookmark is filled by name (D-303), so it can stand for a recipe you wrote yourself: that one is never removed; the message says "You have your own recipe called “Chili”", with Open.
+- **Copies saved before v25** don't know where they came from, so they count as your own: delete them from their page.
+**Rejected:** asking first (Undo is enough); filling the bookmark by `copied_from` alone (saving a second recipe with the same name is refused, D-027).

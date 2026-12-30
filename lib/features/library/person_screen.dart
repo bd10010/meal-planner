@@ -13,7 +13,7 @@ import 'social_parts.dart';
 import 'social_providers.dart';
 
 /// Someone's page (5d, D-301): being friends, and their recipes you may
-/// see, with a search and filters as under Mine (D-306). Your own shows
+/// see, with a search and filters as under My recipes (D-306). Your own shows
 /// what others see.
 class PersonScreen extends ConsumerStatefulWidget {
   const PersonScreen({super.key, required this.id});

@@ -15,7 +15,7 @@ abstract interface class ReceiptTextLog {
 }
 
 /// Writes `receipts/<yyyyMMdd-HHmmss>.json` (or [folder]'s: `labels` for
-/// nutrition labels, D-200) in the app's own folder on the phone's storage
+/// nutrition labels, D-200; `recipes` for recipe photos, D-355) in the app's own folder on the phone's storage
 /// (`/sdcard/Android/data/com.personal.meal_planner/files/`), which
 /// `adb pull` can read over USB.
 class FileReceiptTextLog implements ReceiptTextLog {

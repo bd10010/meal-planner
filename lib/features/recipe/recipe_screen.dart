@@ -34,8 +34,8 @@ import 'versions_parts.dart';
 
 /// One recipe: photo, times, variants, ingredients scaled to the chosen
 /// servings, steps, and everything else about it. It's also the page to
-/// cook from (the owner prefers it to cook mode, D-024), so the screen stays
-/// on while it's open.
+/// cook from (there's no cook mode, D-024, D-380), so the screen stays on
+/// while it's open.
 class RecipeScreen extends ConsumerStatefulWidget {
   const RecipeScreen({super.key, required this.id});
 
@@ -236,7 +236,6 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                   visibility: r.visibility,
                   onWhoCanSee: () => showWhoCanSee(context, ref, [r.id]),
                   onEdit: () => context.push(Paths.editRecipe(r.id)),
-                  onCook: () => _cook(d, variant?.id, servings),
                   onSend: () => _send(r.id, r.title),
                   onShareMade: ref.watch(socialRepositoryProvider) == null
                       ? null
@@ -299,7 +298,12 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                         FilledButton.tonalIcon(
                           icon: const Icon(Icons.bookmark),
                           label: const Text('In your recipes'),
-                          onPressed: null,
+                          onPressed: () => unsaveOther(
+                            context,
+                            ref,
+                            id: r.id,
+                            title: r.title,
+                          ),
                         )
                       else
                         FilledButton.tonalIcon(
@@ -377,8 +381,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     ],
                   ),
                 ],
-                // No big Cook button: the owner cooks from this page, and
-                // cook mode is in the ⋮ menu (D-024).
+                // No Cook button: the owner cooks from this page (D-024).
                 const SizedBox(height: 16),
                 Row(
                   children: [
@@ -532,14 +535,6 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
     ];
   }
 
-  void _cook(RecipeDetail d, String? variantId, int servings) => context.push(
-    Paths.cook(
-      d.recipe.id,
-      variantId: variantId,
-      servings: servings == d.recipe.servings ? null : servings,
-    ),
-  );
-
   /// The Timer button: this recipe's step times, or a quick length.
   Future<void> _timer(String id, String title, List<RecipeStep> steps) async {
     final choice = await pickTimer(
@@ -598,7 +593,6 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
 
 enum _MenuAction {
   edit,
-  cook,
   send,
   shareMade,
   ask,
@@ -615,7 +609,6 @@ class _RecipeMenu extends StatelessWidget {
     required this.visibility,
     required this.onWhoCanSee,
     required this.onEdit,
-    required this.onCook,
     required this.onSend,
     required this.onShareMade,
     required this.onAsk,
@@ -633,7 +626,6 @@ class _RecipeMenu extends StatelessWidget {
   final RecipeVisibility visibility;
   final VoidCallback onWhoCanSee;
   final VoidCallback onEdit;
-  final VoidCallback onCook;
   final VoidCallback onSend;
 
   /// "I made this" for your friends (D-312); null signed out.
@@ -651,7 +643,6 @@ class _RecipeMenu extends StatelessWidget {
     return PopupMenuButton<_MenuAction>(
       onSelected: (a) => switch (a) {
         _MenuAction.edit => onEdit(),
-        _MenuAction.cook => onCook(),
         _MenuAction.send => onSend(),
         _MenuAction.shareMade => onShareMade?.call(),
         _MenuAction.ask => onAsk?.call(),
@@ -665,13 +656,6 @@ class _RecipeMenu extends StatelessWidget {
         const PopupMenuItem(
           value: _MenuAction.edit,
           child: ListTile(leading: Icon(Icons.edit), title: Text('Edit')),
-        ),
-        const PopupMenuItem(
-          value: _MenuAction.cook,
-          child: ListTile(
-            leading: Icon(Icons.play_arrow),
-            title: Text('Cook mode'),
-          ),
         ),
         const PopupMenuItem(
           value: _MenuAction.send,
@@ -769,7 +753,7 @@ class ItemPage extends ConsumerWidget {
             final b =>
               '${b.label} food'
                   '${food!.place.trim().isEmpty ? '' : ' from ${food.place.trim()}'}'
-                  ' (More → Restaurant & store food)',
+                  ' (More → Foods → Restaurant & store)',
           }, style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
           const SizedBox(height: 16),
           if (food != null) ...[

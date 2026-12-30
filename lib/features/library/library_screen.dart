@@ -17,6 +17,7 @@ import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../common/tag_picker.dart';
 import '../import/import_screen.dart';
+import '../import/photo_recipe_screen.dart';
 import '../shopping/chosen_recipes.dart';
 import 'activity_screen.dart';
 import 'explore_view.dart';
@@ -24,6 +25,7 @@ import '../shopping/shopping_providers.dart';
 import 'filter_parts.dart';
 import 'friends_view.dart';
 import 'home_view.dart';
+import 'social_parts.dart';
 import 'social_providers.dart';
 import 'who_can_see.dart';
 
@@ -48,7 +50,7 @@ class LibrarySelection extends Notifier<Set<String>> {
 }
 
 /// The Library tab (5d, D-301): Home, other people's recipes picked for
-/// you; Explore, all of them with search and sorting (5e); Mine, every
+/// you; Explore, all of them with search and sorting (5e); My recipes, every
 /// recipe of yours in a photo grid, with search and filters; Friends.
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -59,7 +61,7 @@ class LibraryScreen extends ConsumerStatefulWidget {
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen>
     with SingleTickerProviderStateMixin {
-  /// Home | Explore | Mine | Friends, by a tap, as the Plan tab's.
+  /// Home | Explore | My recipes | Friends, by a tap, as the Plan tab's.
   late final TabController _tabs;
 
   // Made in initState, not as a lazy `late final`: an empty library never
@@ -196,7 +198,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         tabs: const [
           Tab(height: 40, text: 'Home'),
           Tab(height: 40, text: 'Explore'),
-          Tab(height: 40, text: 'Mine'),
+          Tab(
+            height: 40,
+            // The longest one: with a big text size it shrinks to fit.
+            child: FittedBox(fit: BoxFit.scaleDown, child: Text('My recipes')),
+          ),
           Tab(height: 40, child: _FriendsTabLabel()),
         ],
         onTap: (i) {
@@ -205,6 +211,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           final tab = LibraryTab.values[i];
           ref.read(libraryTabProvider.notifier).set(tab);
           if (tab == LibraryTab.friends) askFriendsAgain(ref);
+          if (tab == LibraryTab.mine) askMySocialAgain(ref);
         },
       ),
     ),
@@ -261,6 +268,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 if (ref.watch(socialRepositoryProvider) != null)
                   const ActivityBell(),
                 if (tab == LibraryTab.mine) const _LibraryMenu(),
+                if (tab == LibraryTab.friends &&
+                    ref.watch(socialRepositoryProvider) != null)
+                  const FriendsMenu(),
               ],
               bottom: _tabBar(),
             )
@@ -305,7 +315,8 @@ class _SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      // As on Explore and Friends.
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: TextField(
         controller: controller,
         onChanged: onChanged,
@@ -399,23 +410,30 @@ class _FilterChips extends ConsumerWidget {
   }
 }
 
-class _RecipeGrid extends StatelessWidget {
+class _RecipeGrid extends ConsumerWidget {
   const _RecipeGrid({required this.cards, required this.selection});
 
   final List<RecipeCard> cards;
   final Set<String> selection;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     const side = 16.0, gap = 12.0;
     final text = MediaQuery.textScalerOf(context);
+    final signedIn = ref.watch(socialRepositoryProvider) != null;
     return LayoutBuilder(
       builder: (context, box) {
         final tileWidth = (box.maxWidth - side * 2 - gap) / 2;
         // Square photo, then a 2-line title, then the facts (time; protein
-        // and cost) next to the heart.
+        // and cost) next to the heart, and signed in how many people saw,
+        // liked and commented on it.
         final extent =
-            tileWidth + 6 + text.scale(40) + math.max(40, text.scale(32)) + 4;
+            tileWidth +
+            6 +
+            text.scale(40) +
+            math.max(40, text.scale(32)) +
+            (signedIn ? text.scale(17) : 0) +
+            4;
         return GridView.builder(
           // Room at the bottom for the "+" button.
           padding: const EdgeInsets.fromLTRB(side, 4, side, 96),
@@ -430,6 +448,7 @@ class _RecipeGrid extends StatelessWidget {
             card: cards[i],
             selecting: selection.isNotEmpty,
             selected: selection.contains(cards[i].id),
+            showCounts: signedIn,
           ),
         );
       },
@@ -444,11 +463,15 @@ class _RecipeTile extends ConsumerWidget {
     required this.card,
     required this.selecting,
     required this.selected,
+    required this.showCounts,
   });
 
   final RecipeCard card;
   final bool selecting;
   final bool selected;
+
+  /// Views, likes and comments (D-307): signed in.
+  final bool showCounts;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -570,6 +593,7 @@ class _RecipeTile extends ConsumerWidget {
               ),
             ],
           ),
+          if (showCounts) MyTileCounts(card: card),
         ],
       ),
     );
@@ -769,8 +793,8 @@ class _LibraryMenu extends ConsumerWidget {
   }
 }
 
-/// The Library tab's "+" button (shown by `HomeShell`): new recipe now;
-/// from a link (1b) and from a photo (Phase 2) later.
+/// The "+" button on My recipes (shown by `HomeShell`): new recipe now;
+/// from a link (1b), pasted (D-026) or from a photo (2c, D-355).
 class LibraryFab extends StatelessWidget {
   const LibraryFab({super.key});
 
@@ -810,11 +834,14 @@ class LibraryFab extends StatelessWidget {
                 pasteRecipe(context);
               },
             ),
-            const ListTile(
-              enabled: false,
-              leading: Icon(Icons.photo_camera_outlined),
-              title: Text('From a photo'),
-              subtitle: Text('Coming soon'),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('From a photo'),
+              subtitle: const Text('A cookbook page, a card or a screenshot'),
+              onTap: () {
+                Navigator.pop(ctx);
+                recipeFromPhoto(context);
+              },
             ),
           ],
         ),

@@ -128,6 +128,50 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('"+" is a new post on Home, also far down the feed, and a new '
+      'recipe on My recipes only (D-365)', (tester) async {
+    final app = await SocialApp.pump(tester, friends: true);
+    await noNote(tester);
+    final post = find.byTooltip('New post');
+    final recipe = find.byTooltip('Add a recipe');
+    expect(recipe, findsNothing);
+    await homeDownTo(tester, find.text('Find more in Explore'));
+    await tester.tap(post);
+    await settle(tester);
+    await tester.tap(find.text('Pancakes'));
+    await settle(tester);
+    await tester.tap(find.text('Post'));
+    await settle(tester);
+    expect(find.text('Shared with your friends'), findsOneWidget);
+    expect(app.server.posts.values.single['recipe_title'], 'Pancakes');
+
+    for (final (name, posts, recipes) in [
+      ('My recipes', findsNothing, findsOneWidget),
+      ('Explore', findsNothing, findsNothing),
+      ('Friends', findsNothing, findsNothing),
+      ('Home', findsOneWidget, findsNothing),
+    ]) {
+      await libraryTab(tester, name);
+      expect(post, posts, reason: name);
+      expect(recipe, recipes, reason: name);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the four tab names fit, with bigger text too', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await SocialApp.pump(tester);
+    final name = find.descendant(
+      of: find.byType(TabBar),
+      matching: find.text('My recipes'),
+    );
+    final tab = find.ancestor(of: name, matching: find.byType(Tab));
+    expect(tester.getRect(name).width, lessThanOrEqualTo(88));
+    expect(tester.getSize(tab).width, lessThanOrEqualTo(88));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('closing the sheet after a failed Post leaves no photo behind', (
     tester,
   ) async {
@@ -262,7 +306,7 @@ void main() {
       await repo.setVisibility([id], RecipeVisibility.private);
     });
     await settle(tester);
-    await libraryTab(tester, 'Mine');
+    await libraryTab(tester, 'My recipes');
     await tester.tap(find.text('Pancakes'));
     await settle(tester);
     await tester.tap(find.byTooltip('Show menu'));

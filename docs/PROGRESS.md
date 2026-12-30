@@ -6,19 +6,100 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-30, morning (session "Resume merging and building changes": the combining session now, D-330; round 1 is merged on the combined branch)
-- **The owner:** "I believe before you were merging and building each change. continue?" The session "Single shared emulator for testing sessions" handed over; **this one is the combining session.** All sessions stopped at 00:25 on the usage limit, and the PC restarted at 08:32. Nothing was lost.
-- **The turns for full test runs are over.** The merged code gets one full run on the combined branch in place of a run per branch.
-- **Round 1, on `combined-2026-12-29`** (worktree `B:\Personal\Meal-Plan_combined`; no schema and no server change): board search, recipes from photos, friends menu (its own full run passed: 1300), tile counts, no cook mode, add without a period, food tabs, unsave, home plus. Analyze and format are clean. What to look at on the emulator is in the section below.
+## Status as of 2026-12-30, 09:50 (session "Resume merging and building changes": round 1 of the combined build is in `main`, not on the phone yet; round 2 next; D-330, D-356)
+- **This is the combining session now;** "Single shared emulator for testing sessions" handed over. All sessions stopped at 00:25 on the usage limit, and the PC restarted at 08:32. The turns for full runs are over: the merged code gets one full run.
+- **Round 1 is in `main`** (still v25, no server change, **1347 tests**): board search, recipes from photos, friends menu, tile counts, no cook mode, add without a period, food tabs, unsave, home plus. The sections below that call these "waiting" are out of date.
+- **Tried on the emulator** (`4b8c852`, real server, light and dark): all nine, no crash. v24 to v25 on its data went well (it still had the v24 build).
+- **Found and fixed there (D-356, L-357):** Android's text recognition read 1½ teaspoons as "12". ML Kit's own readings are fixtures now, and doubtful amounts are named in the notice.
+- **Not tried on a device:** "+" on Shopping without a period (the emulator has one; only tests), Send my code's share sheet, Make a new code, Add a version from a photo, a real camera on a real page.
+- **To ask the owner some time:** Home's "+" lies over a post's Comment button at some scroll positions.
+- **The phone build is ready, not installed** (the phone wasn't plugged in; the owner's OK is needed): `B:\Personal\Meal-Plan_combined\build\app\outputs\flutter-apk\app-arm64-v8a-release.apk`, code of `4b8c852`, SHA-1 `76b6ee92…e274e7`, the phone's signer. `adb -s R5GL40DL5CR install -r` (L-284). A round 2 build in that folder overwrites it.
 - **Round 2:**
   - **Post photos** `ebdd8e8`, **plan invites** `c2e63a7`: finished, each needs its migration.
   - **Leftovers** `2c29e5e` (v26): one test's fix never run.
-  - **Board photos** `ced1fe5` (pushed now), **person posts** `0e090a0`: tests never run; each needs its migration.
-  - **Recipe menu** `9e950ad` (it was uncommitted; saved and pushed as in progress): `timers_test`, `versions_test` and analyze never run.
+  - **Board photos** `ced1fe5`, **person posts** `0e090a0`: tests never run; each needs its migration.
+  - **Recipe menu** `9e950ad` (it was uncommitted, saved as in progress): `timers_test`, `versions_test` and analyze never run.
 - **Server: none of the four new migrations is applied, and the owner hasn't been asked yet.** Order: 300000 post photos, 400000 plan invites, 500000 board photos, 600000 person posts. Tried and rolled back: post photos, and post photos with board photos. Plan invites and person posts: no trial known; try them first (L-312).
 - **Next steps:**
-  1. Round 1: the full run, the x86_64 split build on the emulator, fixes, `main`, then the phone with the owner's OK.
-  2. Round 2: finish the four unfinished ones, merge, one full run, ask the owner about the migrations, then as round 1.
+  1. The phone, with the owner's OK and the phone plugged in. Then their try, by the scenes in the sections below.
+  2. Round 2 on a new combined branch from `main`: finish the unfinished four, merge, one full run, trial the migrations, ask the owner, then the emulator, `main` and the phone.
+
+## Status as of 2026-12-29, late (session "Recipes from photos": 2c built; not on a device; D-355)
+- **The owner:** "do recipes from a photo". Built as D-355: Library → "+" → From a photo, and Add a version → From a photo.
+- **Where:** branch **`phase-2c-photo-recipes`**, worktree **`B:\Personal\Meal-Plan_photo`**, from `main` at `99d591c`. **No schema or server change, no new package.** Numbers: D-355, L-355, L-356.
+- **Code:** `lib/importers/recipe_page_text.dart` (reading order), `photo_recipe_parser.dart`, `lib/features/import/photo_recipe_screen.dart`; small changes in `text_recipe_parser.dart` (`RecipeSection`, `recipeSectionOf`, `photo:`), `router.dart`, `library_screen.dart` (the "+" sheet), `versions_parts.dart`, `import_screen.dart`, `receipt_providers.dart`.
+- **Tests:** all **1317** pass at `19fa106`, with `main` at `3905417` in it (`python tool/run_tests.py`); 19 are new (14 for the reader, 5 for the screens). Analyze (in pieces, L-310) and format clean. No mutation check.
+- **Read so far:** five drawn layouts, through Windows' text recognition. **Not through ML Kit, and no real cookbook page.** Not seen on a device.
+- **Next steps:**
+  1. The combining session (D-330) merges it. `library_screen.dart` also changes on `phase-5g-friends-menu`.
+  2. On the emulator: put the test pages in its gallery (`B:\Personal\Meal-Plan_photo\scratch\pages\*.jpg`; `python tool/recipe_photos/draw_pages.py` after `mkdir -p scratch/pages` draws them again), then "+" → From a photo → the gallery. What should come out is in `test/importers/photo_recipe_parser_test.dart`, "whole pages". ragu1 and ragu2 are two pages of one recipe.
+  3. Pull what ML Kit read (`/sdcard/Android/data/com.personal.meal_planner/files/recipes/`), put it next to the fixtures as `<name>_mlkit.json`, and fix the rules on it.
+  4. The owner's try: a page from a cookbook of theirs, and a screenshot of a recipe. If one comes out wrong, that file (with their OK) is what to fix it on.
+- **Merge message:**
+  ```
+  Merge phase-2c-photo-recipes: recipes from a photo
+
+  "+" -> From a photo scans a cookbook page, a card or a screenshot (up to
+  5 pages), reads it on the phone and fills in the editor to check. Takes
+  columns apart and joins wrapped lines. Also under Add a version. No
+  schema change. D-355.
+  ```
+
+## Status as of 2026-12-29, night (session "Remove cook mode option": cook mode is gone, D-380; waits for the combined build)
+- **The owner:** "can we get rid of/hide cook mode option. not a fan". Branch **`phase-1af-no-cook-mode`**, worktree **`B:\Personal\Meal-Plan_nocook`**, from `main` at `3905417`. No schema or server change.
+- **Tests:** analyze clean; `recipe_cooking_test.dart` (was `cook_mode_test.dart`), `timers_test.dart` and `editor_test.dart` pass (22). **Full run still to do**, by turns. Not on a device.
+- **On the emulator:** a recipe's ⋮ has Edit, then Send, no Cook mode. Start a timer from a step: the snack sits above the timer bar.
+- **Conflicts:** `phase-1ag-recipe-menu` (the timer button) changes `recipe_screen.dart` and `timers_test.dart` next to what's removed here: keep its corner-clock test, drop the "cook mode" one.
+- **Merge message:**
+  ```
+  Merge phase-1af-no-cook-mode: cook mode is removed
+
+  The recipe page is the only page to cook from (D-380). It still keeps
+  the screen on and has the step timers.
+  ```
+
+## Status as of 2026-12-29, late (session "Shopping plus button": "+" works without a shopping period; D-390, L-390)
+- **The owner:** "hitting the plus button in shopping does nothing right now".
+- **Branch `phase-1ad-add-without-period`**, worktree `B:\Personal\Meal-Plan_additem`, from `main` at `3b180b7`. No schema or server change. Not on a device (D-330), not merged. The 48 tests in the three shopping files pass; **the full suite has not run on it**.
+- **Likely conflict:** `shopping_providers.dart` with `phase-3a-leftovers`.
+- **Look at on the emulator:** no period from today on: Shopping → "+" → "paper towels" → it's on "Your list"; tick it; Undo. Then make a period: it takes over what isn't ticked.
+- **Merge message:**
+  ```
+  Merge phase-1ad-add-without-period: "+" on the shopping list always works
+
+  Without a shopping period "+" was switched off without looking it. It now
+  starts "Your list", which also shows what was never bought from the last
+  period. The next period takes over. D-390, L-390.
+  ```
+
+## Status as of 2026-12-29, 23:55 (session "Recipe unbookmark from friends view": a second tap on a bookmark takes the recipe back; D-400)
+- **Branch `phase-5j-unsave`,** worktree `B:\Personal\Meal-Plan_unsave`, from `main` at `53c46cc`. No schema or server change. For the combined build (D-330).
+- **Tests:** `social_test`, `boards_test`, `explore_test`, `feed_test`, `shared_plans_test` and `recipe_repository_test` pass; analyze and format clean. **Full run still to do** (by turns).
+- **When merging:** `unsaveOther` in `social_parts.dart` is called by `_OtherTile` (tile counts changes the lines around it), `_SaveButton` in `feed_parts.dart` (post photos), the recipe page and `PostRecipeCard` in `board_parts.dart` (board photos). None of these buttons may go back to `saved ? null`.
+- **On the emulator:** Library → Friends → a person → tap a recipe's bookmark, tap it again: "Removed from your recipes", and it's gone from Mine; Undo brings it back. The same on Home's Saved, on the recipe's page and on a board post with a recipe. A recipe of your own with the same name stays.
+- **Merge message:**
+  ```
+  Merge phase-5j-unsave: a second tap on a bookmark takes the recipe back
+
+  A filled bookmark on someone else's recipe removes the copy you saved,
+  with Undo. A recipe of your own that only has the same name is never
+  removed. Board posts' bookmarks fill in too. D-400.
+  ```
+
+## Status as of 2026-12-29, late (session "Plus button recipe tab behavior": "+" is each Library tab's own, Mine is My recipes; D-365)
+- **Where:** branch **`phase-5i-home-plus`**, worktree **`B:\Personal\Meal-Plan_plus`**, from `main` at `3b180b7`. No schema or server change. For the combined build (D-330); not on a device.
+- **What:** Library → My recipes (was Mine): "+" adds a recipe. Home: "+" starts a post (`HomeFab`, `home_view.dart`); none while signed out. Explore and Friends: none.
+- **Tests:** the seven files it touches or that tap "+" pass (`feed`, `social`, `explore`, `boards`, `editor`, `import`, `versions`: 94), analyze on `lib/app` and `lib/features/library` and format clean. **The full run hasn't passed yet.** The first (2026-12-30, `b79b09b`): 814 passed and 1 failed, `shared_pantry_test.dart` still tapping 'Mine' (fixed since); part 1 collided at its start (L-365), so 35 files never ran, among them `plan`, `shopping` and `migration`. It needs a new turn from the combining session. No mutation check was done.
+- **When merging:** the Library's 'Mine' became 'My recipes' in the tab itself, Home's note about being seen, and the tests that tap it: `boards_test.dart` (1), `explore_test.dart` (3), `feed_test.dart` (1), `social_test.dart` (2), `shared_pantry_test.dart` (1). A test another branch adds needs `libraryTab(tester, 'My recipes')` too. **Stays 'Mine':** the Plan tab's Mine | Shared (`plan_screen.dart`, `shared_plans_test.dart`), a made-up board name (`board_repository_test.dart`), and `LibraryTab.mine` in code.
+- **Look at on the emulator:** the four tab names side by side, light and dark; Home, scroll down, "+" → pick a recipe → the post sheet (close it unsent); My recipes, "+" → the add-a-recipe sheet; the button changing when you go from Home to My recipes.
+- **Still open:** Home's "+" can lie over a post's Save button, as before.
+- **Merge message:**
+  ```
+  Merge phase-5i-home-plus: "+" is each Library tab's own
+
+  On Home "+" starts a post; adding a recipe is on My recipes only, the
+  new name of the tab Mine. D-365.
+  ```
 
 ## Status as of 2026-12-29, late (session "Single shared emulator for testing sessions": one combined emulator test instead of one per session, D-330)
 - **The owner** agreed to D-330. This session is the combining one. The sessions below were messaged: no emulator, say when ready to merge.
@@ -76,6 +157,57 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **Full test runs go by turns** given out by this session (the PC had 0.9 GB of memory free at 23:22): board search, recipes from photos, home plus, friends menu, post photos, plan invites, tile counts, no cook mode, add without a period, food tabs, leftovers, board photos, recipe menu, person posts, unsave, home plus again. Board search's passed (333 s); recipes from photos' too (283 s). **Since 23:56 the sessions pass the turn on themselves** in this order from home plus on, and message the combining session with the result; a failure goes to the end of the line.
 - **Likely conflicts:** `library_screen.dart` (friends menu, recipes from photos, tile counts, home plus, which renames the Library's Mine to "My recipes"), `recipe_screen.dart` and `router.dart` (food tabs, no cook mode, recipe menu) and `feed_parts.dart` (tile counts, post photos).
 - **Next steps:** when 3 to 5 are ready, make a combined branch from `main` in a worktree of its own, merge them one at a time, run the whole suite, then the server migrations in date order (the owner's OK first), one x86_64 split build on the emulator, fixes, `main`, and the phone with the owner's OK.
+
+## Status as of 2026-12-29, late (session "Board search": search for boards; not merged, not on a device; D-323)
+- **The owner:** Boards needs a search, as there will be many boards and the tabs on top won't do.
+- **What:** a search box in the title's place that finds boards and posts, six chips at most with "N more", a search box in All boards, and the same list for a new post's board. Why and how: D-323.
+- **Where:** branch **`phase-5f-board-search`** (pushed), worktree **`B:\Personal\Meal-Plan_boardsearch`**, from `main` at `99d591c`. **Still v25, no server change.**
+- **Tests:** all **1307** pass at `3d1c5ba` (9 new; `python tool/run_tests.py`, 333 s). Analyze clean on the changed folders, format clean. No mutation check was done.
+- **Seen only as pictures from a widget test** (light and dark, 11 boards). **Not on the emulator or the phone.**
+- **Next steps:**
+  1. The session "Single shared emulator for testing sessions" merges this branch into the combined branch and tests that on the emulator (D-330). Don't merge it into `main` or install it on its own.
+     **To look at there:** the search box in light and dark, also with the keyboard up; a board found by it; All boards → search a name that isn't there → Make; + Post → Board; with more than six boards, "N more" and the picked chip coming into sight (remove the test boards after).
+  2. The owner's try, once the combined build is on the phone (scene): Boards → tap the search box, type "gen" → General. The list icon → type "air fryer" → Make “air fryer”. + Post → Board → pick another.
+- **Merge message:**
+  ```
+  Merge phase-5f-board-search: find a board
+
+  Boards has a search box in its title's place that finds boards and
+  posts. At most six boards have a chip: those opened last, then the
+  busiest. All boards has a search box, and a new post's board is picked
+  from the same list. No server or schema change. D-323.
+  ```
+
+## Status as of 2026-12-29, 23:25 (session "Recipe tile engagement counts": views, likes and comments on every recipe tile, your own too; on its branch, waiting for the combined build; D-307)
+- **The owner:** "when looking at other peoples recipes, it should show number of views, likes, and comments under tile". The numbers were there but left out at 0; now always all three, on a line of their own. Then: the same on Mine, and Mine's search box a little lower.
+- **Where:** branch **`phase-5e-tile-counts`** (pushed), worktree `B:\Personal\Meal-Plan_counts`, from `main` at `99d591c`. Code: `RecipeTileCounts`, `SocialCounts` (`social_parts.dart`), `viewCountsProvider`; `_SmallTile` in `feed_parts.dart` uses it. Mine: `MyTileCounts`, `mySocialProvider`, `SocialRepository.mySocial`, `RecipeCard.visibility`, and in `library_screen.dart` `_RecipeGrid`, `_RecipeTile`, `_SearchField` and `onTap`. **No schema or server change.**
+- **Checked:** all **1300** tests pass on `71bcde2` (`python tool/run_tests.py`); analyze (the folders touched, and `lib/app`, `lib/data`) and format clean; five breaks on purpose, all caught. Seen as test pictures with real fonts: Explore in light mode. **Not on the emulator or the phone, and no APK:** the build was stopped for D-330.
+- **Next steps:**
+  1. The combining session merges it (D-330). On the emulator: Library -> Explore, someone's page and Home's sideways rows, light and dark: eye, heart and bubble with numbers under each tile; open a recipe never opened before, go back: its views went up by one. Mine: the same line, "Only me" on a private one; have the other account open and like one, tap Mine again: the numbers went up.
+  2. The owner's try, with the combined build on the phone.
+- **Merge message:**
+  ```
+  Merge phase-5e-tile-counts: views, likes and comments on every tile
+
+  Every tile of someone's recipe shows all three numbers, also at 0, on a
+  line of its own. Opening a recipe counts on its tile at once. Mine has
+  them too, and its search box is as far down as Explore's. D-307.
+  ```
+
+## Status as of 2026-12-29, night (session "Combined foods menu under More": built, waiting for its full test run and the combined build; D-375)
+- **What:** More → Foods, one row with the tabs My foods | Restaurant & store, in place of two rows. No schema or server change.
+- **Where:** branch **`phase-1ae-food-tabs`**, worktree **`B:\Personal\Meal-Plan_foodtabs`**, from `main` at `c777dd2`.
+- **Tests:** bought food, label scan, own ingredients, plan week and sides pass (43). Analyze is clean on the folders changed, and format. **No full run yet:** the combining session gives the turn (D-330).
+- **Seen only as pictures from a widget test** (light; dark with text at 1.5, where "Restaurant & store" is cut off at the end; at normal size it fits). Not on a device.
+- **On the emulator:** More → Foods opens on My foods; tap Restaurant & store and back; + and ⋮ belong to the tab shown; swipe a food away and Undo in both; back goes to More; Foods opens again on the last tab.
+- **Next steps:** the full run, the combined build, then the owner's try (scene): More → Foods → Restaurant & store → search "whopper".
+- **Merge message:**
+  ```
+  Merge phase-1ae-food-tabs: one Foods page in More
+
+  More -> Foods has the tabs My foods and Restaurant & store, in place
+  of two rows. No schema change. D-375.
+  ```
 
 ## Status as of 2026-12-29, 21:00 (session "Phone install and Supabase update": the server is up to date and `main` is on the phone; waiting for the owner's try)
 - **The owner:** "install phone and update supabase". Both done. **This replaces every "server NOT applied" and "not on the phone" in the sections below** for usernames, Friends as a list, 1ac, 5e and 5f.
@@ -928,7 +1060,6 @@ enough on their own: you shouldn't need an earlier session's transcript.
   - Reading `dumpsys alarm`: `grep -c 'timer_ring.RING'` also counts the history of fired and cancelled alarms; read the `origWhen` lines for what's waiting.
 - **On the phone since 2026-12-20 18:30:41, through the calendar build:** the calendar session installed `phase-3b-month-calendar` at `341c51a` (which merges `65d61c8`; schema **v8**, the owner agreed). **The phone is on schema v8 now: never install a build of `phase-2b-receipts` alone (v7) there;** to try anything on the phone, build from `phase-3b-month-calendar` or merge into it first. The calendar session ("Calendar functionality requirements recap", worktree `B:\Personal\Meal-Plan_3b`) was told the fix is on `phase-2b-receipts` and will merge it before its v8 install on the phone.
 - **Next:** the owner tries it on the phone (already installed) with the ringer on vibrate, and on silent (it should ring at alarm volume until Stop; opening the shade no longer stops it). If it still only vibrates: `adb logcat -s TimerRing` and `dumpsys activity services com.personal.meal_planner` while it should ring (D-100's "Revisit if").
-
 
 **Session 32: the owner's first real receipts, and the Pantry's chips, search and one row per food (D-088, D-089, L-099), on `phase-2b-receipts`; committed and pushed as `c4cdc54`; on the phone since 2026-12-20 17:36:03, not seen on the emulator.** The owner asked for the pantry to be "searchable by category" (place and food group) and why a Kroger receipt's "KROGER 2% RF MILK" became "rf milk", and what happens to brands ("multiple entries, even though it is essentially the same milk"). They answered (AskUserQuestion): the same food bought twice is **one row**, and **yes, copy the receipts' text** (pulled over USB to `B:\Personal\MealPlanner_Receipts\receipts\`: a Lowe's hardware receipt, 10 Oct, and a Kroger one, 18 items, 18 Dec; the owner then unplugged the phone).
 - **Receipts (D-088, L-099):** the real Kroger receipt had lost 3 of 18 items (the tax letter B read as 8), both weights (Kroger's "0.56 (0.57) lb @ 0.99 /1b") and most names. Now all 18 items and their weights are read, and the names come out as 2% milk, mozzarella cheese, shredded cheese, 80/20 beef patties, spreadable butter, yellow onion, chives, asparagus, eggs, potatoes, white hamburger buns. Brands the lists don't know are dropped from the front when the rest is a known food. Lowe's and Home Depot lines start as Not food. Still asked about: the two horseradishes and "fries".
@@ -1823,7 +1954,6 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
 5. ✅ (session 31: installed 2026-12-18 09:18:11, `firstInstallTime` 2026-12-15 00:26:57 kept; signer checked) **The phone** (schema **v7**: tell the owner an older version can't go back on afterwards; their data stays; ask before installing, Auto Blocker off, L-013). **Then the new app icon (D-087, `a762709`, same code otherwise) went on at 2026-12-18 09:23:31.** Then tell them what to try, as scenes: after a shop, Pantry → + → Scan a receipt, hold the phone over the receipt (a long one in several photos, top to bottom), fix what it got wrong, Add to the pantry. And that **what the app read is kept as text on the phone** (not the photo) so Claude can improve the reading: scan every receipt they have, even ones that read badly, and back out of those if they like.
 6. ⏳ (session 32: the first two, a Lowe's and a Kroger, read and fixed, D-088; keep going as more come) **Calibrate on their receipts** (L-040, L-042), with the owner's OK to copy them: `adb -s R5GL40DL5CR pull /sdcard/Android/data/com.personal.meal_planner/files/receipts/` into `B:\Personal\MealPlanner_Receipts\` (outside the repo: receipts carry card digits, addresses and member numbers). A throwaway test reads every file through `rowsOfPages`, `RuleReceiptParser` and `guessItem` and prints each line; compare with the photo's lines as the owner sees them (or ask for a photo of a hard one). Fix the rules; add each real receipt as a test with its personal lines removed. Diff the output of every file before and after each rule change.
 7. **Merge** after the owner's OK, after `phase-2a-pantry` (§0 step 10): `git merge --no-ff phase-2b-receipts -F scratch/merge_msg.txt` (L-003).
-
 
 ### 1. Next: the combined build on the phone, the owner's try, then `main` fast-forwards (D-059)
 **Since session 28 the phone has the pantry build (schema v6, `phase-2a-pantry`), so no build of `combined-1c4-1f-1h` alone may go on it any more.** The fast-forward of `main` itself is unaffected (it's only git); the owner's OK for it is still open.

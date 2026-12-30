@@ -158,9 +158,8 @@ void openTimersOn(GoRouter router) {
   if (top?.matchedLocation != Paths.timers) router.push(Paths.timers);
 }
 
-/// The bar above the bottom tabs (and at the foot of the recipe page and
-/// cook mode) while any timer exists: the one that finishes next, with
-/// its time left; red with Stop when it's ringing. A tap opens the timers
+/// The bar above the bottom tabs (and at the foot of the recipe page)
+/// while any timer exists: the one that finishes next, with its time left; red with Stop when it's ringing. A tap opens the timers
 /// screen (D-010, D-070).
 class TimerBar extends ConsumerWidget {
   const TimerBar({super.key, this.bottomSafe = false});

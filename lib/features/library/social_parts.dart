@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/router.dart';
 import '../../data/providers.dart';
 import '../../domain/format/durations.dart';
+import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/recipes/recipe_names.dart';
 import '../../domain/sharing/social.dart';
 import '../common/money.dart';
@@ -17,6 +18,7 @@ import '../plan/shared/shared_format.dart';
 import 'comments_sheet.dart';
 import 'social_format.dart';
 import 'social_providers.dart';
+import 'who_can_see.dart';
 
 /// Parts the Home and Friends tabs and people's pages share (5d).
 
@@ -62,6 +64,40 @@ Future<void> saveOther(
       showSnackOn(messenger, '$e. Rename yours first.');
     }
   });
+}
+
+/// A tap on a filled bookmark (D-400): takes the copy you saved of the
+/// recipe [id] out of your recipes, with Undo. When yours only has the same
+/// name (you wrote it, or saved it from somewhere else), it stays, and the
+/// message says so with Open.
+Future<void> unsaveOther(
+  BuildContext context,
+  WidgetRef ref, {
+  required String id,
+  required String title,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final router = GoRouter.of(context);
+  final repo = ref.read(recipeRepositoryProvider);
+  final own = await repo.ownNamed(title);
+  if (own.isEmpty) return;
+  for (final mine in own) {
+    if (mine.copiedFrom != id) continue;
+    await repo.delete(mine.id);
+    showSnackOn(
+      messenger,
+      'Removed from your recipes',
+      actionLabel: 'Undo',
+      onAction: () => repo.restore(mine.id),
+    );
+    return;
+  }
+  showSnackOn(
+    messenger,
+    'You have your own recipe called “$title”',
+    actionLabel: 'Open',
+    onAction: () => router.push(Paths.recipe(own.first.id)),
+  );
 }
 
 /// A photo in the bucket, fetched once and kept; the letter tile until
@@ -113,14 +149,15 @@ class OtherRecipeGrid extends StatelessWidget {
     return SliverLayoutBuilder(
       builder: (context, box) {
         final tileWidth = (box.crossAxisExtent - side * 2 - gap) / 2;
-        // Photo, 2-line title, then up to three short lines (whose, time
-        // and cost, likes and so on) next to the button.
-        final lines = showOwner ? 3 : 2;
+        // Photo, 2-line title, up to two short lines (whose, time and cost)
+        // next to the button, then views, likes and comments.
+        final lines = showOwner ? 2 : 1;
         final extent =
             tileWidth +
             6 +
             text.scale(40) +
             math.max(40, text.scale(17.0 * lines) + 2) +
+            text.scale(17) +
             4;
         return SliverPadding(
           padding: const EdgeInsets.fromLTRB(side, 4, side, 96),
@@ -162,16 +199,12 @@ class _OtherTile extends ConsumerWidget {
     final facts = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final likes =
-        ref.watch(likeChangesProvider.select((l) => l[r.id])) ?? r.likes;
     final saved =
         ref
             .watch(myRecipeNamesProvider)
             .value
             ?.contains(recipeNameKey(r.title)) ??
         false;
-    final comments =
-        ref.watch(commentCountsProvider.select((c) => c[r.id])) ?? r.comments;
     final facts2 = recipeFactsText(r);
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -220,26 +253,26 @@ class _OtherTile extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: facts,
                       ),
-                    SocialCounts(
-                      likes: likes.count,
-                      comments: comments,
-                      views: r.views,
-                    ),
                   ],
                 ),
               ),
               if (!mine)
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  tooltip: saved ? 'In your recipes' : 'Save to my recipes',
+                  tooltip: saved
+                      ? 'Remove from my recipes'
+                      : 'Save to my recipes',
                   icon: Icon(
                     saved ? Icons.bookmark : Icons.bookmark_add_outlined,
                     color: saved ? theme.colorScheme.primary : null,
                   ),
-                  onPressed: saved ? null : () => saveOther(context, ref, r),
+                  onPressed: () => saved
+                      ? unsaveOther(context, ref, id: r.id, title: r.title)
+                      : saveOther(context, ref, r),
                 ),
             ],
           ),
+          RecipeTileCounts(id: r.id, known: r.social),
         ],
       ),
     );
@@ -254,60 +287,119 @@ String recipeFactsText(OtherRecipe r) => [
     estimated ? approxMoney(cents.toDouble()) : formatCents(cents),
 ].join(' · ');
 
-/// Small hearts, comments and views with their numbers (5e); the ones at 0
-/// are left out.
+/// A recipe tile's last line: its views, likes and comments, with what
+/// changed since the list was fetched.
+class RecipeTileCounts extends ConsumerWidget {
+  const RecipeTileCounts({super.key, required this.id, required this.known});
+
+  final String id;
+
+  /// As the list has them.
+  final RecipeSocial known;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final seen = ref.watch(viewCountsProvider.select((v) => v[id])) ?? 0;
+    return SocialCounts(
+      // Views only ever go up: the higher one is the newer one.
+      views: math.max(known.views, seen),
+      likes:
+          (ref.watch(likeChangesProvider.select((l) => l[id])) ?? known.likes)
+              .count,
+      comments:
+          ref.watch(commentCountsProvider.select((c) => c[id])) ??
+          known.comments,
+    );
+  }
+}
+
+/// The same line under your own recipe on My recipes; "Only me" on one nobody
+/// else can see. Empty until the server has answered: a 0 that may be wrong
+/// is worse than none.
+class MyTileCounts extends ConsumerWidget {
+  const MyTileCounts({super.key, required this.card});
+
+  final RecipeCard card;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (card.visibility == RecipeVisibility.private) {
+      final theme = Theme.of(context);
+      final color = theme.colorScheme.onSurfaceVariant;
+      return Row(
+        children: [
+          Icon(
+            visibilityIcon(card.visibility),
+            size: MediaQuery.textScalerOf(context).scale(13),
+            color: color,
+          ),
+          const SizedBox(width: 3),
+          Flexible(
+            child: Text(
+              card.visibility.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(color: color),
+            ),
+          ),
+        ],
+      );
+    }
+    final all = ref.watch(mySocialProvider).value;
+    if (all == null) return const SizedBox.shrink();
+    return RecipeTileCounts(
+      id: card.id,
+      // Not there: so new that it's still on its way up.
+      known: all[card.id] ?? const RecipeSocial(likes: RecipeLikes()),
+    );
+  }
+}
+
+/// Small eye, heart and speech bubble with their numbers, always all three,
+/// also at 0 (D-307).
 class SocialCounts extends StatelessWidget {
   const SocialCounts({
     super.key,
+    required this.views,
     required this.likes,
     required this.comments,
-    required this.views,
   });
 
+  final int views;
   final int likes;
   final int comments;
-  final int views;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final color = theme.colorScheme.onSurfaceVariant;
     final style = theme.textTheme.bodySmall?.copyWith(color: color);
+    final iconSize = MediaQuery.textScalerOf(context).scale(13);
     String said(int n, String one, String many) => '$n ${n == 1 ? one : many}';
     return Semantics(
       label: [
-        if (likes > 0) said(likes, 'like', 'likes'),
-        if (comments > 0) said(comments, 'comment', 'comments'),
-        if (views > 0) said(views, 'view', 'views'),
+        said(views, 'view', 'views'),
+        said(likes, 'like', 'likes'),
+        said(comments, 'comment', 'comments'),
       ].join(', '),
       excludeSemantics: true,
-      // One line, cut off rather than wrapped on a narrow tile.
-      child: ClipRect(
-        child: Text.rich(
-          TextSpan(
-            children: [
-              for (final (icon, n) in [
-                (Icons.favorite, likes),
-                (Icons.chat_bubble_outline, comments),
-                (Icons.visibility_outlined, views),
-              ])
-                if (n > 0) ...[
-                  WidgetSpan(
-                    alignment: PlaceholderAlignment.middle,
-                    child: Icon(
-                      icon,
-                      size: MediaQuery.textScalerOf(context).scale(13),
-                      color: color,
-                    ),
-                  ),
-                  TextSpan(text: '\u00a0${shortCount(n)}  '),
-                ],
+      // One line, made smaller rather than cut off on a narrow tile.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          children: [
+            for (final (i, (icon, n)) in [
+              (Icons.visibility_outlined, views),
+              (likes > 0 ? Icons.favorite : Icons.favorite_border, likes),
+              (Icons.chat_bubble_outline, comments),
+            ].indexed) ...[
+              if (i > 0) const SizedBox(width: 10),
+              Icon(icon, size: iconSize, color: color),
+              const SizedBox(width: 3),
+              Text(shortCount(n), style: style),
             ],
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.clip,
-          softWrap: false,
-          style: style,
+          ],
         ),
       ),
     );
@@ -324,6 +416,12 @@ class RecipeSocialRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // The tile it was opened from shows this view too.
+    ref.listen(recipeSocialProvider(recipeId), (_, now) {
+      if (now.value case final s?) {
+        ref.read(viewCountsProvider.notifier).put(recipeId, s.views);
+      }
+    });
     final social = ref.watch(recipeSocialProvider(recipeId)).value;
     if (social == null) return const SizedBox.shrink();
     final theme = Theme.of(context);

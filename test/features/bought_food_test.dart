@@ -22,13 +22,20 @@ OwnFood cheeseburger() => OwnFood(
 );
 
 void main() {
-  testWidgets('More → Restaurant & store food: add one with its place, '
-      'listed under it; My foods doesn\'t list it', (tester) async {
+  testWidgets('More → Foods → Restaurant & store: add one with its place, '
+      'listed under it; My foods doesn\'t list it (D-375)', (tester) async {
     final db = await pumpApp(tester);
     await tester.tap(navTab('More'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Restaurant & store food'));
+    // One row for both, opening on My foods.
+    expect(find.text('My foods'), findsNothing);
+    expect(find.textContaining('Restaurant & store'), findsNothing);
+    await tester.tap(find.text('Foods'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('own-foods-search')), findsOneWidget);
+    await tester.tap(find.text('Restaurant & store'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('own-foods-search')), findsNothing);
     expect(find.textContaining('Food you buy ready to eat'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Add restaurant or store food'));
@@ -98,10 +105,16 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
+    // Back leaves the page, not the tab; it opens again on the same tab.
     await pressBack(tester);
     await tester.pumpAndSettle();
+    expect(find.text('Meal times'), findsOneWidget);
+    await tester.tap(find.text('Foods'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cheeseburger'), findsOneWidget);
     await tester.tap(find.text('My foods'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('own-foods-search')), findsOneWidget);
     expect(find.text('Cheeseburger'), findsNothing);
   });
 

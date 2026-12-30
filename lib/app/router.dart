@@ -7,6 +7,7 @@ import '../features/boards/board_post_screen.dart';
 import '../features/boards/write_post_screen.dart';
 import '../features/calendar/meal_times_screen.dart';
 import '../features/import/import_screen.dart';
+import '../features/import/photo_recipe_screen.dart';
 import '../features/import/received_recipe_screen.dart';
 import '../features/library/activity_screen.dart';
 import '../features/library/for_you_screen.dart';
@@ -20,14 +21,12 @@ import '../features/plan/plan_screen.dart';
 import '../features/plan/plan_settings_screen.dart';
 import '../features/plan/plan_week.dart';
 import '../features/receipts/receipt_screen.dart';
-import '../features/recipe/cook_mode_screen.dart';
 import '../features/recipe/recipe_screen.dart';
 import '../features/recipe_edit/recipe_editor_screen.dart';
 import '../features/shopping/shopping_tabs.dart';
 import '../features/timers/timers_screen.dart';
 import '../features/weight/weight_screen.dart';
-import '../features/ingredients/bought_foods_screen.dart';
-import '../features/ingredients/own_foods_screen.dart';
+import '../features/ingredients/foods_screen.dart';
 import '../importers/recipe_parser.dart';
 import 'home_shell.dart';
 
@@ -57,11 +56,8 @@ abstract final class Paths {
   /// Weight and graphs (3c, D-102), from More and a weigh-in reminder.
   static const weight = '/weight';
 
-  /// More → My ingredients (D-104).
-  static const ownFoods = '/my-ingredients';
-
-  /// More → Restaurant & store food (D-180).
-  static const boughtFoods = '/bought-food';
+  /// More → Foods: My foods | Restaurant & store (D-375).
+  static const foods = '/foods';
 
   /// More → Account: Continue with Google (5b, D-272).
   static const account = '/account';
@@ -84,6 +80,12 @@ abstract final class Paths {
 
   /// Push with the `ImportedRecipe` as `extra`.
   static const pasteRecipe = '/recipe/paste';
+
+  /// Photos of a recipe to read (D-355); push with their paths as `extra`.
+  static String photoRecipe({String? versionOf}) => Uri(
+    path: '/recipe/photo',
+    queryParameters: versionOf == null ? null : {'versionOf': versionOf},
+  ).toString();
 
   /// A recipe file from another phone (D-275); push with a `ReceivedFile`
   /// as `extra`.
@@ -118,13 +120,6 @@ abstract final class Paths {
     queryParameters: recipe == null ? null : {'recipe': recipe},
   ).toString();
   static String editRecipe(String id) => '/recipe/$id/edit';
-  static String cook(String id, {String? variantId, int? servings}) => Uri(
-    path: '/recipe/$id/cook',
-    queryParameters: {
-      'variant': ?variantId,
-      if (servings != null) 'servings': '$servings',
-    },
-  ).toString();
 }
 
 /// One router per app instance (see `MealPlannerApp`). Each tab is a branch
@@ -169,12 +164,8 @@ GoRouter buildRouter() => GoRouter(
       builder: (context, state) => const WeightScreen(),
     ),
     GoRoute(
-      path: Paths.ownFoods,
-      builder: (context, state) => const OwnFoodsScreen(),
-    ),
-    GoRoute(
-      path: Paths.boughtFoods,
-      builder: (context, state) => const BoughtFoodsScreen(),
+      path: Paths.foods,
+      builder: (context, state) => const FoodsScreen(),
     ),
     GoRoute(
       path: Paths.account,
@@ -254,6 +245,13 @@ GoRouter buildRouter() => GoRouter(
       ),
     ),
     GoRoute(
+      path: '/recipe/photo',
+      builder: (context, state) => PhotoRecipeScreen(
+        photos: state.extra as List<String>? ?? const [],
+        versionOf: state.uri.queryParameters['versionOf'],
+      ),
+    ),
+    GoRoute(
       path: '/recipe/:id',
       builder: (context, state) =>
           RecipeScreen(id: state.pathParameters['id']!),
@@ -262,14 +260,6 @@ GoRouter buildRouter() => GoRouter(
       path: '/recipe/:id/edit',
       builder: (context, state) =>
           RecipeEditorScreen(recipeId: state.pathParameters['id']),
-    ),
-    GoRoute(
-      path: '/recipe/:id/cook',
-      builder: (context, state) => CookModeScreen(
-        id: state.pathParameters['id']!,
-        variantId: state.uri.queryParameters['variant'],
-        servings: int.tryParse(state.uri.queryParameters['servings'] ?? ''),
-      ),
     ),
   ],
 );

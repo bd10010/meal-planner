@@ -12,6 +12,7 @@ import '../library/home_view.dart';
 import '../library/social_parts.dart';
 import '../plan/plan_pickers.dart';
 import 'board_parts.dart';
+import 'board_picker.dart';
 import 'board_providers.dart';
 import 'board_sheets.dart';
 
@@ -314,23 +315,26 @@ class _PostFormState extends ConsumerState<_PostForm> {
               ),
             );
     }
-    return DropdownButtonFormField<String>(
-      // Another one when the choice comes from elsewhere.
-      key: ValueKey(boardId),
-      initialValue: boardId,
-      isExpanded: true,
-      decoration: const InputDecoration(
-        labelText: 'Board',
-        border: OutlineInputBorder(),
+    return InkWell(
+      borderRadius: BorderRadius.circular(4),
+      onTap: () async {
+        final picked = await pickBoard(context, selected: boardId);
+        if (picked != null && mounted) {
+          _set(_draft.copyWith(boardId: picked.id));
+        }
+      },
+      child: InputDecorator(
+        decoration: const InputDecoration(
+          labelText: 'Board',
+          border: OutlineInputBorder(),
+          suffixIcon: Icon(Icons.arrow_drop_down),
+        ),
+        child: Text(
+          shownBoardOf(boards, boardId)?.name ?? '',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
-      items: [
-        for (final b in boards)
-          DropdownMenuItem(
-            value: b.id,
-            child: Text(b.name, overflow: TextOverflow.ellipsis),
-          ),
-      ],
-      onChanged: (id) => _set(_draft.copyWith(boardId: id)),
     );
   }
 }

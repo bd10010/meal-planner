@@ -242,6 +242,7 @@ class RecipeRepository {
       cents: cents,
       costIsEstimate: own == null && cents != null,
       versions: versions,
+      visibility: r.visibility,
     );
   }
 
@@ -705,6 +706,26 @@ class RecipeRepository {
       }
     }
     return null;
+  }
+
+  /// The owner's recipes with the name [title] (by [recipeNameKey]), with
+  /// what each was saved from: the ones a filled bookmark on someone else's
+  /// recipe stands for (D-400). More than one only as versions of a dish.
+  Future<List<({String id, String? copiedFrom})>> ownNamed(String title) async {
+    final key = recipeNameKey(title);
+    final me = await meId();
+    final rows =
+        await (_db.select(_db.recipes)..where(
+              (r) =>
+                  r.deletedAt.isNull() &
+                  r.ownFoodId.isNull() &
+                  r.ownerId.equals(me),
+            ))
+            .get();
+    return [
+      for (final r in rows)
+        if (recipeNameKey(r.title) == key) (id: r.id, copiedFrom: r.copiedFrom),
+    ];
   }
 
   /// Saves a new or edited recipe and returns its id. All its parts (steps,

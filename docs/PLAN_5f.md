@@ -5,7 +5,7 @@ The owner's answers: D-320. Pantry inside Shopping: D-321. How it was built: D-3
 ## What it does
 **Bottom bar:** Plan | Library | Shopping | Boards | More. **Shopping** has the tabs List | Pantry, remembered while the app runs.
 
-**Boards:** chips (All, each board, [+]), a sort (Active, New, Top), search, "All boards", "+ Post". Press and hold a board, or ⋮ on a picked one: hide it from All, or change or delete it if it's yours to look after. A post's page: the post, then replies under replies, best first; the side line folds one; −4 or lower starts folded. Your own can be edited ("edited") or deleted, with Undo; whoever looks after a board can take others' down, with Undo. Recipe page → ⋮ → "Ask about this recipe".
+**Boards:** a search box for boards and posts, chips (All, up to six boards, "N more", [+]; D-323), a sort (Active, New, Top), "All boards" with its own search, "+ Post". Press and hold a board, or ⋮ on a picked one: hide it from All, or change or delete it if it's yours to look after. A post's page: the post, then replies under replies, best first; the side line folds one; −4 or lower starts folded. Your own can be edited ("edited") or deleted, with Undo; whoever looks after a board can take others' down, with Undo. Recipe page → ⋮ → "Ask about this recipe".
 
 ## Part A, branch `phase-5f-boards` (built)
 | Part | Where |
@@ -14,12 +14,14 @@ The owner's answers: D-320. Pantry inside Shopping: D-321. How it was built: D-3
 | Server | `supabase/migrations/20261230200000_boards.sql`, check `supabase/checks/boards_rls.sql` |
 | Rules | `lib/domain/boards/`: `boards.dart`, `reply_tree.dart` (order, nesting, folding), `post_text.dart` (links, @names) |
 | Data | `lib/data/repositories/board_repository.dart`: online only, nothing kept on the phone, **no schema change** |
-| Screens | `lib/features/boards/`: `boards_screen.dart`, `board_post_screen.dart`, `write_post_screen.dart`, `board_sheets.dart`, `board_parts.dart`, `board_providers.dart` |
+| Screens | `lib/features/boards/`: `boards_screen.dart`, `board_post_screen.dart`, `write_post_screen.dart`, `board_sheets.dart`, `board_picker.dart` (All boards, and a post's board), `board_parts.dart`, `board_providers.dart` |
 | Tests | `test/domain/boards_test.dart`, `test/data/board_repository_test.dart`, `test/features/boards_test.dart`, `test/features/shopping_tabs_test.dart`; the fake server's boards in `test/fake_boards.dart` |
 
 **Server:** tables `boards`, `board_posts`, `board_replies`, `board_votes`, `board_hides`, `app_admins`; row-level security on, no policies, no grants: reached only through RPCs (`board_list`, `board_feed`, `board_thread`, `add_board_post`, …). Whoever is in `app_admins` looks after every board. The owner's profile is put there by hand once, after the migration, and not in the repo.
 
 **Going live:** together with 5e's two migrations (`20261230000000`, `20261230100000`), which have earlier dates. All three passed every check together in a rolled-back trial.
+
+**Search for boards** (D-323): branch `phase-5f-board-search`; the rules are `chipBoards` and `findBoards` in `boards.dart`.
 
 ## Part B, branch `phase-5f-boards-more` (not started; needs 5e part A's bell)
 1. **Bell:** replies to you, @names and "This helped" join `my_activity`; `board_activity_count` for a number on Boards; the bell in Boards' top bar.

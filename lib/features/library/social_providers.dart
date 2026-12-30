@@ -25,7 +25,7 @@ class LibraryTabChoice extends Notifier<LibraryTab?> {
 }
 
 /// The tab shown: the one picked, else Home once signed in (D-301), and
-/// Mine while signed out, where Home has nothing to show. A function, not
+/// My recipes while signed out, where Home has nothing to show. A function, not
 /// a provider made of others: the Library sleeps behind other tabs, and a
 /// chain of providers waking up mid-build throws (L-305).
 LibraryTab libraryTabOf(WidgetRef ref) {
@@ -55,7 +55,7 @@ final browsedProvider = FutureProvider<BrowsedRecipes>(retry: _noRetry, (
   return repo.browse();
 });
 
-/// Explore's filters and sorting, kept while the app runs, as Mine's are.
+/// Explore's filters and sorting, kept while the app runs, as My recipes' are.
 /// The search box isn't in it: the server searches.
 final exploreProvider =
     NotifierProvider<ExploreChoices, ({BrowseFilter filter, ExploreSort sort})>(
@@ -101,6 +101,13 @@ final peopleSearchProvider = FutureProvider.autoDispose
           await ref.watch(socialRepositoryProvider)?.searchPeople(query) ??
           const [],
     );
+
+/// Views, likes and comments of your own recipes, by id, for My recipes (D-307);
+/// null signed out.
+final mySocialProvider = FutureProvider<Map<String, RecipeSocial>?>(
+  retry: _noRetry,
+  (ref) async => ref.watch(socialRepositoryProvider)?.mySocial(),
+);
 
 /// A recipe's likes, comments and views as the server has them; null when
 /// it won't say (offline, Only me, or one you know only from a shared
@@ -218,6 +225,24 @@ class CommentCounts extends Notifier<Map<String, int>> {
   }
 }
 
+/// How many people opened recipes, as last seen on their pages: opening
+/// one counts a view the lists don't have yet.
+final viewCountsProvider = NotifierProvider<ViewCounts, Map<String, int>>(
+  ViewCounts.new,
+);
+
+class ViewCounts extends Notifier<Map<String, int>> {
+  @override
+  Map<String, int> build() {
+    ref.watch(socialRepositoryProvider);
+    return const {};
+  }
+
+  void put(String id, int count) {
+    if (state[id] != count) state = {...state, id: count};
+  }
+}
+
 /// A bucket photo's path on this phone, fetched the first time.
 final remotePhotoProvider = FutureProvider.autoDispose.family<String?, String>(
   retry: _noRetry,
@@ -264,11 +289,20 @@ void askFriendsAgain(WidgetRef ref) {
   ref.invalidate(myFriendsProvider);
 }
 
+/// Someone may have looked at your recipes since: asked for again when My
+/// recipes opens and when the app comes back.
+void askMySocialAgain(WidgetRef ref) {
+  if (!ref.exists(mySocialProvider)) return;
+  if (ref.read(mySocialProvider).isLoading) return;
+  ref.invalidate(mySocialProvider);
+}
+
 /// Back in the app: requests and the bell's number are asked for again, and
 /// after ten minutes or more Home and Explore too, when they're next looked
 /// at.
 void refreshSocialIfOld(WidgetRef ref) {
   askFriendsAgain(ref);
+  askMySocialAgain(ref);
   if (ref.exists(activityCountProvider)) ref.invalidate(activityCountProvider);
   if (!ref.exists(browsedProvider)) return;
   final at = ref.read(browsedProvider).value?.at;

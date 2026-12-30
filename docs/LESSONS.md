@@ -1055,3 +1055,30 @@ There's no local database (no Docker), and `db push --dry-run` only lists the fi
 **Root cause:** two recipes with the same score are sorted by id, and ids are random. Half the time the one looked for stood above the list's place, and `homeDownTo` only scrolled down.
 **Fix:** `homeDownTo` (`test/social_app.dart`) starts from the top: 12 of 12.
 **Rule:** before blaming a merge, run the failing test several times on both sides. And read `run_tests.py`'s last line ("ALL PASSED"), never just the number of passes: that number went into the docs once with a failure next to it.
+## L-355 (2026-12-29) One more row made a sheet too tall: "Add a version" overflowed by 30 px
+**Symptom:** a fifth row (From a photo) in the "Add a version" sheet: `RenderFlex overflowed by 30 pixels` in a widget test at the phone's size.
+**Root cause:** a bottom sheet without `isScrollControlled` gets at most 9/16 of the screen, here about 358 dp of content. A plain `Column` doesn't scroll.
+**Fix:** `scrollControlled: true` and a `SingleChildScrollView`.
+**Rule:** a sheet with five rows or more gets both. Give each sheet a row is added to a widget test that opens it with `pumpApp`.
+
+## L-356 (2026-12-29) Trying text recognition without a phone or emulator
+Rules written on ideal line positions passed at once. Real recognition then showed "11b" for 1 lb, "11/2" for 1½, "4250F", and a two-line name with lines of different heights.
+**What works:** Windows has text recognition built in (`Windows.Media.Ocr`), with places. `tool/recipe_photos/draw_pages.py` draws recipe pages, `read_pages.ps1 <folder>` reads them into the app's `OcrPage` JSON in `<folder>/win/`; `test/fixtures/recipe_photos/` comes from it. It isn't ML Kit: the phone's own slips can differ, so real scans still decide (D-068).
+**Rule:** give a reader of scanned text at least one round of real recognition before calling it done.
+
+## L-357 (2026-12-30) Recipe photos passed every test and still said "12 tsp" for 1½ on Android
+**Symptom:** the drawn cookbook page, read on the emulator: "12 tsp smoked paprika", "V2 teaspoon ground cumin", "Juice of 1 lemon fresh parsley, chopped" as one ingredient. All 19 tests passed.
+**Root cause:** the fixtures came from Windows' text recognition (L-356). ML Kit makes other slips: small fractions lose their stroke, bullets and single digits disappear.
+**Fix:** D-356's rules; a line that ended early ends its ingredient even when the next one is set in; a step number may skip one. ML Kit's own readings of the five pages are fixtures now (`test/fixtures/recipe_photos/mlkit_*.json`).
+**Rule:** calibrate on the recognizer the phone uses. The emulator runs it: push the pages to `/sdcard/Pictures`, pick them in the scanner's gallery, and pull `/sdcard/Android/data/com.personal.meal_planner/files/recipes/`. The scanner's Auto capture photographs the emulator's fake room after about 3 s: tap Manual first.
+
+## L-365 (2026-12-30) One of the three test parts never got going, though they start 12 s apart
+**Symptom:** `run_tests.py`: "part 1: exit time limit, NOT FINISHED", three files stuck at "loading", 35 never ran. `scratch/tests/part1.txt`, first lines: `PathExistsException: Cannot copy file to 'build\test_cache\build\….cache.dill.track.dill'`.
+**Root cause:** as L-308, with another file: each part copies its compiled code to the same place in `build/test_cache/`, and two did it at the same moment. With the PC busy, 12 s apart isn't always enough. The part then hangs until its limit instead of ending.
+**Rule:** a minute into a full run, look at the first lines of `scratch/tests/part*.txt`; with a `PathExistsException` there, stop that run and start again. The script already says NOT PASSED: a part that didn't finish counts as not tested.
+
+## L-390 (2026-12-29) A "+" that did nothing: a disabled FloatingActionButton looks just like a working one
+**Symptom:** the owner tapped "+" on the shopping list and nothing happened, no message either.
+**Root cause:** `ShoppingFab` passed `onPressed: null` whenever there was no list to show, meant for loading, but also true with no shopping period. Material doesn't gray out a disabled floating button. The test for "no shopping period" never tapped it.
+**Fix:** D-390; null now only while loading.
+**Rule:** a floating button is never disabled for a state that lasts: it works, says why not, or isn't there. Test each screen's "+" in its empty state too.

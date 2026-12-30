@@ -9,6 +9,7 @@ import '../../domain/recipes/versions.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../import/import_screen.dart';
+import '../import/photo_recipe_screen.dart';
 import '../plan/plan_pickers.dart';
 
 /// Versions of a recipe on its page (D-230): Chili A, B, C, each a whole
@@ -102,7 +103,7 @@ class VersionsRow extends ConsumerWidget {
   }
 }
 
-/// "Add a version": from a link, pasted, typed in, or a recipe already
+/// "Add a version": from a link, pasted, from a photo, typed in, or a recipe already
 /// saved (D-230).
 Future<void> showAddVersionSheet(
   BuildContext context,
@@ -110,49 +111,65 @@ Future<void> showAddVersionSheet(
   String recipeId,
 ) => showAppSheet<void>(
   context,
-  builder: (ctx) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-        child: Text('Add a version', style: Theme.of(ctx).textTheme.titleLarge),
-      ),
-      ListTile(
-        leading: const Icon(Icons.link),
-        title: const Text('From a link'),
-        onTap: () {
-          Navigator.pop(ctx);
-          importFromLink(context, versionOf: recipeId);
-        },
-      ),
-      ListTile(
-        leading: const Icon(Icons.content_paste),
-        title: const Text('Paste a recipe'),
-        subtitle: const Text('Copy its text on any page first'),
-        onTap: () {
-          Navigator.pop(ctx);
-          pasteRecipe(context, versionOf: recipeId);
-        },
-      ),
-      ListTile(
-        leading: const Icon(Icons.edit_note),
-        title: const Text('Type it in'),
-        onTap: () {
-          Navigator.pop(ctx);
-          context.push(Paths.newVersion(recipeId));
-        },
-      ),
-      ListTile(
-        leading: const Icon(Icons.library_books_outlined),
-        title: const Text('One I already have'),
-        subtitle: const Text('A recipe in your Library'),
-        onTap: () {
-          Navigator.pop(ctx);
-          _joinHere(context, ref, recipeId);
-        },
-      ),
-    ],
+  // Five rows are more than the half screen a sheet gets otherwise.
+  scrollControlled: true,
+  builder: (ctx) => SingleChildScrollView(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+          child: Text(
+            'Add a version',
+            style: Theme.of(ctx).textTheme.titleLarge,
+          ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.link),
+          title: const Text('From a link'),
+          onTap: () {
+            Navigator.pop(ctx);
+            importFromLink(context, versionOf: recipeId);
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.content_paste),
+          title: const Text('Paste a recipe'),
+          subtitle: const Text('Copy its text on any page first'),
+          onTap: () {
+            Navigator.pop(ctx);
+            pasteRecipe(context, versionOf: recipeId);
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.photo_camera_outlined),
+          title: const Text('From a photo'),
+          subtitle: const Text('A cookbook page, a card or a screenshot'),
+          onTap: () {
+            Navigator.pop(ctx);
+            recipeFromPhoto(context, versionOf: recipeId);
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.edit_note),
+          title: const Text('Type it in'),
+          onTap: () {
+            Navigator.pop(ctx);
+            context.push(Paths.newVersion(recipeId));
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.library_books_outlined),
+          title: const Text('One I already have'),
+          subtitle: const Text('A recipe in your Library'),
+          onTap: () {
+            Navigator.pop(ctx);
+            _joinHere(context, ref, recipeId);
+          },
+        ),
+      ],
+    ),
   ),
 );
 

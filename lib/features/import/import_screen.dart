@@ -9,6 +9,7 @@ import '../../data/providers.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../importers/links.dart';
+import '../../importers/recipe_page_text.dart';
 import '../../importers/recipe_parser.dart';
 import '../../importers/shared_text.dart';
 import '../../importers/tag_matching.dart';
@@ -94,7 +95,7 @@ bool openShared(GoRouter router, Shared shared, {String? versionOf}) {
 }
 
 /// The owner's tags, for matching an import's cuisine and category.
-Future<List<Tag>> _loadTags(WidgetRef ref) async {
+Future<List<Tag>> loadTags(WidgetRef ref) async {
   // Listened to while waiting: a StreamProvider nobody listens to is
   // paused, and its future never completes (L-028).
   final keepAlive = ref.listenManual(tagsProvider, (_, _) {});
@@ -150,7 +151,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     final importer = ref.read(recipeImporterProvider);
     final photos = ref.read(photoStoreProvider);
     try {
-      final tags = await _loadTags(ref);
+      final tags = await loadTags(ref);
       final result = await importer.importFrom(_url!, tags: tags);
       if (!mounted) {
         // Closed while loading: don't leave the photo behind.
@@ -180,7 +181,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   Future<bool> _readPage(String html, Uri address) async {
     final importer = ref.read(recipeImporterProvider);
     final photos = ref.read(photoStoreProvider);
-    final tags = await _loadTags(ref);
+    final tags = await loadTags(ref);
     final result = await importer.importFromPage(html, address, tags: tags);
     if (result == null) return false;
     if (!mounted) {
@@ -303,7 +304,8 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   }
 }
 
-/// `/recipe/paste`: a recipe read from shared or copied text (D-026), its
+/// `/recipe/paste`: a recipe read from shared or copied text (D-026), or
+/// from a photo (`/recipe/photo`, D-355), its
 /// cuisine and category matched to the owner's tags, in the editor for the
 /// owner to check and save. Without a recipe (a route opened without one),
 /// it's a blank new recipe.
@@ -331,7 +333,7 @@ class _PastedRecipeScreenState extends ConsumerState<PastedRecipeScreen> {
   Future<void> _matchTags(ImportedRecipe recipe) async {
     var draft = recipe.draft;
     try {
-      final tags = await _loadTags(ref);
+      final tags = await loadTags(ref);
       draft = draft.withPhotoAndTags(
         tagIds: matchTagIds(recipe, [
           for (final t in tags) (id: t.id, name: t.name, kind: t.kind),
@@ -347,6 +349,20 @@ class _PastedRecipeScreenState extends ConsumerState<PastedRecipeScreen> {
     if (!r.complete) {
       return "Couldn't tell the ingredients from the steps, so the text is "
           'in Notes. Move it where it belongs, then Save.';
+    }
+    // Amounts are what text recognition gets wrong.
+    if (r.draft.sourceType == RecipeSource.photo) {
+      const check =
+          'Filled in from the photo. Check the amounts and the steps '
+          'against it, then Save.';
+      // The ones that look wrong, by name (D-356). Three are enough to read.
+      final doubtful = doubtfulAmounts([
+        for (final i in r.draft.ingredients) i.rawText,
+      ]);
+      if (doubtful.isEmpty) return check;
+      final names = [for (final d in doubtful.take(3)) '“$d”'].join(', ');
+      final more = doubtful.length > 3 ? ' and more' : '';
+      return '$check These were hard to read: $names$more.';
     }
     final link = r.draft.sourceUrl;
     final on = link == null ? '' : ' on ${siteName(Uri.parse(link))}';

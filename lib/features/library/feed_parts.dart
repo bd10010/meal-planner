@@ -221,7 +221,8 @@ class _PostFrame extends ConsumerWidget {
   }
 }
 
-/// "Save", or "Saved" once you have one of that name.
+/// "Save", or "Saved" once you have one of that name; then a tap takes it
+/// back (D-400).
 class _SaveButton extends ConsumerWidget {
   const _SaveButton({required this.recipe});
 
@@ -242,7 +243,9 @@ class _SaveButton extends ConsumerWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      onPressed: saved ? null : () => saveOther(context, ref, recipe),
+      onPressed: () => saved
+          ? unsaveOther(context, ref, id: recipe.id, title: recipe.title)
+          : saveOther(context, ref, recipe),
     );
   }
 }
@@ -560,16 +563,7 @@ class _SmallTile extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: muted,
               ),
-            SocialCounts(
-              likes:
-                  (ref.watch(likeChangesProvider.select((l) => l[r.id])) ??
-                          r.likes)
-                      .count,
-              comments:
-                  ref.watch(commentCountsProvider.select((c) => c[r.id])) ??
-                  r.comments,
-              views: r.views,
-            ),
+            RecipeTileCounts(id: r.id, known: r.social),
           ],
         ),
       ),

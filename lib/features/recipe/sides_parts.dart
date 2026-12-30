@@ -475,7 +475,8 @@ class _SidesSheetState extends ConsumerState<_SidesSheet> {
             // Chips, a banana: own ingredients as single items (D-108).
             const SectionHeading(
               'Single items',
-              info: 'Foods from More → My foods, like chips or a banana.',
+              info:
+                  'Foods from More → Foods → My foods, like chips or a banana.',
             ),
             const SizedBox(height: 8),
             // "New" first: with the starter list there are some 50 items.

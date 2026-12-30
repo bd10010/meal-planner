@@ -72,7 +72,7 @@ const _mealLeftoversInfo =
 String _dishesInfo(String meal) =>
     'How many of each dish every $meal gets. Each fits the time and effort '
     'set below.\n'
-    'Main dish: single items are foods in More → My foods marked for '
+    'Main dish: single items are foods in More → Foods marked for '
     '$meal, like a banana or yogurt. Fill to calories adds items until '
     "the meal reaches its share of the day's calories "
     '(${Dishes.defaultItems} items with no calorie target).\n'
@@ -1459,7 +1459,7 @@ class _DrinkPicker extends ConsumerWidget {
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Text(
-                'No drinks yet. Mark a food as a drink in More → My foods, '
+                'No drinks yet. Mark a food as a drink in More → Foods, '
                 'or tag a recipe Drink.',
                 style: Theme.of(context).textTheme.bodyLarge,
               ),

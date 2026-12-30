@@ -67,7 +67,7 @@ void main() {
 
     expect(visibleTitle('Shopping list'), findsOneWidget);
     expect(find.text('Added 2 recipes to the shopping list'), findsOneWidget);
-    expect(find.text('Chosen recipes'), findsOneWidget);
+    expect(find.text('Your list'), findsOneWidget);
     expect(find.text('No shopping period yet · 4 to buy'), findsOneWidget);
     expect(chosenChip('Chili · for 4'), findsOneWidget);
     expect(chosenChip('Pancakes · for 4'), findsOneWidget);
@@ -90,14 +90,14 @@ void main() {
     await tester.pumpAndSettle();
     await shopFor(tester, ['Chili']);
     // Tacos' day is in no period yet: only Chili's list.
-    expect(find.text('Chosen recipes'), findsOneWidget);
+    expect(find.text('Your list'), findsOneWidget);
     expect(amountOf('Onion', '1'), findsOneWidget);
     await tester.tap(find.text('Garlic'));
     await tester.pumpAndSettle();
 
     await addPeriods(db, [(14, 20)]);
     await tester.pumpAndSettle();
-    expect(find.text('Chosen recipes'), findsNothing);
+    expect(find.text('Your list'), findsNothing);
     expect(find.text('Mon 14 – Sun 20'), findsOneWidget);
     expect(find.text('Also for'), findsOneWidget);
     expect(amountOf('Onions', '3'), findsOneWidget);

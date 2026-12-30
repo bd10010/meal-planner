@@ -147,25 +147,32 @@ Future<void> _deleteBoard(BuildContext context, Board board) async {
   );
 }
 
-/// Makes a board, or changes [board]. A new one opens.
-Future<void> showBoardEditor(BuildContext context, {Board? board}) =>
-    showAppSheet<void>(
-      context,
-      scrollControlled: true,
-      builder: (_) => _BoardEditor(board: board),
-    );
+/// Makes a board, called [name] to begin with, or changes [board]. A new
+/// one opens.
+Future<void> showBoardEditor(
+  BuildContext context, {
+  Board? board,
+  String name = '',
+}) => showAppSheet<void>(
+  context,
+  scrollControlled: true,
+  builder: (_) => _BoardEditor(board: board, name: name),
+);
 
 class _BoardEditor extends ConsumerStatefulWidget {
-  const _BoardEditor({this.board});
+  const _BoardEditor({this.board, this.name = ''});
 
   final Board? board;
+  final String name;
 
   @override
   ConsumerState<_BoardEditor> createState() => _BoardEditorState();
 }
 
 class _BoardEditorState extends ConsumerState<_BoardEditor> {
-  late final _name = TextEditingController(text: widget.board?.name);
+  late final _name = TextEditingController(
+    text: widget.board?.name ?? widget.name,
+  );
   late final _about = TextEditingController(text: widget.board?.about);
 
   /// The same when tried again: it can't be made twice.
