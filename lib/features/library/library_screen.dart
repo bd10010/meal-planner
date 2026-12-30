@@ -24,6 +24,7 @@ import '../shopping/shopping_providers.dart';
 import 'filter_parts.dart';
 import 'friends_view.dart';
 import 'home_view.dart';
+import 'social_parts.dart';
 import 'social_providers.dart';
 import 'who_can_see.dart';
 
@@ -205,6 +206,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           final tab = LibraryTab.values[i];
           ref.read(libraryTabProvider.notifier).set(tab);
           if (tab == LibraryTab.friends) askFriendsAgain(ref);
+          if (tab == LibraryTab.mine) askMySocialAgain(ref);
         },
       ),
     ),
@@ -305,7 +307,8 @@ class _SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      // As on Explore and Friends.
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: TextField(
         controller: controller,
         onChanged: onChanged,
@@ -399,23 +402,30 @@ class _FilterChips extends ConsumerWidget {
   }
 }
 
-class _RecipeGrid extends StatelessWidget {
+class _RecipeGrid extends ConsumerWidget {
   const _RecipeGrid({required this.cards, required this.selection});
 
   final List<RecipeCard> cards;
   final Set<String> selection;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     const side = 16.0, gap = 12.0;
     final text = MediaQuery.textScalerOf(context);
+    final signedIn = ref.watch(socialRepositoryProvider) != null;
     return LayoutBuilder(
       builder: (context, box) {
         final tileWidth = (box.maxWidth - side * 2 - gap) / 2;
         // Square photo, then a 2-line title, then the facts (time; protein
-        // and cost) next to the heart.
+        // and cost) next to the heart, and signed in how many people saw,
+        // liked and commented on it.
         final extent =
-            tileWidth + 6 + text.scale(40) + math.max(40, text.scale(32)) + 4;
+            tileWidth +
+            6 +
+            text.scale(40) +
+            math.max(40, text.scale(32)) +
+            (signedIn ? text.scale(17) : 0) +
+            4;
         return GridView.builder(
           // Room at the bottom for the "+" button.
           padding: const EdgeInsets.fromLTRB(side, 4, side, 96),
@@ -430,6 +440,7 @@ class _RecipeGrid extends StatelessWidget {
             card: cards[i],
             selecting: selection.isNotEmpty,
             selected: selection.contains(cards[i].id),
+            showCounts: signedIn,
           ),
         );
       },
@@ -444,11 +455,15 @@ class _RecipeTile extends ConsumerWidget {
     required this.card,
     required this.selecting,
     required this.selected,
+    required this.showCounts,
   });
 
   final RecipeCard card;
   final bool selecting;
   final bool selected;
+
+  /// Views, likes and comments (D-307): signed in.
+  final bool showCounts;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -570,6 +585,7 @@ class _RecipeTile extends ConsumerWidget {
               ),
             ],
           ),
+          if (showCounts) MyTileCounts(card: card),
         ],
       ),
     );

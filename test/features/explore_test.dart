@@ -1,7 +1,9 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meal_planner/data/repositories/recipe_repository.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 import 'package:meal_planner/features/library/social_parts.dart';
 
 import '../helpers.dart';
@@ -181,6 +183,55 @@ void main() {
     await settle(tester);
     expect(counts('1 view, 1 like, 0 comments'), findsOneWidget);
     expect(counts('0 views, 0 likes, 0 comments'), findsNWidgets(3));
+  });
+
+  testWidgets('Mine: the same under your own recipes, asked again when the '
+      'tab opens; Only me says so', (tester) async {
+    final app = await SocialApp.pump(tester);
+    Finder counts(String text) => find.bySemanticsLabel(RegExp('$text\$'));
+    await libraryTab(tester, 'Mine');
+    expect(counts('0 views, 0 likes, 0 comments'), findsOneWidget);
+
+    // Ben looks at it and likes it.
+    final id = (await app.db.select(app.db.recipes).get())
+        .singleWhere((r) => r.title == 'Pancakes')
+        .id;
+    await app.ben.social.open(id);
+    await app.ben.social.like(id, on: true);
+    await libraryTab(tester, 'Explore');
+    await libraryTab(tester, 'Mine');
+    expect(counts('1 view, 1 like, 0 comments'), findsOneWidget);
+
+    // Offline it keeps what it had.
+    app.server.offline = true;
+    await libraryTab(tester, 'Explore');
+    await libraryTab(tester, 'Mine');
+    expect(counts('1 view, 1 like, 0 comments'), findsOneWidget);
+
+    await RecipeRepository(
+      app.db,
+    ).setVisibility([id], RecipeVisibility.private);
+    await settle(tester);
+    expect(find.text('Only me'), findsOneWidget);
+    expect(find.byType(SocialCounts), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('signed out, Mine has no such line', (tester) async {
+    await SocialApp.pump(tester, signedIn: false);
+    await libraryTab(tester, 'Mine');
+    expect(find.text('Pancakes'), findsOneWidget);
+    expect(find.byType(MyTileCounts), findsNothing);
+  });
+
+  testWidgets('the search box is as far down on Mine as on Explore', (
+    tester,
+  ) async {
+    await SocialApp.pump(tester);
+    await libraryTab(tester, 'Explore');
+    final explore = tester.getRect(find.byType(TextField));
+    await libraryTab(tester, 'Mine');
+    expect(tester.getRect(find.byType(TextField)), explore);
   });
 
   testWidgets('big numbers and big text stay whole on a tile', (tester) async {

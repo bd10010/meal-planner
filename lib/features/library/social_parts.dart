@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/router.dart';
 import '../../data/providers.dart';
 import '../../domain/format/durations.dart';
+import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/recipes/recipe_names.dart';
 import '../../domain/sharing/social.dart';
 import '../common/money.dart';
@@ -17,6 +18,7 @@ import '../plan/shared/shared_format.dart';
 import 'comments_sheet.dart';
 import 'social_format.dart';
 import 'social_providers.dart';
+import 'who_can_see.dart';
 
 /// Parts the Home and Friends tabs and people's pages share (5d).
 
@@ -232,7 +234,7 @@ class _OtherTile extends ConsumerWidget {
                 ),
             ],
           ),
-          RecipeTileCounts(recipe: r),
+          RecipeTileCounts(id: r.id, known: r.social),
         ],
       ),
     );
@@ -250,21 +252,67 @@ String recipeFactsText(OtherRecipe r) => [
 /// A recipe tile's last line: its views, likes and comments, with what
 /// changed since the list was fetched.
 class RecipeTileCounts extends ConsumerWidget {
-  const RecipeTileCounts({super.key, required this.recipe});
+  const RecipeTileCounts({super.key, required this.id, required this.known});
 
-  final OtherRecipe recipe;
+  final String id;
+
+  /// As the list has them.
+  final RecipeSocial known;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final r = recipe;
-    final seen = ref.watch(viewCountsProvider.select((v) => v[r.id])) ?? 0;
+    final seen = ref.watch(viewCountsProvider.select((v) => v[id])) ?? 0;
     return SocialCounts(
       // Views only ever go up: the higher one is the newer one.
-      views: math.max(r.views, seen),
-      likes: (ref.watch(likeChangesProvider.select((l) => l[r.id])) ?? r.likes)
-          .count,
+      views: math.max(known.views, seen),
+      likes:
+          (ref.watch(likeChangesProvider.select((l) => l[id])) ?? known.likes)
+              .count,
       comments:
-          ref.watch(commentCountsProvider.select((c) => c[r.id])) ?? r.comments,
+          ref.watch(commentCountsProvider.select((c) => c[id])) ??
+          known.comments,
+    );
+  }
+}
+
+/// The same line under your own recipe on Mine; "Only me" on one nobody
+/// else can see. Empty until the server has answered: a 0 that may be wrong
+/// is worse than none.
+class MyTileCounts extends ConsumerWidget {
+  const MyTileCounts({super.key, required this.card});
+
+  final RecipeCard card;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (card.visibility == RecipeVisibility.private) {
+      final theme = Theme.of(context);
+      final color = theme.colorScheme.onSurfaceVariant;
+      return Row(
+        children: [
+          Icon(
+            visibilityIcon(card.visibility),
+            size: MediaQuery.textScalerOf(context).scale(13),
+            color: color,
+          ),
+          const SizedBox(width: 3),
+          Flexible(
+            child: Text(
+              card.visibility.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(color: color),
+            ),
+          ),
+        ],
+      );
+    }
+    final all = ref.watch(mySocialProvider).value;
+    if (all == null) return const SizedBox.shrink();
+    return RecipeTileCounts(
+      id: card.id,
+      // Not there: so new that it's still on its way up.
+      known: all[card.id] ?? const RecipeSocial(likes: RecipeLikes()),
     );
   }
 }

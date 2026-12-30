@@ -102,6 +102,15 @@ class SocialRepository {
     _map(await _call('person_page', {'p_profile': profileId})),
   );
 
+  /// Views, likes and comments of your own recipes, by recipe id. The Only
+  /// me ones aren't in it.
+  Future<Map<String, RecipeSocial>> mySocial() async {
+    final me = await meQuery(_db).getSingleOrNull();
+    if (me == null) return const {};
+    final page = await personPage(me.read(_db.profiles.id)!);
+    return {for (final r in page.all) r.id: r.social};
+  }
+
   /// Fetches the recipe [id] to this phone, so the recipe page (and Save
   /// to my recipes) can use it.
   Future<void> open(String id) async {

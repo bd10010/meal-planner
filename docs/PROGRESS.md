@@ -6,19 +6,20 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-29, 23:25 (session "Recipe tile engagement counts": views, likes and comments on every recipe tile; done on its branch, waiting for the combined build; D-307)
-- **The owner:** "when looking at other peoples recipes, it should show number of views, likes, and comments under tile". The numbers were there but left out at 0; now always all three, on a line of their own.
-- **Where:** branch **`phase-5e-tile-counts`** (pushed), worktree `B:\Personal\Meal-Plan_counts`, from `main` at `99d591c`. Code: `RecipeTileCounts`, `SocialCounts` (`social_parts.dart`), `viewCountsProvider`; `_SmallTile` in `feed_parts.dart` uses it. **No schema or server change.**
+## Status as of 2026-12-29, 23:25 (session "Recipe tile engagement counts": views, likes and comments on every recipe tile, your own too; on its branch, waiting for the combined build; D-307)
+- **The owner:** "when looking at other peoples recipes, it should show number of views, likes, and comments under tile". The numbers were there but left out at 0; now always all three, on a line of their own. Then: the same on Mine, and Mine's search box a little lower.
+- **Where:** branch **`phase-5e-tile-counts`** (pushed), worktree `B:\Personal\Meal-Plan_counts`, from `main` at `99d591c`. Code: `RecipeTileCounts`, `SocialCounts` (`social_parts.dart`), `viewCountsProvider`; `_SmallTile` in `feed_parts.dart` uses it. Mine: `MyTileCounts`, `mySocialProvider`, `SocialRepository.mySocial`, `RecipeCard.visibility`, and in `library_screen.dart` `_RecipeGrid`, `_RecipeTile`, `_SearchField` and `onTap`. **No schema or server change.**
 - **Checked:** all **1300** tests pass on `71bcde2` (`python tool/run_tests.py`); analyze (the folders touched, and `lib/app`, `lib/data`) and format clean; five breaks on purpose, all caught. Seen as test pictures with real fonts: Explore in light mode. **Not on the emulator or the phone, and no APK:** the build was stopped for D-330.
 - **Next steps:**
-  1. The combining session merges it (D-330). On the emulator: Library -> Explore, someone's page and Home's sideways rows, light and dark: eye, heart and bubble with numbers under each tile; open a recipe never opened before, go back: its views went up by one.
+  1. The combining session merges it (D-330). On the emulator: Library -> Explore, someone's page and Home's sideways rows, light and dark: eye, heart and bubble with numbers under each tile; open a recipe never opened before, go back: its views went up by one. Mine: the same line, "Only me" on a private one; have the other account open and like one, tap Mine again: the numbers went up.
   2. The owner's try, with the combined build on the phone.
 - **Merge message:**
   ```
   Merge phase-5e-tile-counts: views, likes and comments on every tile
 
   Every tile of someone's recipe shows all three numbers, also at 0, on a
-  line of its own. Opening a recipe counts on its tile at once. D-307.
+  line of its own. Opening a recipe counts on its tile at once. Mine has
+  them too, and its search box is as far down as Explore's. D-307.
   ```
 
 ## Status as of 2026-12-29, 21:00 (session "Phone install and Supabase update": the server is up to date and `main` is on the phone; waiting for the owner's try)

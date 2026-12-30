@@ -2002,6 +2002,8 @@ The owner: "when looking at other peoples recipes, it should show number of view
 - **What was wrong:** 5e had the numbers, but left out the ones at 0. With a few people nearly all are, so tiles showed nothing.
 - **Now:** eye, heart, speech bubble, in the owner's order, always all three, on a line of their own under the tile: Explore, a person's page, My page, For you and Home's sideways rows. The heart is filled once anyone likes it.
 - **Claude's choices:** a line of its own, so it no longer shares its width with the bookmark; made smaller rather than cut off when the numbers or the phone's text are big; opening a recipe shows your view on its tile at once (`viewCountsProvider`), as likes and comments did.
+- **Under your own recipes too** (Mine; the owner: "my rcipes should also show views, likes, and comments"). Asked from the server (`person_page` for yourself, `mySocialProvider`) when Mine opens and when the app comes back; offline it keeps what it had. Claude's choices: "Only me" with a lock in place of the numbers on a recipe nobody else can see; nothing until the server has answered, and no line at all signed out. A tile with versions shows the numbers of the version on it.
+- **Mine's search box** is as far down as Explore's and Friends' (the owner: "a little high up"): 8 above it, was 0.
 - **Not changed:** Home's full posts say likes and comments in words, only when there are some, and no views; the recipe page leaves out 0 likes and 0 views.
 
 ## D-310 (2026-12-29) Comments, views and names on likes (5e; amends D-302's "never who")
