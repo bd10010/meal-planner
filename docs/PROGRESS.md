@@ -6,6 +6,28 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-30, evening (session "UI styling and color scheme refresh": a new look in four colors, with the old one a tap away; D-430)
+- **The owner:** "make the ui slightly more stylish and trendy in the way it looks and color scheme ... make sure it can be undone in case i dont like".
+- **Where:** branch **`phase-1ak-new-look`**, worktree **`B:\Personal\Meal-Plan_look`**, from `main` at `c7f5dc9`. No schema or server change, no new package; two fonts in `assets/fonts/` (0.5 MB). For the combined build (D-330). Not on a device.
+- **What:** More → **Theme**: Matcha (standard), Raspberry, Blueberry, Tangerine, and Original, the app exactly as it was. All of it, and why: D-430. Code: `lib/app/looks.dart`, `lib/features/more/look_screen.dart`.
+- **Tests:** @@TESTS@@
+- **Seen as pictures from a widget test** (`scratch/pics.sh` in the worktree): 29 screens in Matcha, light; the same in Blueberry, dark; the main ones in the rest.
+- **When merging:**
+  - The app's theme is no longer `buildTheme` in `app.dart` but `themeFor` in `looks.dart`. `_originalTheme` there must stay as it is.
+  - A new search box on another branch (filled, round, `BorderSide.none`) needs `.borderless` after its `InputDecoration(...)`, or it gets a line around it. A text box with `InputBorder.none` needs that as `enabledBorder` and `focusedBorder` too.
+  - Likely conflicts, all small: the imports of `library_screen.dart`, `social_parts.dart`, `dish_picker.dart`, `plan_pickers.dart`, `pantry_screen.dart` (one line each); `more_screen.dart` with `phase-1ah-clear-names` (Theme sits after Timers).
+- **On the emulator:** the app opens in Matcha; More → Theme, tap each one: the whole app changes at once. Close the app and open it again: no flash of another look. Original: compare with a picture from before (wallpaper color, Android's font). Dark mode. The largest font size on Plan and Shopping. A photo recipe's page and Home with real photos.
+- **To ask the owner:** which one they like, and whether they miss their wallpaper's color.
+- **Merge message:**
+  ```
+  Merge phase-1ak-new-look: a new look in four colors, the old one kept
+
+  New fonts, white cards on a pale page, pill-shaped chips and a full
+  accent color. More -> Theme picks Matcha, Raspberry, Blueberry or
+  Tangerine, or Original, which is the app exactly as it was. No schema
+  change. D-430, L-430, L-431.
+  ```
+
 ## Status as of 2026-12-30, 10:30 (session "Resume merging and building changes": rounds 1 and 2 of the combined build are in `main` and on the phone; D-330)
 - **This is the combining session.** Everything finished so far is merged. **The sections below that call these branches "waiting" or their server part "not applied" are out of date.**
 - **Round 2 is in `main`** (`affb8e6`; **schema v26**, **1411 tests**, all passed on `ba3e67b`, the same code): post photos, plan invites, leftovers, board photos, person posts, recipe menu.

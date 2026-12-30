@@ -156,6 +156,16 @@ class SettingsRepository {
         ),
       );
 
+  /// How the app looks, an `AppLook`'s name; absent: the standard one
+  /// (D-430).
+  static const appLook = 'look';
+
+  Stream<String?> watchLook() => _watch(appLook);
+
+  Future<String?> look() => _get(appLook);
+
+  Future<void> setLook(String name) => _set(appLook, name);
+
   Stream<WeightUnit> watchWeightUnit() =>
       _watch(weightUnit).map(WeightUnit.byName);
 

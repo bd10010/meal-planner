@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
+import '../../app/looks.dart';
 import '../../data/providers.dart';
 import '../../domain/format/durations.dart';
 import '../../domain/recipes/recipe_enums.dart';
@@ -718,6 +719,6 @@ class SocialSearchField extends StatelessWidget {
         borderRadius: BorderRadius.circular(28),
         borderSide: BorderSide.none,
       ),
-    ),
+    ).borderless,
   );
 }

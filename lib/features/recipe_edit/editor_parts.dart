@@ -425,6 +425,8 @@ class _StepTileState extends State<StepTile> {
                     decoration: const InputDecoration(
                       hintText: 'What to do',
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
                     ),
                   ),
                 ),

@@ -19,11 +19,9 @@ import '../features/timers/timer_providers.dart';
 import '../features/timers/timer_widgets.dart';
 import '../features/weight/weight_providers.dart';
 import 'keyboard_focus_guard.dart';
+import 'looks.dart';
 import 'router.dart';
 import 'share_receiver.dart';
-
-/// Fallback seed color when the wallpaper colors aren't available.
-const _fallbackSeed = Color(0xFF3B7A57);
 
 class MealPlannerApp extends ConsumerStatefulWidget {
   const MealPlannerApp({super.key, this.dynamicColor = true});
@@ -212,27 +210,22 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
   }
 
   // dynamic_color 1.8.1's schemes lack the newer surface roles (L-008), so
-  // only the wallpaper's primary color is used, as a seed for a full scheme.
-  Widget _app(ColorScheme? light, ColorScheme? dark) => MaterialApp.router(
-    title: 'Meal Planner',
-    debugShowCheckedModeBanner: false,
-    theme: buildTheme(
-      ColorScheme.fromSeed(seedColor: light?.primary ?? _fallbackSeed),
-    ),
-    darkTheme: buildTheme(
-      ColorScheme.fromSeed(
-        seedColor: dark?.primary ?? _fallbackSeed,
-        brightness: Brightness.dark,
+  // only the wallpaper's primary color is used, as a seed for a full scheme,
+  // and only by the original look (D-430).
+  Widget _app(ColorScheme? light, ColorScheme? dark) {
+    final look = ref.watch(lookProvider);
+    return MaterialApp.router(
+      title: 'Meal Planner',
+      debugShowCheckedModeBanner: false,
+      theme: themeFor(look, Brightness.light, wallpaper: light?.primary),
+      darkTheme: themeFor(look, Brightness.dark, wallpaper: dark?.primary),
+      routerConfig: _router,
+      scaffoldMessengerKey: _messenger,
+      builder: (context, child) => WallpaperColor(
+        light: light?.primary,
+        dark: dark?.primary,
+        child: KeyboardFocusGuard(child: child!),
       ),
-    ),
-    routerConfig: _router,
-    scaffoldMessengerKey: _messenger,
-    builder: (context, child) => KeyboardFocusGuard(child: child!),
-  );
+    );
+  }
 }
-
-ThemeData buildTheme(ColorScheme scheme) => ThemeData(
-  colorScheme: scheme,
-  appBarTheme: const AppBarTheme(centerTitle: false),
-  snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
-);
