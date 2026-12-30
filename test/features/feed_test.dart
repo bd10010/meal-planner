@@ -96,7 +96,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Pancakes'));
     await settle(tester);
-    expect(find.text('Share what you made'), findsOneWidget);
+    expect(find.text('New post'), findsOneWidget);
     expect(find.text('Only your friends see this.'), findsOneWidget);
     expect(find.textContaining('Only me'), findsNothing);
     await tester.tap(find.text('Add photos'));
@@ -367,11 +367,11 @@ void main() {
     await settle(tester);
     await tester.tap(find.byTooltip('Meal options').first);
     await settle(tester);
-    expect(find.text('Share what you made'), findsNothing);
+    expect(find.text('Make a post'), findsNothing);
     await tester.tap(find.text('Made'));
     await settle(tester);
     expect(app.server.posts, isEmpty);
-    await tester.tap(find.text('Share what you made'));
+    await tester.tap(find.text('Make a post'));
     await settle(tester);
     await tester.tap(find.text('Post'));
     await settle(tester);

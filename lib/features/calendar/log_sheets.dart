@@ -880,8 +880,8 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                       child: Text(
-                        '“$_line”: the numbers you know (from a label or '
-                        'the restaurant), per serving. Any can stay empty.',
+                        '“$_line”: what you know, per serving. Any can stay '
+                        'empty.',
                         style: muted,
                       ),
                     ),
@@ -922,11 +922,11 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                         dense: true,
                         visualDensity: VisualDensity.compact,
                         leading: Icon(
-                          s.own ? Icons.person_outline : Icons.search,
+                          s.own ? Icons.egg_outlined : Icons.search,
                           size: 20,
                         ),
                         title: Text(s.name),
-                        subtitle: s.own ? const Text('Yours') : null,
+                        subtitle: s.own ? const Text('Added food') : null,
                         onTap: () => setState(() {
                           _name.text = s.name;
                           _name.selection = TextSelection.collapsed(
@@ -951,7 +951,7 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                         ),
                       ),
                     if (bought.isNotEmpty)
-                      const _Heading('Restaurant & store food'),
+                      const _Heading('Takeout & ready-made'),
                     for (final b in bought)
                       ListTile(
                         leading: const Icon(Icons.storefront_outlined),
@@ -986,7 +986,7 @@ class _AddFoodSheetState extends ConsumerState<AddFoodSheet> {
                         onTap: () => _addRecent(r),
                       ),
                     if (places.isNotEmpty) ...[
-                      const _Heading('Restaurant & store food'),
+                      const _Heading('Takeout & ready-made'),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Wrap(

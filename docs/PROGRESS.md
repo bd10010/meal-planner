@@ -6,6 +6,26 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-30, evening (session "Clearer labels": new names and shorter texts across the app; D-405, D-406, L-405)
+- **The owner:** "library should say recipes instead … my foods implies i own all them … go through the app and see where labels can be made more [intuitive] … long descriptive text, consider either shortening or maybe better putting in a help button", and "if there are any visual elements that might be made more intuitive, feel free to do that as well".
+- **Where:** branch **`phase-1ah-clear-names`**, worktree **`B:\Personal\Meal-Plan_names`**, from `main` at `f243738`. **No schema or server change (v26).** Not on the emulator or the phone. The combining session merges it (D-330), **before** `phase-1ai-meal-formulas` and `phase-5k-receipt-prices`. `phase-1aj-no-help-cards` (from `main`) can go before or after it: where they conflict (`_Intro`, `_SharedIntro` in `plan_screen.dart`), take its deletion.
+- **What:** the table of old and new names is in D-405; ⓘ, the Regenerate button and the new icons in D-406. The older sections below still use the old names: Library = Recipes, My foods = Ingredients, Restaurant & store = Takeout & ready-made, single item = simple food, Goes with = Suggested sides, Mine = My plan, Not claimed = Needs a cook.
+- **Tests:** 1412 passed in the full run on `bd4ad78` (1411 and one new; only docs changed since); analyze clean, formatted.
+- **Seen as pictures from widget tests** (87 screens at 384×832 dp): light, dark, and text size 1.5 and 2. Two labels were cut off at large text and are fixed (L-405).
+- **Conflicts to expect:** texts in `plan_settings_screen.dart`, `plan_result_screen.dart` (Regenerate moved from the app bar to the bottom row), `foods_tab_bar.dart`, `own_foods_screen.dart`, `bought_foods_screen.dart`, `meal_sheet.dart`. A branch that adds texts takes the new names.
+- **To look at on the emulator:** the bottom bar and More; Foods, both tabs and ⋮ (Remove simple foods, Undo); a recipe's Suggested sides → Pick sides; Plan meals → Settings (ⓘ at the top, Dishes) → Generate → Regenerate, ⇄ on a dish, Save plan; a shared dish that Needs a cook; Meal times & reminders → ⓘ; the pantry and shopping list when empty; Account → ⓘ. Light and dark.
+- **Next steps:** the combined build, `main`, the phone with the owner's OK. Then ask the owner whether any new name reads wrong to them; "shopping period" was left alone as their own word.
+- **Merge message:**
+  ```
+  Merge phase-1ah-clear-names: clearer names, shorter texts
+
+  Library is now Recipes, My foods is Ingredients, Restaurant & store is
+  Takeout & ready-made, single items are simple foods, Goes with is
+  Suggested sides. Long explanations are behind an info button.
+  Regenerate is a labelled button beside Save plan. The add recipe sheet
+  scrolls at large text sizes. No schema change. D-405, D-406.
+  ```
+
 ## Status as of 2026-12-30, 10:30 (session "Resume merging and building changes": rounds 1 and 2 of the combined build are in `main` and on the phone; D-330)
 - **This is the combining session.** Everything finished so far is merged. **The sections below that call these branches "waiting" or their server part "not applied" are out of date.**
 - **Round 2 is in `main`** (`affb8e6`; **schema v26**, **1411 tests**, all passed on `ba3e67b`, the same code): post photos, plan invites, leftovers, board photos, person posts, recipe menu.

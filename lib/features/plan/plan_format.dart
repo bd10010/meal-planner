@@ -197,11 +197,11 @@ String effortLimit(Effort e) =>
 String? dishesText(Dishes d, [MealSlot? slot]) {
   final usual = slot == null ? Dishes.usual : Dishes.usualAt(slot);
   if (d == usual) return null;
-  // Single items in place of the main (D-108): "3 single items",
-  // "single items to calories", "a recipe or single items".
+  // Simple foods in place of the main (D-108): "3 simple foods",
+  // "simple foods to fill calories", "1 main or 3 simple foods".
   final items = d.items == null
-      ? 'single items to fill calories'
-      : plural(d.items!, 'single item');
+      ? 'simple foods to fill calories'
+      : plural(d.items!, 'simple food');
   final parts = [
     if (d.mains > 0 && d.mainFrom == MainFrom.items)
       items
@@ -212,9 +212,9 @@ String? dishesText(Dishes d, [MealSlot? slot]) {
     if (d.sides case final n? when n > 0) plural(n, 'side'),
     if (d.sides == 0 && d.mains > 0) 'no sides',
     if (d.sides == null && !d.sidesFromList && d.mains > 0)
-      'random sides'
+      'any sides'
     else if ((d.sides ?? 0) > 0 && !d.sidesFromList)
-      'at random',
+      'any kind',
     if (d.desserts > 0) plural(d.desserts, 'dessert'),
     if (d.drinks != usual.drinks)
       d.drinks > 0 ? plural(d.drinks, 'drink') : 'no drinks',

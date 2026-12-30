@@ -42,7 +42,7 @@ void main() {
     final parm = await setUpLibrary(db);
     await openRecipe(tester, 'Chicken Parmesan');
 
-    await scrollTo(tester, find.text('Goes with'));
+    await scrollTo(tester, find.text('Suggested sides'));
     expect(find.text('No sides yet.'), findsOneWidget);
     await tester.tap(find.text('Pick sides'));
     await tester.pumpAndSettle();
@@ -102,7 +102,7 @@ void main() {
     // A side's chip opens that recipe.
     await tester.tap(find.widgetWithText(InputChip, 'Garlic bread'));
     await tester.pumpAndSettle();
-    expect(find.text('Goes with'), findsNothing); // a side has none
+    expect(find.text('Suggested sides'), findsNothing); // a side has none
     expect(find.text('Garlic bread'), findsWidgets);
   });
 
@@ -114,7 +114,7 @@ void main() {
     await openRecipe(tester, 'Chicken Parmesan');
     final before = (await RecipeRepository(db).loadRecipe(parm))!;
 
-    await scrollTo(tester, find.text('Goes with'));
+    await scrollTo(tester, find.text('Suggested sides'));
     await tester.tap(find.text('Pick sides'));
     await tester.pumpAndSettle();
     await tester.tapAt(const Offset(192, 40)); // above the sheet
@@ -255,10 +255,10 @@ void main() {
     await tester.tap(tile('Chicken Parmesan'));
     await tester.pumpAndSettle();
 
-    await scrollTo(tester, find.text('Goes with'));
+    await scrollTo(tester, find.text('Suggested sides'));
     await tester.tap(find.text('Pick sides'));
     await tester.pumpAndSettle();
-    expect(find.text('Single items'), findsOneWidget);
+    expect(find.text('Simple foods'), findsOneWidget);
     await tester.ensureVisible(chip('Chips'));
     await tester.tap(chip('Chips'));
     await tester.pumpAndSettle();
@@ -269,9 +269,9 @@ void main() {
 
     await tester.tap(find.widgetWithText(InputChip, 'Chips'));
     await tester.pumpAndSettle();
-    expect(find.text('A single item from My foods'), findsOneWidget);
+    expect(find.text('A simple food from More → Foods'), findsOneWidget);
     expect(find.text('One serving: 1 bag (28 g)'), findsOneWidget);
-    expect(find.text('Planned for lunch'), findsOneWidget);
+    expect(find.text('Good for lunch'), findsOneWidget);
     expect(find.text('Steps'), findsNothing);
     await tester.tap(find.text('Change it'));
     await tester.pumpAndSettle();
@@ -315,7 +315,7 @@ void main() {
     await openEditor(tester, 'Chicken Parmesan');
 
     // Open, as it has sides.
-    await scrollTo(tester, find.text('Goes with'));
+    await scrollTo(tester, find.text('Suggested sides'));
     expect(
       find.text('Plans add 1 side with it, mostly from these.'),
       findsOneWidget,
@@ -381,9 +381,9 @@ void main() {
     final side = await tagId(db, 'Side');
     await addRecipe(db, 'Burger', tagIds: {main, side});
     await openEditor(tester, 'Burger');
-    await scrollTo(tester, find.text('Goes with'));
+    await scrollTo(tester, find.text('Suggested sides'));
     expect(find.text('No sides yet.'), findsNothing); // folded, no sides
-    await tester.tap(find.text('Goes with'));
+    await tester.tap(find.text('Suggested sides'));
     await tester.pumpAndSettle();
     expect(find.text('No sides yet.'), findsOneWidget);
 
@@ -398,11 +398,11 @@ void main() {
     await tester.tap(mainChip);
     await tester.pumpAndSettle();
     await scrollTo(tester, find.text('Tools and planning'));
-    expect(find.text('Goes with'), findsNothing);
+    expect(find.text('Suggested sides'), findsNothing);
   });
 
   // The owner: "what if i want to add another directly from here?" (D-190).
-  testWidgets('"New single item" in the sheet: saved to My foods, ticked', (
+  testWidgets('"New simple food" in the sheet: saved to Ingredients, ticked', (
     tester,
   ) async {
     final db = await pumpApp(tester);
@@ -422,7 +422,7 @@ void main() {
     await tester.tap(find.text('Pick sides'));
     await tester.pumpAndSettle();
 
-    final add = find.widgetWithText(ActionChip, 'New single item');
+    final add = find.widgetWithText(ActionChip, 'New simple food');
     await tester.ensureVisible(add);
     await tester.tap(add);
     await tester.pumpAndSettle();
@@ -435,7 +435,7 @@ void main() {
     await tester.tap(save);
     await tester.pumpAndSettle();
 
-    // Back in the sheet, ticked, right after "New single item" (not down
+    // Back in the sheet, ticked, right after "New simple food" (not down
     // the A-to-Z list), and the recipe gets its first side.
     expect(tester.widget<FilterChip>(chip('Pickle spears')).selected, isTrue);
     final chips = [
@@ -448,7 +448,7 @@ void main() {
           _ => null,
         },
     ];
-    final at = chips.indexOf('New single item');
+    final at = chips.indexOf('New simple food');
     expect(chips[at + 1], 'Pickle spears');
     expect(find.text('1'), findsOneWidget);
     await tester.tap(find.text('Done'));
@@ -504,7 +504,7 @@ void main() {
     await tester.enterText(box, 'zzz');
     await tester.pumpAndSettle();
     expect(find.text('Nothing called "zzz".'), findsOneWidget);
-    expect(find.text('New single item'), findsOneWidget);
+    expect(find.text('New simple food'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Clear the search'));
     await tester.pumpAndSettle();
@@ -570,7 +570,7 @@ void main() {
       goesWith: [SideDraft.recipe(bread), SideDraft.tag(veggie)],
     );
     await openRecipe(tester, 'Chicken Parmesan');
-    await scrollTo(tester, find.text('Goes with'));
+    await scrollTo(tester, find.text('Suggested sides'));
 
     final x = find.descendant(
       of: find.widgetWithText(InputChip, 'Garlic bread'),

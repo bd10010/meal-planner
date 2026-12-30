@@ -145,8 +145,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
         builder: (ctx) => AlertDialog(
           title: const Text('Leave without saving?'),
           content: const Text(
-            "Nothing from this receipt goes into the pantry, and what you "
-            "said about its lines isn't kept.",
+            'Nothing from this receipt goes into the pantry.',
           ),
           actions: [
             TextButton(

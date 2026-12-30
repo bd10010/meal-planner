@@ -93,7 +93,7 @@ void main() {
 
     await tester.tap(navTab('Plan'));
     await tester.pumpAndSettle();
-    await tester.tap(navTab('Library'));
+    await tester.tap(navTab('Recipes'));
     await settle(tester);
     expect(tester.takeException(), isNull);
     expect(tiles(tester), ['Soup']);
@@ -323,7 +323,7 @@ void main() {
     await resume(tester);
     expect(libraryNumber('1'), findsOneWidget);
 
-    await tester.tap(navTab('Library'));
+    await tester.tap(navTab('Recipes'));
     await settle(tester);
     await tester.tap(find.byTooltip("What's new, 1"));
     await settle(tester);

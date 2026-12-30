@@ -13,7 +13,7 @@ void main() {
   testWidgets('every tab opens', (tester) async {
     await pumpApp(tester);
     const tabs = {
-      'Library': 'Recipes',
+      'Recipes': 'Recipes',
       'Shopping': 'Shopping list',
       'Boards': 'Boards',
       'More': 'More',
@@ -35,7 +35,7 @@ void main() {
     final reported = recordBackHandling(tester);
     await pumpApp(tester);
 
-    for (final label in ['Shopping', 'Library', 'Boards', 'More']) {
+    for (final label in ['Shopping', 'Recipes', 'Boards', 'More']) {
       await tester.tap(navTab(label));
       await tester.pumpAndSettle();
       expect(reported, isNotEmpty);

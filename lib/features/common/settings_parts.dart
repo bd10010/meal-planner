@@ -123,6 +123,97 @@ class InfoButton extends StatelessWidget {
   );
 }
 
+/// One short muted line and an ⓘ with the rest (D-405), in place of a
+/// paragraph. [title] is the dialog's.
+class InfoLine extends StatelessWidget {
+  const InfoLine(
+    this.text, {
+    super.key,
+    required this.title,
+    required this.info,
+  });
+
+  final String text;
+  final String title;
+  final String info;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Flexible(
+          child: Text(
+            text,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        InfoButton(title: title, info: info),
+      ],
+    );
+  }
+}
+
+/// An empty page's middle (D-405): a big icon, what's missing, one line on
+/// what to do, an ⓘ next to it when there's more to say, and [actions].
+class EmptyPage extends StatelessWidget {
+  const EmptyPage({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.text,
+    this.infoTitle,
+    this.info,
+    this.actions = const [],
+  });
+
+  final IconData icon;
+  final String title;
+  final String text;
+  final String? infoTitle;
+  final String? info;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 64, 32, 0),
+      child: Column(
+        children: [
+          Icon(icon, size: 48, color: muted),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              if (info case final more?)
+                InfoButton(title: infoTitle ?? title, info: more),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+          ),
+          if (actions.isNotEmpty) const SizedBox(height: 16),
+          ...actions,
+        ],
+      ),
+    );
+  }
+}
+
 /// What a setting does, in a dialog with OK.
 Future<void> showInfo(BuildContext context, String title, String info) =>
     showDialog<void>(
@@ -130,6 +221,8 @@ Future<void> showInfo(BuildContext context, String title, String info) =>
       builder: (ctx) => AlertDialog(
         title: Text(title),
         content: Text(info),
+        // The longest ones, with big text, are taller than the screen.
+        scrollable: true,
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),

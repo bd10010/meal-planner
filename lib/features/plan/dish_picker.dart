@@ -188,10 +188,10 @@ class _DishPickerSheetState extends ConsumerState<_DishPickerSheet> {
       key: ValueKey('dish-${i.id}'),
       leading: const SizedBox.square(
         dimension: 40,
-        child: Icon(Icons.person_outline),
+        child: Icon(Icons.egg_outlined),
       ),
       title: Text(i.title),
-      subtitle: const Text('Single item'),
+      subtitle: const Text('Simple food'),
       trailing: mark(i.id),
       selected: _addedOf(i.id) != null,
       onTap: () => _toggle(i.id, i.title),
@@ -218,7 +218,7 @@ class _DishPickerSheetState extends ConsumerState<_DishPickerSheet> {
         for (final c in sides) recipeRow(c),
       ],
       if (places.isNotEmpty) ...[
-        heading('Restaurant & store food'),
+        heading('Takeout & ready-made'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Wrap(
@@ -242,11 +242,11 @@ class _DishPickerSheetState extends ConsumerState<_DishPickerSheet> {
         ),
       ],
       if (boughtFound.isNotEmpty) ...[
-        heading('Restaurant & store food'),
+        heading('Takeout & ready-made'),
         for (final b in boughtFound) boughtRow(b),
       ],
       if (items.isNotEmpty) ...[
-        heading('Single items'),
+        heading('Simple foods'),
         for (final i in items) itemRow(i),
       ],
       if (cards != null && cards.isNotEmpty) ...[
@@ -283,8 +283,7 @@ class _DishPickerSheetState extends ConsumerState<_DishPickerSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
               child: Text(
-                'Tap everything this meal has: a main, sides, single items, '
-                'food you bought.',
+                'Tap everything this meal has.',
                 style: theme.textTheme.bodySmall?.copyWith(color: muted),
               ),
             ),
@@ -295,7 +294,7 @@ class _DishPickerSheetState extends ConsumerState<_DishPickerSheet> {
                 onChanged: (_) => setState(() {}),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Search recipes, items or places',
+                  hintText: 'Search recipes, foods or places',
                   prefixIcon: const Icon(Icons.search),
                   filled: true,
                   isDense: true,
@@ -315,8 +314,7 @@ class _DishPickerSheetState extends ConsumerState<_DishPickerSheet> {
                         padding: const EdgeInsets.all(24),
                         child: Text(
                           query.isEmpty
-                              ? 'No recipes yet. Add some in the Library '
-                                    'first.'
+                              ? 'No recipes yet. Add some in Recipes first.'
                               : 'Nothing matches',
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium?.copyWith(

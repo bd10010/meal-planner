@@ -106,7 +106,7 @@ void main() {
     expect(find.text('Save to my recipes'), findsOneWidget);
     expect(find.text('Add to plan'), findsNothing);
     // Read only (D-281).
-    expect(find.text('Goes with', skipOffstage: false), findsNothing);
+    expect(find.text('Suggested sides', skipOffstage: false), findsNothing);
 
     await tester.tap(find.bySemanticsLabel(RegExp('^Like')));
     await settle(tester);
@@ -295,7 +295,7 @@ void main() {
     await tab(tester, 'Friends');
     expect(find.text('Add your first friend'), findsOneWidget);
     expect(find.text('Send my code').hitTestable(), findsOneWidget);
-    expect(find.text('Type a code').hitTestable(), findsOneWidget);
+    expect(find.text("Enter a friend's code").hitTestable(), findsOneWidget);
   });
 
   testWidgets('codes and My page are in the menu on Friends, not under the '
@@ -305,7 +305,7 @@ void main() {
     expect(menu, findsNothing); // Home
     await tab(tester, 'Friends');
     expect(find.text('Ben Ito'), findsOneWidget);
-    for (final t in ['Type a code', 'Send my code', 'My page']) {
+    for (final t in ["Enter a friend's code", 'Send my code', 'My page']) {
       expect(find.text(t, skipOffstage: false), findsNothing);
     }
 
@@ -331,7 +331,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(codeText(fresh)).hitTestable(), findsOneWidget);
 
-    await tester.tap(find.text('Type a code'));
+    await tester.tap(find.text("Enter a friend's code"));
     await tester.pumpAndSettle();
     expect(find.text('Add a friend'), findsOneWidget);
   });
@@ -451,7 +451,7 @@ void main() {
       () async => (await jo.social.myFriends()).code,
     );
     await tab(tester, 'Friends');
-    await tester.tap(find.text('Type a code'));
+    await tester.tap(find.text("Enter a friend's code"));
     await tester.pumpAndSettle();
     await tester.enterText(fieldWithHint('K7QM'), 'ZZZZZZZZ');
     await tester.pump();
@@ -493,7 +493,7 @@ void main() {
 
     await tester.longPress(find.text('Pancakes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Who can see these'));
+    await tester.tap(find.byTooltip('Visibility'));
     await tester.pumpAndSettle();
     // The tick is at what it is now.
     expect(
@@ -985,6 +985,9 @@ void main() {
   });
 
   test('what Send my code sends', () {
-    expect(friendCodeText('K7QM4X2P'), endsWith('Type a code: K7QM-4X2P'));
+    expect(
+      friendCodeText('K7QM4X2P'),
+      endsWith("Enter a friend's code: K7QM-4X2P"),
+    );
   });
 }

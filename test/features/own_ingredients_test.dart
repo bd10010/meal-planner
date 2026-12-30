@@ -94,7 +94,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('From My foods'), findsOneWidget);
+      expect(find.text('From your added foods'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Add'));
       await tester.pumpAndSettle();
       expect(amountBox, findsNothing);
@@ -240,14 +240,14 @@ void main() {
     await tester.tap(find.text('Foods'));
     await tester.pumpAndSettle();
     expect(find.text('Almonds'), findsOneWidget);
-    expect(find.textContaining('Planned for lunch'), findsWidgets);
+    expect(find.textContaining('Good for lunch'), findsWidgets);
 
     await tester.tap(find.byTooltip('Show menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Remove common single items'));
+    await tester.tap(find.text('Remove simple foods'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Removed ${starterItems.length} common single items'),
+      find.text('Removed ${starterItems.length} simple foods'),
       findsOneWidget,
     );
     expect(find.text('Almonds'), findsNothing);
@@ -260,13 +260,27 @@ void main() {
     expect(find.text('Almonds'), findsNothing);
     await tester.tap(find.byTooltip('Show menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add common single items'));
+    await tester.tap(find.text('Add simple foods'));
     await tester.pumpAndSettle();
-    expect(find.text('Added 1 common single item'), findsOneWidget);
+    expect(find.text('Added 1 simple food'), findsOneWidget);
     expect(find.text('Almonds'), findsOneWidget);
   });
 
-  testWidgets('My foods lists the app’s own foods in groups; a search finds '
+  testWidgets("with none added yet, the page's own button adds the simple "
+      'foods (D-405)', (tester) async {
+    final db = await pumpApp(tester);
+    await tester.tap(navTab('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Foods'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add simple foods'));
+    await tester.pumpAndSettle();
+    expect(await OwnFoodRepository(db).all(), hasLength(starterItems.length));
+    expect(find.text('Add simple foods'), findsNothing);
+    expect(find.text('Almonds'), findsOneWidget);
+  });
+
+  testWidgets('Ingredients lists the app’s own foods in groups; a search finds '
       'one by another name; tapping one makes your own copy (D-250)', (
     tester,
   ) async {
@@ -275,8 +289,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Foods'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Foods you add with their nutrition'), findsOne);
-    expect(find.text('Built into the app'), findsOneWidget);
+    expect(find.text('Add simple foods'), findsOneWidget);
+    // What the built-in list is for is behind its ⓘ (D-405).
+    expect(find.textContaining('from the USDA'), findsNothing);
+    await tester.tap(find.byTooltip('About Built-in foods, per 100 g'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('from the USDA'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Built-in foods, per 100 g'), findsOneWidget);
     expect(find.text('Poultry'), findsOneWidget);
     expect(find.text('Chicken breast'), findsOneWidget);
     expect(
@@ -312,17 +333,17 @@ void main() {
     expect(saved.name, 'White fish');
     expect(saved.kcal, 96);
     expect(saved.per.text, '100 g');
-    // The search is cleared to show it, under Yours at the top.
+    // The search is cleared to show it, under Added foods at the top.
     expect(fieldText(tester, search), '');
-    expect(find.text('Yours'), findsOneWidget);
+    expect(find.text('Added foods'), findsOneWidget);
     expect(find.text('White fish'), findsOneWidget);
     // Searched again: yours above the app's own of the same name.
     await tester.enterText(search, 'white fish');
     await tester.pumpAndSettle();
     expect(find.text('White fish'), findsNWidgets(2));
     expect(
-      tester.getTopLeft(find.text('Yours')).dy,
-      lessThan(tester.getTopLeft(find.text('Built into the app')).dy),
+      tester.getTopLeft(find.text('Added foods')).dy,
+      lessThan(tester.getTopLeft(find.text('Built-in foods, per 100 g')).dy),
     );
 
     await tester.enterText(search, 'zzqx');

@@ -38,7 +38,7 @@ class HomeShell extends ConsumerWidget {
     NavigationDestination(
       icon: NewsBadge(count: news, child: const Icon(Icons.menu_book_outlined)),
       selectedIcon: NewsBadge(count: news, child: const Icon(Icons.menu_book)),
-      label: 'Library',
+      label: 'Recipes',
     ),
     const NavigationDestination(
       icon: Icon(Icons.shopping_cart_outlined),

@@ -7,6 +7,7 @@ import '../../domain/pantry/pantry_choice.dart';
 import '../../domain/pantry/pantry_groups.dart';
 import '../../domain/shopping/aisles.dart';
 import '../../domain/planner/day.dart';
+import '../common/settings_parts.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../plan/shared/shared_format.dart';
@@ -383,25 +384,14 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 64, 32, 0),
-      child: Column(
-        children: [
-          Icon(Icons.kitchen_outlined, size: 48, color: muted),
-          const SizedBox(height: 12),
-          Text('Nothing here yet', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 4),
-          Text(
-            'Tap + to add what you have at home, or to scan a receipt. The '
-            'shopping list then leaves out what you have, and marking a meal '
-            'Made takes what it used.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-          ),
-        ],
-      ),
+    return const EmptyPage(
+      icon: Icons.kitchen_outlined,
+      title: 'Nothing here yet',
+      text: 'Tap + to add what you have at home, or to scan a receipt.',
+      infoTitle: 'What the pantry does',
+      info:
+          'The shopping list leaves out what you have.\n'
+          'Marking a meal Made takes off what it used.',
     );
   }
 }
