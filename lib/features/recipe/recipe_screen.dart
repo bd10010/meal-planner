@@ -183,6 +183,17 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
         (ref.watch(recipeVersionsProvider(_id)).value ?? const []).isNotEmpty;
 
     return Scaffold(
+      // A timer from anywhere on the page, also deep in the steps (D-385).
+      // Not while typing a note: it would lie over the send button.
+      floatingActionButton: MediaQuery.viewInsetsOf(context).bottom > 0
+          ? null
+          : FloatingActionButton(
+              // No flight to or from another page's button.
+              heroTag: null,
+              tooltip: 'New timer',
+              onPressed: () => _timer(r.id, r.title, steps),
+              child: const Icon(Icons.more_time),
+            ),
       // Only while there are timers: any bottom bar takes the phone's
       // navigation-bar inset away from the page (the last SizedBox).
       bottomNavigationBar: anyTimers ? const TimerBar(bottomSafe: true) : null,
@@ -487,7 +498,8 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                   },
                 ),
               ),
-              SizedBox(height: MediaQuery.paddingOf(context).bottom + 24),
+              // Room for the last line to scroll clear of the timer button.
+              SizedBox(height: MediaQuery.paddingOf(context).bottom + 88),
             ],
           ),
         ],
@@ -535,7 +547,8 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
     ];
   }
 
-  /// The Timer button: this recipe's step times, or a quick length.
+  /// The Timer button and the clock in the corner: this recipe's step
+  /// times, or a quick length.
   Future<void> _timer(String id, String title, List<RecipeStep> steps) async {
     final choice = await pickTimer(
       context,
@@ -659,14 +672,14 @@ class _RecipeMenu extends StatelessWidget {
         ),
         const PopupMenuItem(
           value: _MenuAction.send,
-          child: ListTile(leading: Icon(Icons.send), title: Text('Send')),
+          child: ListTile(leading: Icon(Icons.share), title: Text('Share')),
         ),
         if (onShareMade != null)
           const PopupMenuItem(
             value: _MenuAction.shareMade,
             child: ListTile(
-              leading: Icon(Icons.celebration_outlined),
-              title: Text('Share that you made it'),
+              leading: Icon(Icons.post_add),
+              title: Text('Make a post'),
             ),
           ),
         if (onAsk != null)
@@ -681,7 +694,7 @@ class _RecipeMenu extends StatelessWidget {
           value: _MenuAction.whoCanSee,
           child: ListTile(
             leading: Icon(visibilityIcon(visibility)),
-            title: const Text('Who can see it'),
+            title: const Text('Visibility'),
             subtitle: Text(visibility.label),
           ),
         ),

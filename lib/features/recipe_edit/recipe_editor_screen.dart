@@ -38,6 +38,7 @@ class RecipeEditorScreen extends ConsumerStatefulWidget {
     this.draft,
     this.notice,
     this.versionOf,
+    this.copy = false,
     this.sideNames,
   });
 
@@ -54,6 +55,9 @@ class RecipeEditorScreen extends ConsumerStatefulWidget {
   /// A new recipe saved as another version of this recipe's dish (the
   /// recipe page's "Add version", D-230).
   final String? versionOf;
+
+  /// Starts as a copy of [versionOf], to change (D-387).
+  final bool copy;
 
   /// The names of [draft]'s "Goes with" lines (a recipe sent from another
   /// phone, D-275).
@@ -158,6 +162,10 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
   /// keep separate?" (D-230). Null when there's none.
   SameDish? _sameDish;
 
+  /// Who can see the recipe this is a copy of (D-387): the copy starts the
+  /// same, so a copy of an Only me recipe isn't shown to everyone.
+  RecipeVisibility? _copiedVisibility;
+
   /// The recipe the owner chose to keep this one apart from.
   String? _keptApartFrom;
   Timer? _nameTimer;
@@ -177,7 +185,10 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
   void initState() {
     super.initState();
     final id = widget.recipeId;
-    if (id == null) {
+    final versionOf = widget.versionOf;
+    if (id == null && versionOf != null && widget.copy) {
+      _loadCopy(versionOf);
+    } else if (id == null) {
       final draft = widget.draft;
       _fill(draft ?? const RecipeDraft(title: ''), sideNames: widget.sideNames);
       if (widget.versionOf case final of?) _setVersionOf(of);
@@ -206,6 +217,34 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
         });
       });
     }
+  }
+
+  /// A copy of the recipe [of], to save as its dish's next version
+  /// (D-387). Its photos are files of its own, gone again if it's not
+  /// saved.
+  Future<void> _loadCopy(String of) async {
+    final d = await ref.read(recipeRepositoryProvider).loadRecipe(of);
+    if (!mounted) return;
+    if (d == null) {
+      setState(() => _missing = true);
+      return;
+    }
+    final draft = d.toDraft().asCopy(
+      newId: newId,
+      copyPhoto: ref.read(photoStoreProvider).copy,
+    );
+    _newPhotos.addAll({
+      ?draft.coverPhoto,
+      for (final s in draft.steps) ?s.photo,
+    });
+    _copiedVisibility = d.recipe.visibility;
+    setState(
+      () => _fill(
+        draft,
+        sideNames: {for (final s in d.goesWith) s.draft: s.name},
+      ),
+    );
+    await _setVersionOf(of);
   }
 
   /// A new recipe that arrived with content (an import), as opposed to a
@@ -625,7 +664,11 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     final photos = ref.read(photoStoreProvider);
     final String id;
     try {
-      id = await repo.saveRecipe(draft, versionOf: _versionOf);
+      id = await repo.saveRecipe(
+        draft,
+        versionOf: _versionOf,
+        visibility: _copiedVisibility ?? RecipeVisibility.public,
+      );
     } on DuplicateRecipeName {
       if (mounted) {
         setState(() => _saving = false);

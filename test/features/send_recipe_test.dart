@@ -126,7 +126,7 @@ void main() {
     await openRecipe(tester, 'Mac & Cheese');
     await tester.tap(find.byTooltip('Show menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Send'));
+    await tester.tap(find.text('Share'));
     await tester.pumpAndSettle();
 
     final sent = android.sent.single;

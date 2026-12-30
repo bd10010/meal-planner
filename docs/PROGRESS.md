@@ -24,6 +24,22 @@ enough on their own: you shouldn't need an earlier session's transcript.
   1. The phone, with the owner's OK and the phone plugged in. Then their try, by the scenes in the sections below.
   2. Round 2 on a new combined branch from `main`: finish the unfinished four, merge, one full run, trial the migrations, ask the owner, then the emulator, `main` and the phone.
 
+## Status as of 2026-12-29, late (session "Recipe timer button": the recipe page's clock button, menu names, copying a recipe as a version; D-385 to D-387)
+- **Where:** branch **`phase-1ag-recipe-menu`**, worktree **`B:\Personal\Meal-Plan_timercorner`**, from `main` at `3905417`. No schema or server change. **Not on the emulator or the phone.** The combining session merges it (D-330).
+- **What:** a clock button at the bottom right of an open recipe (D-385); ⋮ says Share, Make a post, Visibility (D-386); Add a version → Copy this recipe (D-387).
+- **Tests:** TESTS_LINE
+- **Conflicts to expect:** `phase-1af-no-cook-mode` takes Cook mode out of `recipe_screen.dart`, `router.dart` and `timers_test.dart` (keep the corner clock test, drop the cook mode one). `phase-2c-photo-recipes` adds a line to the Add a version sheet (`versions_parts.dart`), which is a scrolling `SheetScaffold` now: its line goes in the list with `contentPadding: EdgeInsets.zero`.
+- **On the emulator:** open a recipe with a photo and scroll down: the clock stays at the bottom right, clear of the 3-button bar. Start 1 min from it: the button moves up above the timer bar, and Undo isn't covered. Tap "Add a note": the clock hides while the keyboard is up. ⋮ → Add a version → Copy this recipe: change an ingredient, Save → B opens with the photo, and A is as it was. The new names in ⋮, light and dark.
+- **Next steps:** the full test run (the combining session gives the turn), then its merge. Ask the owner whether the old Timer button next to Add to plan should go.
+- **Merge message:**
+  ```
+  Merge phase-1ag-recipe-menu: a clock button on recipes, copy as a version
+
+  A clock button at the bottom right of an open recipe starts a timer.
+  The recipe menu says Share, Make a post and Visibility. Add a version
+  can copy the recipe to change it. No schema change. D-385 to D-387.
+  ```
+
 ## Status as of 2026-12-29, late (session "Image attachments in board posts": photos in board posts; server NOT applied; waiting for the combined build; D-370)
 - **The owner:** "i want ability to include pictures in posts on boards". What and why: D-370. **Phone schema unchanged: v25.**
 - **Where:** branch **`phase-5f-board-photos`**, worktree **`B:\Personal\Meal-Plan_boardphotos`**. It contains `phase-5f-board-search` (`3d1c5ba`) and `phase-5e-post-photos` (`ebdd8e8`): **merge it after those two.** Home's photo row and swiping moved from `share_made_sheet.dart` and `feed_parts.dart` into `lib/features/library/post_photos.dart`.

@@ -7,7 +7,7 @@ import '../common/sheets.dart';
 import '../common/snack.dart';
 import 'social_providers.dart';
 
-/// "Who can see it" (D-270, D-301) for the recipes [ids], with a tick
+/// "Visibility" (D-270, D-301, D-386) for the recipes [ids], with a tick
 /// at what it is now when they agree. Says what changed, with Undo.
 Future<void> showWhoCanSee(
   BuildContext context,
@@ -57,7 +57,7 @@ class WhoCanSeeSheet extends ConsumerWidget {
     final private =
         signedIn && (ref.watch(myFriendsProvider).value?.isPrivate ?? false);
     return SheetScaffold(
-      title: many ? 'Who can see them' : 'Who can see it',
+      title: 'Visibility',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

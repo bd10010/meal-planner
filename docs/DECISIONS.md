@@ -2187,6 +2187,27 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 **Rejected:** only hiding the menu entry (a screen nobody can reach still has to be kept working).
 **Revisit if:** the owner asks for bigger text while cooking. Make the recipe page's text bigger then; the old screen is in git before this branch.
 
+## D-385 (2026-12-29) A clock button in the corner of an open recipe starts a timer (adds to D-071)
+**The owner:** "when a recipe is open, i want a button in the corner with a clock icon that creates a timer".
+**Decision:** a floating button at the bottom right of the recipe page (`Icons.more_time`), on your own and other people's recipes. It opens the same sheet as the Timer button ("Timer for Chili": the steps' times, then quick lengths). It stays while the page scrolls, sits above the timer bar, and hides while the keyboard is up (it would cover the note's send button). The page's end has room to scroll clear of it.
+**Bottom right, not the top bar:** in reach of the thumb while cooking (Claude's choice).
+**Kept:** the Timer button next to Add to plan (D-071). The owner hasn't said whether it should go.
+**Known:** the "Started Chili · 20 min" message floats above the button, so it sits higher on the page than before.
+
+## D-386 (2026-12-29) The recipe's ⋮ menu: Share, Make a post, Visibility
+**The owner:** "send option in recipe view should be share", "share that you made it shoud be make a post and who can see it should be visibility".
+**Decision:** Send → **Share** (share icon), Share that you made it → **Make a post**, Who can see it → **Visibility** (also the title of the sheet it opens, one recipe or several). Only the words changed. Older entries (D-275, D-301, D-312) use the old names.
+
+## D-387 (2026-12-29) Add a version → Copy this recipe (adds to D-230)
+**The owner:** "adding a version of a recipe does not give optin to duplicate recipe so it can be tweaked".
+**Decision:** the first choice in Add a version is **Copy this recipe**: the editor opens filled in with everything on the recipe, and Save makes it the next version (B, C…).
+- **A copy of its own:** new ids for the recipe and its parts (`RecipeDraft.asCopy`) and its own photo files (`PhotoStore.copy`). Changing or deleting one never touches the other.
+- **Not copied:** stars, favorite, your notes under the recipe, cooking history.
+- **Visibility is the original's**, not Everyone as for other new recipes: a copy of an Only me recipe stays Only me.
+- **The name stays the same** until changed; versions may share one (D-230).
+- **Leaving without a change** doesn't ask, and saves nothing.
+- Nutrition and cost typed in, or from the site, come along and don't follow changed ingredients, the same as when editing (D-085).
+
 ## D-390 (2026-12-29) "+" on the shopping list works without a shopping period (amends D-036, D-300)
 **The owner:** "hitting the plus button in shopping does nothing right now". With no period from today on, no chosen recipes and no shared plan's list, the button had no list to add to and was switched off, without looking it.
 - **"+" then starts your own list**, the one chosen recipes already had (D-300): now `ShoppingTrip.own`, titled **"Your list"** instead of "Chosen recipes", as it holds both.

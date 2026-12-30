@@ -103,29 +103,33 @@ class VersionsRow extends ConsumerWidget {
   }
 }
 
-/// "Add a version": from a link, pasted, from a photo, typed in, or a recipe already
-/// saved (D-230).
+/// "Add a version": a copy of this one to change (D-387), from a link,
+/// pasted, from a photo, typed in, or a recipe already saved (D-230).
 Future<void> showAddVersionSheet(
   BuildContext context,
   WidgetRef ref,
   String recipeId,
 ) => showAppSheet<void>(
   context,
-  // Five rows are more than the half screen a sheet gets otherwise.
+  // Taller than half the screen, and it scrolls on a small one.
   scrollControlled: true,
-  builder: (ctx) => SingleChildScrollView(
+  builder: (ctx) => SheetScaffold(
+    title: 'Add a version',
     child: Column(
-      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-          child: Text(
-            'Add a version',
-            style: Theme.of(ctx).textTheme.titleLarge,
-          ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.copy),
+          title: const Text('Copy this recipe'),
+          subtitle: const Text('Then change what you like'),
+          onTap: () {
+            Navigator.pop(ctx);
+            context.push(Paths.copyAsVersion(recipeId));
+          },
         ),
         ListTile(
+          contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.link),
           title: const Text('From a link'),
           onTap: () {
@@ -134,6 +138,7 @@ Future<void> showAddVersionSheet(
           },
         ),
         ListTile(
+          contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.content_paste),
           title: const Text('Paste a recipe'),
           subtitle: const Text('Copy its text on any page first'),
@@ -143,6 +148,7 @@ Future<void> showAddVersionSheet(
           },
         ),
         ListTile(
+          contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.photo_camera_outlined),
           title: const Text('From a photo'),
           subtitle: const Text('A cookbook page, a card or a screenshot'),
@@ -152,6 +158,7 @@ Future<void> showAddVersionSheet(
           },
         ),
         ListTile(
+          contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.edit_note),
           title: const Text('Type it in'),
           onTap: () {
@@ -160,6 +167,7 @@ Future<void> showAddVersionSheet(
           },
         ),
         ListTile(
+          contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.library_books_outlined),
           title: const Text('One I already have'),
           subtitle: const Text('A recipe in your Library'),

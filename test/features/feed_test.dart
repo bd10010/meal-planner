@@ -384,7 +384,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.byTooltip('Show menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Share that you made it'));
+    await tester.tap(find.text('Make a post'));
     await settle(tester);
     expect(find.textContaining('This recipe is Only me'), findsOneWidget);
     // Nothing left waiting when it's closed unsent.
