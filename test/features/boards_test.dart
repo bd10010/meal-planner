@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
+import 'package:meal_planner/domain/boards/boards.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 import 'package:meal_planner/features/boards/board_parts.dart';
 
@@ -421,7 +422,7 @@ void main() {
     await pumpSam(tester);
     await jos.addReply('r1', postId: 'rice', text: 'Try basmati');
     await jos.addPost('soup', boardId: FakeBoards.general, title: 'Soup day');
-    await tapAndSettle(tester, find.byTooltip('Search posts'));
+    await tapAndSettle(tester, find.text('Search posts and boards'));
     await tester.enterText(fieldWithHint('Search posts'), 'basmati');
     await settle(tester);
     expect(find.text('Why is my rice always mushy?'), findsOneWidget);
@@ -436,6 +437,109 @@ void main() {
     expect(find.text('Soup day'), findsOneWidget);
     await pressBack(tester);
     expect(find.text('Soup day'), findsNothing);
+  });
+
+  /// Ben's boards: Board 1 to Board 9, Air fryer and Air plants.
+  Future<void> manyBoards() async {
+    for (var i = 1; i <= 9; i++) {
+      await bens.createBoard('b$i', name: 'Board $i', about: '');
+    }
+    await bens.createBoard('air', name: 'Air fryer', about: 'Crispy things');
+    await bens.createBoard('plants', name: 'Air plants', about: '');
+  }
+
+  Future<void> pullDown(WidgetTester tester) async {
+    await tester.drag(
+      find.text('Why is my rice always mushy?'),
+      const Offset(0, 400),
+    );
+    await settle(tester);
+  }
+
+  testWidgets('many boards: six chips and how many more; one found in the '
+      'list opens and keeps a chip', (tester) async {
+    await pumpSam(tester);
+    await manyBoards();
+    await pullDown(tester);
+    expect(find.byType(ChoiceChip), findsNWidgets(1 + boardChips));
+    expect(chip('Air plants'), findsNothing);
+    await tester.ensureVisible(find.text('7 more'));
+    await tester.pumpAndSettle();
+    await tapAndSettle(tester, find.text('7 more'));
+    await tester.enterText(fieldWithHint('Find a board'), 'plan');
+    await tester.pumpAndSettle();
+    expect(find.text('Air fryer'), findsNothing);
+    await tapAndSettle(tester, find.text('Air plants'));
+    expect(tester.widget<ChoiceChip>(chip('Air plants')).selected, isTrue);
+    // In sight, though the chips run off the screen.
+    expect(chip('Air plants').hitTestable(), findsOneWidget);
+    // Back on All it still has its chip.
+    await tapAndSettle(tester, chip('Air plants'));
+    expect(chip('Air plants'), findsOneWidget);
+    expect(find.byType(ChoiceChip), findsNWidgets(1 + boardChips));
+  });
+
+  testWidgets('search finds boards too, above the posts; a tap opens one and '
+      'ends the search', (tester) async {
+    await pumpSam(tester);
+    await manyBoards();
+    await jos.addPost('crisp', boardId: 'air', title: 'Fryer chips');
+    await pullDown(tester);
+    await tapAndSettle(tester, find.text('Search posts and boards'));
+    await tester.enterText(fieldWithHint('Search posts'), 'fryer');
+    await settle(tester);
+    expect(find.text('Crispy things · 1 post'), findsOneWidget);
+    expect(find.text('Fryer chips'), findsOneWidget);
+
+    await tester.enterText(fieldWithHint('Search posts'), 'board');
+    await settle(tester);
+    expect(find.text('No posts found'), findsOneWidget);
+    await tapAndSettle(tester, find.text('All 9 boards'));
+    // The list has the same words in its box.
+    expect(
+      tester.widget<TextField>(fieldWithHint('Find a board')).controller?.text,
+      'board',
+    );
+    await pressBack(tester);
+
+    await tester.enterText(fieldWithHint('Search posts'), 'fryer');
+    await settle(tester);
+    await tapAndSettle(tester, find.text('Crispy things · 1 post'));
+    expect(fieldWithHint('Search posts'), findsNothing);
+    expect(tester.widget<ChoiceChip>(chip('Air fryer')).selected, isTrue);
+    expect(find.text('Why is my rice always mushy?'), findsNothing);
+    expect(find.text('Fryer chips'), findsOneWidget);
+  });
+
+  testWidgets('a board that isn\'t there can be made with the name you '
+      'searched for', (tester) async {
+    await pumpSam(tester);
+    await tapAndSettle(tester, find.byTooltip('All boards'));
+    await tester.enterText(fieldWithHint('Find a board'), 'Woks');
+    await tester.pumpAndSettle();
+    expect(find.text('No board found'), findsOneWidget);
+    await tapAndSettle(tester, find.text('Make “Woks”'));
+    await tapAndSettle(tester, find.text('Make it'));
+    expect(tester.widget<ChoiceChip>(chip('Woks')).selected, isTrue);
+  });
+
+  testWidgets('a new post\'s board is picked from the same list', (
+    tester,
+  ) async {
+    await pumpSam(tester);
+    await manyBoards();
+    await pullDown(tester);
+    await tapAndSettle(tester, find.byType(FloatingActionButton));
+    await tester.enterText(fieldLabelled('Title'), 'Best chips?');
+    await tapAndSettle(tester, find.text('Questions'));
+    expect(find.text('Make a board'), findsNothing);
+    expect(find.byTooltip('Hide from All'), findsNothing);
+    await tester.enterText(fieldWithHint('Find a board'), 'crispy');
+    await tester.pumpAndSettle();
+    await tapAndSettle(tester, find.text('Air fryer'));
+    expect(find.text('Air fryer'), findsOneWidget);
+    await tapAndSettle(tester, postButton());
+    expect(server.boards.posts.values.last['board'], 'air');
   });
 
   testWidgets('offline from the start says so, and Try again gets them', (

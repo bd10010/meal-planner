@@ -26,6 +26,64 @@ List<String> shown(List<ReplyRow> rows) => [
 ];
 
 void main() {
+  group('findBoards', () {
+    const boards = [
+      Board(id: 'q', name: 'Questions', about: 'Ask about any fryer or pan'),
+      Board(id: 'g', name: 'General'),
+      Board(id: 'd', name: 'Deepfryer club'),
+      Board(id: 'a', name: 'My air fryer'),
+      Board(id: 'f', name: 'Fryer tips'),
+      Board(id: 'c', name: 'Crêpes'),
+    ];
+    String found(String query) =>
+        findBoards(boards, query).map((b) => b.id).join();
+
+    test('the name\'s start, a word, inside it, then the line', () {
+      expect(found('fryer'), 'fadq');
+      expect(found(' FRY  tip '), 'f');
+      expect(found('fryer air'), 'a');
+      expect(found('fryer soup'), '');
+    });
+
+    test('accents don\'t count; no words: all, as they were', () {
+      expect(found('crepes'), 'c');
+      expect(found('  '), 'qgdafc');
+    });
+  });
+
+  group('chipBoards', () {
+    final boards = [
+      for (var i = 0; i < 10; i++)
+        Board(id: 'b$i', name: 'B$i', hidden: i == 1),
+    ];
+    String chips({List<String> opened = const [], String? shown}) => chipBoards(
+      boards,
+      opened: opened,
+      shown: shown,
+    ).map((b) => b.id.substring(1)).join();
+
+    test('the first ones, without the hidden', () {
+      expect(chips(), '023456');
+      expect(chipBoards(boards.take(4).toList()), hasLength(3));
+    });
+
+    test('those opened last stay, in the list\'s own order', () {
+      expect(chips(opened: ['b9', 'b2', 'gone', 'b1']), '023459');
+      // Tapping one that has a chip moves nothing.
+      expect(chips(opened: ['b2', 'b9'], shown: 'b2'), '023459');
+      // The one opened longest ago makes room.
+      expect(
+        chips(opened: ['b9', 'b8', 'b7', 'b6', 'b5', 'b4', 'b3']),
+        '456789',
+      );
+    });
+
+    test('the one shown has a chip, also when it\'s hidden', () {
+      expect(chips(shown: 'b1'), '012345');
+      expect(chips(shown: 'b9'), '023459');
+    });
+  });
+
   group('replyTree', () {
     test('answers go under what they answer; best first, then oldest', () {
       final rows = replyTree([

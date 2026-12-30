@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
@@ -27,8 +29,18 @@ class PickedBoard extends Notifier<String?> {
   @override
   String? build() => null;
 
-  void pick(String? id) => state = id;
+  void pick(String? id) {
+    state = id;
+    if (id != null) {
+      unawaited(ref.read(settingsRepositoryProvider).addBoardOpened(id));
+    }
+  }
 }
+
+/// The boards opened last, the newest first; they keep a chip (D-323).
+final boardsOpenedProvider = StreamProvider<List<String>>(
+  (ref) => ref.watch(settingsRepositoryProvider).watchBoardsOpened(),
+);
 
 /// The search box is open; back closes it first ([HomeShell]).
 final boardSearchProvider = NotifierProvider<BoardSearch, bool>(

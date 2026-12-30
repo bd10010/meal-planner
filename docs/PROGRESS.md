@@ -6,6 +6,26 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, late (session "Board search": search for boards; not merged, not on a device; D-323)
+- **The owner:** Boards needs a search, as there will be many boards and the tabs on top won't do.
+- **What:** a search box in the title's place that finds boards and posts, six chips at most with "N more", a search box in All boards, and the same list for a new post's board. Why and how: D-323.
+- **Where:** branch **`phase-5f-board-search`** (pushed), worktree **`B:\Personal\Meal-Plan_boardsearch`**, from `main` at `99d591c`. **Still v25, no server change.**
+- **Tests:** TESTS_LINE
+- **Seen only as pictures from a widget test** (light and dark, 11 boards). **Not on the emulator or the phone.**
+- **Next steps:**
+  1. The owner's OK, then the arm64 split build of this branch on the phone (L-284). If `main` has moved, merge it in first.
+  2. The owner's try (scene): Boards → tap the search box, type "gen" → General. The list icon → type "air fryer" → Make “air fryer”. + Post → Board → pick another.
+  3. When they say it works: merge into `main` and push.
+- **Merge message:**
+  ```
+  Merge phase-5f-board-search: find a board
+
+  Boards has a search box in its title's place that finds boards and
+  posts. At most six boards have a chip: those opened last, then the
+  busiest. All boards has a search box, and a new post's board is picked
+  from the same list. No server or schema change. D-323.
+  ```
+
 ## Status as of 2026-12-29, 21:00 (session "Phone install and Supabase update": the server is up to date and `main` is on the phone; waiting for the owner's try)
 - **The owner:** "install phone and update supabase". Both done. **This replaces every "server NOT applied" and "not on the phone" in the sections below** for usernames, Friends as a list, 1ac, 5e and 5f.
 - **Server: all three applied** (`db push --remote`): `20261230000000_explore.sql`, `20261230100000_feed.sql`, `20261230200000_boards.sql`. Every file in `supabase/checks/` as it is: 415 passed (boards 95, explore 59, feed 87, friends 64, photos 7, pantries 29, plans 36, usernames 38), no made-up rows left. `db advisors`: only the app's own functions and the known password note.

@@ -2051,3 +2051,12 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 - **Hiding a board** leaves it out of your All; "All boards" brings it back.
 **Left out for now:** joining boards, private boards, direct messages.
 **Revisit if:** a post gets hundreds of replies (`board_thread` sends them all).
+
+## D-323 (2026-12-29) Finding a board when there are many (amends D-322; no server or schema change)
+The owner: "there needs to be a search in boards. i forsee there being a lot of boards in the future., so the tabs up top prob arent going to cut it...". The rest is Claude's choice:
+- **A search box in the title's place**, always in sight (it was an icon for posts only). It finds boards by name or line, above the posts that match. Three boards at first, then "All N boards". A tap opens one and ends the search. With a board picked, the box searches that board's posts, and still finds every board.
+- **Six chips at most:** the boards opened last, then the busiest, in the server's order so a tap never moves them. Then "N more" and [+]. The boards opened are kept on the phone (`app_settings`, `boards_opened`).
+- **All boards** has its own box, and makes a board with the name that wasn't found. New post picks its board from the same list, not from a dropdown.
+- **Searched on the phone:** `board_list` already sends every board. Capitals and accents don't count.
+**Rejected:** no chips at all: one tap more for the boards used every day.
+**Revisit if:** there are so many boards (thousands) that sending them all is slow: then the server has to search.
