@@ -423,7 +423,7 @@ void main() {
       await tester.tap(navTab('Library'));
       await tester.pumpAndSettle();
       // Signed in, the Library opens on Home (D-301).
-      await tester.tap(find.text('Mine'));
+      await tester.tap(find.text('My recipes'));
       await settle(tester);
       await tester.tap(find.text('Omelette'));
       await tester.pumpAndSettle();

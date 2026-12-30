@@ -1055,3 +1055,8 @@ There's no local database (no Docker), and `db push --dry-run` only lists the fi
 **Root cause:** two recipes with the same score are sorted by id, and ids are random. Half the time the one looked for stood above the list's place, and `homeDownTo` only scrolled down.
 **Fix:** `homeDownTo` (`test/social_app.dart`) starts from the top: 12 of 12.
 **Rule:** before blaming a merge, run the failing test several times on both sides. And read `run_tests.py`'s last line ("ALL PASSED"), never just the number of passes: that number went into the docs once with a failure next to it.
+
+## L-365 (2026-12-30) One of the three test parts never got going, though they start 12 s apart
+**Symptom:** `run_tests.py`: "part 1: exit time limit, NOT FINISHED", three files stuck at "loading", 35 never ran. `scratch/tests/part1.txt`, first lines: `PathExistsException: Cannot copy file to 'build\test_cache\build\….cache.dill.track.dill'`.
+**Root cause:** as L-308, with another file: each part copies its compiled code to the same place in `build/test_cache/`, and two did it at the same moment. With the PC busy, 12 s apart isn't always enough. The part then hangs until its limit instead of ending.
+**Rule:** a minute into a full run, look at the first lines of `scratch/tests/part*.txt`; with a `PathExistsException` there, stop that run and start again. The script already says NOT PASSED: a part that didn't finish counts as not tested.
