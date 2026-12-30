@@ -63,8 +63,11 @@ $$;
 
 -- What other people pay: {"almonds": [1210, 3]}, cents per kilogram and
 -- how many people (10 at most). Yours isn't in it, and a food only one
--- other person bought isn't either, so nobody's own price, or that they
--- bought something, can be told from it. Each person counts once, with
+-- other person bought isn't either, so a look at it doesn't give away one
+-- person's price, or that they bought something. It doesn't stop someone
+-- who tries: with a second account they can send a price of their own and
+-- work out the third person's from the middle. Raise the 2 below when more
+-- people use the app. Each person counts once, with
 -- their newest month in the last six; the middle is taken of the prices'
 -- logarithms, so a price ten times too high pulls no harder than one ten
 -- times too low.
