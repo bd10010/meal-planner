@@ -6,10 +6,21 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, night (session "Next steps": everything is merged into `main`; the server's three migrations wait for the owner's OK)
+- **The owner:** "make sure everything is merged to main first". Merged and pushed: `phase-5d-people-list` (with `phase-5d-usernames`), `phase-5e-feed` (with `phase-5e-explore`) and `phase-5f-boards`. **1298 tests** passed on exactly this code (`91af925`). Merged on the owner's word: they haven't tried 5d, 1ac, usernames, Friends as a list, 5e or 5f.
+- **`main` is schema v25 and needs three server migrations that aren't applied:** `20261230000000_explore.sql`, `20261230100000_feed.sql`, `20261230200000_boards.sql`. **No build of `main` goes on the phone before they are:** Library -> Home and Boards would only show errors. The phone has v24 (5d, `3e10946`).
+- **The owner was asked in this session** whether to apply all three; no answer yet when this was written. The boards and feed sessions leave `db push` to this one.
+- **Older branches git calls unmerged** (`phase-1aa`, `1ab`, `1n`, `1p`, `1u`, `1w`, `1x`, `1y`) hold only old hand-off notes; their code is in `main`.
+- **Next steps:**
+  1. The owner's OK, then `db push --dry-run` (it must list just those three), then for real; every file in `supabase/checks/` as it is, and `db advisors`. Then the owner's profile in `app_admins` (the Boards section below, step 2).
+  2. One x86_64 split build of `main` on the emulator with the second account: the tries in the Boards and 5e sections below. Message the other sessions first; remove the test data after.
+  3. With the owner's OK, the arm64 split build on the phone (L-284). After v25 no v24 build can go back on.
+  4. The owner's try: the scenes in the sections below.
+
 ## Status as of 2026-12-29, night (session "Boards": 5f part A built; server NOT applied; not on a device; D-320 to D-322)
 - **What:** Boards in the bottom bar in Pantry's place (posts, nested replies, up and down votes, boards people make), and Pantry as a tab inside Shopping. All of it: `docs/PLAN_5f.md`.
-- **Where:** branch **`phase-5f-boards`**, worktree **`B:\Personal\Meal-Plan_boards`**, from `phase-5d-people-list` at `466ab76`, with `main` at `dc4ef42` merged in (`bf7112c`). No schema change of its own: v25, from 5e.
-- **Server: not applied.** `supabase/migrations/20261230200000_boards.sql`; tried on the real server **together with 5e's two**, with every file in `supabase/checks/`, and rolled back (L-312): 95 for boards, 415 in all. The owner hasn't been asked yet. **Without it the Boards tab only shows an error**, and Pantry has already moved: no phone build with 5f before it's applied.
+- **Merged into `main`** (the section above). Branch **`phase-5f-boards`**, worktree **`B:\Personal\Meal-Plan_boards`**, from `phase-5d-people-list` at `466ab76`, with `main` at `dc4ef42` merged in (`bf7112c`). No schema change of its own: v25, from 5e.
+- **Server: not applied.** `supabase/migrations/20261230200000_boards.sql`; tried on the real server **together with 5e's two**, with every file in `supabase/checks/`, and rolled back (L-312): 95 for boards, 415 in all. The owner has been asked (the section above). **Without it the Boards tab only shows an error**, and Pantry has already moved: no phone build with 5f before it's applied.
 - **Tests:** all **1298** pass on the merged code at `91af925` (5e and all of `main` at `dc4ef42` in it; `python tool/run_tests.py`). The run before it had one failure, a 5e test that failed half the time on `main` too (L-332, fixed here). Analyze (in pieces, L-310) and format clean. 14 rules broken on purpose, all caught.
 - **Seen only as pictures from a widget test** (real fonts, light and dark): Shopping's tabs, the list, one board, its menu, a post, deep replies, the reply sheet, writing, All boards. **Not on the emulator or the phone.** Links have only been opened in a test.
 - **Next to 5e:** both had `/post/:id` and a `PostScreen`; Boards uses `/board-post/:id` and `BoardPostScreen` (L-331). The two migrations define none of the same functions.
@@ -31,14 +42,6 @@ enough on their own: you shouldn't need an earlier session's transcript.
   D-320 to D-322.
   ```
 
-## Status as of 2026-12-29, night (session "Next steps": everything finished is in `main`; boards still to come)
-- **The owner:** "make sure everything is merged to main first". Merged and pushed: `phase-5d-people-list` (with `phase-5d-usernames`), then `phase-5e-feed` (with `phase-5e-explore`). The merged code is file for file the feed branch that passed 1248 tests, so no new run was needed.
-- **`main` is schema v25 and needs 5e's two server migrations, which aren't applied.** Don't put a build of `main` on the phone before they are: Library -> Home would only show an error. The phone has v24 (5d, `3e10946`).
-- **The owner hasn't tried any of 5d, 1ac, usernames, Friends as a list or 5e yet.** Merged on their word, not after a try.
-- **Boards (`phase-5f-boards`) isn't in yet.** Its session is renaming its `/post/:id` route and `PostScreen`, which 5e has too (git shows no conflict for it), and running its full suite. Then: merge it into `main` on a side branch, keep both sides of the conflicts (`home_shell.dart`: 5e's `_destinations(news)` with Boards in Pantry's place), run the full suite on the result, push. Its migration `20261230200000_boards.sql` isn't applied either.
-- **Older branches git calls unmerged** (`phase-1aa`, `1ab`, `1n`, `1p`, `1u`, `1w`, `1x`, `1y`) hold only old hand-off notes; their code is in `main`. Nothing to merge.
-- **Next steps:** boards (above); the owner's OK for the three migrations; then 5e's section below, steps 1 to 4, with a build of `main`.
-
 ## Status as of 2026-12-29, night (session "Home tab and Explore feed design": 5e built, both parts; server NOT applied; waiting for the owner's OK; D-310 to D-313)
 - **What:** Library is Home | Explore | Mine | Friends. Home is a feed, Explore searches everyone's recipes, plus comments, views, friends' names on likes, a bell and "I made this" posts. All of it: `docs/PLAN_5e.md`.
 - **Where:** worktree **`B:\Personal\Meal-Plan_feed`**. **`phase-5e-explore`** (part A, v24) and on top of it **`phase-5e-feed`** (part B, **schema v25**), both pushed. They contain `phase-5d-people-list` at `466ab76` (Friends as a list, usernames, 5d, 1ac). `phase-5e-feed` is the one to build.
@@ -50,7 +53,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
   2. The emulator with the second account (x86_64 split build; message the other sessions first): a post with a photo, like, comment, the bell, Undo, Explore's filters; light and dark. Remove the test data after.
   3. With the owner's OK, the phone (arm64 split, L-284). **After v25 no v24 build can go back on**, so builds of other branches must contain this one.
   4. The owner's try (scene): Sam comments on your chili → the number on Library → the bell → answer; cook the chili → Made → Share what you made.
-  5. When they say it works: merge `phase-5d-people-list` first if it isn't yet, then `phase-5e-feed` (part A comes with it).
+  5. ✅ Merged into `main` (the first section).
 - **Other sessions:** Boards (5f, D-320 on, L-330 on) also changes `private.can_see_photo` and `activity_of`, `home_shell.dart` and `router.dart`; it knows ours.
 - **Small thing to ask about:** Home's "+" (add a recipe) can lie over a post's Save button.
 - **Merge message:**
