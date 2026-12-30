@@ -2113,6 +2113,13 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 **Known limits:** handwriting (the recognizer is made for print); an introduction above steps without numbers comes in as the first step; amounts can be misread, which is why the notice says to check them.
 **Revisit if:** the owner's own books read badly (calibrate on `files/recipes/`); they want to share a screenshot straight to the app; they'd like the photo in view while checking.
 
+## D-375 (2026-12-29) More has one "Foods" row, with the tabs My foods | Restaurant & store (the owner's request; amends D-104, D-180)
+**The owner:** "i want my foods and restaurant and store food to be combined in more -- one clickable option in more that when opened has tabs up top that allow switching between".
+- **More → Foods** (`foods_screen.dart`, route `/foods`; `/my-ingredients` and `/bought-food` are gone). The title is "Foods", the tabs are under it, as Shopping's List | Pantry (D-321). The two screens stay two screens, each with its own search, + and ⋮.
+- **Claude's choices:** the names "Foods" and "Restaurant & store"; the app starts on My foods and remembers the tab while it runs; tabs change by a tap only, since a swipe deletes a food; a search is cleared when the tab changes.
+- Texts that point there say "More → Foods" (Plan settings, a food's page, Pick sides). The pickers' heading "Restaurant & store food" is unchanged.
+**Revisit if:** the owner wants one search through both, or Restaurant and Store as separate tabs.
+
 ## D-380 (2026-12-29) Cook mode is removed (finishes D-024; amends D-072; no schema change)
 **Decision:** The owner: "can we get rid of/hide cook mode option. not a fan". ⋮ → Cook mode, its screen (`cook_mode_screen.dart`), its route (`/recipe/:id/cook`) and `IngredientList`'s `large` are gone. The recipe page is the only page to cook from: it still keeps the screen on, scales the amounts, shows the chosen method's steps, and has the step timers and the timer bar.
 **Why:** the owner's words, for the second time (D-024). Nothing else used the screen.

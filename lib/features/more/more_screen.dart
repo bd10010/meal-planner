@@ -64,21 +64,16 @@ class MoreScreen extends ConsumerWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push(Paths.weight),
           ),
-          // The owner's own ingredients and their labels' numbers (D-104).
+          // The owner's own foods (D-104) and food bought ready to eat
+          // (D-180), as two tabs of one page (D-375).
           ListTile(
             leading: const Icon(Icons.egg_outlined),
-            title: const Text('My foods'),
-            subtitle: const Text('Foods you added, with nutrition'),
+            title: const Text('Foods'),
+            subtitle: const Text(
+              'Your foods, restaurant and store food, with nutrition',
+            ),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push(Paths.ownFoods),
-          ),
-          // Food bought ready to eat, with its numbers (D-180).
-          ListTile(
-            leading: const Icon(Icons.storefront_outlined),
-            title: const Text('Restaurant & store food'),
-            subtitle: const Text('Fast food and ready meals, with nutrition'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push(Paths.boughtFoods),
+            onTap: () => context.push(Paths.foods),
           ),
           ListTile(
             leading: const Icon(Icons.timer_outlined),

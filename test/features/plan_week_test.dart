@@ -920,7 +920,7 @@ void main() {
     // Banana through the form, ticked for Breakfast.
     await tester.tap(navTab('More'));
     await tester.pumpAndSettle();
-    await tapText(tester, 'My foods');
+    await tapText(tester, 'Foods');
     await tester.tap(find.byTooltip('Add an ingredient'));
     await tester.pumpAndSettle();
     Finder field(String label) => find.descendant(
@@ -977,7 +977,7 @@ void main() {
     final db = await pumpWithRecipes(tester, from: dec(21), to: dec(21));
     await tester.tap(navTab('More'));
     await tester.pumpAndSettle();
-    await tapText(tester, 'My foods');
+    await tapText(tester, 'Foods');
     await tester.tap(find.byTooltip('Add an ingredient'));
     await tester.pumpAndSettle();
     Finder field(String label) => find.descendant(

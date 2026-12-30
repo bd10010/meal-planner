@@ -75,7 +75,7 @@ void main() {
     final db = await pumpApp(tester, overrides: fakes(scanner));
     await tester.tap(navTab('More'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('My foods'));
+    await tester.tap(find.text('Foods'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add an ingredient'));
     await tester.pumpAndSettle();
@@ -126,7 +126,7 @@ void main() {
     await pumpApp(tester, overrides: fakes(scanner));
     await tester.tap(navTab('More'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('My foods'));
+    await tester.tap(find.text('Foods'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add an ingredient'));
     await tester.pumpAndSettle();

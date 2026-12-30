@@ -748,7 +748,7 @@ class ItemPage extends ConsumerWidget {
             final b =>
               '${b.label} food'
                   '${food!.place.trim().isEmpty ? '' : ' from ${food.place.trim()}'}'
-                  ' (More → Restaurant & store food)',
+                  ' (More → Foods → Restaurant & store)',
           }, style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
           const SizedBox(height: 16),
           if (food != null) ...[

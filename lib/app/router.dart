@@ -26,8 +26,7 @@ import '../features/recipe_edit/recipe_editor_screen.dart';
 import '../features/shopping/shopping_tabs.dart';
 import '../features/timers/timers_screen.dart';
 import '../features/weight/weight_screen.dart';
-import '../features/ingredients/bought_foods_screen.dart';
-import '../features/ingredients/own_foods_screen.dart';
+import '../features/ingredients/foods_screen.dart';
 import '../importers/recipe_parser.dart';
 import 'home_shell.dart';
 
@@ -57,11 +56,8 @@ abstract final class Paths {
   /// Weight and graphs (3c, D-102), from More and a weigh-in reminder.
   static const weight = '/weight';
 
-  /// More → My ingredients (D-104).
-  static const ownFoods = '/my-ingredients';
-
-  /// More → Restaurant & store food (D-180).
-  static const boughtFoods = '/bought-food';
+  /// More → Foods: My foods | Restaurant & store (D-375).
+  static const foods = '/foods';
 
   /// More → Account: Continue with Google (5b, D-272).
   static const account = '/account';
@@ -168,12 +164,8 @@ GoRouter buildRouter() => GoRouter(
       builder: (context, state) => const WeightScreen(),
     ),
     GoRoute(
-      path: Paths.ownFoods,
-      builder: (context, state) => const OwnFoodsScreen(),
-    ),
-    GoRoute(
-      path: Paths.boughtFoods,
-      builder: (context, state) => const BoughtFoodsScreen(),
+      path: Paths.foods,
+      builder: (context, state) => const FoodsScreen(),
     ),
     GoRoute(
       path: Paths.account,
