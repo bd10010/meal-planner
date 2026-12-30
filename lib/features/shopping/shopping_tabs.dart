@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../leftovers/leftovers_screen.dart';
 import '../pantry/pantry_screen.dart';
 import 'shopping_providers.dart';
 import 'shopping_screen.dart';
 
-/// The Shopping tab (D-321): List | Pantry under the title, what to buy
-/// next to what's at home. Each is a screen of its own.
+/// The Shopping tab (D-321, D-350): List | Pantry | Leftovers under the
+/// title, what to buy next to what's at home. Each is a screen of its own.
 class ShoppingTabScreen extends ConsumerWidget {
   const ShoppingTabScreen({super.key});
 
@@ -21,6 +22,7 @@ class ShoppingTabScreen extends ConsumerWidget {
         child: switch (tab) {
           ShoppingTab.list => const ShoppingScreen(),
           ShoppingTab.pantry => const PantryScreen(),
+          ShoppingTab.leftovers => const LeftoversScreen(),
         },
       ),
     );

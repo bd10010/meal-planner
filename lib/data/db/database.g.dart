@@ -20738,6 +20738,1351 @@ class ChosenRecipesCompanion extends UpdateCompanion<ChosenRecipeRow> {
   }
 }
 
+class $LeftoversTable extends Leftovers
+    with TableInfo<$LeftoversTable, LeftoverRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LeftoversTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newId,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _recipeIdMeta = const VerificationMeta(
+    'recipeId',
+  );
+  @override
+  late final GeneratedColumn<String> recipeId = GeneratedColumn<String>(
+    'recipe_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES recipes (id)',
+    ),
+  );
+  static const VerificationMeta _mealIdMeta = const VerificationMeta('mealId');
+  @override
+  late final GeneratedColumn<String> mealId = GeneratedColumn<String>(
+    'meal_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES planned_meals (id)',
+    ),
+  );
+  static const VerificationMeta _countedMeta = const VerificationMeta(
+    'counted',
+  );
+  @override
+  late final GeneratedColumn<double> counted = GeneratedColumn<double>(
+    'counted',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0.0),
+  );
+  static const VerificationMeta _servingsLeftMeta = const VerificationMeta(
+    'servingsLeft',
+  );
+  @override
+  late final GeneratedColumn<double> servingsLeft = GeneratedColumn<double>(
+    'servings_left',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Day, String> madeOn =
+      GeneratedColumn<String>(
+        'made_on',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Day>($LeftoversTable.$convertermadeOn);
+  @override
+  late final GeneratedColumnWithTypeConverter<PantryPlace, String> place =
+      GeneratedColumn<String>(
+        'place',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<PantryPlace>($LeftoversTable.$converterplace);
+  @override
+  late final GeneratedColumnWithTypeConverter<Day?, String> expiresOn =
+      GeneratedColumn<String>(
+        'expires_on',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<Day?>($LeftoversTable.$converterexpiresOnn);
+  static const VerificationMeta _goneAtMeta = const VerificationMeta('goneAt');
+  @override
+  late final GeneratedColumn<DateTime> goneAt = GeneratedColumn<DateTime>(
+    'gone_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<LeftoverGone?, String>
+  goneReason = GeneratedColumn<String>(
+    'gone_reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  ).withConverter<LeftoverGone?>($LeftoversTable.$convertergoneReasonn);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    title,
+    recipeId,
+    mealId,
+    counted,
+    servingsLeft,
+    madeOn,
+    place,
+    expiresOn,
+    goneAt,
+    goneReason,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'leftovers';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LeftoverRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('recipe_id')) {
+      context.handle(
+        _recipeIdMeta,
+        recipeId.isAcceptableOrUnknown(data['recipe_id']!, _recipeIdMeta),
+      );
+    }
+    if (data.containsKey('meal_id')) {
+      context.handle(
+        _mealIdMeta,
+        mealId.isAcceptableOrUnknown(data['meal_id']!, _mealIdMeta),
+      );
+    }
+    if (data.containsKey('counted')) {
+      context.handle(
+        _countedMeta,
+        counted.isAcceptableOrUnknown(data['counted']!, _countedMeta),
+      );
+    }
+    if (data.containsKey('servings_left')) {
+      context.handle(
+        _servingsLeftMeta,
+        servingsLeft.isAcceptableOrUnknown(
+          data['servings_left']!,
+          _servingsLeftMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_servingsLeftMeta);
+    }
+    if (data.containsKey('gone_at')) {
+      context.handle(
+        _goneAtMeta,
+        goneAt.isAcceptableOrUnknown(data['gone_at']!, _goneAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LeftoverRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LeftoverRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      recipeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}recipe_id'],
+      ),
+      mealId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}meal_id'],
+      ),
+      counted: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}counted'],
+      )!,
+      servingsLeft: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}servings_left'],
+      )!,
+      madeOn: $LeftoversTable.$convertermadeOn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}made_on'],
+        )!,
+      ),
+      place: $LeftoversTable.$converterplace.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}place'],
+        )!,
+      ),
+      expiresOn: $LeftoversTable.$converterexpiresOnn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}expires_on'],
+        ),
+      ),
+      goneAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}gone_at'],
+      ),
+      goneReason: $LeftoversTable.$convertergoneReasonn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}gone_reason'],
+        ),
+      ),
+    );
+  }
+
+  @override
+  $LeftoversTable createAlias(String alias) {
+    return $LeftoversTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Day, String> $convertermadeOn = const DayConverter();
+  static JsonTypeConverter2<PantryPlace, String, String> $converterplace =
+      const EnumNameConverter<PantryPlace>(PantryPlace.values);
+  static TypeConverter<Day, String> $converterexpiresOn = const DayConverter();
+  static TypeConverter<Day?, String?> $converterexpiresOnn =
+      NullAwareTypeConverter.wrap($converterexpiresOn);
+  static JsonTypeConverter2<LeftoverGone, String, String> $convertergoneReason =
+      const EnumNameConverter<LeftoverGone>(LeftoverGone.values);
+  static JsonTypeConverter2<LeftoverGone?, String?, String?>
+  $convertergoneReasonn = JsonTypeConverter2.asNullable($convertergoneReason);
+}
+
+class LeftoverRow extends DataClass implements Insertable<LeftoverRow> {
+  final String id;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+
+  /// As shown, kept as it was cooked ("Chili (B)").
+  final String title;
+  final String? recipeId;
+
+  /// The cooked meal it comes from; null: added by hand.
+  final String? mealId;
+
+  /// The servings [mealId] left when it was last counted, so a later
+  /// change to the meal moves [servingsLeft] by the difference only.
+  final double counted;
+  final double servingsLeft;
+  final Day madeOn;
+
+  /// The fridge or the freezer.
+  final PantryPlace place;
+
+  /// The last day it's good on; null: no date (frozen).
+  final Day? expiresOn;
+
+  /// When it was eaten up or thrown out, and which; null while it's there.
+  final DateTime? goneAt;
+  final LeftoverGone? goneReason;
+  const LeftoverRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.title,
+    this.recipeId,
+    this.mealId,
+    required this.counted,
+    required this.servingsLeft,
+    required this.madeOn,
+    required this.place,
+    this.expiresOn,
+    this.goneAt,
+    this.goneReason,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || recipeId != null) {
+      map['recipe_id'] = Variable<String>(recipeId);
+    }
+    if (!nullToAbsent || mealId != null) {
+      map['meal_id'] = Variable<String>(mealId);
+    }
+    map['counted'] = Variable<double>(counted);
+    map['servings_left'] = Variable<double>(servingsLeft);
+    {
+      map['made_on'] = Variable<String>(
+        $LeftoversTable.$convertermadeOn.toSql(madeOn),
+      );
+    }
+    {
+      map['place'] = Variable<String>(
+        $LeftoversTable.$converterplace.toSql(place),
+      );
+    }
+    if (!nullToAbsent || expiresOn != null) {
+      map['expires_on'] = Variable<String>(
+        $LeftoversTable.$converterexpiresOnn.toSql(expiresOn),
+      );
+    }
+    if (!nullToAbsent || goneAt != null) {
+      map['gone_at'] = Variable<DateTime>(goneAt);
+    }
+    if (!nullToAbsent || goneReason != null) {
+      map['gone_reason'] = Variable<String>(
+        $LeftoversTable.$convertergoneReasonn.toSql(goneReason),
+      );
+    }
+    return map;
+  }
+
+  LeftoversCompanion toCompanion(bool nullToAbsent) {
+    return LeftoversCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      title: Value(title),
+      recipeId: recipeId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recipeId),
+      mealId: mealId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mealId),
+      counted: Value(counted),
+      servingsLeft: Value(servingsLeft),
+      madeOn: Value(madeOn),
+      place: Value(place),
+      expiresOn: expiresOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(expiresOn),
+      goneAt: goneAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goneAt),
+      goneReason: goneReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goneReason),
+    );
+  }
+
+  factory LeftoverRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LeftoverRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      title: serializer.fromJson<String>(json['title']),
+      recipeId: serializer.fromJson<String?>(json['recipeId']),
+      mealId: serializer.fromJson<String?>(json['mealId']),
+      counted: serializer.fromJson<double>(json['counted']),
+      servingsLeft: serializer.fromJson<double>(json['servingsLeft']),
+      madeOn: serializer.fromJson<Day>(json['madeOn']),
+      place: $LeftoversTable.$converterplace.fromJson(
+        serializer.fromJson<String>(json['place']),
+      ),
+      expiresOn: serializer.fromJson<Day?>(json['expiresOn']),
+      goneAt: serializer.fromJson<DateTime?>(json['goneAt']),
+      goneReason: $LeftoversTable.$convertergoneReasonn.fromJson(
+        serializer.fromJson<String?>(json['goneReason']),
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'title': serializer.toJson<String>(title),
+      'recipeId': serializer.toJson<String?>(recipeId),
+      'mealId': serializer.toJson<String?>(mealId),
+      'counted': serializer.toJson<double>(counted),
+      'servingsLeft': serializer.toJson<double>(servingsLeft),
+      'madeOn': serializer.toJson<Day>(madeOn),
+      'place': serializer.toJson<String>(
+        $LeftoversTable.$converterplace.toJson(place),
+      ),
+      'expiresOn': serializer.toJson<Day?>(expiresOn),
+      'goneAt': serializer.toJson<DateTime?>(goneAt),
+      'goneReason': serializer.toJson<String?>(
+        $LeftoversTable.$convertergoneReasonn.toJson(goneReason),
+      ),
+    };
+  }
+
+  LeftoverRow copyWith({
+    String? id,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? title,
+    Value<String?> recipeId = const Value.absent(),
+    Value<String?> mealId = const Value.absent(),
+    double? counted,
+    double? servingsLeft,
+    Day? madeOn,
+    PantryPlace? place,
+    Value<Day?> expiresOn = const Value.absent(),
+    Value<DateTime?> goneAt = const Value.absent(),
+    Value<LeftoverGone?> goneReason = const Value.absent(),
+  }) => LeftoverRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    title: title ?? this.title,
+    recipeId: recipeId.present ? recipeId.value : this.recipeId,
+    mealId: mealId.present ? mealId.value : this.mealId,
+    counted: counted ?? this.counted,
+    servingsLeft: servingsLeft ?? this.servingsLeft,
+    madeOn: madeOn ?? this.madeOn,
+    place: place ?? this.place,
+    expiresOn: expiresOn.present ? expiresOn.value : this.expiresOn,
+    goneAt: goneAt.present ? goneAt.value : this.goneAt,
+    goneReason: goneReason.present ? goneReason.value : this.goneReason,
+  );
+  LeftoverRow copyWithCompanion(LeftoversCompanion data) {
+    return LeftoverRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      title: data.title.present ? data.title.value : this.title,
+      recipeId: data.recipeId.present ? data.recipeId.value : this.recipeId,
+      mealId: data.mealId.present ? data.mealId.value : this.mealId,
+      counted: data.counted.present ? data.counted.value : this.counted,
+      servingsLeft: data.servingsLeft.present
+          ? data.servingsLeft.value
+          : this.servingsLeft,
+      madeOn: data.madeOn.present ? data.madeOn.value : this.madeOn,
+      place: data.place.present ? data.place.value : this.place,
+      expiresOn: data.expiresOn.present ? data.expiresOn.value : this.expiresOn,
+      goneAt: data.goneAt.present ? data.goneAt.value : this.goneAt,
+      goneReason: data.goneReason.present
+          ? data.goneReason.value
+          : this.goneReason,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LeftoverRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('title: $title, ')
+          ..write('recipeId: $recipeId, ')
+          ..write('mealId: $mealId, ')
+          ..write('counted: $counted, ')
+          ..write('servingsLeft: $servingsLeft, ')
+          ..write('madeOn: $madeOn, ')
+          ..write('place: $place, ')
+          ..write('expiresOn: $expiresOn, ')
+          ..write('goneAt: $goneAt, ')
+          ..write('goneReason: $goneReason')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    title,
+    recipeId,
+    mealId,
+    counted,
+    servingsLeft,
+    madeOn,
+    place,
+    expiresOn,
+    goneAt,
+    goneReason,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LeftoverRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.title == this.title &&
+          other.recipeId == this.recipeId &&
+          other.mealId == this.mealId &&
+          other.counted == this.counted &&
+          other.servingsLeft == this.servingsLeft &&
+          other.madeOn == this.madeOn &&
+          other.place == this.place &&
+          other.expiresOn == this.expiresOn &&
+          other.goneAt == this.goneAt &&
+          other.goneReason == this.goneReason);
+}
+
+class LeftoversCompanion extends UpdateCompanion<LeftoverRow> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<String> title;
+  final Value<String?> recipeId;
+  final Value<String?> mealId;
+  final Value<double> counted;
+  final Value<double> servingsLeft;
+  final Value<Day> madeOn;
+  final Value<PantryPlace> place;
+  final Value<Day?> expiresOn;
+  final Value<DateTime?> goneAt;
+  final Value<LeftoverGone?> goneReason;
+  final Value<int> rowid;
+  const LeftoversCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.title = const Value.absent(),
+    this.recipeId = const Value.absent(),
+    this.mealId = const Value.absent(),
+    this.counted = const Value.absent(),
+    this.servingsLeft = const Value.absent(),
+    this.madeOn = const Value.absent(),
+    this.place = const Value.absent(),
+    this.expiresOn = const Value.absent(),
+    this.goneAt = const Value.absent(),
+    this.goneReason = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LeftoversCompanion.insert({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    required String title,
+    this.recipeId = const Value.absent(),
+    this.mealId = const Value.absent(),
+    this.counted = const Value.absent(),
+    required double servingsLeft,
+    required Day madeOn,
+    required PantryPlace place,
+    this.expiresOn = const Value.absent(),
+    this.goneAt = const Value.absent(),
+    this.goneReason = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : title = Value(title),
+       servingsLeft = Value(servingsLeft),
+       madeOn = Value(madeOn),
+       place = Value(place);
+  static Insertable<LeftoverRow> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? title,
+    Expression<String>? recipeId,
+    Expression<String>? mealId,
+    Expression<double>? counted,
+    Expression<double>? servingsLeft,
+    Expression<String>? madeOn,
+    Expression<String>? place,
+    Expression<String>? expiresOn,
+    Expression<DateTime>? goneAt,
+    Expression<String>? goneReason,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (title != null) 'title': title,
+      if (recipeId != null) 'recipe_id': recipeId,
+      if (mealId != null) 'meal_id': mealId,
+      if (counted != null) 'counted': counted,
+      if (servingsLeft != null) 'servings_left': servingsLeft,
+      if (madeOn != null) 'made_on': madeOn,
+      if (place != null) 'place': place,
+      if (expiresOn != null) 'expires_on': expiresOn,
+      if (goneAt != null) 'gone_at': goneAt,
+      if (goneReason != null) 'gone_reason': goneReason,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LeftoversCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<String>? title,
+    Value<String?>? recipeId,
+    Value<String?>? mealId,
+    Value<double>? counted,
+    Value<double>? servingsLeft,
+    Value<Day>? madeOn,
+    Value<PantryPlace>? place,
+    Value<Day?>? expiresOn,
+    Value<DateTime?>? goneAt,
+    Value<LeftoverGone?>? goneReason,
+    Value<int>? rowid,
+  }) {
+    return LeftoversCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      title: title ?? this.title,
+      recipeId: recipeId ?? this.recipeId,
+      mealId: mealId ?? this.mealId,
+      counted: counted ?? this.counted,
+      servingsLeft: servingsLeft ?? this.servingsLeft,
+      madeOn: madeOn ?? this.madeOn,
+      place: place ?? this.place,
+      expiresOn: expiresOn ?? this.expiresOn,
+      goneAt: goneAt ?? this.goneAt,
+      goneReason: goneReason ?? this.goneReason,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (recipeId.present) {
+      map['recipe_id'] = Variable<String>(recipeId.value);
+    }
+    if (mealId.present) {
+      map['meal_id'] = Variable<String>(mealId.value);
+    }
+    if (counted.present) {
+      map['counted'] = Variable<double>(counted.value);
+    }
+    if (servingsLeft.present) {
+      map['servings_left'] = Variable<double>(servingsLeft.value);
+    }
+    if (madeOn.present) {
+      map['made_on'] = Variable<String>(
+        $LeftoversTable.$convertermadeOn.toSql(madeOn.value),
+      );
+    }
+    if (place.present) {
+      map['place'] = Variable<String>(
+        $LeftoversTable.$converterplace.toSql(place.value),
+      );
+    }
+    if (expiresOn.present) {
+      map['expires_on'] = Variable<String>(
+        $LeftoversTable.$converterexpiresOnn.toSql(expiresOn.value),
+      );
+    }
+    if (goneAt.present) {
+      map['gone_at'] = Variable<DateTime>(goneAt.value);
+    }
+    if (goneReason.present) {
+      map['gone_reason'] = Variable<String>(
+        $LeftoversTable.$convertergoneReasonn.toSql(goneReason.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LeftoversCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('title: $title, ')
+          ..write('recipeId: $recipeId, ')
+          ..write('mealId: $mealId, ')
+          ..write('counted: $counted, ')
+          ..write('servingsLeft: $servingsLeft, ')
+          ..write('madeOn: $madeOn, ')
+          ..write('place: $place, ')
+          ..write('expiresOn: $expiresOn, ')
+          ..write('goneAt: $goneAt, ')
+          ..write('goneReason: $goneReason, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LeftoverUsesTable extends LeftoverUses
+    with TableInfo<$LeftoverUsesTable, LeftoverUseRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LeftoverUsesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newId,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _mealIdMeta = const VerificationMeta('mealId');
+  @override
+  late final GeneratedColumn<String> mealId = GeneratedColumn<String>(
+    'meal_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES planned_meals (id)',
+    ),
+  );
+  static const VerificationMeta _leftoverIdMeta = const VerificationMeta(
+    'leftoverId',
+  );
+  @override
+  late final GeneratedColumn<String> leftoverId = GeneratedColumn<String>(
+    'leftover_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES leftovers (id)',
+    ),
+  );
+  static const VerificationMeta _takenMeta = const VerificationMeta('taken');
+  @override
+  late final GeneratedColumn<double> taken = GeneratedColumn<double>(
+    'taken',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _finishedMeta = const VerificationMeta(
+    'finished',
+  );
+  @override
+  late final GeneratedColumn<bool> finished = GeneratedColumn<bool>(
+    'finished',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("finished" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    mealId,
+    leftoverId,
+    taken,
+    finished,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'leftover_uses';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LeftoverUseRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('meal_id')) {
+      context.handle(
+        _mealIdMeta,
+        mealId.isAcceptableOrUnknown(data['meal_id']!, _mealIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_mealIdMeta);
+    }
+    if (data.containsKey('leftover_id')) {
+      context.handle(
+        _leftoverIdMeta,
+        leftoverId.isAcceptableOrUnknown(data['leftover_id']!, _leftoverIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_leftoverIdMeta);
+    }
+    if (data.containsKey('taken')) {
+      context.handle(
+        _takenMeta,
+        taken.isAcceptableOrUnknown(data['taken']!, _takenMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_takenMeta);
+    }
+    if (data.containsKey('finished')) {
+      context.handle(
+        _finishedMeta,
+        finished.isAcceptableOrUnknown(data['finished']!, _finishedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LeftoverUseRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LeftoverUseRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      mealId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}meal_id'],
+      )!,
+      leftoverId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}leftover_id'],
+      )!,
+      taken: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}taken'],
+      )!,
+      finished: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}finished'],
+      )!,
+    );
+  }
+
+  @override
+  $LeftoverUsesTable createAlias(String alias) {
+    return $LeftoverUsesTable(attachedDatabase, alias);
+  }
+}
+
+class LeftoverUseRow extends DataClass implements Insertable<LeftoverUseRow> {
+  final String id;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String mealId;
+  final String leftoverId;
+
+  /// Servings.
+  final double taken;
+
+  /// It ate the last of it (and marked it gone).
+  final bool finished;
+  const LeftoverUseRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.mealId,
+    required this.leftoverId,
+    required this.taken,
+    required this.finished,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['meal_id'] = Variable<String>(mealId);
+    map['leftover_id'] = Variable<String>(leftoverId);
+    map['taken'] = Variable<double>(taken);
+    map['finished'] = Variable<bool>(finished);
+    return map;
+  }
+
+  LeftoverUsesCompanion toCompanion(bool nullToAbsent) {
+    return LeftoverUsesCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      mealId: Value(mealId),
+      leftoverId: Value(leftoverId),
+      taken: Value(taken),
+      finished: Value(finished),
+    );
+  }
+
+  factory LeftoverUseRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LeftoverUseRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      mealId: serializer.fromJson<String>(json['mealId']),
+      leftoverId: serializer.fromJson<String>(json['leftoverId']),
+      taken: serializer.fromJson<double>(json['taken']),
+      finished: serializer.fromJson<bool>(json['finished']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'mealId': serializer.toJson<String>(mealId),
+      'leftoverId': serializer.toJson<String>(leftoverId),
+      'taken': serializer.toJson<double>(taken),
+      'finished': serializer.toJson<bool>(finished),
+    };
+  }
+
+  LeftoverUseRow copyWith({
+    String? id,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? mealId,
+    String? leftoverId,
+    double? taken,
+    bool? finished,
+  }) => LeftoverUseRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    mealId: mealId ?? this.mealId,
+    leftoverId: leftoverId ?? this.leftoverId,
+    taken: taken ?? this.taken,
+    finished: finished ?? this.finished,
+  );
+  LeftoverUseRow copyWithCompanion(LeftoverUsesCompanion data) {
+    return LeftoverUseRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      mealId: data.mealId.present ? data.mealId.value : this.mealId,
+      leftoverId: data.leftoverId.present
+          ? data.leftoverId.value
+          : this.leftoverId,
+      taken: data.taken.present ? data.taken.value : this.taken,
+      finished: data.finished.present ? data.finished.value : this.finished,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LeftoverUseRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('mealId: $mealId, ')
+          ..write('leftoverId: $leftoverId, ')
+          ..write('taken: $taken, ')
+          ..write('finished: $finished')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    mealId,
+    leftoverId,
+    taken,
+    finished,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LeftoverUseRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.mealId == this.mealId &&
+          other.leftoverId == this.leftoverId &&
+          other.taken == this.taken &&
+          other.finished == this.finished);
+}
+
+class LeftoverUsesCompanion extends UpdateCompanion<LeftoverUseRow> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<String> mealId;
+  final Value<String> leftoverId;
+  final Value<double> taken;
+  final Value<bool> finished;
+  final Value<int> rowid;
+  const LeftoverUsesCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.mealId = const Value.absent(),
+    this.leftoverId = const Value.absent(),
+    this.taken = const Value.absent(),
+    this.finished = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LeftoverUsesCompanion.insert({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    required String mealId,
+    required String leftoverId,
+    required double taken,
+    this.finished = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : mealId = Value(mealId),
+       leftoverId = Value(leftoverId),
+       taken = Value(taken);
+  static Insertable<LeftoverUseRow> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? mealId,
+    Expression<String>? leftoverId,
+    Expression<double>? taken,
+    Expression<bool>? finished,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (mealId != null) 'meal_id': mealId,
+      if (leftoverId != null) 'leftover_id': leftoverId,
+      if (taken != null) 'taken': taken,
+      if (finished != null) 'finished': finished,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LeftoverUsesCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<String>? mealId,
+    Value<String>? leftoverId,
+    Value<double>? taken,
+    Value<bool>? finished,
+    Value<int>? rowid,
+  }) {
+    return LeftoverUsesCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      mealId: mealId ?? this.mealId,
+      leftoverId: leftoverId ?? this.leftoverId,
+      taken: taken ?? this.taken,
+      finished: finished ?? this.finished,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (mealId.present) {
+      map['meal_id'] = Variable<String>(mealId.value);
+    }
+    if (leftoverId.present) {
+      map['leftover_id'] = Variable<String>(leftoverId.value);
+    }
+    if (taken.present) {
+      map['taken'] = Variable<double>(taken.value);
+    }
+    if (finished.present) {
+      map['finished'] = Variable<bool>(finished.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LeftoverUsesCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('mealId: $mealId, ')
+          ..write('leftoverId: $leftoverId, ')
+          ..write('taken: $taken, ')
+          ..write('finished: $finished, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -20817,6 +22162,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PlanMembersTable planMembers = $PlanMembersTable(this);
   late final $SyncStateTable syncState = $SyncStateTable(this);
   late final $ChosenRecipesTable chosenRecipes = $ChosenRecipesTable(this);
+  late final $LeftoversTable leftovers = $LeftoversTable(this);
+  late final $LeftoverUsesTable leftoverUses = $LeftoverUsesTable(this);
   late final Index plannedMealsDay = Index(
     'planned_meals_day',
     'CREATE INDEX planned_meals_day ON planned_meals (day)',
@@ -20828,6 +22175,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index pantryUsesMeal = Index(
     'pantry_uses_meal',
     'CREATE INDEX pantry_uses_meal ON pantry_uses (meal_id)',
+  );
+  late final Index leftoversMeal = Index(
+    'leftovers_meal',
+    'CREATE INDEX leftovers_meal ON leftovers (meal_id)',
+  );
+  late final Index leftoverUsesMeal = Index(
+    'leftover_uses_meal',
+    'CREATE INDEX leftover_uses_meal ON leftover_uses (meal_id)',
   );
   late final Index receiptLinesKey = Index(
     'receipt_lines_key',
@@ -20900,9 +22255,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     planMembers,
     syncState,
     chosenRecipes,
+    leftovers,
+    leftoverUses,
     plannedMealsDay,
     shoppingItemsTrip,
     pantryUsesMeal,
+    leftoversMeal,
+    leftoverUsesMeal,
     receiptLinesKey,
     receiptAliasesText,
     foodLogDay,
@@ -21815,6 +23174,24 @@ final class $$RecipesTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$LeftoversTable, List<LeftoverRow>>
+  _leftoversRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.leftovers,
+    aliasName: $_aliasNameGenerator(db.recipes.id, db.leftovers.recipeId),
+  );
+
+  $$LeftoversTableProcessedTableManager get leftoversRefs {
+    final manager = $$LeftoversTableTableManager(
+      $_db,
+      $_db.leftovers,
+    ).filter((f) => f.recipeId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_leftoversRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$RecipesTableFilterComposer
@@ -22289,6 +23666,31 @@ class $$RecipesTableFilterComposer
           }) => $$ChosenRecipesTableFilterComposer(
             $db: $db,
             $table: $db.chosenRecipes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> leftoversRefs(
+    Expression<bool> Function($$LeftoversTableFilterComposer f) f,
+  ) {
+    final $$LeftoversTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.leftovers,
+      getReferencedColumn: (t) => t.recipeId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LeftoversTableFilterComposer(
+            $db: $db,
+            $table: $db.leftovers,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -22979,6 +24381,31 @@ class $$RecipesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> leftoversRefs<T extends Object>(
+    Expression<T> Function($$LeftoversTableAnnotationComposer a) f,
+  ) {
+    final $$LeftoversTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.leftovers,
+      getReferencedColumn: (t) => t.recipeId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LeftoversTableAnnotationComposer(
+            $db: $db,
+            $table: $db.leftovers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$RecipesTableTableManager
@@ -23006,6 +24433,7 @@ class $$RecipesTableTableManager
             bool likesRefs,
             bool foodLogRefs,
             bool chosenRecipesRefs,
+            bool leftoversRefs,
           })
         > {
   $$RecipesTableTableManager(_$AppDatabase db, $RecipesTable table)
@@ -23212,6 +24640,7 @@ class $$RecipesTableTableManager
                 likesRefs = false,
                 foodLogRefs = false,
                 chosenRecipesRefs = false,
+                leftoversRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -23226,6 +24655,7 @@ class $$RecipesTableTableManager
                     if (likesRefs) db.likes,
                     if (foodLogRefs) db.foodLog,
                     if (chosenRecipesRefs) db.chosenRecipes,
+                    if (leftoversRefs) db.leftovers,
                   ],
                   addJoins:
                       <
@@ -23463,6 +24893,27 @@ class $$RecipesTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (leftoversRefs)
+                        await $_getPrefetchedData<
+                          Recipe,
+                          $RecipesTable,
+                          LeftoverRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$RecipesTableReferences
+                              ._leftoversRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$RecipesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).leftoversRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.recipeId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -23495,6 +24946,7 @@ typedef $$RecipesTableProcessedTableManager =
         bool likesRefs,
         bool foodLogRefs,
         bool chosenRecipesRefs,
+        bool leftoversRefs,
       })
     >;
 typedef $$PlanPresetsTableCreateCompanionBuilder =
@@ -25059,6 +26511,42 @@ final class $$PlannedMealsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$LeftoversTable, List<LeftoverRow>>
+  _leftoversRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.leftovers,
+    aliasName: $_aliasNameGenerator(db.plannedMeals.id, db.leftovers.mealId),
+  );
+
+  $$LeftoversTableProcessedTableManager get leftoversRefs {
+    final manager = $$LeftoversTableTableManager(
+      $_db,
+      $_db.leftovers,
+    ).filter((f) => f.mealId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_leftoversRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$LeftoverUsesTable, List<LeftoverUseRow>>
+  _leftoverUsesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.leftoverUses,
+    aliasName: $_aliasNameGenerator(db.plannedMeals.id, db.leftoverUses.mealId),
+  );
+
+  $$LeftoverUsesTableProcessedTableManager get leftoverUsesRefs {
+    final manager = $$LeftoverUsesTableTableManager(
+      $_db,
+      $_db.leftoverUses,
+    ).filter((f) => f.mealId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_leftoverUsesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$PlannedMealsTableFilterComposer
@@ -25327,6 +26815,56 @@ class $$PlannedMealsTableFilterComposer
           }) => $$FoodLogTableFilterComposer(
             $db: $db,
             $table: $db.foodLog,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> leftoversRefs(
+    Expression<bool> Function($$LeftoversTableFilterComposer f) f,
+  ) {
+    final $$LeftoversTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.leftovers,
+      getReferencedColumn: (t) => t.mealId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LeftoversTableFilterComposer(
+            $db: $db,
+            $table: $db.leftovers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> leftoverUsesRefs(
+    Expression<bool> Function($$LeftoverUsesTableFilterComposer f) f,
+  ) {
+    final $$LeftoverUsesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.leftoverUses,
+      getReferencedColumn: (t) => t.mealId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LeftoverUsesTableFilterComposer(
+            $db: $db,
+            $table: $db.leftoverUses,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -25768,6 +27306,56 @@ class $$PlannedMealsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> leftoversRefs<T extends Object>(
+    Expression<T> Function($$LeftoversTableAnnotationComposer a) f,
+  ) {
+    final $$LeftoversTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.leftovers,
+      getReferencedColumn: (t) => t.mealId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LeftoversTableAnnotationComposer(
+            $db: $db,
+            $table: $db.leftovers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> leftoverUsesRefs<T extends Object>(
+    Expression<T> Function($$LeftoverUsesTableAnnotationComposer a) f,
+  ) {
+    final $$LeftoverUsesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.leftoverUses,
+      getReferencedColumn: (t) => t.mealId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LeftoverUsesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.leftoverUses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$PlannedMealsTableTableManager
@@ -25791,6 +27379,8 @@ class $$PlannedMealsTableTableManager
             bool mealEatersRefs,
             bool pantryUsesRefs,
             bool foodLogRefs,
+            bool leftoversRefs,
+            bool leftoverUsesRefs,
           })
         > {
   $$PlannedMealsTableTableManager(_$AppDatabase db, $PlannedMealsTable table)
@@ -25925,6 +27515,8 @@ class $$PlannedMealsTableTableManager
                 mealEatersRefs = false,
                 pantryUsesRefs = false,
                 foodLogRefs = false,
+                leftoversRefs = false,
+                leftoverUsesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -25932,6 +27524,8 @@ class $$PlannedMealsTableTableManager
                     if (mealEatersRefs) db.mealEaters,
                     if (pantryUsesRefs) db.pantryUses,
                     if (foodLogRefs) db.foodLog,
+                    if (leftoversRefs) db.leftovers,
+                    if (leftoverUsesRefs) db.leftoverUses,
                   ],
                   addJoins:
                       <
@@ -26077,6 +27671,48 @@ class $$PlannedMealsTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (leftoversRefs)
+                        await $_getPrefetchedData<
+                          PlannedMeal,
+                          $PlannedMealsTable,
+                          LeftoverRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PlannedMealsTableReferences
+                              ._leftoversRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PlannedMealsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).leftoversRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.mealId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (leftoverUsesRefs)
+                        await $_getPrefetchedData<
+                          PlannedMeal,
+                          $PlannedMealsTable,
+                          LeftoverUseRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PlannedMealsTableReferences
+                              ._leftoverUsesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PlannedMealsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).leftoverUsesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.mealId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -26105,6 +27741,8 @@ typedef $$PlannedMealsTableProcessedTableManager =
         bool mealEatersRefs,
         bool pantryUsesRefs,
         bool foodLogRefs,
+        bool leftoversRefs,
+        bool leftoverUsesRefs,
       })
     >;
 typedef $$SyncApplyingTableCreateCompanionBuilder =
@@ -37685,6 +39323,1159 @@ typedef $$ChosenRecipesTableProcessedTableManager =
       ChosenRecipeRow,
       PrefetchHooks Function({bool recipeId})
     >;
+typedef $$LeftoversTableCreateCompanionBuilder =
+    LeftoversCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      required String title,
+      Value<String?> recipeId,
+      Value<String?> mealId,
+      Value<double> counted,
+      required double servingsLeft,
+      required Day madeOn,
+      required PantryPlace place,
+      Value<Day?> expiresOn,
+      Value<DateTime?> goneAt,
+      Value<LeftoverGone?> goneReason,
+      Value<int> rowid,
+    });
+typedef $$LeftoversTableUpdateCompanionBuilder =
+    LeftoversCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<String> title,
+      Value<String?> recipeId,
+      Value<String?> mealId,
+      Value<double> counted,
+      Value<double> servingsLeft,
+      Value<Day> madeOn,
+      Value<PantryPlace> place,
+      Value<Day?> expiresOn,
+      Value<DateTime?> goneAt,
+      Value<LeftoverGone?> goneReason,
+      Value<int> rowid,
+    });
+
+final class $$LeftoversTableReferences
+    extends BaseReferences<_$AppDatabase, $LeftoversTable, LeftoverRow> {
+  $$LeftoversTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $RecipesTable _recipeIdTable(_$AppDatabase db) => db.recipes
+      .createAlias($_aliasNameGenerator(db.leftovers.recipeId, db.recipes.id));
+
+  $$RecipesTableProcessedTableManager? get recipeId {
+    final $_column = $_itemColumn<String>('recipe_id');
+    if ($_column == null) return null;
+    final manager = $$RecipesTableTableManager(
+      $_db,
+      $_db.recipes,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_recipeIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $PlannedMealsTable _mealIdTable(_$AppDatabase db) =>
+      db.plannedMeals.createAlias(
+        $_aliasNameGenerator(db.leftovers.mealId, db.plannedMeals.id),
+      );
+
+  $$PlannedMealsTableProcessedTableManager? get mealId {
+    final $_column = $_itemColumn<String>('meal_id');
+    if ($_column == null) return null;
+    final manager = $$PlannedMealsTableTableManager(
+      $_db,
+      $_db.plannedMeals,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_mealIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$LeftoverUsesTable, List<LeftoverUseRow>>
+  _leftoverUsesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.leftoverUses,
+    aliasName: $_aliasNameGenerator(
+      db.leftovers.id,
+      db.leftoverUses.leftoverId,
+    ),
+  );
+
+  $$LeftoverUsesTableProcessedTableManager get leftoverUsesRefs {
+    final manager = $$LeftoverUsesTableTableManager(
+      $_db,
+      $_db.leftoverUses,
+    ).filter((f) => f.leftoverId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_leftoverUsesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$LeftoversTableFilterComposer
+    extends Composer<_$AppDatabase, $LeftoversTable> {
+  $$LeftoversTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get counted => $composableBuilder(
+    column: $table.counted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get servingsLeft => $composableBuilder(
+    column: $table.servingsLeft,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Day, Day, String> get madeOn =>
+      $composableBuilder(
+        column: $table.madeOn,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<PantryPlace, PantryPlace, String> get place =>
+      $composableBuilder(
+        column: $table.place,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<Day?, Day, String> get expiresOn =>
+      $composableBuilder(
+        column: $table.expiresOn,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<DateTime> get goneAt => $composableBuilder(
+    column: $table.goneAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<LeftoverGone?, LeftoverGone, String>
+  get goneReason => $composableBuilder(
+    column: $table.goneReason,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  $$RecipesTableFilterComposer get recipeId {
+    final $$RecipesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.recipeId,
+      referencedTable: $db.recipes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecipesTableFilterComposer(
+            $db: $db,
+            $table: $db.recipes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PlannedMealsTableFilterComposer get mealId {
+    final $$PlannedMealsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.mealId,
+      referencedTable: $db.plannedMeals,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlannedMealsTableFilterComposer(
+            $db: $db,
+            $table: $db.plannedMeals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> leftoverUsesRefs(
+    Expression<bool> Function($$LeftoverUsesTableFilterComposer f) f,
+  ) {
+    final $$LeftoverUsesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.leftoverUses,
+      getReferencedColumn: (t) => t.leftoverId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LeftoverUsesTableFilterComposer(
+            $db: $db,
+            $table: $db.leftoverUses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$LeftoversTableOrderingComposer
+    extends Composer<_$AppDatabase, $LeftoversTable> {
+  $$LeftoversTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get counted => $composableBuilder(
+    column: $table.counted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get servingsLeft => $composableBuilder(
+    column: $table.servingsLeft,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get madeOn => $composableBuilder(
+    column: $table.madeOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get place => $composableBuilder(
+    column: $table.place,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get expiresOn => $composableBuilder(
+    column: $table.expiresOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get goneAt => $composableBuilder(
+    column: $table.goneAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get goneReason => $composableBuilder(
+    column: $table.goneReason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$RecipesTableOrderingComposer get recipeId {
+    final $$RecipesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.recipeId,
+      referencedTable: $db.recipes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecipesTableOrderingComposer(
+            $db: $db,
+            $table: $db.recipes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PlannedMealsTableOrderingComposer get mealId {
+    final $$PlannedMealsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.mealId,
+      referencedTable: $db.plannedMeals,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlannedMealsTableOrderingComposer(
+            $db: $db,
+            $table: $db.plannedMeals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LeftoversTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LeftoversTable> {
+  $$LeftoversTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<double> get counted =>
+      $composableBuilder(column: $table.counted, builder: (column) => column);
+
+  GeneratedColumn<double> get servingsLeft => $composableBuilder(
+    column: $table.servingsLeft,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<Day, String> get madeOn =>
+      $composableBuilder(column: $table.madeOn, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<PantryPlace, String> get place =>
+      $composableBuilder(column: $table.place, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Day?, String> get expiresOn =>
+      $composableBuilder(column: $table.expiresOn, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get goneAt =>
+      $composableBuilder(column: $table.goneAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<LeftoverGone?, String> get goneReason =>
+      $composableBuilder(
+        column: $table.goneReason,
+        builder: (column) => column,
+      );
+
+  $$RecipesTableAnnotationComposer get recipeId {
+    final $$RecipesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.recipeId,
+      referencedTable: $db.recipes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RecipesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.recipes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PlannedMealsTableAnnotationComposer get mealId {
+    final $$PlannedMealsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.mealId,
+      referencedTable: $db.plannedMeals,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlannedMealsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.plannedMeals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> leftoverUsesRefs<T extends Object>(
+    Expression<T> Function($$LeftoverUsesTableAnnotationComposer a) f,
+  ) {
+    final $$LeftoverUsesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.leftoverUses,
+      getReferencedColumn: (t) => t.leftoverId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LeftoverUsesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.leftoverUses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$LeftoversTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LeftoversTable,
+          LeftoverRow,
+          $$LeftoversTableFilterComposer,
+          $$LeftoversTableOrderingComposer,
+          $$LeftoversTableAnnotationComposer,
+          $$LeftoversTableCreateCompanionBuilder,
+          $$LeftoversTableUpdateCompanionBuilder,
+          (LeftoverRow, $$LeftoversTableReferences),
+          LeftoverRow,
+          PrefetchHooks Function({
+            bool recipeId,
+            bool mealId,
+            bool leftoverUsesRefs,
+          })
+        > {
+  $$LeftoversTableTableManager(_$AppDatabase db, $LeftoversTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LeftoversTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LeftoversTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LeftoversTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String?> recipeId = const Value.absent(),
+                Value<String?> mealId = const Value.absent(),
+                Value<double> counted = const Value.absent(),
+                Value<double> servingsLeft = const Value.absent(),
+                Value<Day> madeOn = const Value.absent(),
+                Value<PantryPlace> place = const Value.absent(),
+                Value<Day?> expiresOn = const Value.absent(),
+                Value<DateTime?> goneAt = const Value.absent(),
+                Value<LeftoverGone?> goneReason = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LeftoversCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                title: title,
+                recipeId: recipeId,
+                mealId: mealId,
+                counted: counted,
+                servingsLeft: servingsLeft,
+                madeOn: madeOn,
+                place: place,
+                expiresOn: expiresOn,
+                goneAt: goneAt,
+                goneReason: goneReason,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                required String title,
+                Value<String?> recipeId = const Value.absent(),
+                Value<String?> mealId = const Value.absent(),
+                Value<double> counted = const Value.absent(),
+                required double servingsLeft,
+                required Day madeOn,
+                required PantryPlace place,
+                Value<Day?> expiresOn = const Value.absent(),
+                Value<DateTime?> goneAt = const Value.absent(),
+                Value<LeftoverGone?> goneReason = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LeftoversCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                title: title,
+                recipeId: recipeId,
+                mealId: mealId,
+                counted: counted,
+                servingsLeft: servingsLeft,
+                madeOn: madeOn,
+                place: place,
+                expiresOn: expiresOn,
+                goneAt: goneAt,
+                goneReason: goneReason,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$LeftoversTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({recipeId = false, mealId = false, leftoverUsesRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (leftoverUsesRefs) db.leftoverUses,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (recipeId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.recipeId,
+                                    referencedTable: $$LeftoversTableReferences
+                                        ._recipeIdTable(db),
+                                    referencedColumn: $$LeftoversTableReferences
+                                        ._recipeIdTable(db)
+                                        .id,
+                                  )
+                                  as T;
+                        }
+                        if (mealId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.mealId,
+                                    referencedTable: $$LeftoversTableReferences
+                                        ._mealIdTable(db),
+                                    referencedColumn: $$LeftoversTableReferences
+                                        ._mealIdTable(db)
+                                        .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (leftoverUsesRefs)
+                        await $_getPrefetchedData<
+                          LeftoverRow,
+                          $LeftoversTable,
+                          LeftoverUseRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$LeftoversTableReferences
+                              ._leftoverUsesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$LeftoversTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).leftoverUsesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.leftoverId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$LeftoversTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LeftoversTable,
+      LeftoverRow,
+      $$LeftoversTableFilterComposer,
+      $$LeftoversTableOrderingComposer,
+      $$LeftoversTableAnnotationComposer,
+      $$LeftoversTableCreateCompanionBuilder,
+      $$LeftoversTableUpdateCompanionBuilder,
+      (LeftoverRow, $$LeftoversTableReferences),
+      LeftoverRow,
+      PrefetchHooks Function({
+        bool recipeId,
+        bool mealId,
+        bool leftoverUsesRefs,
+      })
+    >;
+typedef $$LeftoverUsesTableCreateCompanionBuilder =
+    LeftoverUsesCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      required String mealId,
+      required String leftoverId,
+      required double taken,
+      Value<bool> finished,
+      Value<int> rowid,
+    });
+typedef $$LeftoverUsesTableUpdateCompanionBuilder =
+    LeftoverUsesCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<String> mealId,
+      Value<String> leftoverId,
+      Value<double> taken,
+      Value<bool> finished,
+      Value<int> rowid,
+    });
+
+final class $$LeftoverUsesTableReferences
+    extends BaseReferences<_$AppDatabase, $LeftoverUsesTable, LeftoverUseRow> {
+  $$LeftoverUsesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $PlannedMealsTable _mealIdTable(_$AppDatabase db) =>
+      db.plannedMeals.createAlias(
+        $_aliasNameGenerator(db.leftoverUses.mealId, db.plannedMeals.id),
+      );
+
+  $$PlannedMealsTableProcessedTableManager get mealId {
+    final $_column = $_itemColumn<String>('meal_id')!;
+
+    final manager = $$PlannedMealsTableTableManager(
+      $_db,
+      $_db.plannedMeals,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_mealIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $LeftoversTable _leftoverIdTable(_$AppDatabase db) =>
+      db.leftovers.createAlias(
+        $_aliasNameGenerator(db.leftoverUses.leftoverId, db.leftovers.id),
+      );
+
+  $$LeftoversTableProcessedTableManager get leftoverId {
+    final $_column = $_itemColumn<String>('leftover_id')!;
+
+    final manager = $$LeftoversTableTableManager(
+      $_db,
+      $_db.leftovers,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_leftoverIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$LeftoverUsesTableFilterComposer
+    extends Composer<_$AppDatabase, $LeftoverUsesTable> {
+  $$LeftoverUsesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get taken => $composableBuilder(
+    column: $table.taken,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get finished => $composableBuilder(
+    column: $table.finished,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$PlannedMealsTableFilterComposer get mealId {
+    final $$PlannedMealsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.mealId,
+      referencedTable: $db.plannedMeals,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlannedMealsTableFilterComposer(
+            $db: $db,
+            $table: $db.plannedMeals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$LeftoversTableFilterComposer get leftoverId {
+    final $$LeftoversTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.leftoverId,
+      referencedTable: $db.leftovers,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LeftoversTableFilterComposer(
+            $db: $db,
+            $table: $db.leftovers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LeftoverUsesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LeftoverUsesTable> {
+  $$LeftoverUsesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get taken => $composableBuilder(
+    column: $table.taken,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get finished => $composableBuilder(
+    column: $table.finished,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$PlannedMealsTableOrderingComposer get mealId {
+    final $$PlannedMealsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.mealId,
+      referencedTable: $db.plannedMeals,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlannedMealsTableOrderingComposer(
+            $db: $db,
+            $table: $db.plannedMeals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$LeftoversTableOrderingComposer get leftoverId {
+    final $$LeftoversTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.leftoverId,
+      referencedTable: $db.leftovers,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LeftoversTableOrderingComposer(
+            $db: $db,
+            $table: $db.leftovers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LeftoverUsesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LeftoverUsesTable> {
+  $$LeftoverUsesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<double> get taken =>
+      $composableBuilder(column: $table.taken, builder: (column) => column);
+
+  GeneratedColumn<bool> get finished =>
+      $composableBuilder(column: $table.finished, builder: (column) => column);
+
+  $$PlannedMealsTableAnnotationComposer get mealId {
+    final $$PlannedMealsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.mealId,
+      referencedTable: $db.plannedMeals,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlannedMealsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.plannedMeals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$LeftoversTableAnnotationComposer get leftoverId {
+    final $$LeftoversTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.leftoverId,
+      referencedTable: $db.leftovers,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LeftoversTableAnnotationComposer(
+            $db: $db,
+            $table: $db.leftovers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LeftoverUsesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LeftoverUsesTable,
+          LeftoverUseRow,
+          $$LeftoverUsesTableFilterComposer,
+          $$LeftoverUsesTableOrderingComposer,
+          $$LeftoverUsesTableAnnotationComposer,
+          $$LeftoverUsesTableCreateCompanionBuilder,
+          $$LeftoverUsesTableUpdateCompanionBuilder,
+          (LeftoverUseRow, $$LeftoverUsesTableReferences),
+          LeftoverUseRow,
+          PrefetchHooks Function({bool mealId, bool leftoverId})
+        > {
+  $$LeftoverUsesTableTableManager(_$AppDatabase db, $LeftoverUsesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LeftoverUsesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LeftoverUsesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LeftoverUsesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String> mealId = const Value.absent(),
+                Value<String> leftoverId = const Value.absent(),
+                Value<double> taken = const Value.absent(),
+                Value<bool> finished = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LeftoverUsesCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                mealId: mealId,
+                leftoverId: leftoverId,
+                taken: taken,
+                finished: finished,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                required String mealId,
+                required String leftoverId,
+                required double taken,
+                Value<bool> finished = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LeftoverUsesCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                mealId: mealId,
+                leftoverId: leftoverId,
+                taken: taken,
+                finished: finished,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$LeftoverUsesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({mealId = false, leftoverId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (mealId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.mealId,
+                                referencedTable: $$LeftoverUsesTableReferences
+                                    ._mealIdTable(db),
+                                referencedColumn: $$LeftoverUsesTableReferences
+                                    ._mealIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+                    if (leftoverId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.leftoverId,
+                                referencedTable: $$LeftoverUsesTableReferences
+                                    ._leftoverIdTable(db),
+                                referencedColumn: $$LeftoverUsesTableReferences
+                                    ._leftoverIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$LeftoverUsesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LeftoverUsesTable,
+      LeftoverUseRow,
+      $$LeftoverUsesTableFilterComposer,
+      $$LeftoverUsesTableOrderingComposer,
+      $$LeftoverUsesTableAnnotationComposer,
+      $$LeftoverUsesTableCreateCompanionBuilder,
+      $$LeftoverUsesTableUpdateCompanionBuilder,
+      (LeftoverUseRow, $$LeftoverUsesTableReferences),
+      LeftoverUseRow,
+      PrefetchHooks Function({bool mealId, bool leftoverId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -37762,4 +40553,8 @@ class $AppDatabaseManager {
       $$SyncStateTableTableManager(_db, _db.syncState);
   $$ChosenRecipesTableTableManager get chosenRecipes =>
       $$ChosenRecipesTableTableManager(_db, _db.chosenRecipes);
+  $$LeftoversTableTableManager get leftovers =>
+      $$LeftoversTableTableManager(_db, _db.leftovers);
+  $$LeftoverUsesTableTableManager get leftoverUses =>
+      $$LeftoverUsesTableTableManager(_db, _db.leftoverUses);
 }

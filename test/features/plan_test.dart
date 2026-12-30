@@ -984,7 +984,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('More people'));
     await tester.pumpAndSettle();
-    expect(find.text('Servings to cook'), findsOneWidget);
+    // It's cooked: what's left over, not what to cook (D-350).
+    expect(find.text('Servings left over'), findsOneWidget);
+    expect(find.text('Servings to cook'), findsNothing);
     await tester.tap(find.text('Lock'));
     await tester.pumpAndSettle();
     expect(find.text('Unlock'), findsOneWidget);

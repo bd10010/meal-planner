@@ -9,6 +9,7 @@ import '../../../domain/planner/day.dart';
 import '../../../domain/planner/plan_enums.dart';
 import '../../common/sheets.dart';
 import '../../common/snack.dart';
+import '../../leftovers/leftover_parts.dart';
 import '../../library/share_made_sheet.dart';
 import '../meal_sheet.dart';
 import '../plan_format.dart';
@@ -236,6 +237,7 @@ class _SharedMealSheet extends ConsumerWidget {
             selected: {meal.status},
             onSelectionChanged: (s) => plans.setStatus(meal.id, s.single),
           ),
+          LeftoverCounter(mealId: meal.id),
           if (canShareMade(ref, view))
             ShareMadeTile(onTap: () => close(_SharedAction.shareMade)),
           const Divider(height: 24),

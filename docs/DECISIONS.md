@@ -2066,3 +2066,19 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 **Rejected:** an emulator per session (memory); merging straight into `main` before the test (`main` has to stay fit for the phone).
 **Cost:** a bug can be harder to trace to its feature, and layout problems, which tests mostly miss, show up later.
 **Revisit if:** the combined test keeps finding so much that fixing it takes longer than the separate checks did. A session working alone checks on the emulator as before.
+
+## D-350 (2026-12-29) The leftovers list (3a, schema v26): Shopping → Leftovers, filled by marking meals Made
+**The owner:** "do leftovers list". They asked for it in D-039, item 8 ("what's left, when it expires, 'eaten'"). The details are Claude's; the owner hasn't tried it yet.
+**Decision:**
+- **Where:** a third tab in Shopping: List | Pantry | **Leftovers** (as D-321 put the pantry there), with its own "+".
+- **It fills itself.** Marking a cooked meal Made (by hand, or by "Count meals as made") leaves what was cooked less what its people ate, with the owner's portion (D-140). Under one serving is the bit extra from rounding up, and isn't listed. Un-marking takes the dish off; marking it again brings it back with what was eaten still off.
+- **Made meal's sheet:** "Servings left over (−) 3 (+)" in place of "Servings to cook" (what's cooked is cooked), since plans cook only what they need and the pot often holds more. A shared dish's sheet has both. Later changes to the meal (servings, people, portion, recipe) move the dish by the difference.
+- **Not from:** single items (a bag of chips; restaurant food does count), and shared dishes someone else makes (the cook's phone has them, D-279).
+- **How long it keeps:** the recipe's fridge days, else 3 (D-048), from the day it was cooked. No date in the freezer; out of it, a fresh date from that day, as in the pantry.
+- **Taking it off:** a button "Ate 1"; swipe right "All eaten", left "Thrown out" (the pantry's gestures); a tap opens the sheet (servings, Fridge/Freezer, date, recipe, Delete). All with Undo.
+- **Planned leftovers:** a dish says "Planned for tomorrow's lunch". That meal takes its servings when it's marked Made. Eating from the list on the day of such a meal marks that meal Made, so nothing is taken twice; the button then says that meal's servings.
+- **Once a meal is Made, its servings to cook no longer change** when a leftovers meal planned from it is deleted or resized: what's cooked is cooked. (Before that they still do, D-032.)
+- **Data (v26):** `leftovers` and `leftover_uses` (what a leftovers meal took, as `pantry_uses`), on this phone only, not synced. The list starts empty.
+**Not yet:** the planner using what's really left first, a warning before something expires, the "From the freezer" meal picking a frozen dish (the rest of 3a); food eaten from the list that wasn't planned isn't put in the food log.
+**Rejected:** counting leftovers straight from the plan without Made (it would list food never cooked); a tab in the bottom bar (five already).
+**Revisit if:** the owner doesn't mark meals Made (the list stays empty then), wants leftovers shared with a shared pantry, or wants eaten leftovers logged.

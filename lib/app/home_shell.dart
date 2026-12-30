@@ -8,6 +8,7 @@ import '../features/boards/boards_screen.dart';
 import '../features/library/activity_screen.dart';
 import '../features/library/library_screen.dart';
 import '../features/library/social_providers.dart';
+import '../features/leftovers/leftover_add.dart';
 import '../features/pantry/pantry_add.dart';
 import '../features/plan/plan_providers.dart';
 import '../features/plan/plan_week.dart';
@@ -122,6 +123,8 @@ class HomeShell extends ConsumerWidget {
             const LibraryFab(),
           2 when ref.watch(shoppingTabProvider) == ShoppingTab.pantry =>
             const PantryFab(),
+          2 when ref.watch(shoppingTabProvider) == ShoppingTab.leftovers =>
+            const LeftoversFab(),
           2 when !shoppingPicking => const ShoppingFab(),
           3 when ref.watch(boardRepositoryProvider) != null =>
             const BoardsFab(),

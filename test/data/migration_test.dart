@@ -12,6 +12,7 @@ import 'package:meal_planner/domain/reminders/meal_reminders.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 import 'package:meal_planner/data/repositories/chosen_recipe_repository.dart';
 import 'package:meal_planner/data/repositories/own_food_repository.dart';
+import 'package:meal_planner/data/repositories/plan_repository.dart';
 import 'package:meal_planner/data/repositories/recipe_repository.dart';
 
 import '../generated_migrations/schema.dart';
@@ -38,6 +39,7 @@ import '../generated_migrations/schema_v21.dart' as v21;
 import '../generated_migrations/schema_v22.dart' as v22;
 import '../generated_migrations/schema_v23.dart' as v23;
 import '../generated_migrations/schema_v24.dart' as v24;
+import '../generated_migrations/schema_v25.dart' as v25;
 import 'sync_trigger_checks.dart';
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
@@ -1237,6 +1239,39 @@ void main() {
     expect((r.title, r.rating, r.copiedFrom), ('Chili', 5, null));
     expect(await outbox(db), isEmpty);
     await checkRecipeTriggers(db);
+    await db.close();
+  });
+
+  test('v25 → v26: the leftovers list starts empty and works; the meals stay '
+      'as they were (3a, D-350)', () async {
+    final schema = await verifier.schemaAt(25);
+    final old = v25.DatabaseAtV25(schema.newConnection());
+    const at = "'2026-12-29T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
+      "VALUES ('me', $at, $at, 'Ben', 1)",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, owner_id, title) '
+      "VALUES ('r1', $at, $at, 'me', 'Chili')",
+    );
+    await sql(
+      'INSERT INTO planned_meals (id, created_at, updated_at, day, slot, '
+      'mode, recipe_id, servings, people, status) VALUES '
+      "('old', $at, $at, '2026-12-28', 'dinner', 'cook', 'r1', 4, 1, 'made'), "
+      "('new', $at, $at, '2026-12-29', 'dinner', 'cook', 'r1', 4, 1, "
+      "'planned')",
+    );
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 26);
+    expect(await db.select(db.leftovers).get(), isEmpty);
+    expect(await db.select(db.plannedMeals).get(), hasLength(2));
+    await PlanRepository(db).setStatus('new', MealStatus.made);
+    final dish = await db.select(db.leftovers).getSingle();
+    expect((dish.title, dish.servingsLeft), ('Chili', 3.0));
     await db.close();
   });
 }
