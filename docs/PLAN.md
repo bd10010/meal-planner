@@ -90,7 +90,7 @@ These docs are written mainly for Claude: a new session must be able to continue
 | Notifications | `flutter_local_notifications` + `timezone` (prep reminders, plus timer notifications with a live countdown and an alarm when time is up) |
 | OCR (Phase 2) | `google_mlkit_document_scanner` (crop/deskew camera UI) + `google_mlkit_text_recognition` |
 | Backup | `archive` + `share_plus` / `file_picker` |
-| Misc | `uuid`, `intl`, `wakelock_plus` (keeps the screen on in cook mode) |
+| Misc | `uuid`, `intl`, `wakelock_plus` (keeps the screen on while a recipe is open) |
 | Dev | `build_runner`, `drift_dev`, `flutter_lints`, `flutter_test` |
 
 ## Architecture
@@ -165,7 +165,7 @@ Data flows one way: UI → Riverpod providers → repositories → Drift. The pl
 ## Cooking timers (several at once)
 - **Starting a timer:** from anywhere, as a quick timer (1/3/5/10/15 min or a custom time). From a recipe step that has a time, tap "Start 12:00 timer" and the timer is named after the step and recipe (e.g. "Pasta: boil").
 - **Any number at once,** each with its own name. The timers screen lists them with the soonest-finishing first. Each one has pause/resume, +1 min, reset and cancel.
-- **Timer bar:** while any timer is running, a small bar above the bottom nav (and in cook mode) shows the next one to finish. Tap it to open the timers screen.
+- **Timer bar:** while any timer is running, a small bar above the bottom nav (and on the recipe page) shows the next one to finish. Tap it to open the timers screen.
 - **Screen off or app closed:** each running timer shows a notification with a live countdown. When time is up, an alarm-style notification plays a sound and vibrates, with "Stop" and "+1 min" buttons. Timers are restored when the app reopens, because they store their end time.
 
 ## Shopping list
@@ -199,7 +199,7 @@ From Phase 2, it subtracts what's in the pantry at the chosen location, labels i
   - Phase 1 Drift tables, repositories, seeded tags.
   - Library: Instagram-style scrolling photo grid (placeholder tile when there's no photo), search (full-text over titles and ingredients), filter chips (cuisine, method, meal type, max minutes, favorites).
   - Create/edit form: cover photo and step photos; ingredients typed as free lines and parsed live into quantity/unit/name; steps; variants; tags; times; servings; advance prep; freezing/storage; cost; notes.
-  - Recipe page: summary (photo, times, servings, cost); servings stepper that rescales the ingredients; variant toggle; favorite; rating; comments; "Add to plan"; cook mode (screen stays on).
+  - Recipe page: summary (photo, times, servings, cost); servings stepper that rescales the ingredients; variant toggle; favorite; rating; comments; "Add to plan"; the screen stays on (no cook mode, D-380).
 - **1b. URL import:** paste a link, or use Chrome's Share → Meal Planner. The app fetches the page and parses the JSON-LD `Recipe`: ISO-8601 durations, yield, `HowToStep`/`HowToSection` instructions, image. You get a filled-in form to review and save, and the image is downloaded locally.
 - **1c. Planner + calendar**
   - Plan wizard (including exclusions), planner engine, and a result screen to edit, lock, swap or regenerate.

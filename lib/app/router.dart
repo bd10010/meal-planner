@@ -21,7 +21,6 @@ import '../features/plan/plan_screen.dart';
 import '../features/plan/plan_settings_screen.dart';
 import '../features/plan/plan_week.dart';
 import '../features/receipts/receipt_screen.dart';
-import '../features/recipe/cook_mode_screen.dart';
 import '../features/recipe/recipe_screen.dart';
 import '../features/recipe_edit/recipe_editor_screen.dart';
 import '../features/shopping/shopping_tabs.dart';
@@ -125,13 +124,6 @@ abstract final class Paths {
     queryParameters: recipe == null ? null : {'recipe': recipe},
   ).toString();
   static String editRecipe(String id) => '/recipe/$id/edit';
-  static String cook(String id, {String? variantId, int? servings}) => Uri(
-    path: '/recipe/$id/cook',
-    queryParameters: {
-      'variant': ?variantId,
-      if (servings != null) 'servings': '$servings',
-    },
-  ).toString();
 }
 
 /// One router per app instance (see `MealPlannerApp`). Each tab is a branch
@@ -276,14 +268,6 @@ GoRouter buildRouter() => GoRouter(
       path: '/recipe/:id/edit',
       builder: (context, state) =>
           RecipeEditorScreen(recipeId: state.pathParameters['id']),
-    ),
-    GoRoute(
-      path: '/recipe/:id/cook',
-      builder: (context, state) => CookModeScreen(
-        id: state.pathParameters['id']!,
-        variantId: state.uri.queryParameters['variant'],
-        servings: int.tryParse(state.uri.queryParameters['servings'] ?? ''),
-      ),
     ),
   ],
 );

@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:meal_planner/app/router.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
 import 'package:meal_planner/features/common/screen_awake.dart';
+import 'package:meal_planner/features/recipe/recipe_screen.dart';
 
 import '../helpers.dart';
 
@@ -15,24 +20,10 @@ Future<void> openRecipe(WidgetTester tester, String title) async {
   await tester.pumpAndSettle();
 }
 
-/// Cook mode is in the recipe page's ⋮ menu; there's no Cook button
-/// (D-024).
-Future<void> openCookMode(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Show menu'));
-  await tester.pumpAndSettle();
-  await tapButton(tester, 'Cook mode');
-}
-
-Future<void> tapButton(WidgetTester tester, String label) async {
-  await tester.tap(find.text(label));
-  await tester.pumpAndSettle();
-}
-
 void main() {
-  // Wakelock is a plugin, which widget tests don't have; cook mode must
-  // still work without it.
-  testWidgets('walks through the ingredients and steps at the chosen '
-      'servings', (tester) async {
+  // There's no cook mode: the recipe page is the page to cook from (D-380).
+  testWidgets('cooking from the page: no Cook mode in the menu, and the '
+      'amounts follow the servings', (tester) async {
     final db = await pumpApp(tester);
     await addRecipe(
       db,
@@ -44,26 +35,18 @@ void main() {
     await openRecipe(tester, 'Bread');
     await tester.tap(find.byTooltip('More servings'));
     await tester.pumpAndSettle();
-    expect(find.text('Cook'), findsNothing);
-    await openCookMode(tester);
-
-    expect(find.text('Ingredients for 3'), findsOneWidget);
-    expect(richText('1½ cups flour'), findsOneWidget);
-    await tapButton(tester, 'Start');
-    expect(find.text('Step 1 of 2'), findsOneWidget);
-    expect(find.text('Mix.'), findsOneWidget);
-    await tapButton(tester, 'Next');
-    expect(find.text('Step 2 of 2'), findsOneWidget);
-    await tapButton(tester, 'Back');
-    expect(find.text('Step 1 of 2'), findsOneWidget);
-    await tapButton(tester, 'Next');
-    await tapButton(tester, 'Done');
-
-    // Back on the recipe page, which kept the servings.
     expect(find.text('3 servings'), findsOneWidget);
+    expect(richText('1½ cups flour'), findsOneWidget);
+
+    expect(find.text('Cook'), findsNothing);
+    await tester.tap(find.byTooltip('Show menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Send'), findsOneWidget);
+    expect(find.text('Cook mode'), findsNothing);
   });
 
-  testWidgets('cooks the chosen cooking method\'s steps', (tester) async {
+  testWidgets('shows the chosen cooking method\'s steps', (tester) async {
     final db = await pumpApp(tester);
     final oven = newId(), airFryer = newId();
     await RecipeRepository(db).saveRecipe(
@@ -92,15 +75,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Air fry.'), findsOneWidget);
     expect(find.text('Roast in the oven.'), findsNothing);
-
-    await openCookMode(tester);
-    await tapButton(tester, 'Start');
-    expect(find.text('Step 1 of 2'), findsOneWidget);
-    await tapButton(tester, 'Next');
-    expect(find.text('Air fry.'), findsOneWidget);
-    expect(find.text('Done'), findsOneWidget);
   });
 
+  // Wakelock is a plugin, which widget tests don't have; the page must
+  // still work without it.
   testWidgets('the screen stays on while a recipe is open (D-024)', (
     tester,
   ) async {
@@ -110,9 +88,12 @@ void main() {
 
     await openRecipe(tester, 'Soup');
     expect(ScreenAwake.holders, 1);
-    await openCookMode(tester);
+    // A second recipe opened over it (a version, a side), then closed,
+    // mustn't let the screen sleep under the first.
+    final context = tester.element(find.byType(RecipeScreen));
+    unawaited(GoRouter.of(context).push(Paths.recipe('another')));
+    await tester.pumpAndSettle();
     expect(ScreenAwake.holders, 2);
-    // Closing cook mode mustn't let the screen sleep under the recipe page.
     await pressBack(tester);
     expect(ScreenAwake.holders, 1);
     await pressBack(tester);
