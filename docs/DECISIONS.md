@@ -2066,3 +2066,9 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 **Rejected:** an emulator per session (memory); merging straight into `main` before the test (`main` has to stay fit for the phone).
 **Cost:** a bug can be harder to trace to its feature, and layout problems, which tests mostly miss, show up later.
 **Revisit if:** the combined test keeps finding so much that fixing it takes longer than the separate checks did. A session working alone checks on the emulator as before.
+
+## D-365 (2026-12-29) "+" is each Library tab's own, and Mine is called My recipes (amends D-311)
+**The owner:** "the plus button should only add recipe in mine tab (also, mine tab should be renamed to something more intuitive, like my recipes or something). plus button should add a post in home".
+- **My recipes** (was Mine): "+" adds a recipe. **Home:** "+" starts a post, the same as "What did you make?" at the top, from anywhere in the feed. **Explore and Friends:** no "+", as before.
+- **Claude's choices:** the box at the top of Home stays; no "+" on Home while signed out, where there's nothing to post with; the name shrinks to fit with a big text size. The Plan tab's Mine | Shared keeps its names.
+- Older entries and plans that say Library → Mine mean My recipes. In code it's still `LibraryTab.mine`.

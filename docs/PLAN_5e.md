@@ -31,5 +31,8 @@ B's migration needs A's. Both only add; builds from before keep working (`commen
 - A post's photo goes straight to the bucket and is **not** in `sync_state`: `SyncService._dropUnusedPhotos` deletes the recorded photos no recipe has.
 - `PostDraft` keeps the post's id and photo, so Post again after a lost answer never posts twice, and closing the sheet takes the photo away again.
 
+## Since then
+- Mine is called My recipes, and "+" on Home starts a post (D-365).
+
 ## Left out
 Cost filter and sorting under Mine, replies under a comment, blocking and reporting, phone notifications, editing a post.

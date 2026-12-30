@@ -6,6 +6,7 @@ import '../data/providers.dart';
 import '../features/boards/board_providers.dart';
 import '../features/boards/boards_screen.dart';
 import '../features/library/activity_screen.dart';
+import '../features/library/home_view.dart';
 import '../features/library/library_screen.dart';
 import '../features/library/social_providers.dart';
 import '../features/pantry/pantry_add.dart';
@@ -112,14 +113,14 @@ class HomeShell extends ConsumerWidget {
           // right edge, where this button would cover them (D-101).
           0 when !planSelecting && !planDragging && !planMonth && !planShared =>
             const PlanFab(),
-          // Not over Explore or Friends: adding a recipe isn't for there.
-          1
-              when !selecting &&
-                  const {
-                    LibraryTab.home,
-                    LibraryTab.mine,
-                  }.contains(libraryTabOf(ref)) =>
-            const LibraryFab(),
+          // Each its own "+": a recipe on My recipes, a post on Home once
+          // signed in. None on Explore and Friends (D-365).
+          1 when !selecting => switch (libraryTabOf(ref)) {
+            LibraryTab.mine => const LibraryFab(),
+            LibraryTab.home when ref.watch(socialRepositoryProvider) != null =>
+              const HomeFab(),
+            _ => null,
+          },
           2 when ref.watch(shoppingTabProvider) == ShoppingTab.pantry =>
             const PantryFab(),
           2 when !shoppingPicking => const ShoppingFab(),

@@ -190,15 +190,29 @@ class _Gap extends StatelessWidget {
   );
 }
 
-/// "What did you make?": pick a recipe, then a photo and a line (D-312).
+/// A new post: pick what you made, then a photo and a line (D-312).
+Future<void> _startPost(BuildContext context) async {
+  final card = await pickRecipe(context, title: 'What did you make?');
+  if (card == null || !context.mounted) return;
+  await showShareMade(context, recipeId: card.id);
+}
+
+/// The "+" button on Home (shown by `HomeShell`): a new post, as the box
+/// at the top, from anywhere in the feed (D-365).
+class HomeFab extends StatelessWidget {
+  const HomeFab({super.key});
+
+  @override
+  Widget build(BuildContext context) => FloatingActionButton(
+    tooltip: 'New post',
+    onPressed: () => _startPost(context),
+    child: const Icon(Icons.add),
+  );
+}
+
+/// "What did you make?", at the top of Home.
 class _WhatDidYouMake extends ConsumerWidget {
   const _WhatDidYouMake();
-
-  Future<void> _start(BuildContext context) async {
-    final card = await pickRecipe(context, title: 'What did you make?');
-    if (card == null || !context.mounted) return;
-    await showShareMade(context, recipeId: card.id);
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -220,7 +234,7 @@ class _WhatDidYouMake extends ConsumerWidget {
               borderRadius: BorderRadius.circular(28),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
-                onTap: () => _start(context),
+                onTap: () => _startPost(context),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
                   child: Row(
@@ -276,7 +290,7 @@ class _SeenByOthersCard extends ConsumerWidget {
             Text(
               'With their notes, but never your stars, or what you cook unless '
               'you share it. '
-              'To hide some, press and hold them under Mine and tap the eye. '
+              'To hide some, press and hold them under My recipes and tap the eye. '
               'To show them only to friends, make your account private.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,

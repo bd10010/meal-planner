@@ -251,7 +251,7 @@ void main() {
 
   testWidgets('My notes stay on the phone', (tester) async {
     final app = await SocialApp.pump(tester);
-    await libraryTab(tester, 'Mine');
+    await libraryTab(tester, 'My recipes');
     await tester.tap(find.text('Pancakes'));
     await settle(tester);
     await scrollTo(tester, find.text('My notes'));
@@ -296,13 +296,13 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await SocialApp.pump(tester, before: joCooks);
-    for (final t in ['Explore', 'Mine', 'Friends', 'Home', 'Explore']) {
+    for (final t in ['Explore', 'My recipes', 'Friends', 'Home', 'Explore']) {
       await libraryTab(tester, t);
       final e = tester.takeException();
       expect(e is FlutterError ? '$t: ${e.toStringDeep()}' : e, isNull);
     }
     // Your own: someone else's has a button too wide for the test's font.
-    await libraryTab(tester, 'Mine');
+    await libraryTab(tester, 'My recipes');
     await tester.tap(find.text('Pancakes'));
     await settle(tester);
     expect(tester.takeException(), isNull);

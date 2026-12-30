@@ -25,7 +25,7 @@ class LibraryTabChoice extends Notifier<LibraryTab?> {
 }
 
 /// The tab shown: the one picked, else Home once signed in (D-301), and
-/// Mine while signed out, where Home has nothing to show. A function, not
+/// My recipes while signed out, where Home has nothing to show. A function, not
 /// a provider made of others: the Library sleeps behind other tabs, and a
 /// chain of providers waking up mid-build throws (L-305).
 LibraryTab libraryTabOf(WidgetRef ref) {
