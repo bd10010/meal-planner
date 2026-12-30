@@ -289,8 +289,8 @@ void askFriendsAgain(WidgetRef ref) {
   ref.invalidate(myFriendsProvider);
 }
 
-/// Someone may have looked at your recipes since: asked for again when My recipes
-/// opens and when the app comes back.
+/// Someone may have looked at your recipes since: asked for again when My
+/// recipes opens and when the app comes back.
 void askMySocialAgain(WidgetRef ref) {
   if (!ref.exists(mySocialProvider)) return;
   if (ref.read(mySocialProvider).isLoading) return;
