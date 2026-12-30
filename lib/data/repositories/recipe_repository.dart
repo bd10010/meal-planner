@@ -432,7 +432,8 @@ class RecipeRepository {
   /// live, including comments.
   Stream<RecipeDetail?> watchRecipe(String id) => _db
       .customSelect(
-        'SELECT 1',
+        // Its own text (L-410).
+        "SELECT 'recipe'",
         readsFrom: {
           _db.recipes,
           _db.recipeTags,
@@ -549,7 +550,8 @@ class RecipeRepository {
   /// food's (D-180: never a side) or drinks' (D-210). Updates live.
   Stream<SideChoices> watchSideChoices() => _db
       .customSelect(
-        'SELECT 1',
+        // Its own text (L-410).
+        "SELECT 'side choices'",
         readsFrom: {_db.recipes, _db.recipeTags, _db.tags, _db.ownFoods},
       )
       .watch()

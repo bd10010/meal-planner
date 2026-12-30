@@ -15,6 +15,7 @@ import '../../domain/receipts/receipt_review.dart';
 import '../../domain/receipts/receipt_rows.dart';
 import '../common/money.dart';
 import '../common/sheets.dart';
+import '../account/share_prices.dart';
 import '../common/snack.dart';
 import '../pantry/pantry_add.dart';
 import '../pantry/pantry_format.dart';
@@ -331,6 +332,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
             style: muted,
           ),
         ),
+        const SharedPricesNote(),
         if (unread != null && unread > 0)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),

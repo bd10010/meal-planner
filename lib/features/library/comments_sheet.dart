@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/router.dart';
+import '../../app/looks.dart';
 import '../../data/providers.dart';
 import '../../domain/sharing/social.dart';
 import '../common/sheets.dart';
@@ -256,7 +257,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                         ? null
                         : _send,
                   ),
-                ),
+                ).borderless,
               ),
             ),
           ],

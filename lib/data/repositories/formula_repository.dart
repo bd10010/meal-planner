@@ -77,7 +77,8 @@ class FormulaRepository {
   /// Updates live.
   Stream<FormulaChoices> watchChoices() => _db
       .customSelect(
-        'SELECT 1',
+        // A text of its own: watchers of one text share a stream (L-410).
+        "SELECT 'formula choices'",
         readsFrom: {
           _db.recipes,
           _db.recipeTags,

@@ -107,10 +107,8 @@ void main() {
     final n = await numbersOf(db, chili);
     expect(find.text('December 2026'), findsOneWidget);
     expect(find.text('Today · Tue 22 Dec'), findsOneWidget);
-    expect(
-      find.text('Nothing logged. Tap + to add what you ate.'),
-      findsOneWidget,
-    );
+    // Nothing in the day: no totals, and no card saying so (D-425).
+    expect(find.byType(DayTotals), findsNothing);
     expect(
       find.descendant(
         of: cell(mon),
@@ -175,10 +173,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chili: skipped'), findsOneWidget);
     expect(find.text('Skipped'), findsOneWidget);
-    expect(
-      find.text('Nothing logged. Tap + to add what you ate.'),
-      findsOneWidget,
-    );
+    // Nothing in the day: no totals, and no card saying so (D-425).
+    expect(find.byType(DayTotals), findsNothing);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(inTotals('≈ ${kcalText(n.kcal! / 2)}'), findsOneWidget);

@@ -51,7 +51,7 @@ Entry format:
 **Decision:**
 - Database: `drift` + `drift_flutter` (reactive queries, migrations). *(The FTS5 full-text search first planned here is superseded by D-019.)*
 - State: `flutter_riverpod`. Navigation: `go_router`, with bottom tabs Plan · Library · Shopping · Pantry · More. *(Boards takes Pantry's place, and Pantry is a tab in Shopping: D-321.)*
-- UI: Material 3 with the wallpaper colors through `dynamic_color`, **pinned to 1.8.1** (L-008), and `table_calendar`.
+- UI: Material 3 with the wallpaper colors through `dynamic_color`, **pinned to 1.8.1** (L-008), and `table_calendar`. *(Wallpaper colors are now only the look Original's: D-430.)*
 **Why:** The app has many related tables and live-updating screens (plan, shopping list, pantry), which Drift's reactive queries and Riverpod handle well.
 **Rejected:** a plain ChangeNotifier store as in Reminders (D-016 there). Fine for a prototype, but this app's data is bigger and more relational from the start.
 **Revisit if:** Riverpod adds more friction than it removes.
@@ -1622,7 +1622,7 @@ Entry format:
   - **Friends.**
   - **Everyone.**
   - `RecipeVisibility` gets a `friends` value (enums are stored by name, so no migration, D-020). What's in a shared group (5c) is seen by its members.
-- **Never online:** the food log and weight (D-063), receipts and their text, the pantry (until the owner asks for a shared one, 5c), the phone's settings (`app_settings`), timers.
+- **Never online:** the food log and weight (D-063), receipts and their text (amended by D-410: the food prices on them are, without the receipt), the pantry (until the owner asks for a shared one, 5c), the phone's settings (`app_settings`), timers.
 - **No online backup of "Only me" data for now.** The owner didn't choose one: ask again once accounts exist (5e). 1g's zip is the offline backup.
 - **Signed out, the app works as now.** An account is needed only to share with a group or friends.
 
@@ -2274,6 +2274,22 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 - **Empty Foods pages** have a button that adds the starter foods, which was only in ⋮. More → Progress has a line chart (it was a scale, but it's nutrition too). A food you added has the egg of Foods, not a person.
 **Rejected:** ⓘ on everything: a label that needs one gets a better name first.
 
+## D-410 (2026-12-30) Receipts set what food costs, by themselves, and everyone's receipts move the default (amends D-081, D-270; server change, no schema change)
+**The owner:** "their price, or the price of fast/restaurant food, might also be updated by other users … maybe have like a rolling average that discards old values", then "more accurate prices will come from receipts, so when scan a receipt, automatically update default value". Asked with a scene (Tue 5 Jan, a bell pepper for $1.29, the app had guessed $0.57) whether it should count for everyone: **"yes, help set default. note that the price will be a rough approximation because it will be different across different stores and brands … but having that rough estimate is better than no estimate"**.
+- **Which price counts, first to last:** one typed on the owner's own food (as before) → the owner's receipts → other people's → the built-in one (D-081). The built-in foods keep their nutrition; only the price moves.
+- **The owner's receipts:** the middle (median) of the newest 5 purchases of a food in the last year, so one sale doesn't throw it off. Nothing to tap. Undo of a receipt takes it back.
+- **The app's single items** (D-130: Banana, 2% milk …) follow their food's price while they still have the one the app gave them; one the owner typed stays. `item_prices` in `app_settings` says which prices are the app's.
+- **A line's price per kilogram** (`paidPrice`, `lib/domain/nutrition/receipt_prices.dart`): from its weight, volume or count; with no amount, one usual package of the food. **Left out when too far from the built-in price:** more than 4 times either way with a weight, volume or a printed count of pieces; 3 for one piece (a $1.29 pepper is 2.3 times the built-in one, D-060; a $3.99 bag of onions read as one onion is 13); 2 when the package size is a guess. On the owner's receipt of 18 Dec, 15 of 18 lines set a price; chives, a bag of potatoes and beef patties (matched as steak) are left out.
+- **Everyone's** (`price_reports`, `share_prices`, `food_prices` in `20261231000000_food_prices.sql`): while signed in, the phone sends its food, store, month and price per kilogram for this month and the five before. **Not sent:** the receipt, the day, what was printed, a store that isn't one of the app's known names (a typed one could say where somebody lives), wine, beer and liquor.
+- **A shared price counts only once two OTHER people bought the food** (Claude's choice, told to the owner): with one, you could tell whose receipt it was and that they bought it. Your own never counts in what you're told. **This protects against a look, not against trying:** someone with two accounts can send a price from one and work out the third person's from the middle. Each person counts once, with their newest month; the middle is taken. The phone then moves the built-in price towards it: the built-in one weighs as two people (one when it's a guess, D-081), and a price over 4 times off is ignored.
+- **On until turned off:** More → Account → "Share my food prices"; off removes what was sent. The receipt's review says that prices are shared, while they are.
+- The phone sends its whole set each time it changed, so nothing needs a queue, and asks for others' once in 20 hours. **A person with two phones that both have receipts: the last one to send wins** (rare; revisit if it happens).
+- **More → Foods** says "from your receipts" or "from people's receipts" next to a price.
+**Rejected:** averaging nutrition: a different kind or brand isn't a correction, and USDA's numbers don't go out of date. A chain's new menu is a jump, so an average would be wrong for both. Averaging in the odd price with the rest (the middle ignores it).
+**Not built, told to the owner:** nutrition fixes ("Suggest a fix" for basic foods; for fast food, the new number once two people entered the same), restaurant prices (receipts are only read for groceries), and **the owner's "later thing": tap almonds in More and see prices by store and brand**. The store is already kept on the server for it; brands aren't, as receipts often don't print them.
+- **Receipts already scanned** in the last six months are sent too, the first time a signed-in phone runs a build with this.
+**Revisit if:** prices look off for a food (first check which package size it assumed); more people join (raise the 2 in `food_prices`); or there are enough people for prices by area.
+
 ## D-415 (2026-12-30) Meal formulas: a meal built from parts, which plans fill in (builds D-105; schema v27, no server change)
 **The owner:** "implement meal formulas". What one is comes from D-105 (their two examples); D-107 and D-108 made the parts recipes and simple foods.
 - **A formula** has a name, the meals it's for, and up to any number of **parts**; each part picks 1 to 6 different dishes. The first part is the main dish. No dish twice in a meal, versions of a dish counted as one.
@@ -2289,3 +2305,27 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 **Not in it:** after Save plan, a meal no longer knows its formula, so Swap recipe on the Plan tab offers any recipe. Keeping it needs a column on `planned_meals`, which syncs with shared plans (a server migration).
 **Rejected:** formulas in the Recipes tab (they aren't something to cook from); a "Lunch side" tag for simple foods (the meals they're marked for already say it).
 **Revisit if:** the owner swaps dishes of a saved plan often, wants a formula more or less often, or wants formulas on a second device.
+
+## D-425 (2026-12-30) No help cards above content that already works without them
+**The owner:** "not fan of the help bubbles like "nothing planned yet"...".
+**Decision:** three are gone, with nothing in their place:
+- Plan, a period with no meals: "Nothing planned yet. Tap Plan meals to fill the days…".
+- Plan → Shared, a shared plan with no dishes: "Nothing planned yet. Add dishes with +…".
+- Plan → Month, a day with nothing in it: "Nothing planned yet." / "Nothing logged. Tap + to add what you ate." (`DayTotals` shows only when something counts).
+The "+" on each empty meal and the Plan meals button are right there.
+**Claude's reading of "like":** a card of explanation over a screen that works without it. **Kept:** cards that hold the way forward (New shopping period, Plan together, Continue with Google), Home's "Other people can see your recipes too" (said once, then OK), and the message in the middle of a page that is otherwise blank (Shopping, Pantry, Leftovers, Timers).
+**From now on:** don't add a help card above content.
+**Revisit if:** the owner wants the blank pages' messages gone or shorter too.
+
+## D-430 (2026-12-30) A new look in four colors, and a switch back to the old one: More → Theme (amends D-006's wallpaper colors; no schema change)
+**The owner:** "is there a way we can make the ui slightly more stylish and trendy in the way it looks and color scheme... maybe when you implement this, make sure it can be undone in case i dont like".
+- **More → Theme** has five looks; a tap changes the whole app at once. **Matcha** (leaf green, butter yellow; the standard one), **Raspberry** (deep pink, pistachio), **Blueberry** (blue violet, pink), **Tangerine** (orange, mint), and **Original**: exactly the app from before, wallpaper color and Android's font included. Going back is one tap, with nothing to install.
+- **What the new looks share** (`lib/app/looks.dart`): titles in Bricolage Grotesque and the rest in Figtree (both in `assets/fonts/`, open license); white cards on a very pale page instead of one tint over everything (dark mode: nearly black, with lifted cards); the "+" and what's chosen in the full accent color; chips, segments and search boxes as pills without lines; rounder cards, boxes and tick boxes.
+- **"Slightly":** only colors, fonts and shapes. Nothing moved and no spacing or text size changed, so every screen works as the owner knows it.
+- **Colors go through the same Material roles as before** (D-061), so a screen never asks which look is on. A new screen gets all five for free, as long as it takes its colors from `Theme.of(context).colorScheme` and doesn't name its own.
+- **Every text and background pair is tested** for contrast (4.5 or more), in each look, light and dark (`test/features/look_test.dart`).
+- **Saved** as `look` in `app_settings`. It's read before the first frame, so the app never opens in one look and jumps to another. Light or dark still follows the phone.
+- **A search box** (filled, round, no line) ends its decoration with `.borderless`, or the new looks draw a line around it: they set `enabledBorder` for all text boxes, which wins over a box's own `border`.
+**Claude's choices:** the colors and their names, the fonts, and that the new look is on after the update (the owner asked for it; Original is there for not liking it).
+**Rejected:** only a git revert as the way back (the owner would have to ask and wait for an install); wallpaper colors in the new style (they'd undo the picked color pairs; offer it if they miss their wallpaper's color); a new layout ("slightly").
+**Revisit if:** the owner settles on one (the others could go), wants their wallpaper's color in the new style, or never goes back to Original.

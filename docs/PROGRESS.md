@@ -8,13 +8,13 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ## Status as of 2026-12-30, evening (session "Meal formulas": meals built from parts, which plans fill in; D-415, L-415)
 - **The owner:** "implement meal formulas" (D-105's plan, not built until now).
-- **Where:** branch **`phase-1ai-meal-formulas`**, worktree **`B:\Personal\Meal-Plan_formulas`**, from `main` at `e6aff3e`. It contains `phase-1ah-clear-names` (`bd4ad78`): **merge it after that one.** The combining session merges it (D-330).
+- **Where:** branch **`phase-1ai-meal-formulas`**, worktree **`B:\Personal\Meal-Plan_formulas`**, from `main` at `e6aff3e`. It contains round 3, `combined-2026-12-30b` (`d83d65a`): **merge it after that one,** in round 4. The combining session merges it (D-330), then `phase-2d-plan-home-food`.
 - **Phone schema v27** (table `meal_formulas`). **No server change.** Once it's installed, no v26 build can go back on.
 - **What:** More → Meal formulas; the planner mixes them in; Plan settings → a meal → Main dish → Meal formulas; swaps on the proposed plan stay within a part. All of it in D-415.
 - **Code:** `lib/domain/planner/formulas.dart`, `chooseFormula` and the formula block in `planner.dart`, `mixAgain` in `plan_editor.dart`, `formula_repository.dart`, `lib/features/formulas/`.
 - **Tests:** TESTCOUNT_FORMULAS
-- **Seen as pictures from widget tests** at 384×832 dp: light, dark, and text size 1.5. **Not on the emulator or the phone.**
-- **Conflicts to expect:** `phase-2d-plan-home-food` changes `generatePlan` too. It wraps `fit:` inside `pickMain` and `pickExtras`; a formula's dishes go through those two, so they're covered. It adds a parameter next to `formulas:` in `PlanEditor` and `makePlan`, and has no schema step (v27 is this one). `phase-1aj-no-help-cards` and the new look touch `more_screen.dart` and the plan screens.
+- **Seen as pictures from widget tests** at 384×832 dp: in the new look (Matcha): light, dark, and text size 1.5 and 2. **Not on the emulator or the phone.**
+- **Conflicts to expect:** `phase-2d-plan-home-food` changes `generatePlan` too. It wraps `fit:` inside `pickMain` and `pickExtras`; a formula's dishes go through those two, so they're covered. It adds a parameter next to `formulas:` in `PlanEditor` and `makePlan`, and has no schema step (v27 is this one).
 - **To look at on the emulator:** v26 → v27 on its data. More → Meal formulas → New meal formula: Main dish → Any Sandwich, Add a dish → 3 × Any side, Lunch, Save. Plan meals → Settings → Lunch → Main dish → Meal formulas → Generate: a sandwich and 3 different sides every lunch. ⇄ on a side; tap the sandwich → Swap all dishes → Undo; Save plan; the shopping list has it all. Swipe the formula away, Undo. The search in the dish sheet with the keyboard up. Light and dark.
 - **Next steps:** the combined build, `main`, the phone with the owner's OK. **Ask the owner** after their try: are formulas planned often enough, and should Swap on a saved plan stay within the part (needs a server migration)?
 - **Merge message:**
@@ -27,11 +27,32 @@ enough on their own: you shouldn't need an earlier session's transcript.
   Schema v27, no server change. D-415, L-415.
   ```
 
+## Status as of 2026-12-30, evening (session "UI styling and color scheme refresh": a new look in four colors, with the old one a tap away; D-430)
+- **The owner:** "make the ui slightly more stylish and trendy in the way it looks and color scheme ... make sure it can be undone in case i dont like".
+- **Where:** branch **`phase-1ak-new-look`**, worktree **`B:\Personal\Meal-Plan_look`**, from `main` at `c7f5dc9`. No schema or server change, no new package; two fonts in `assets/fonts/` (0.5 MB). For the combined build (D-330). Not on a device.
+- **What:** More → **Theme**: Matcha (standard), Raspberry, Blueberry, Tangerine, and Original, the app exactly as it was. All of it, and why: D-430. Code: `lib/app/looks.dart`, `lib/features/more/look_screen.dart`.
+- **Tests:** **all 1428 passed** (`python tool/run_tests.py`, 290 s) at `60d84d9`, which has `combined-2026-12-30b` (`ea56be8`: clear names and no help cards) in it, so this run counts for those two as well. 16 are new. Analyze (in pieces: the whole of `lib/features` at once crashed again, L-310) and format clean.
+- **Seen as pictures from a widget test** (`scratch/pics.sh` in the worktree): 29 screens in Matcha, light; the same in Blueberry, dark; the main ones in the rest. After the merge the main screens again, in all five, and at 1.5 times the text size in Matcha and Original: both cut off the same few things (filter chips, a day's heading), so the new fonts make nothing worse.
+- **When merging:**
+  - The app's theme is no longer `buildTheme` in `app.dart` but `themeFor` in `looks.dart`. `_originalTheme` there must stay as it is.
+  - A new search box on another branch (filled, round, `BorderSide.none`) needs `.borderless` after its `InputDecoration(...)`, or it gets a line around it. A text box with `InputBorder.none` needs that as `enabledBorder` and `focusedBorder` too.
+  - Likely conflicts, all small: the imports of `library_screen.dart`, `social_parts.dart`, `dish_picker.dart`, `plan_pickers.dart`, `pantry_screen.dart` (one line each); `more_screen.dart` with `phase-1ah-clear-names` (Theme sits after Timers).
+- **On the emulator:** the app opens in Matcha; More → Theme, tap each one: the whole app changes at once. Close the app and open it again: no flash of another look. Original: compare with a picture from before (wallpaper color, Android's font). Dark mode. The largest font size on Plan and Shopping. A photo recipe's page and Home with real photos.
+- **To ask the owner:** which one they like, and whether they miss their wallpaper's color.
+- **Merge message:**
+  ```
+  Merge phase-1ak-new-look: a new look in four colors, the old one kept
+
+  New fonts, white cards on a pale page, pill-shaped chips and a full
+  accent color. More -> Theme picks Matcha, Raspberry, Blueberry or
+  Tangerine, or Original, which is the app exactly as it was. No schema
+  change. D-430, L-430, L-431.
+
 ## Status as of 2026-12-30, evening (session "Clearer labels": new names and shorter texts across the app; D-405, D-406, L-405)
 - **The owner:** "library should say recipes instead … my foods implies i own all them … go through the app and see where labels can be made more [intuitive] … long descriptive text, consider either shortening or maybe better putting in a help button", and "if there are any visual elements that might be made more intuitive, feel free to do that as well".
-- **Where:** branch **`phase-1ah-clear-names`**, worktree **`B:\Personal\Meal-Plan_names`**, from `main` at `f243738`. **No schema or server change (v26).** Not on the emulator or the phone. The combining session merges it (D-330), **before** `phase-1aj-no-help-cards` (built on it), `phase-1ai-meal-formulas` and `phase-5k-receipt-prices`.
+- **Where:** branch **`phase-1ah-clear-names`**, worktree **`B:\Personal\Meal-Plan_names`**, from `main` at `f243738`. **No schema or server change (v26).** Not on the emulator or the phone. The combining session merges it (D-330), **before** `phase-1ai-meal-formulas` and `phase-5k-receipt-prices`. `phase-1aj-no-help-cards` (from `main`) can go before or after it: where they conflict (`_Intro`, `_SharedIntro` in `plan_screen.dart`), take its deletion.
 - **What:** the table of old and new names is in D-405; ⓘ, the Regenerate button and the new icons in D-406. The older sections below still use the old names: Library = Recipes, My foods = Ingredients, Restaurant & store = Takeout & ready-made, single item = simple food, Goes with = Suggested sides, Mine = My plan, Not claimed = Needs a cook.
-- **Tests:** TESTCOUNT
+- **Tests:** 1412 passed in the full run on `bd4ad78` (1411 and one new; only docs changed since); analyze clean, formatted.
 - **Seen as pictures from widget tests** (87 screens at 384×832 dp): light, dark, and text size 1.5 and 2. Two labels were cut off at large text and are fixed (L-405).
 - **Conflicts to expect:** texts in `plan_settings_screen.dart`, `plan_result_screen.dart` (Regenerate moved from the app bar to the bottom row), `foods_tab_bar.dart`, `own_foods_screen.dart`, `bought_foods_screen.dart`, `meal_sheet.dart`. A branch that adds texts takes the new names.
 - **To look at on the emulator:** the bottom bar and More; Foods, both tabs and ⋮ (Remove simple foods, Undo); a recipe's Suggested sides → Pick sides; Plan meals → Settings (ⓘ at the top, Dishes) → Generate → Regenerate, ⇄ on a dish, Save plan; a shared dish that Needs a cook; Meal times & reminders → ⓘ; the pantry and shopping list when empty; Account → ⓘ. Light and dark.
@@ -47,16 +68,59 @@ enough on their own: you shouldn't need an earlier session's transcript.
   scrolls at large text sizes. No schema change. D-405, D-406.
   ```
 
+## Status as of 2026-12-30, evening (session "Crowd-updated food nutrition and prices": receipts set food prices, and share them; D-410; server NOT applied; waiting for the combined build)
+- **The owner:** when a receipt is scanned, update the default price by itself, for everyone. What and why: D-410.
+- **Where:** branch **`phase-5k-receipt-prices`**, worktree **`B:\Personal\Meal-Plan_prices`**. **No schema change.** Numbers: D-410, L-410, L-411.
+- **Code:** `lib/domain/nutrition/receipt_prices.dart` (the rules), `lib/data/repositories/price_repository.dart`, `usePrices` in `food_match.dart`, `lib/features/account/share_prices.dart` (the switch and the note), `_startOwnFoods` in `app.dart`.
+- **Server: not applied.** `supabase/migrations/20261231000000_food_prices.sql` with `supabase/checks/food_prices_rls.sql`: tried on the real server and rolled back (L-312), all 24 checks passed, nothing left behind. The app works without it: only your own receipts count then.
+- **Also fixed:** the "Goes with" sheet and a recipe page could share one stream (L-410).
+- **Tests:** all **1440** pass at `654bb65` (29 new; `python tool/run_tests.py`, 396 s); after it only docs and a SQL comment changed. Analyze clean on the changed folders, format clean. No mutation check.
+- **Not on the emulator or the phone.** To look at there:
+  1. Scan (or type in by a test receipt) "BELL PEPPER 1.29". Open a recipe with a bell pepper: its cost goes up. More → Foods → search "bell": "from your receipts". Undo the receipt: both go back.
+  2. More → Account → "Share my food prices", light and dark; the note on a receipt's review, gone with the switch off.
+  3. A recipe open, edit it, save: the page shows the new numbers (L-410).
+  4. More → Foods → Banana keeps a typed price after a receipt with bananas.
+  5. With the server part: **no shared price shows with today's two accounts, and that's not a bug.** It takes three: two who bought the food, seen by a third. What can be seen with two is that `price_reports` gets the phone's rows, and loses them with the switch off. The third person is a test in `test/features/receipt_prices_test.dart`.
+- **Conflicts to expect:** `phase-1ah-clear-names` changes wording in `receipt_screen.dart` and `own_foods_screen.dart`; here they got one line and one tile.
+- **Next steps:** the combining session merges it, asks the owner about the server part and applies it. Then the owner's try: scan the next grocery receipt, and look at a recipe that uses something from it.
+- **Merge message:**
+  ```
+  Merge phase-5k-receipt-prices: receipts set what food costs
+
+  A scanned receipt's prices replace the built-in ones in recipes, plans
+  and the shopping list, by themselves. While signed in they also help set
+  everyone's default, without a name, once two other people bought the
+  food. A switch on Account turns that off. Needs the server's
+  20261231000000_food_prices.sql for the shared part; still schema v26.
+  D-410, L-410, L-411.
+  ```
+
 ## Status as of 2026-12-30, 10:30 (session "Resume merging and building changes": rounds 1 and 2 of the combined build are in `main` and on the phone; D-330)
 - **This is the combining session.** Everything finished so far is merged. **The sections below that call these branches "waiting" or their server part "not applied" are out of date.**
 - **Round 2 is in `main`** (`affb8e6`; **schema v26**, **1411 tests**, all passed on `ba3e67b`, the same code): post photos, plan invites, leftovers, board photos, person posts, recipe menu.
 - **Tried on the emulator** (real server): v25 to v26 on its data; a post with several photos (add, take out, swipe, delete); a board post with photos (full screen, double-tap zoom, list picture, edit, delete); Posts on My page and on a friend's page; New shared plan, Invite, Invited taken back, delete; the recipe clock with the timer bar and Undo; Copy this recipe; leftovers by hand and from a meal marked Made. Dark mode for the recipe, timers, share sheet, plan and leftovers. Test posts, plan, meal and leftovers deleted again.
 - **Found and fixed there:** with photos added, the keyboard covered Post on "Share what you made" (`SheetScaffold` has a `footer` that stays in view). In the full run: a crash on leaving someone's page (L-395).
-- **Not tried on a device:** answering a plan invite (Join and No, the number on Shared, the bell line: needs round 2 on both accounts), pinching with two fingers, the camera, Freezer in Leftovers, the clock hiding with the keyboard. From round 1: "+" on Shopping without a period, Send my code's share sheet, Make a new code, Add a version from a photo, a real camera on a real page.
+- **Tried between the phone and the emulator, 2026-12-30 17:00** (both on `ba3e67b`; the owner: "you are welcome to do round 2 testing right now"): plan invites both ways (the 1 on Shared, Library and the bell, Answer, Join, No, asking again after a No), and a post with a camera photo seen on the phone. On the emulator: Freezer to Fridge in Leftovers, the clock hiding with the keyboard. No errors in either log. My test plan, post and leftover are deleted. The owner's "Test Plan 1" stays, with the emulator's account in it (it joined by their invite).
+- **Not tried on a device:** pinching with two fingers, the phone's own camera. From round 1: "+" on Shopping without a period, Send my code's share sheet, Make a new code, Add a version from a photo, a real camera on a real page.
 - **The phone has round 2 since 2026-12-30 10:29:22** (the owner: "install"): code of `ba3e67b`, **v26**, SHA-1 `ad89f095…4f11`, the same on the phone, `firstInstallTime` kept. Not opened there by Claude. No v25 build can go back on. The emulator has the same code (x86_64).
 - **Server: all four new migrations are applied** (with the owner's yes): 20261230300000, 400000, 500000, 600000. All 490 checks passed on the live server.
 - **To ask the owner some time:** Home's "+" lies over a post's Comment button at some scroll positions; the Timer button next to Add to plan, now that the clock is there (D-385); recipe photos losing their place too (L-370); eaten leftovers in the day's calories (D-350).
-- **Next steps:** the owner's try, by the scenes in the sections below, plan invites with both accounts first.
+- **Next steps:** the owner's try, by the scenes in the sections below.
+
+## Status as of 2026-12-30, 17:20 (session "Help bubble placeholder text": three help cards gone; D-425)
+- **Where:** branch **`phase-1aj-no-help-cards`**, worktree **`B:\Personal\Meal-Plan_nohelp`**, from `main` at `1837131`. No schema or server change. **Not on the emulator or the phone.** The combining session merges it (D-330).
+- **What:** "Nothing planned yet" on Plan and Plan → Shared, and the empty day's card on Plan → Month, are removed.
+- **Tests:** plan, plan_week, shared_plans, calendar and app_smoke pass (65); `lib/features/plan` and `lib/features/calendar` analyze clean. **Full run still to do**, in the combined build.
+- **Conflict to expect:** `phase-1ah-clear-names` reworded `_Intro` and `_SharedIntro` in `plan_screen.dart`: take the deletion. It changes the same test files too.
+- **On the emulator:** a new shopping period with no meals: the first day is at the top, no card. Plan → Month, an empty day: its heading, Weight, then the meals. Light and dark.
+- **Merge message:**
+  ```
+  Merge phase-1aj-no-help-cards: no "Nothing planned yet" cards
+
+  The help cards on an empty plan, an empty shared plan and an empty day
+  in Month are gone; the "+" on each meal is enough. No schema change.
+  D-425.
+  ```
 
 ## Status as of 2026-12-29, late (session "Recipe timer button": the recipe page's clock button, menu names, copying a recipe as a version; D-385 to D-387)
 - **Where:** branch **`phase-1ag-recipe-menu`**, worktree **`B:\Personal\Meal-Plan_timercorner`**, from `main` at `3905417`. No schema or server change. **Not on the emulator or the phone.** The combining session merges it (D-330).
@@ -244,7 +308,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **Board photos** is written, short tests and full run still to do. It contains post photos (`ebdd8e8`) and board search (`3d1c5ba`). Its session reports that both photo migrations together passed all 8 check files on the server, rolled back (447 checks).
 - **Unsave** (`phase-5j-unsave`) is finished at `7a4c6a0` (D-400), full run still to do: tapping a filled bookmark removes the saved copy, with Undo. **When merging:** none of the bookmark buttons may go back to `saved ? null`: `_OtherTile` in `social_parts.dart` (tile counts), `_SaveButton` in `feed_parts.dart` (post photos), `PostRecipeCard` in `board_parts.dart` (board photos), "In your recipes" in `recipe_screen.dart`.
 - **Unsave, on the emulator:** Library → Friends → a person → bookmark a recipe, tap again → "Removed from your recipes", Undo brings it back. The same on Home's Saved, the recipe's page and a board post's recipe. A recipe of your own with the same name must stay.
-- **Next free doc numbers: D-420 and L-420.** CLAUDE.md points here. Taken: everything up to D-306 and L-314 (L-311 is free), D-307 and L-315 to L-319 (tile counts), D-310 to D-319 and L-320 to L-329 (5e), D-320 to D-329 and L-330 to L-339 (Boards), D-330, and 340 to 419 for both, in the blocks in the table above and: clear names 405 to 409 (`phase-1ah-clear-names`, being built), receipt prices 410 to 414 (`phase-5k-receipt-prices`, being built), meal formulas 415 to 419 (`phase-1ai-meal-formulas`, being built), friends menu 340 to 344, plan invites 345 to 349, leftovers 350 to 354, recipes from photos 355 to 359, post photos 360 to 364.
+- **Next free doc numbers: D-435 and L-435.** CLAUDE.md points here. Taken: everything up to D-306 and L-314 (L-311 is free), D-307 and L-315 to L-319 (tile counts), D-310 to D-319 and L-320 to L-329 (5e), D-320 to D-329 and L-330 to L-339 (Boards), D-330, and 340 to 434 for both, in the blocks in the table above and: clear names 405 to 409 (`phase-1ah-clear-names`, being built), receipt prices 410 to 414 (`phase-5k-receipt-prices`, being built), meal formulas 415 to 419 (`phase-1ai-meal-formulas`, being built), planning around food at home 420 to 424 (`phase-2d-plan-home-food`, being built), no help cards 425 to 429 (`phase-1aj-no-help-cards`, being built), new look 430 to 434 (`phase-1ak-new-look`, being built), friends menu 340 to 344, plan invites 345 to 349, leftovers 350 to 354, recipes from photos 355 to 359, post photos 360 to 364.
 - **The Medium Phone emulator was closed** at about midnight with the owner's OK, to free memory; start it again for the combined test. The Reminders app and its data on it must stay (no uninstall, no `pm clear`).
 - **Full test runs go by turns** given out by this session (the PC had 0.9 GB of memory free at 23:22): board search, recipes from photos, home plus, friends menu, post photos, plan invites, tile counts, no cook mode, add without a period, food tabs, leftovers, board photos, recipe menu, person posts, unsave, home plus again. Board search's passed (333 s); recipes from photos' too (283 s). **Since 23:56 the sessions pass the turn on themselves** in this order from home plus on, and message the combining session with the result; a failure goes to the end of the line.
 - **Likely conflicts:** `library_screen.dart` (friends menu, recipes from photos, tile counts, home plus, which renames the Library's Mine to "My recipes"), `recipe_screen.dart` and `router.dart` (food tabs, no cook mode, recipe menu) and `feed_parts.dart` (tile counts, post photos).
@@ -1711,7 +1775,7 @@ The owner said "continue with app"; 1b2 still hasn't been tried on the phone (no
 | `data/repositories/plan_repository.dart` | `savePlan(locked:)`; `changeRecipe` on leftovers makes them a meal of their own and `_shareServings` takes the source's extra servings back; `deleteMeal`/`restoreMeals` do the same for leftovers alone; `setPeople` (servings move with people); `watchMeal(id)`; `startingSettings()` is a `get()` query (L-036) and `startingSettingsOf(presets)`/`presetOrder` are static for providers. |
 | `features/plan/plan_providers.dart` | `clockProvider` (tests override it), `calendarProvider((from, to))`, `mealProvider(id)`, `plansProvider((from, to))`, `presetsProvider`, `startingSettingsProvider` (sync, from the presets), `recipeSearchProvider(query)`. |
 | `features/plan/plan_format.dart` | `shortDay` ("Tue 15 Dec"), `dayHeading` ("Today · …"), `dayChip`, `mealName` ("Thursday's dinner"), `periodRange`, `plural`, `shortWeekday`, `describeSettings` (the summary line). |
-| `features/plan/plan_screen.dart` | The calendar: `_Intro` card while nothing is planned, `_DaySection` (heading, `_Badge`s for people and shopping, "+"), `_MealTile`. Refreshes "today" on resume (`AppLifecycleListener`). |
+| `features/plan/plan_screen.dart` | The calendar: `_DaySection` (heading, `_Badge`s for people and shopping, "+"), `_MealTile`. Refreshes "today" on resume (`AppLifecycleListener`). |
 | `features/plan/meal_sheet.dart` | `showMealSheet`: live via `mealProvider`; status segments, people/servings `_Counter`s, Lock; Open / Another recipe / Move / Delete close it and run with the outer context. |
 | `features/plan/plan_pickers.dart` | `pickMealTime` (day chips for 14 days + meal chips → `MealKey`), `pickRecipe` (search sheet → `RecipeCard`). |
 | `features/plan/add_meal.dart` | `addMealInteractive`: used by a day's "+" and "Add to plan" on the recipe page (`recipe_screen.dart`). |
