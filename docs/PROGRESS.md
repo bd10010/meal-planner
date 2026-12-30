@@ -21,6 +21,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | `phase-3a-leftovers` | `_leftovers` | schema v26 |
 | `phase-5f-board-photos` (D-370 to D-374), after board search and post photos | `_boardphotos` | server: `20261230500000_board_photos.sql`, after the two above |
 | `phase-5i-home-plus` (D-365 to D-369) | `_plus` | no |
+| `phase-5e-person-posts` (D-395 to D-399) | `_personposts` | server: `20261230600000_person_posts.sql`, last |
 | `phase-1ae-food-tabs` (D-375 to D-379) | `_foodtabs` | none so far |
 | `phase-1af-no-cook-mode` (D-380 to D-384) | `_nocook` | none so far |
 | `phase-1ag-recipe-menu` (D-385 to D-389) | `_timercorner` | none so far |
@@ -47,7 +48,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **No cook mode, on the emulator:** a recipe's ⋮ goes Edit, then Send, with no Cook mode. Start a timer from a step: the "Started…" message sits above the timer bar.
 - **Add without a period** (`phase-1ad-add-without-period`) is finished at `d10d6ed` (now D-390, L-390), full run still to do. **When merging:** `ShoppingTrip.chosen` / `isChosen` became `ShoppingTrip.own` / `isOwn`; a new use of the old names in another branch breaks without a git conflict, so search for them after each merge. Likely conflict: `shopping_providers.dart` with leftovers.
 - **Add without a period, on the emulator** (no period from today on, no chosen recipes, no shared plan list): Shopping → "+" → "paper towels" → it's on "Your list". Undo brings back "No shopping period yet". Add two, tick one: it stays, struck through. Make a period: the unticked one moves to its list.
-- **Next free doc numbers: D-395 and L-395** (CLAUDE.md still says 365).
+- **Next free doc numbers: D-400 and L-400** (CLAUDE.md still says 365).
 - **Full test runs go by turns** given out by this session (the PC had 0.9 GB of memory free at 23:22): board search, recipes from photos, home plus, friends menu, post photos, plan invites, tile counts, no cook mode, add without a period, then whoever asks.
 - **Likely conflicts:** `library_screen.dart` (friends menu, recipes from photos, tile counts, home plus, which renames the Library's Mine to "My recipes"), `recipe_screen.dart` and `router.dart` (food tabs, no cook mode, recipe menu) and `feed_parts.dart` (tile counts, post photos).
 - **Next steps:** when 3 to 5 are ready, make a combined branch from `main` in a worktree of its own, merge them one at a time, run the whole suite, then the server migrations in date order (the owner's OK first), one x86_64 split build on the emulator, fixes, `main`, and the phone with the owner's OK.
