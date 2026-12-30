@@ -36,11 +36,16 @@ class SheetScaffold extends StatelessWidget {
     required this.title,
     required this.child,
     this.actions = const [],
+    this.footer,
     this.avoidKeyboard = false,
   });
 
   final String title;
   final Widget child;
+
+  /// Stays in view below [child], which scrolls: the button that finishes a
+  /// sheet too tall to fit above the keyboard.
+  final Widget? footer;
   final List<Widget> actions;
   final bool avoidKeyboard;
 
@@ -77,6 +82,11 @@ class SheetScaffold extends StatelessWidget {
               child: child,
             ),
           ),
+          if (footer case final footer?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+              child: footer,
+            ),
         ],
       ),
     );

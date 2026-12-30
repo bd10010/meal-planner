@@ -1,7 +1,7 @@
 import 'package:meal_planner/data/sync/sync_backend.dart';
 import 'package:meal_planner/domain/boards/boards.dart';
 
-/// `20261230200000_boards.sql` in memory, for [FakeSyncServer]: the same
+/// `20261230200000_boards.sql` and `20261230500000_board_photos.sql` in memory, for [FakeSyncServer]: the same
 /// rules, errors and answers.
 class FakeBoards {
   FakeBoards({required this.stamp, required this.author, required this.recipe});
@@ -58,7 +58,22 @@ class FakeBoards {
     'remove_board_reply',
     'restore_board_reply',
     'board_vote',
+    'removed_board_photos',
+    'forget_board_photos',
   };
+
+  /// Posts that went more than a day ago, by id: a test says when.
+  final longGone = <String>{};
+
+  /// Whether everyone may see [path]: a live post of its owner's has it.
+  /// [owner]: that account's profile id.
+  bool shows(String path, String? owner) => posts.values.any(
+    (p) =>
+        _live(p) &&
+        _live(boards[p['board']]) &&
+        p['author'] == owner &&
+        (p['photos']! as List).contains(path),
+  );
 
   static bool _live(Map<String, Object?>? row) =>
       row != null && row['deleted_by'] == null;
@@ -119,6 +134,7 @@ class FakeBoards {
       'author': author(p['author']),
       'title': p['title'],
       'body': whole || body.length <= 280 ? body : body.substring(0, 280),
+      'photos': p['photos'],
       'recipe': recipe(user, p['recipe'] as String?),
       'created_at': p['created_at'],
       'edited': p['edited'] == true,
@@ -204,6 +220,17 @@ class FakeBoards {
         throw const SyncRejected('bad_post');
       }
       return title;
+    }
+
+    /// Null: not sent, as by a build that doesn't know them.
+    List<Object?>? photos() {
+      final photos = p['p_photos'] as List?;
+      if (photos != null &&
+          (photos.length > maxBoardPhotos ||
+              photos.any((x) => !'$x'.startsWith('$user/')))) {
+        throw const SyncRejected('bad_post');
+      }
+      return photos == null ? null : [...photos];
     }
 
     void replyText() {
@@ -309,6 +336,7 @@ class FakeBoards {
       case 'add_board_post':
         _liveBoard(p['p_board']);
         final text = title();
+        final sent = photos() ?? const [];
         posts.putIfAbsent(
           id,
           () => {
@@ -317,6 +345,7 @@ class FakeBoards {
             'title': text,
             'body': body,
             'recipe': p['p_recipe'],
+            'photos': sent,
             'created_at': stamp(),
           },
         );
@@ -328,10 +357,27 @@ class FakeBoards {
         final row = _livePost(id);
         mustWrite(row);
         final next = {'title': title(), 'body': body, 'recipe': p['p_recipe']};
-        if (next.entries.any((e) => row[e.key] != e.value)) {
-          row.addAll({...next, 'edited': true});
+        final kept = photos() ?? row['photos']! as List;
+        if (next.entries.any((e) => row[e.key] != e.value) ||
+            '$kept' != '${row['photos']}') {
+          row.addAll({...next, 'photos': kept, 'edited': true});
         }
         return _postCard(id, user, me);
+      case 'removed_board_photos':
+        return [
+          for (final MapEntry(key: post, value: row) in posts.entries)
+            if (longGone.contains(post) &&
+                row['author'] == me &&
+                (row['photos']! as List).isNotEmpty)
+              {'id': post, 'photos': row['photos']},
+        ];
+      case 'forget_board_photos':
+        for (final post in p['p_ids']! as List) {
+          if (longGone.contains(post) && posts[post]!['author'] == me) {
+            posts[post]!['photos'] = const <Object?>[];
+          }
+        }
+        return null;
       case 'remove_board_post':
         final row = _livePost(id);
         mustKeep(row['board'], row);

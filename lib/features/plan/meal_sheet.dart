@@ -13,6 +13,8 @@ import '../calendar/calendar_providers.dart' show rangeLogProvider;
 import '../common/amount_parts.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
+import '../leftovers/leftover_parts.dart';
+import '../leftovers/leftover_providers.dart';
 import '../library/share_made_sheet.dart';
 import '../recipe/versions_parts.dart';
 import 'plan_format.dart';
@@ -227,6 +229,7 @@ class _MealSheet extends ConsumerWidget {
         ? const <RecipeVersion>[]
         : ref.watch(recipeVersionsProvider(recipeId)).value ?? const [];
     final versionsHint = versionHint(versions);
+    final leaves = ref.watch(leftOfMealProvider(id)).value != null;
     final storage =
         bought == null ||
             recipeId == null ||
@@ -310,7 +313,10 @@ class _MealSheet extends ConsumerWidget {
             more: 'More people',
             onChanged: (n) => repo.setPeople(meal.id, n),
           ),
-          if (meal.mode == MealMode.cook)
+          // Once it's cooked, what's left over takes its place (D-350).
+          if (leaves)
+            LeftoverCounter(mealId: meal.id)
+          else if (meal.mode == MealMode.cook)
             MealCounter(
               label: 'Servings to cook',
               value: meal.servings,

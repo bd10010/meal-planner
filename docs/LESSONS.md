@@ -1055,6 +1055,11 @@ There's no local database (no Docker), and `db push --dry-run` only lists the fi
 **Root cause:** two recipes with the same score are sorted by id, and ids are random. Half the time the one looked for stood above the list's place, and `homeDownTo` only scrolled down.
 **Fix:** `homeDownTo` (`test/social_app.dart`) starts from the top: 12 of 12.
 **Rule:** before blaming a merge, run the failing test several times on both sides. And read `run_tests.py`'s last line ("ALL PASSED"), never just the number of passes: that number went into the docs once with a failure next to it.
+## L-350 (2026-12-29) The empty shopping list overflows at 2× text size (found, not fixed)
+**Symptom:** a widget test of the Leftovers tab at text scale 2 failed with "A RenderFlex overflowed by 712 pixels on the bottom". Leftovers was fine: the overflow came from Shopping → List with no shopping period, which the test passes through on its way.
+**Not fixed:** it's older than this branch, and the owner's phone doesn't use 2× text. The empty state needs to scroll (as `leftovers_screen.dart`'s `_Empty` does).
+**Rule:** when testing large text, set `textScaleFactorTestValue` once the screen under test is open, and call `takeException()` after each step to see which screen it was.
+
 ## L-355 (2026-12-29) One more row made a sheet too tall: "Add a version" overflowed by 30 px
 **Symptom:** a fifth row (From a photo) in the "Add a version" sheet: `RenderFlex overflowed by 30 pixels` in a widget test at the phone's size.
 **Root cause:** a bottom sheet without `isScrollControlled` gets at most 9/16 of the screen, here about 358 dp of content. A plain `Column` doesn't scroll.
@@ -1077,8 +1082,20 @@ Rules written on ideal line positions passed at once. Real recognition then show
 **Root cause:** as L-308, with another file: each part copies its compiled code to the same place in `build/test_cache/`, and two did it at the same moment. With the PC busy, 12 s apart isn't always enough. The part then hangs until its limit instead of ending.
 **Rule:** a minute into a full run, look at the first lines of `scratch/tests/part*.txt`; with a `PathExistsException` there, stop that run and start again. The script already says NOT PASSED: a part that didn't finish counts as not tested.
 
+## L-370 (2026-12-29) A photo from the picker still says where it was taken
+**Found** by reading, before anything went live: `image_picker` makes the photo smaller but copies its Exif data over (`ExifDataCopier.java`), GPS position, date and phone included. From the gallery Android usually takes the position out; from the camera, with "Location tags" on, it doesn't. A board post shows its photos to everyone, so it could have said where the owner lives.
+**Fix:** `withoutPhotoDetails` (`lib/domain/photos/photo_details.dart`) in `postPhotoPickerProvider`. It keeps the picture, its colors and which way up it goes (without that, photos lie on their side).
+**Not covered:** photos of **recipes** still go up as they are (`SyncService._sendPhoto`), and friends or everyone can see those. The owner has been told; the same function would do it there. Photos that are in the bucket already would need sending again.
+**Rule:** any photo other people can see goes through `withoutPhotoDetails` first.
+
 ## L-390 (2026-12-29) A "+" that did nothing: a disabled FloatingActionButton looks just like a working one
 **Symptom:** the owner tapped "+" on the shopping list and nothing happened, no message either.
 **Root cause:** `ShoppingFab` passed `onPressed: null` whenever there was no list to show, meant for loading, but also true with no shopping period. Material doesn't gray out a disabled floating button. The test for "no shopping period" never tapped it.
 **Fix:** D-390; null now only while loading.
 **Rule:** a floating button is never disabled for a state that lasts: it works, says why not, or isn't there. Test each screen's "+" in its empty state too.
+
+## L-395 (2026-12-30) Leaving someone's page threw: a lazy `late final` TabController was first made in `dispose`
+**Symptom:** three tests of the round 2 build ("Looking up a deactivated widget's ancestor is unsafe"), all closing the page of someone who isn't a friend. Two of them then hung until the time limit.
+**Root cause:** `late final _tabs = TabController(vsync: this, …)` is made on first use. Only a friend's page has tabs (D-395), so on other pages the first use was `_tabs.dispose()`, too late to ask for a ticker. The branch's own tests had never been run.
+**Fix:** made in `initState`, as `library_screen.dart` already did.
+**Rule:** anything that takes `vsync: this` or `context` is made in `initState`, never as a lazy `late final`.

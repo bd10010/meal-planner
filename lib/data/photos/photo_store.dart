@@ -37,6 +37,15 @@ class PhotoStore {
     return 'photos/$name';
   }
 
+  /// A second file with the same photo, for a copied recipe (D-387), so
+  /// changing one recipe's photo leaves the other's. Null when it's gone.
+  /// Synchronous, like [saveBytes].
+  String? copy(String relativePath) {
+    final f = file(relativePath);
+    if (!f.existsSync()) return null;
+    return saveBytes(f.readAsBytesSync(), p.extension(relativePath));
+  }
+
   /// Saves [bytes] at [relativePath] (`photos/<uuid>.jpg`): a photo that
   /// keeps its name from another phone (5c-1). Synchronous, like
   /// [saveBytes].

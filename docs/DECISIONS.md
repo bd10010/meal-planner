@@ -2028,7 +2028,7 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 - **For friends only**, on a public account too: what you cook has been private until now. The card about being seen says "unless you share it".
 - **Whose recipe:** a post about a copy you saved leads to the original while you can open it (`recipes.copied_from`, schema v25, on this phone only). Copies saved before v25 lead to your copy.
 - **An Only me recipe:** friends see its name and can't open it; the sheet says so.
-- A photo is optional; without one the recipe's own is shown. No editing: delete it and post again.
+- A photo is optional (several since D-360); without one the recipe's own is shown. No editing: delete it and post again.
 **Rejected:** posting on Made (the owner chose "posts you choose to share").
 
 ## D-313 (2026-12-29) People you may know (5e)
@@ -2092,6 +2092,33 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 - The text sent with a code now says "Library → Friends → ⋮ → Type a code".
 **Revisit if:** the owner looks for My page somewhere else, such as under More.
 
+## D-345 (2026-12-29) Inviting a friend to a shared plan from the friends list; invites are answered on Plan → Shared (adds to D-281's codes; server change, no schema change)
+**The owner:** "when i invite someone to a shared plan, i want to be able to select from friends list. also, where in app can i see plan invites and incoming friend requests?" Friend requests were already in Library → Friends and the bell; plan invites were nowhere, as an invite was only a text with a code.
+**Claude's choices:**
+- **Invite** (the people strip, ⋮, People, "Made …") opens your friends, each with Invite. A tap asks at once; a tap on Invited takes it back; "On the plan" for who's in it. **Send a code** is under them, for anyone else, as before.
+- **They're asked, not added:** the friend sees "Ben invited you to Game night", No and Join, above whatever Plan → Shared shows (List and Month), one at a time, newest first. A number on the Shared tab, and a line in the bell that leads there.
+- **Anyone on the plan can ask their own friends,** as anyone could already pass the code on. Nobody is told about a No; asking again is allowed.
+- **An invite stops counting** when the plan is deleted or over, or when who asked has left the plan or isn't a friend any more. Joining with the code answers it.
+- Asked of the server when Shared is tapped or pulled down and when the app comes back, like friend requests (D-303). No phone notification (D-310).
+**Rejected:** adding friends without asking (their plan and shopping list would change by itself).
+**Not done:** the same for shared pantries, which still use a code only. Ask the owner.
+
+## D-350 (2026-12-29) The leftovers list (3a, schema v26): Shopping → Leftovers, filled by marking meals Made
+**The owner:** "do leftovers list". They asked for it in D-039, item 8 ("what's left, when it expires, 'eaten'"). The details are Claude's; the owner hasn't tried it yet.
+**Decision:**
+- **Where:** a third tab in Shopping: List | Pantry | **Leftovers** (as D-321 put the pantry there), with its own "+".
+- **It fills itself.** Marking a cooked meal Made (by hand, or by "Count meals as made") leaves what was cooked less what its people ate, with the owner's portion (D-140). Under one serving is the bit extra from rounding up, and isn't listed. Un-marking takes the dish off; marking it again brings it back with what was eaten still off.
+- **Made meal's sheet:** "Servings left over (−) 3 (+)" in place of "Servings to cook" (what's cooked is cooked), since plans cook only what they need and the pot often holds more. A shared dish's sheet has both. Later changes to the meal (servings, people, portion, recipe) move the dish by the difference.
+- **Not from:** single items (a bag of chips; restaurant food does count), and shared dishes someone else makes (the cook's phone has them, D-279).
+- **How long it keeps:** the recipe's fridge days, else 3 (D-048), from the day it was cooked. No date in the freezer; out of it, a fresh date from that day, as in the pantry.
+- **Taking it off:** a button "Ate 1"; swipe right "All eaten", left "Thrown out" (the pantry's gestures); a tap opens the sheet (servings, Fridge/Freezer, date, recipe, Delete). All with Undo.
+- **Planned leftovers:** a dish says "Planned for tomorrow's lunch". That meal takes its servings when it's marked Made. Eating from the list on the day of such a meal marks that meal Made, so nothing is taken twice; the button then says that meal's servings.
+- **Once a meal is Made, its servings to cook no longer change** when a leftovers meal planned from it is deleted or resized: what's cooked is cooked. (Before that they still do, D-032.)
+- **Data (v26):** `leftovers` and `leftover_uses` (what a leftovers meal took, as `pantry_uses`), on this phone only, not synced. The list starts empty.
+**Not yet:** the planner using what's really left first, a warning before something expires, the "From the freezer" meal picking a frozen dish (the rest of 3a); food eaten from the list that wasn't planned isn't put in the food log.
+**Rejected:** counting leftovers straight from the plan without Made (it would list food never cooked); a tab in the bottom bar (five already).
+**Revisit if:** the owner doesn't mark meals Made (the list stays empty then), wants leftovers shared with a shared pantry, or wants eaten leftovers logged.
+
 ## D-355 (2026-12-29) Recipes from a photo (2c): the scanner, the page put in reading order, then the copied-text rules (no schema change)
 **The owner:** "do recipes from a photo". The details are Claude's, within D-004 (on the phone, rules, always a review) and D-026 (photos become text for the same reader).
 **Decision:**
@@ -2121,11 +2148,31 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 **Rejected:** guessing ¼ for "4 tsp": a wrong guess looks checked.
 **Revisit if:** the owner's own books bring other slips (`files/recipes/`), or the notice names right amounts too often.
 
+## D-360 (2026-12-29) Several photos in an "I made this" post (5e; amends D-312)
+**The owner:** "when posting, i want ability to include multiple photos in a post".
+- Pick several at once from the gallery, or take them one by one. They stand in a row in the sheet, each with ×; the button to add more stays beside them.
+- On Home and on the post's page you swipe through them, with "2/3" in the corner and dots. A tap still opens the recipe. The first one picked shows first, and in the bell.
+- **Claude's choices:** ten at most (`maxPostPhotos`, and `add_post` on the server); no changing their order: take one out and add it again.
+- The server keeps them in `posts.photos` in place of `posts.photo`. Builds from before this still send and read one photo.
+**Rejected:** a grid of small photos in the post (each would be too small to see the food on a phone).
+**Revisit if:** the owner wants another order, or a tap to see a photo full screen.
+
 ## D-365 (2026-12-29) "+" is each Library tab's own, and Mine is called My recipes (amends D-311)
 **The owner:** "the plus button should only add recipe in mine tab (also, mine tab should be renamed to something more intuitive, like my recipes or something). plus button should add a post in home".
 - **My recipes** (was Mine): "+" adds a recipe. **Home:** "+" starts a post, the same as "What did you make?" at the top, from anywhere in the feed. **Explore and Friends:** no "+", as before.
 - **Claude's choices:** the box at the top of Home stays; no "+" on Home while signed out, where there's nothing to post with; the name shrinks to fit with a big text size. The Plan tab's Mine | Shared keeps its names.
 - Older entries and plans that say Library → Mine mean My recipes. In code it's still `LibraryTab.mine`.
+
+## D-370 (2026-12-29) Photos in board posts (5f part B, item 2; amends D-322)
+**The owner:** "i want ability to include pictures in posts on boards".
+- **Up to four** (`maxBoardPhotos`, and `private.check_board_photos` on the server), as in the plan they approved. "Add photos" stands beside "Add a recipe"; the row of picked ones, with × on each, is the one Home's posts have (D-360).
+- **On the post's page** they stand between the text and the recipe: swipe, "1/3" in the corner, and a tap shows one whole on a black page (pinch or double tap to look closer). In the list a post has its first photo at the right, with how many there are.
+- **Everyone in the app sees them,** like the rest of the post, until the post or its board goes. Editing can add photos and take them off.
+- **Kept with the draft** while the app runs, as the words are. A photo alone counts as something to keep.
+- **Files:** one taken off is deleted at once; those of a post that went, a day later, at the writer's next look at Boards.
+- **What a camera writes into a photo** (place, date, phone) is taken out before it goes up, in Home's posts too (L-370).
+**Left out:** photos in replies (the owner said posts); changing their order (take one out and add it again).
+**Revisit if:** the owner wants photos in replies.
 
 ## D-375 (2026-12-29) More has one "Foods" row, with the tabs My foods | Restaurant & store (the owner's request; amends D-104, D-180)
 **The owner:** "i want my foods and restaurant and store food to be combined in more -- one clickable option in more that when opened has tabs up top that allow switching between".
@@ -2140,6 +2187,27 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 **Rejected:** only hiding the menu entry (a screen nobody can reach still has to be kept working).
 **Revisit if:** the owner asks for bigger text while cooking. Make the recipe page's text bigger then; the old screen is in git before this branch.
 
+## D-385 (2026-12-29) A clock button in the corner of an open recipe starts a timer (adds to D-071)
+**The owner:** "when a recipe is open, i want a button in the corner with a clock icon that creates a timer".
+**Decision:** a floating button at the bottom right of the recipe page (`Icons.more_time`), on your own and other people's recipes. It opens the same sheet as the Timer button ("Timer for Chili": the steps' times, then quick lengths). It stays while the page scrolls, sits above the timer bar, and hides while the keyboard is up (it would cover the note's send button). The page's end has room to scroll clear of it.
+**Bottom right, not the top bar:** in reach of the thumb while cooking (Claude's choice).
+**Kept:** the Timer button next to Add to plan (D-071). The owner hasn't said whether it should go.
+**Known:** the "Started Chili · 20 min" message floats above the button, so it sits higher on the page than before.
+
+## D-386 (2026-12-29) The recipe's ⋮ menu: Share, Make a post, Visibility
+**The owner:** "send option in recipe view should be share", "share that you made it shoud be make a post and who can see it should be visibility".
+**Decision:** Send → **Share** (share icon), Share that you made it → **Make a post**, Who can see it → **Visibility** (also the title of the sheet it opens, one recipe or several). Only the words changed. Older entries (D-275, D-301, D-312) use the old names.
+
+## D-387 (2026-12-29) Add a version → Copy this recipe (adds to D-230)
+**The owner:** "adding a version of a recipe does not give optin to duplicate recipe so it can be tweaked".
+**Decision:** the first choice in Add a version is **Copy this recipe**: the editor opens filled in with everything on the recipe, and Save makes it the next version (B, C…).
+- **A copy of its own:** new ids for the recipe and its parts (`RecipeDraft.asCopy`) and its own photo files (`PhotoStore.copy`). Changing or deleting one never touches the other.
+- **Not copied:** stars, favorite, your notes under the recipe, cooking history.
+- **Visibility is the original's**, not Everyone as for other new recipes: a copy of an Only me recipe stays Only me.
+- **The name stays the same** until changed; versions may share one (D-230).
+- **Leaving without a change** doesn't ask, and saves nothing.
+- Nutrition and cost typed in, or from the site, come along and don't follow changed ingredients, the same as when editing (D-085).
+
 ## D-390 (2026-12-29) "+" on the shopping list works without a shopping period (amends D-036, D-300)
 **The owner:** "hitting the plus button in shopping does nothing right now". With no period from today on, no chosen recipes and no shared plan's list, the button had no list to add to and was switched off, without looking it.
 - **"+" then starts your own list**, the one chosen recipes already had (D-300): now `ShoppingTrip.own`, titled **"Your list"** instead of "Chosen recipes", as it holds both.
@@ -2147,6 +2215,16 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 - The next period takes over what isn't ticked, as any earlier trip's items carry over (D-036). A ticked item stays, struck through, for the rest of that day. A shared plan's own list carries these items itself, so there's no second list next to it.
 - No schema change: an item is stored under today's date.
 **Rejected:** asking for a period first (a bottle of milk needs no plan).
+
+## D-395 (2026-12-29) A friend's page has their posts: Recipes | Posts (5e; adds to D-306; server only, no schema change)
+**The owner:** "when i click on a friend, i want ability to see their posts. maybe new tab in the view that shows their recipe library?"
+- **Two tabs under the name:** Recipes (first, as before) and Posts: their "I made this" posts, newest first, as they look on Home, with likes, comments and photos. The tabs stay on screen while scrolling. The recipes' search and filters are kept while you look at the posts. Changing tabs is by a tap only: the filters and a post's photos scroll sideways.
+- **Only for friends and on My page,** as posts are for friends only (D-312). Anyone else's page has no tabs and looks as before.
+- **Claude's choices:** their new recipes aren't repeated under Posts, they're on the tab beside it. The name on a post there isn't a link, or the page would open over itself. Your own can be deleted from My page, with Undo. The latest 100.
+- **Server:** one more RPC, `person_posts`, because Home's `friend_posts` stops at the latest 60 of all your friends' together.
+**Rejected:** picking theirs out of Home's list on the phone (older posts would be missing without a word).
+**Not in it:** what they wrote on Boards. The owner's "posts" was read as Home's; ask if they miss it.
+**Revisit if:** someone has more than 100 posts.
 
 ## D-400 (2026-12-29) A second tap on a filled bookmark takes the saved recipe back (5j, no schema or server change; amends D-303)
 **The owner:** "i bookmarked a recipe from friends view, but i cant unbookmark from tapping the icon again". A filled bookmark was a switched-off button.

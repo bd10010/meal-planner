@@ -170,6 +170,7 @@ class BoardPostDraft {
     this.title = '',
     this.text = '',
     this.recipeId,
+    this.photos = const [],
   });
 
   /// The id it will have: sending it again can't post it twice.
@@ -180,18 +181,21 @@ class BoardPostDraft {
   final String title;
   final String text;
   final String? recipeId;
+  final List<BoardPhoto> photos;
 
   BoardPostDraft copyWith({
     String? boardId,
     String? title,
     String? text,
     String? Function()? recipeId,
+    List<BoardPhoto>? photos,
   }) => BoardPostDraft(
     id: id,
     boardId: boardId ?? this.boardId,
     title: title ?? this.title,
     text: text ?? this.text,
     recipeId: recipeId == null ? this.recipeId : recipeId(),
+    photos: photos ?? this.photos,
   );
 }
 

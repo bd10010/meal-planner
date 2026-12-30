@@ -42,7 +42,7 @@ void main() {
     await tester.tap(find.byTooltip('Show menu'));
     await tester.pumpAndSettle();
     expect(find.text('Edit'), findsOneWidget);
-    expect(find.text('Send'), findsOneWidget);
+    expect(find.text('Share'), findsOneWidget);
     expect(find.text('Cook mode'), findsNothing);
   });
 

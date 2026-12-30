@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../domain/body/weight.dart';
+import '../../domain/leftovers/leftovers.dart';
 import '../../domain/pantry/pantry.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
@@ -561,6 +562,52 @@ class PantryUses extends Table with SyncedRow {
   RealColumn get taken => real()();
 
   /// It used the item up (and marked it gone).
+  BoolColumn get finished => boolean().withDefault(const Constant(false))();
+}
+
+/// A cooked dish that's left over (3a, schema v26, D-350): servings of a
+/// meal marked Made that nobody ate, or one added by hand. Rows are
+/// `LeftoverRow`: `LeftoverDish` is the domain's (L-039). Only this
+/// phone's; it isn't synced.
+@DataClassName('LeftoverRow')
+@TableIndex(name: 'leftovers_meal', columns: {#mealId})
+class Leftovers extends Table with SyncedRow {
+  /// As shown, kept as it was cooked ("Chili (B)").
+  TextColumn get title => text()();
+  TextColumn get recipeId => text().nullable().references(Recipes, #id)();
+
+  /// The cooked meal it comes from; null: added by hand.
+  TextColumn get mealId => text().nullable().references(PlannedMeals, #id)();
+
+  /// The servings [mealId] left when it was last counted, so a later
+  /// change to the meal moves [servingsLeft] by the difference only.
+  RealColumn get counted => real().withDefault(const Constant(0.0))();
+  RealColumn get servingsLeft => real()();
+  TextColumn get madeOn => text().map(const DayConverter())();
+
+  /// The fridge or the freezer.
+  TextColumn get place => textEnum<PantryPlace>()();
+
+  /// The last day it's good on; null: no date (frozen).
+  TextColumn get expiresOn => text().nullable().map(const DayConverter())();
+
+  /// When it was eaten up or thrown out, and which; null while it's there.
+  DateTimeColumn get goneAt => dateTime().nullable()();
+  TextColumn get goneReason => textEnum<LeftoverGone>().nullable()();
+}
+
+/// What a leftovers meal marked Made took from a dish (D-350), so
+/// un-marking it puts back exactly that.
+@DataClassName('LeftoverUseRow')
+@TableIndex(name: 'leftover_uses_meal', columns: {#mealId})
+class LeftoverUses extends Table with SyncedRow {
+  TextColumn get mealId => text().references(PlannedMeals, #id)();
+  TextColumn get leftoverId => text().references(Leftovers, #id)();
+
+  /// Servings.
+  RealColumn get taken => real()();
+
+  /// It ate the last of it (and marked it gone).
   BoolColumn get finished => boolean().withDefault(const Constant(false))();
 }
 

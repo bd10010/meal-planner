@@ -20,6 +20,40 @@ enough on their own: you shouldn't need an earlier session's transcript.
   1. Round 2: the full run has to pass, then the x86_64 build on the emulator (what to look at: the section below and those on the branch), fixes, `main`, and the phone with the owner's OK. After v26 no v25 build can go back on.
   2. The owner's try of round 1, by the scenes in the sections below.
 
+## Status as of 2026-12-29, late (session "Recipe timer button": the recipe page's clock button, menu names, copying a recipe as a version; D-385 to D-387)
+- **Where:** branch **`phase-1ag-recipe-menu`**, worktree **`B:\Personal\Meal-Plan_timercorner`**, from `main` at `3905417`. No schema or server change. **Not on the emulator or the phone.** The combining session merges it (D-330).
+- **What:** a clock button at the bottom right of an open recipe (D-385); ⋮ says Share, Make a post, Visibility (D-386); Add a version → Copy this recipe (D-387).
+- **Tests:** TESTS_LINE
+- **Conflicts to expect:** `phase-1af-no-cook-mode` takes Cook mode out of `recipe_screen.dart`, `router.dart` and `timers_test.dart` (keep the corner clock test, drop the cook mode one). `phase-2c-photo-recipes` adds a line to the Add a version sheet (`versions_parts.dart`), which is a scrolling `SheetScaffold` now: its line goes in the list with `contentPadding: EdgeInsets.zero`.
+- **On the emulator:** open a recipe with a photo and scroll down: the clock stays at the bottom right, clear of the 3-button bar. Start 1 min from it: the button moves up above the timer bar, and Undo isn't covered. Tap "Add a note": the clock hides while the keyboard is up. ⋮ → Add a version → Copy this recipe: change an ingredient, Save → B opens with the photo, and A is as it was. The new names in ⋮, light and dark.
+- **Next steps:** the full test run (the combining session gives the turn), then its merge. Ask the owner whether the old Timer button next to Add to plan should go.
+- **Merge message:**
+  ```
+  Merge phase-1ag-recipe-menu: a clock button on recipes, copy as a version
+
+  A clock button at the bottom right of an open recipe starts a timer.
+  The recipe menu says Share, Make a post and Visibility. Add a version
+  can copy the recipe to change it. No schema change. D-385 to D-387.
+  ```
+
+## Status as of 2026-12-29, late (session "Image attachments in board posts": photos in board posts; server NOT applied; waiting for the combined build; D-370)
+- **The owner:** "i want ability to include pictures in posts on boards". What and why: D-370. **Phone schema unchanged: v25.**
+- **Where:** branch **`phase-5f-board-photos`**, worktree **`B:\Personal\Meal-Plan_boardphotos`**. It contains `phase-5f-board-search` (`3d1c5ba`) and `phase-5e-post-photos` (`ebdd8e8`): **merge it after those two.** Home's photo row and swiping moved from `share_made_sheet.dart` and `feed_parts.dart` into `lib/features/library/post_photos.dart`.
+- **Server: not applied.** `supabase/migrations/20261230500000_board_photos.sql`, **after** `20261230300000_post_photos.sql` (it replaces `private.can_see_photo` starting from that one). Both together tried on the real server and rolled back (L-312) with every file in `supabase/checks/`: 447 passed (boards 122, feed 92, explore 59, friends 64, photos 7, pantries 29, plans 36, usernames 38). The build on the phone keeps working with it: it shows no photos, and editing a post from it leaves them. **A build with this needs the migration first:** without it, posting on Boards fails.
+- **Tests:** TESTS_HERE
+- **Seen only as pictures from a widget test** (light and dark). **Not on the emulator or the phone;** pinching and the real camera and gallery haven't been tried.
+- **To look at on the emulator:** Boards → + Post → a title, three photos at once, × one, Post; swipe, tap one, pinch and double tap, close with × and with back; the list's small photo; the second account sees them; Edit → take one off, add one from the camera, Save; delete the post, Undo. Home's "Share what you made" row as before.
+- **Next steps:** the combined build (D-330), the owner's OK for the server, `main`, the phone. The owner's try (scene): Boards → + Post "Is this done?" in Questions, take a photo of dinner, Post, tap it. **Ask the owner** whether recipe photos should lose their place too (L-370).
+- **Merge message:**
+  ```
+  Merge phase-5f-board-photos: photos in board posts
+
+  A board post can have up to four photos: swipe through them, tap one to
+  see it whole, and the list shows the first. Photos in posts, on Home
+  too, no longer say where they were taken. Needs the server's
+  20261230500000_board_photos.sql; still schema v25. D-370, L-370.
+  ```
+
 ## Status as of 2026-12-29, late (session "Recipes from photos": 2c built; not on a device; D-355)
 - **The owner:** "do recipes from a photo". Built as D-355: Library → "+" → From a photo, and Add a version → From a photo.
 - **Where:** branch **`phase-2c-photo-recipes`**, worktree **`B:\Personal\Meal-Plan_photo`**, from `main` at `99d591c`. **No schema or server change, no new package.** Numbers: D-355, L-355, L-356.
@@ -95,6 +129,30 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
   On Home "+" starts a post; adding a recipe is on My recipes only, the
   new name of the tab Mine. D-365.
+  ```
+
+## Status as of 2026-12-29, night (session "Leftovers list": 3a's list built, schema v26; for the combined emulator test; D-350)
+- **The owner:** "do leftovers list". They haven't seen or tried it.
+- **Where:** branch **`phase-3a-leftovers`** (pushed), worktree **`B:\Personal\Meal-Plan_leftovers`**, from `main` at `3b180b7`. **Schema v26** (two new tables, starts empty). **No server change.**
+- **What:** Shopping → **Leftovers**, a third tab. Marking a meal Made puts the servings nobody ate there; "Ate 1", swipes, a sheet and "+". A made meal's sheet has "Servings left over". All of it, and why: D-350.
+- **Code:** `lib/domain/leftovers/`, `lib/features/leftovers/`, `LeftoverRepository` (its `mealChanged` is called by `PlanRepository` in the same transaction as the change), `PlanRepository.eatLeftover`/`undoEat`. The pantry's section and swipe backgrounds moved to `lib/features/pantry/stored_parts.dart` so both tabs share them.
+- **Changed on the way:** `PlanRepository._shareServings` leaves a meal that's Made alone (deleting a planned leftovers lunch no longer lowers the servings of a dinner already cooked).
+- **Tests:** the 28 new ones (4 domain, 18 repository, 1 migration, 5 widget) and the plan, pantry, period and shared-plan files passed, except one plan test that was then changed with the made meal's sheet (not run again yet). **No full run yet: waiting for its turn (D-330).** Seen as pictures from a widget test, light and dark; not on a device.
+- **What to look at on the emulator:**
+  1. The upgrade v25 → v26 on the emulator's real data; Plan and Pantry as before.
+  2. Plan → ⋮ on tonight's dinner → Made → "Servings left over", + once → Shopping → Leftovers shows it with its date.
+  3. "Ate 1", Undo; swipe right, Undo; swipe left, Undo. The swipe must not fight with switching tabs.
+  4. Its sheet: Freezer, then back to Fridge (a new date).
+  5. A plan with leftovers: the dish says "Planned for tomorrow's lunch"; mark that lunch Made and the servings go.
+  6. "+" with the keyboard up; light and dark.
+- **Next steps:** the combining session merges it (D-330). Then the owner's try (scene): cook the chili, tap Made, open Shopping → Leftovers; tomorrow tap "Ate 1". Ask then: should food eaten from the list that wasn't planned count in the day's calories? After that, the rest of 3a (PLAN.md).
+- **Merge message:**
+  ```
+  Merge phase-3a-leftovers: the leftovers list
+
+  Shopping -> Leftovers lists cooked dishes nobody has eaten yet, with how
+  long they keep. Marking a meal Made fills it; "Ate 1", a swipe or a
+  planned leftovers meal empties it. Schema v26, no server change. D-350.
   ```
 
 ## Status as of 2026-12-29, late (session "Single shared emulator for testing sessions": one combined emulator test instead of one per session, D-330)
@@ -203,6 +261,45 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
   More -> Foods has the tabs My foods and Restaurant & store, in place
   of two rows. No schema change. D-375.
+  ```
+
+## Status as of 2026-12-29, late (session "Multiple photos in posts": several photos in an "I made this" post; server NOT applied; waiting for the combined build; D-360)
+- **What:** the owner wants several photos in a post. Library -> Home -> "What did you make?" takes up to ten; the post swipes through them. Details: D-360 and `docs/PLAN_5e.md`. Board posts have no photos here: `phase-5f-board-photos` adds them, on top of this branch.
+- **Where:** branch **`phase-5e-post-photos`** (pushed), worktree `B:\Personal\Meal-Plan_postphotos`, from `main` at `99d591c`. **Phone schema unchanged: v25.**
+- **Server: not applied.** `supabase/migrations/20261230300000_post_photos.sql`. Tried on the real server and rolled back (L-312): 92 checks, and existing posts keep their photo. The combining session applies it, with the owner's OK (D-330), **before** `20261230400000_plan_invites.sql`, `20261230500000_board_photos.sql` and any phone build with this. The build on the phone now (v25) keeps posting and showing one photo with it; from a post with several it shows the first, and clearing away such a post from that build would leave its other photos in the bucket.
+- **Tests:** the post and feed tests pass (3 new), analyze (in pieces, L-310) and format clean. **The full suite hasn't run on this branch** (one run at a time on this PC).
+- **Seen only as pictures from a widget test** (light and dark). Not on the emulator or the phone; the real gallery picking several hasn't been tried.
+- **To look at on the emulator:** pick 3 from the gallery at once, take one more with the camera, × one out, Post; swipe through it on Home; the second account sees all of them; a post with one photo and one with none look as before; delete the post.
+- **Next steps:** the full suite and the emulator in the combined build (D-330), the owner's OK for the server, then `main` and the phone. The owner's try (scene): cook something, Made -> Share what you made -> three photos -> Post.
+- **Merge message:**
+  ```
+  Merge phase-5e-post-photos: several photos in an "I made this" post
+
+  Pick up to ten photos at once, take any out again, and swipe through
+  them in the post. Needs the server's 20261230300000_post_photos.sql;
+  still schema v25. D-360.
+  ```
+
+## Status as of 2026-12-29, late night (session "Shared plan invites from friends list": 5h built; server NOT applied, its SQL never run yet; D-345)
+- **What:** Invite on a shared plan opens your friends list; the friend answers on Plan → Shared (No, Join), with a number on that tab and a line in the bell. All of it: D-345.
+- **Where:** branch **`phase-5h-plan-invites`** (pushed), worktree **`B:\Personal\Meal-Plan_invites`**, from `main` at `99d591c`. **No schema change** (v25). Not merged: the combining session does that (D-330).
+- **Server: not applied, and the SQL has not been run at all,** not even as a rolled-back trial (L-312): the CLI wants the owner's word for a writable query. `supabase/migrations/20261230400000_plan_invites.sql` and its check `supabase/checks/plan_invites_rls.sql`. It wraps `private.activity_of` (renames the one there to `social_activity_of`). It goes in after `20261230300000_post_photos.sql`. **Without it** Invite's sheet says something went wrong (Send a code still works), and no invites show.
+- **Code:** `invitePeople` and `_InviteSheet` (`shared_sheets.dart`), `PlanInvitesAbove` (`shared_view.dart`), `planInvitesProvider`, `askPlanInvitesAgain` (`shared_providers.dart`), `SharedPlanRepository.invite` and the rest, `PlanInvite` and `ActivityKind.invite` (`social.dart`). `app.dart` listens to `sharedPlanRepositoryProvider` (L-320).
+- **Tests:** 6 in `test/data/plan_invites_test.dart`, 9 in `test/features/plan_invites_test.dart`; with the shared plan, social, explore and account tests, all pass. Analyze (the folders touched) and format clean. **The full suite has not been run** (turns, D-330). No mutation check.
+- **Seen only as pictures from a widget test** (light and dark: bell, card, joined, sheet). Not on the emulator or the phone.
+- **Next steps:**
+  1. The owner's OK for the server: the trial with the check (L-312), then `db push` in date order, every file in `supabase/checks/`, `db advisors`.
+  2. The full suite, then the combined build (D-330).
+  3. On the emulator with two accounts that are friends: phone → a shared plan → Invite → Invite next to the name; emulator → Plan → Shared: the number, the card, Join; the bell's line; then No, and Invited tapped to take one back. Both phones need this build. Remove the test plan after.
+  4. Ask the owner whether shared pantries should have the same.
+- **Merge message:**
+  ```
+  Merge phase-5h-plan-invites: invite friends to a shared plan
+
+  Invite lists your friends, with Send a code under them. The friend
+  answers on Plan -> Shared (No, Join): a number on the tab, a card, and
+  a line in the bell. Needs 20261230400000_plan_invites.sql on the
+  server. No schema change. D-345.
   ```
 
 ## Status as of 2026-12-29, 21:00 (session "Phone install and Supabase update": the server is up to date and `main` is on the phone; waiting for the owner's try)

@@ -8,13 +8,16 @@ import '../plan/plan_format.dart' show plural;
 import '../plan/shared/shared_format.dart';
 import '../plan/shared/shared_parts.dart';
 import '../recipe/recipe_screen.dart';
+import 'feed_parts.dart';
 import 'filter_parts.dart';
+import 'home_view.dart' show FeedGap;
 import 'social_parts.dart';
 import 'social_providers.dart';
 
 /// Someone's page (5d, D-301): being friends, and their recipes you may
-/// see, with a search and filters as under My recipes (D-306). Your own shows
-/// what others see.
+/// see, with a search and filters as under My recipes (D-306). A friend's has
+/// their "I made this" posts too, on a tab beside the recipes (D-395);
+/// nobody else's posts can be seen. Your own shows what others see.
 class PersonScreen extends ConsumerStatefulWidget {
   const PersonScreen({super.key, required this.id});
 
@@ -24,14 +27,29 @@ class PersonScreen extends ConsumerStatefulWidget {
   ConsumerState<PersonScreen> createState() => _PersonScreenState();
 }
 
-class _PersonScreenState extends ConsumerState<PersonScreen> {
+class _PersonScreenState extends ConsumerState<PersonScreen>
+    with SingleTickerProviderStateMixin {
+  // Made in initState, not as a lazy `late final`: only a friend's page has
+  // tabs, and the first use would be `dispose`, which throws (L-395).
+  late final TabController _tabs;
   final _search = TextEditingController();
   final _scroll = ScrollController();
   final _header = GlobalKey();
   BrowseFilter _filter = const BrowseFilter();
 
   @override
+  void initState() {
+    super.initState();
+    _tabs = TabController(
+      length: 2,
+      vsync: this,
+      animationDuration: const Duration(milliseconds: 150),
+    );
+  }
+
+  @override
   void dispose() {
+    _tabs.dispose();
     _search.dispose();
     _scroll.dispose();
     super.dispose();
@@ -41,6 +59,12 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
   /// staying where it is.
   void _set(BrowseFilter filter) {
     setState(() => _filter = filter);
+    _toFirst();
+  }
+
+  /// Back up to the first recipe or post, with what's pinned above it
+  /// where it is.
+  void _toFirst() {
     final top = _header.currentContext?.size?.height ?? 0;
     if (_scroll.hasClients && _scroll.offset > top) _scroll.jumpTo(top);
   }
@@ -68,7 +92,11 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
         ),
       ),
       body: RefreshIndicator(
-        onRefresh: () => pullAgain(ref, personPageProvider(widget.id).future),
+        onRefresh: () => Future.wait([
+          pullAgain(ref, personPageProvider(widget.id).future),
+          if (page != null && _onPosts(page.person))
+            pullAgain(ref, personPostsProvider(widget.id).future),
+        ]),
         child: CustomScrollView(
           controller: _scroll,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -95,6 +123,12 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
     );
   }
 
+  /// Whether [p]'s posts can be seen, the server's rule (`can_see_post`).
+  static bool _hasPosts(Person p) =>
+      p.status == FriendStatus.friend || p.status == FriendStatus.me;
+
+  bool _onPosts(Person p) => _hasPosts(p) && _tabs.index == 1;
+
   List<Widget> _page(PersonPage page) {
     final p = page.person;
     final name = firstName(p.name);
@@ -103,7 +137,24 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
       SliverToBoxAdapter(
         child: _Header(key: _header, page: page),
       ),
-      if (page.all.isNotEmpty)
+      if (_hasPosts(p))
+        PinnedHeaderSliver(
+          child: Material(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            // By a tap only: the filters scroll sideways.
+            child: TabBar(
+              controller: _tabs,
+              tabs: const [
+                Tab(height: 40, text: 'Recipes'),
+                Tab(height: 40, text: 'Posts'),
+              ],
+              onTap: (_) => setState(_toFirst),
+            ),
+          ),
+        ),
+      if (_onPosts(p))
+        ..._posts(p)
+      else if (page.all.isNotEmpty)
         ..._recipes(page, me: me)
       else if (!p.canLook)
         SocialMessage(
@@ -117,6 +168,45 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
           title: me ? 'Others see no recipes of yours' : 'No recipes to show',
         ),
     ];
+  }
+
+  List<Widget> _posts(Person p) {
+    final provider = personPostsProvider(widget.id);
+    return switch (ref.watch(provider)) {
+      AsyncValue(value: final posts?) when posts.isEmpty => [
+        SocialMessage(
+          icon: Icons.photo_camera_outlined,
+          title: 'No posts yet',
+          text: p.status == FriendStatus.me
+              ? 'What you make and share with your friends shows up here.'
+              : 'What ${firstName(p.name)} makes and shares shows up here.',
+        ),
+      ],
+      AsyncValue(value: final posts?) => [
+        SliverList.builder(
+          itemCount: posts.length,
+          itemBuilder: (context, i) => Column(
+            key: ValueKey(posts[i].id),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (i > 0) const FeedGap(),
+              MadePostCard(post: posts[i], linkPerson: false),
+            ],
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 16),
+        ),
+      ],
+      AsyncValue(:final error?) => [
+        SocialMessage.failed(
+          error,
+          onRetry: () => ref.invalidate(provider),
+          offlineText: 'Posts need the internet.',
+        ),
+      ],
+      _ => const [socialLoading],
+    };
   }
 
   /// The search and filters, which stay on screen, and what's left.

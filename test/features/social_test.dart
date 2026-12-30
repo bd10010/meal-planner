@@ -470,7 +470,7 @@ void main() {
     expect(find.byType(TextField).hitTestable(), findsNothing);
   });
 
-  testWidgets('Who can see it: from the recipe\'s menu, and for several at '
+  testWidgets('Visibility: from the recipe\'s menu, and for several at '
       'once in the Library, with Undo', (tester) async {
     final db = await pumpSam(tester);
     Future<RecipeVisibility> now() async => (await (db.select(
@@ -482,7 +482,7 @@ void main() {
     await tester.tap(find.byWidgetPredicate((w) => w is PopupMenuButton).last);
     await tester.pumpAndSettle();
     expect(find.text('Everyone'), findsOneWidget);
-    await tester.tap(find.text('Who can see it'));
+    await tester.tap(find.text('Visibility'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Friends').last);
     await settle(tester);
@@ -816,6 +816,121 @@ void main() {
     // The newest is first, and in full view.
     expect(find.text('Stew 19').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  final benTabs = find.byType(TabBar);
+  Finder pageTab(String name) =>
+      find.descendant(of: benTabs, matching: find.text(name));
+
+  testWidgets("a friend's page: Posts has what they shared, and the recipes "
+      'keep their search (D-395)', (tester) async {
+    await openBen(tester);
+    await tester.runAsync(() async {
+      final id = await ben.recipe('Stew');
+      await ben.sync.syncNow();
+      for (var i = 0; i < 8; i++) {
+        await ben.social.sendPost(PostDraft(), recipeId: id, text: 'Pot $i');
+      }
+    });
+    await tester.enterText(fieldWithHint('Search recipes'), 'beef');
+    await tester.pumpAndSettle();
+    await tester.tap(pageTab('Posts'));
+    await settle(tester);
+    expect(fieldWithHint('Search recipes'), findsNothing);
+    expect(richText('Ben Ito made Stew'), findsWidgets);
+    expect(find.text('Pot 7'), findsOneWidget);
+
+    // His name doesn't open his page over itself.
+    await tester.tap(richText('Ben Ito made Stew').first);
+    await settle(tester);
+    await tester.tap(find.text('Like').first);
+    await settle(tester);
+    expect(server.postLikes, hasLength(1));
+
+    // The tabs stay while scrolling; the other one starts at its top.
+    await tester.drag(
+      find.byType(CustomScrollView).last,
+      const Offset(0, -900),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Pot 7').hitTestable(), findsNothing);
+    await tester.tap(pageTab('Recipes'));
+    await settle(tester);
+    expect(shown(), {'Chili'});
+    expect(find.text('beef').hitTestable(), findsOneWidget);
+    expect(find.text('Chili').hitTestable(), findsOneWidget);
+    await pressBack(tester);
+    expect(fieldWithHint('Search people'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("a friend's page: no posts yet, offline and Try again; tabs only "
+      'while friends', (tester) async {
+    await pumpSam(tester, friends: true);
+    await tab(tester, 'Friends');
+    await tester.tap(find.text('Ben Ito'));
+    await settle(tester);
+    server.offline = true;
+    await tester.tap(pageTab('Posts'));
+    await settle(tester);
+    expect(find.text("You're offline"), findsOneWidget);
+    server.offline = false;
+    await tester.tap(find.text('Try again'));
+    await settle(tester);
+    expect(find.text('No posts yet'), findsOneWidget);
+    // Pulling down asks again.
+    await tester.runAsync(() async {
+      final id = (await ben.db.select(ben.db.recipes).get())
+          .firstWhere((r) => r.title == 'Chili')
+          .id;
+      await ben.social.sendPost(PostDraft(), recipeId: id);
+    });
+    await tester.fling(
+      find.byType(CustomScrollView).last,
+      const Offset(0, 400),
+      1000,
+    );
+    await settle(tester);
+    expect(richText('Ben Ito made Chili'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Friends'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove friend'));
+    await settle(tester);
+    expect(benTabs, findsNothing);
+    expect(richText('Ben Ito made Chili'), findsNothing);
+    expect(find.text('Chili'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('My page: your own posts, and deleting one there with Undo', (
+    tester,
+  ) async {
+    final db = await pumpSam(tester);
+    await tester.runAsync(() async {
+      final id = (await db.select(db.recipes).get()).single.id;
+      await server.as('user-sam').rpc('add_post', {
+        'p_id': 'post-1',
+        'p_title': 'Pancakes',
+        'p_recipe': id,
+      });
+    });
+    await tab(tester, 'Friends');
+    await tester.tap(find.byTooltip('Friend codes and my page'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My page'));
+    await settle(tester);
+    await tester.tap(pageTab('Posts'));
+    await settle(tester);
+    expect(richText('You made Pancakes'), findsOneWidget);
+    await tester.tap(find.byTooltip('Post options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete post'));
+    await settle(tester);
+    expect(find.text('No posts yet'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect(richText('You made Pancakes'), findsOneWidget);
   });
 
   testWidgets('My page: search and filters too, without Liked', (tester) async {

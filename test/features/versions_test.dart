@@ -1,9 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
+import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 
 import '../helpers.dart';
 
@@ -22,6 +27,11 @@ Future<String> saveVersion(
   RecipeDraft(title: title, totalMinutes: minutes),
   versionOf: of,
 );
+
+/// A 1×1 PNG.
+const onePixel =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk'
+    '+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 Finder chip(String label) => find.widgetWithText(ChoiceChip, label);
 
@@ -91,6 +101,81 @@ void main() {
     await tester.pumpAndSettle();
     await pressBack(tester);
     expect(visibleTitle('Recipes'), findsOneWidget);
+  });
+
+  testWidgets('⋮ Add a version → Copy this recipe: filled in to change, saved '
+      'as version B, and the first stays as it was (D-387)', (tester) async {
+    final db = await pumpApp(tester);
+    final photos = ProviderScope.containerOf(
+      tester.element(find.byType(Navigator).first),
+    ).read(photoStoreProvider);
+    final photo = photos.saveBytes(base64Decode(onePixel), '.png');
+    final repo = RecipeRepository(db);
+    final a = await repo.saveRecipe(
+      RecipeDraft(
+        title: 'Chili',
+        coverPhoto: photo,
+        servings: 6,
+        variants: const [VariantDraft(id: 'pot', name: 'Slow cooker')],
+        steps: const [
+          StepDraft(id: 's1', text: 'Simmer it.', variantId: 'pot'),
+        ],
+        ingredients: ingredientDraftsFromText('1 lb beef', newId: newId),
+      ),
+      visibility: RecipeVisibility.private,
+    );
+    await openLibrary(tester);
+    await tester.tap(find.text('Chili'));
+    await tester.pumpAndSettle();
+
+    Future<void> copy() async {
+      await tester.tap(find.byTooltip('Show menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add a version'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy this recipe'));
+      await tester.pumpAndSettle();
+    }
+
+    int photoFiles() => photos.file(photo).parent.listSync().length;
+
+    // Changed nothing: back just leaves, and its photo goes with it.
+    await copy();
+    expect(find.text('Version B of Chili'), findsOneWidget);
+    expect(photoFiles(), 2);
+    await pressBack(tester);
+    expect(find.text('Discard changes?'), findsNothing);
+    expect(find.text('Versions'), findsNothing);
+    expect(photoFiles(), 1);
+
+    await copy();
+    final name = fieldLabelled('Recipe name');
+    expect(fieldText(tester, name), 'Chili');
+    await tester.enterText(name, 'Hot chili');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(chip('B')).selected, isTrue);
+    expect(find.text('Hot chili'), findsWidgets);
+
+    final b = (await repo.versionsOf(a)).last.id;
+    final first = (await repo.loadRecipe(a))!;
+    final second = (await repo.loadRecipe(b))!;
+    expect(b, isNot(a));
+    expect(first.recipe.title, 'Chili');
+    expect(first.recipe.coverPhoto, photo);
+    expect(first.steps.single.id, 's1');
+    expect(first.ingredients.single.rawText, '1 lb beef');
+    expect(second.recipe.servings, 6);
+    // An Only me recipe's copy isn't shown to everyone.
+    expect(second.recipe.visibility, RecipeVisibility.private);
+    expect(second.ingredients.single.rawText, '1 lb beef');
+    expect(second.steps.single.body, 'Simmer it.');
+    expect(second.steps.single.variantId, second.variants.single.id);
+    expect(second.variants.single.id, isNot('pot'));
+    // Each has a photo file of its own.
+    expect(second.recipe.coverPhoto, isNot(photo));
+    expect(photos.file(photo).existsSync(), isTrue);
+    expect(photos.file(second.recipe.coverPhoto!).existsSync(), isTrue);
   });
 
   testWidgets('a new recipe named like one there is: "Add as version B"', (

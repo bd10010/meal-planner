@@ -1,5 +1,7 @@
 -- Privacy check for 5e part B: posts, their photos, likes and comments,
--- and people you may know (docs/PLAN_5e.md, 20261230100000_feed.sql). Run:
+-- and people you may know (docs/PLAN_5e.md, 20261230100000_feed.sql,
+-- 20261230300000_post_photos.sql), and someone's posts on their page
+-- (20261230600000_person_posts.sql). Run:
 --   supabase db query --remote --yes -f supabase/checks/feed_rls.sql
 -- Like friends_rls.sql it is ONE statement that always ends in an error,
 -- so Postgres rolls back everything it wrote (L-285). Success is the error
@@ -31,6 +33,7 @@ declare
   c_r constant uuid := 'eeeeeeee-5e01-4000-8000-00000000000e';
   c_x constant uuid := 'eeeeeeee-5e01-4000-8000-00000000000f';
   photo constant text := ub || '/12345678-5e01-4000-8000-000000000001.jpg';
+  photo_2 constant text := ub || '/12345678-5e01-4000-8000-000000000003.png';
   photo_a constant text := ua || '/12345678-5e01-4000-8000-000000000002.jpg';
   as_a constant text :=
     json_build_object('sub', ua, 'role', 'authenticated')::text;
@@ -63,13 +66,14 @@ begin
     (r_secret, pa, 'Rls5e secret', 'private', '{"recipe": {}}'),
     (r_copy, pb, 'Rls5e copy', 'private', '{"recipe": {}}');
   -- A bucket row as an upload leaves it.
-  insert into storage.objects (bucket_id, name) values ('photos', photo);
+  insert into storage.objects (bucket_id, name) values ('photos', photo), ('photos', photo_2);
 
   -- Signed out: nothing.
   perform set_config('role', 'anon', true);
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   foreach one in array array[
     'select public.friend_posts()',
+    format('select public.person_posts(%L)', pb),
     format('select public.open_post(%L)', t_x),
     format('select public.add_post(%L, ''Chili'')', t_x),
     format('select public.remove_post(%L)', t_x),
@@ -129,21 +133,37 @@ begin
   perform public.add_post(t_friends, 'Rls5e stew', r_copy, r_friends,
     'so nice', photo);
   answer := public.open_post(t_friends);
-  if answer ->> 'text' <> 'so nice' then
+  if answer ->> 'text' <> 'so nice'
+    -- As a build from before several photos sends and reads it.
+    or answer ->> 'photo' <> photo
+    or answer -> 'photos' <> jsonb_build_array(photo) then
     raise exception 'FAIL sending it again: %', answer;
+  end if;
+  -- Two photos, in B's order.
+  perform public.add_post(t_friends, 'Rls5e stew', r_copy, r_friends,
+    'so nice', p_photos => array[photo_2, photo]);
+  answer := public.open_post(t_friends);
+  if answer -> 'photos' <> jsonb_build_array(photo_2, photo)
+    or answer ->> 'photo' <> photo_2 then
+    raise exception 'FAIL two photos: %', answer;
   end if;
   -- And their own Only me recipe, the original gone from B's sight.
   answer := public.add_post(t_copy, 'Rls5e copy', r_copy, r_secret);
   if answer ->> 'recipe_id' <> r_copy::text
     or answer -> 'recipe' <> 'null'::jsonb
-    or answer -> 'text' <> 'null'::jsonb then
+    or answer -> 'text' <> 'null'::jsonb
+    or answer -> 'photos' <> '[]'::jsonb
+    or answer -> 'photo' <> 'null'::jsonb then
     raise exception 'FAIL B''s post of their own: %', answer;
   end if;
   answer := public.friend_posts();
   if jsonb_array_length(answer) <> 2 then
     raise exception 'FAIL B''s posts: %', answer;
   end if;
-  checks := checks + 4;
+  if public.person_posts(pb) <> answer then
+    raise exception 'FAIL B''s own page: %', public.person_posts(pb);
+  end if;
+  checks := checks + 6;
 
   -- What a post may not be.
   foreach one in array array[
@@ -155,7 +175,16 @@ begin
     format('select public.add_post(%L, ''x'', p_photo => %L)', t_x, photo_a),
     format('select public.add_post(%L, ''x'', p_photo => %L)', t_x,
       ub || '/../' || photo_a),
-    format('select public.add_post(%L, ''x'', p_photo => ''x.jpg'')', t_x)
+    format('select public.add_post(%L, ''x'', p_photo => ''x.jpg'')', t_x),
+    -- One bad photo among good ones, and more than ten.
+    format('select public.add_post(%L, ''x'', p_photos => array[%L, %L])',
+      t_x, photo, photo_a),
+    format('select public.add_post(%L, ''x'', p_photos => array[%L, null])',
+      t_x, photo),
+    format('select public.add_post(%L, ''x'', p_photos => array[array[%L]])',
+      t_x, photo),
+    format('select public.add_post(%L, ''x'', '
+      'p_photos => array_fill(%L::text, array[11]))', t_x, photo)
   ] loop
     begin
       execute one;
@@ -175,14 +204,20 @@ begin
     or answer::text ~ 'example\.invalid' then
     raise exception 'FAIL A''s feed: %', answer;
   end if;
+  -- B's page has the same two, the newest first; A's own page none.
+  if public.person_posts(pb) <> answer
+    or public.person_posts(pa) <> '[]'::jsonb then
+    raise exception 'FAIL A on B''s page: %', public.person_posts(pb);
+  end if;
+  checks := checks + 1;
   answer := public.open_post(t_copy);
   if answer -> 'recipe' <> 'null'::jsonb
     or answer -> 'recipe_id' <> 'null'::jsonb
     or answer ->> 'recipe_title' <> 'Rls5e copy' then
     raise exception 'FAIL A''s view of B''s Only me recipe: %', answer;
   end if;
-  select count(*) into n from storage.objects where name = photo;
-  if n <> 1 then raise exception 'FAIL A can''t see the photo'; end if;
+  select count(*) into n from storage.objects where name in (photo, photo_2);
+  if n <> 2 then raise exception 'FAIL A can''t see the photos'; end if;
   checks := checks + 3;
 
   -- D, B's friend and not A's: the post, not A's friends-only recipe, nor
@@ -195,8 +230,8 @@ begin
     or answer::text ~ pa::text then
     raise exception 'FAIL D''s view of the stew: %', answer;
   end if;
-  select count(*) into n from storage.objects where name = photo;
-  if n <> 1 then raise exception 'FAIL D can''t see the photo'; end if;
+  select count(*) into n from storage.objects where name in (photo, photo_2);
+  if n <> 2 then raise exception 'FAIL D can''t see the photos'; end if;
   checks := checks + 2;
 
   -- C, a stranger: nothing at all, though B's account is open.
@@ -204,8 +239,13 @@ begin
   answer := public.friend_posts();
   if answer <> '[]'::jsonb then raise exception 'FAIL C''s feed: %', answer;
   end if;
-  select count(*) into n from storage.objects where name = photo;
-  if n <> 0 then raise exception 'FAIL C sees the photo'; end if;
+  answer := public.person_posts(pb);
+  if answer <> '[]'::jsonb then
+    raise exception 'FAIL C on B''s page: %', answer;
+  end if;
+  checks := checks + 1;
+  select count(*) into n from storage.objects where name in (photo, photo_2);
+  if n <> 0 then raise exception 'FAIL C sees the photos'; end if;
   checks := checks + 2;
   foreach one in array array[
     format('select public.open_post(%L)', t_friends),
@@ -412,13 +452,17 @@ begin
   if jsonb_array_length(answer) <> 1 then
     raise exception 'FAIL a removed post is still there: %', answer;
   end if;
+  if public.person_posts(pb) <> answer then
+    raise exception 'FAIL a removed post is on B''s page';
+  end if;
+  checks := checks + 1;
   answer := public.my_activity();
   if exists (select 1 from jsonb_array_elements(answer) x where x ? 'post')
   then
     raise exception 'FAIL a removed post is in A''s bell: %', answer;
   end if;
-  select count(*) into n from storage.objects where name = photo;
-  if n <> 0 then raise exception 'FAIL A sees a removed post''s photo'; end if;
+  select count(*) into n from storage.objects where name in (photo, photo_2);
+  if n <> 0 then raise exception 'FAIL A sees a removed post''s photos'; end if;
   checks := checks + 5;
   -- Undo, then away for good: not within the hour, and only by B.
   perform set_config('request.jwt.claims', as_b, true);
@@ -448,7 +492,8 @@ begin
   perform set_config('request.jwt.claims', as_b, true);
   answer := public.removed_posts();
   if answer <> jsonb_build_array(
-      jsonb_build_object('id', t_friends, 'photo', photo)) then
+      jsonb_build_object('id', t_friends, 'photo', photo_2,
+        'photos', jsonb_build_array(photo_2, photo))) then
     raise exception 'FAIL what B can clear away: %', answer;
   end if;
   perform public.forget_posts(array[t_friends, t_copy]);
@@ -467,6 +512,11 @@ begin
   if answer <> '[]'::jsonb then
     raise exception 'FAIL an ex-friend''s posts: %', answer;
   end if;
+  answer := public.person_posts(pb);
+  if answer <> '[]'::jsonb then
+    raise exception 'FAIL an ex-friend''s page: %', answer;
+  end if;
+  checks := checks + 1;
   begin
     perform public.open_post(t_copy);
     raise exception 'FAIL A opened an ex-friend''s post';

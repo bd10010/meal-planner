@@ -129,6 +129,81 @@ class RecipeDraft {
         goesWith: goesWith,
       );
 
+  /// A copy to save as a recipe of its own (D-387): new ids for it and its
+  /// parts, and photos of its own from [copyPhoto] (null when a photo is
+  /// gone).
+  RecipeDraft asCopy({
+    required String Function() newId,
+    required String? Function(String path) copyPhoto,
+  }) {
+    String? photo(String? path) => path == null ? null : copyPhoto(path);
+    final variantIds = {for (final v in variants) v.id: newId()};
+    return RecipeDraft(
+      title: title,
+      description: description,
+      coverPhoto: photo(coverPhoto),
+      servings: servings,
+      prepMinutes: prepMinutes,
+      cookMinutes: cookMinutes,
+      totalMinutes: totalMinutes,
+      effort: effort,
+      leadTimeMinutes: leadTimeMinutes,
+      advancePrepNotes: advancePrepNotes,
+      fridgeDays: fridgeDays,
+      freezerDays: freezerDays,
+      freezeInstructions: freezeInstructions,
+      reheatInstructions: reheatInstructions,
+      costPerServingCents: costPerServingCents,
+      nutrition: nutrition,
+      nutritionSource: nutritionSource,
+      autoPlan: autoPlan,
+      sourceType: sourceType,
+      sourceUrl: sourceUrl,
+      notes: notes,
+      tagIds: tagIds,
+      variants: [
+        for (final v in variants)
+          VariantDraft(
+            id: variantIds[v.id]!,
+            name: v.name,
+            methodTagId: v.methodTagId,
+            prepMinutes: v.prepMinutes,
+            cookMinutes: v.cookMinutes,
+            totalMinutes: v.totalMinutes,
+          ),
+      ],
+      steps: [
+        for (final s in steps)
+          StepDraft(
+            id: newId(),
+            text: s.text,
+            groupName: s.groupName,
+            photo: photo(s.photo),
+            timerSeconds: s.timerSeconds,
+            variantId: variantIds[s.variantId],
+          ),
+      ],
+      ingredients: [
+        for (final i in ingredients)
+          IngredientDraft(
+            id: newId(),
+            rawText: i.rawText,
+            name: i.name,
+            groupName: i.groupName,
+            quantity: i.quantity,
+            quantityMax: i.quantityMax,
+            unit: i.unit,
+            note: i.note,
+            optional: i.optional,
+          ),
+      ],
+      tools: tools,
+      sideCount: sideCount,
+      onlyListedSides: onlyListedSides,
+      goesWith: goesWith,
+    );
+  }
+
   /// The same draft with other sides (the recipe page's "Goes with").
   RecipeDraft withSides({
     required int sideCount,

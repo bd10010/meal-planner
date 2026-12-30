@@ -13,6 +13,7 @@ import '../plan/shared/shared_parts.dart' show PersonAvatar;
 import '../plan/shared/shared_providers.dart' show meIdProvider;
 import 'comments_sheet.dart';
 import 'social_format.dart';
+import 'post_photos.dart';
 import 'social_parts.dart';
 import 'social_providers.dart';
 
@@ -28,7 +29,7 @@ void _openRecipe(BuildContext context, WidgetRef ref, OtherRecipe r) =>
           : Paths.browse(r.id),
     );
 
-/// One post, edge to edge: who and when, the photo, what it's about, who
+/// One post, edge to edge: who and when, the photos, what it's about, who
 /// likes it, and Like, Comment and Save.
 class _PostFrame extends ConsumerWidget {
   const _PostFrame({
@@ -41,7 +42,7 @@ class _PostFrame extends ConsumerWidget {
     required this.comments,
     this.menu,
     this.text = '',
-    this.photo,
+    this.photos = const [],
     this.photoTitle = '',
     this.photoKey,
     this.title,
@@ -50,6 +51,7 @@ class _PostFrame extends ConsumerWidget {
     this.onComment,
     this.canLike = true,
     this.save,
+    this.linkPerson = true,
   });
 
   final String personId;
@@ -61,8 +63,8 @@ class _PostFrame extends ConsumerWidget {
   final Widget? menu;
   final String text;
 
-  /// In the bucket; null shows the recipe's letter instead.
-  final String? photo;
+  /// In the bucket, several side by side; none shows the recipe's letter.
+  final List<String> photos;
   final String photoTitle;
   final String? photoKey;
 
@@ -84,6 +86,9 @@ class _PostFrame extends ConsumerWidget {
   /// The recipe Save keeps; null when there's nothing to save.
   final OtherRecipe? save;
 
+  /// Whether the name and picture open the person's page: not on that page.
+  final bool linkPerson;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
@@ -95,7 +100,9 @@ class _PostFrame extends ConsumerWidget {
     final comments =
         ref.watch(commentCountsProvider.select((c) => c[place.id])) ??
         this.comments;
-    void openPerson() => context.push(Paths.person(personId));
+    final openPerson = linkPerson
+        ? () => context.push(Paths.person(personId))
+        : null;
     final openComments =
         onComment ?? () => showComments(context, place: place, write: false);
     final counts = [
@@ -150,12 +157,19 @@ class _PostFrame extends ConsumerWidget {
             children: [
               // No photo: a low strip with the recipe's letter.
               AspectRatio(
-                aspectRatio: photo == null ? 3 : 4 / 3,
-                child: RemotePhoto(
-                  remote: photo,
-                  title: photoTitle,
-                  colorKey: photoKey,
-                ),
+                aspectRatio: photos.isEmpty ? 3 : 4 / 3,
+                child: photos.length > 1
+                    ? PostPhotos(
+                        key: ValueKey(place.id),
+                        photos: photos,
+                        title: photoTitle,
+                        colorKey: photoKey,
+                      )
+                    : RemotePhoto(
+                        remote: photos.firstOrNull,
+                        title: photoTitle,
+                        colorKey: photoKey,
+                      ),
               ),
               if (title case final title?)
                 Padding(
@@ -256,17 +270,20 @@ String _ago(WidgetRef ref, DateTime at) =>
     agoText(at, ref.watch(clockProvider)(), DateFormat.MMMd().format);
 
 /// "Sam made Chili" (D-312). [onComment] and [onRemoved]: on its own page.
+/// [linkPerson]: false on its author's page.
 class MadePostCard extends ConsumerWidget {
   const MadePostCard({
     super.key,
     required this.post,
     this.onComment,
     this.onRemoved,
+    this.linkPerson = true,
   });
 
   final MadePost post;
   final VoidCallback? onComment;
   final VoidCallback? onRemoved;
+  final bool linkPerson;
 
   Future<void> _delete(BuildContext context) async {
     final container = ProviderScope.containerOf(context, listen: false);
@@ -274,7 +291,7 @@ class MadePostCard extends ConsumerWidget {
     final social = container.read(socialRepositoryProvider);
     if (social == null) return;
     final ok = await trySocial(messenger, () => social.removePost(post.id));
-    container.invalidate(postsProvider);
+    refreshPosts(container);
     if (!ok) return;
     showSnackOn(
       messenger,
@@ -282,7 +299,7 @@ class MadePostCard extends ConsumerWidget {
       actionLabel: 'Undo',
       onAction: () async {
         await trySocial(messenger, () => social.restorePost(post.id));
-        container.invalidate(postsProvider);
+        refreshPosts(container);
       },
     );
     onRemoved?.call();
@@ -320,7 +337,7 @@ class MadePostCard extends ConsumerWidget {
             )
           : null,
       text: p.text,
-      photo: p.photo ?? r?.cover,
+      photos: p.photos.isEmpty ? [?r?.cover] : p.photos,
       photoTitle: p.recipeTitle,
       photoKey: r?.cuisine,
       title: r?.title,
@@ -344,6 +361,7 @@ class MadePostCard extends ConsumerWidget {
       comments: p.comments,
       canLike: !p.mine,
       save: theirs ? r : null,
+      linkPerson: linkPerson,
     );
   }
 }
@@ -372,7 +390,7 @@ class RecipePostCard extends ConsumerWidget {
         ],
       ),
       detail: suggested ? 'Suggested for you' : _ago(ref, r.createdAt),
-      photo: r.cover,
+      photos: [?r.cover],
       photoTitle: r.title,
       photoKey: r.cuisine,
       title: r.title,

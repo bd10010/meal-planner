@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/providers.dart';
 import '../../../domain/planner/day.dart';
+import '../../../domain/sharing/social.dart' show PlanInvite;
 
 /// The Plan tab's tabs (PLAN_5c1): your own plan, or the plans you share.
 enum PlanTab { mine, shared }
@@ -77,6 +78,39 @@ final sharedOffProvider = StreamProvider.autoDispose
       final repo = ref.watch(sharedPlanRepositoryProvider);
       return repo == null ? Stream.value(const {}) : repo.watchOff(planId);
     });
+
+/// Friends asking you onto their shared plans, newest first (D-345). Empty
+/// signed out and when the server can't be asked, as the bell's number: an
+/// invite can't be answered then either.
+final planInvitesProvider = FutureProvider<List<PlanInvite>>(
+  retry: (_, _) => null,
+  (ref) async {
+    final repo = ref.watch(sharedPlanRepositoryProvider);
+    if (repo == null) return const [];
+    try {
+      return await repo.invites();
+    } on SharedPlanException {
+      return const [];
+    }
+  },
+);
+
+/// Someone may have asked since: when Shared is tapped or pulled down, and
+/// when the app comes back.
+void askPlanInvitesAgain(WidgetRef ref) {
+  if (!ref.exists(planInvitesProvider)) return;
+  if (ref.read(planInvitesProvider).isLoading) return;
+  ref.invalidate(planInvitesProvider);
+}
+
+/// Who has been asked onto a shared plan and hasn't answered.
+final planInvitedProvider = FutureProvider.autoDispose
+    .family<Set<String>, String>(
+      retry: (_, _) => null,
+      (ref, planId) async =>
+          await ref.watch(sharedPlanRepositoryProvider)?.invited(planId) ??
+          const {},
+    );
 
 /// Every profile's name by id (yours and the people you share with).
 final profileNamesProvider = StreamProvider<Map<String, String>>(
