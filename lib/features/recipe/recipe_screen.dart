@@ -298,7 +298,12 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                         FilledButton.tonalIcon(
                           icon: const Icon(Icons.bookmark),
                           label: const Text('In your recipes'),
-                          onPressed: null,
+                          onPressed: () => unsaveOther(
+                            context,
+                            ref,
+                            id: r.id,
+                            title: r.title,
+                          ),
                         )
                       else
                         FilledButton.tonalIcon(

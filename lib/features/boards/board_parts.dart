@@ -9,6 +9,7 @@ import '../../data/providers.dart';
 import '../../domain/boards/boards.dart';
 import '../../domain/boards/post_text.dart';
 import '../../domain/format/durations.dart';
+import '../../domain/recipes/recipe_names.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../library/social_parts.dart';
@@ -318,8 +319,8 @@ Future<void> openUsername(
   }
 }
 
-/// The recipe with a post: a tap opens it, the bookmark saves it. For one
-/// you can't open, only that it's there.
+/// The recipe with a post: a tap opens it, the bookmark saves it, and takes
+/// it back (D-400). For one you can't open, only that it's there.
 class PostRecipeCard extends ConsumerWidget {
   const PostRecipeCard({super.key, required this.recipe, this.compact = false});
 
@@ -361,6 +362,13 @@ class PostRecipeCard extends ConsumerWidget {
             );
     }
     final mine = r.ownerId == ref.watch(meIdProvider);
+    final saved =
+        !mine &&
+        (ref
+                .watch(myRecipeNamesProvider)
+                .value
+                ?.contains(recipeNameKey(r.title)) ??
+            false);
     return Card.outlined(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
@@ -387,9 +395,16 @@ class PostRecipeCard extends ConsumerWidget {
         trailing: mine
             ? null
             : IconButton(
-                tooltip: 'Save to my recipes',
-                icon: const Icon(Icons.bookmark_add_outlined),
-                onPressed: () => saveOther(context, ref, r),
+                tooltip: saved
+                    ? 'Remove from my recipes'
+                    : 'Save to my recipes',
+                icon: Icon(
+                  saved ? Icons.bookmark : Icons.bookmark_add_outlined,
+                  color: saved ? theme.colorScheme.primary : null,
+                ),
+                onPressed: () => saved
+                    ? unsaveOther(context, ref, id: r.id, title: r.title)
+                    : saveOther(context, ref, r),
               ),
         onTap: () {
           unfocus();

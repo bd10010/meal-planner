@@ -11,6 +11,7 @@ import '../fake_account_backend.dart';
 import '../fake_boards.dart';
 import '../fake_sync_server.dart';
 import '../helpers.dart';
+import '../sync_phone.dart';
 
 /// The Boards tab, a post's page and writing (5f, D-320, D-322), through
 /// the real app: the phone is Sam's; Ben and Jo are on the same fake
@@ -665,6 +666,27 @@ void main() {
     expect(find.text('New post'), findsOneWidget);
     expect(find.byTooltip('Take the recipe off'), findsOneWidget);
     expect(find.text('Pancakes'), findsOneWidget);
+  });
+
+  testWidgets('the bookmark on a post\'s recipe saves it, and a second tap '
+      'takes it back (D-400)', (tester) async {
+    await pumpSam(tester);
+    final ben = Phone(server, profileId: 'p-ben', userId: 'user-ben');
+    addTearDown(() => ben.close());
+    await tester.runAsync(() async {
+      await ben.signIn('Ben Ito');
+      await ben.recipe('Chili', lines: ['1 lb beef']);
+      await ben.sync.syncNow();
+    });
+    server.boards.posts['rice']!['recipe'] = server
+        .rows('recipes')
+        .firstWhere((r) => r['title'] == 'Chili')['id'];
+    await openRice(tester);
+    await tapAndSettle(tester, find.byTooltip('Save to my recipes'));
+    expect(find.text('Saved to your recipes'), findsOneWidget);
+    await tapAndSettle(tester, find.byTooltip('Remove from my recipes'));
+    expect(find.text('Removed from your recipes'), findsOneWidget);
+    expect(find.byTooltip('Save to my recipes'), findsOneWidget);
   });
 
   testWidgets('a recipe you can\'t open says only that; a @name and an '

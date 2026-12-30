@@ -66,6 +66,40 @@ Future<void> saveOther(
   });
 }
 
+/// A tap on a filled bookmark (D-400): takes the copy you saved of the
+/// recipe [id] out of your recipes, with Undo. When yours only has the same
+/// name (you wrote it, or saved it from somewhere else), it stays, and the
+/// message says so with Open.
+Future<void> unsaveOther(
+  BuildContext context,
+  WidgetRef ref, {
+  required String id,
+  required String title,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final router = GoRouter.of(context);
+  final repo = ref.read(recipeRepositoryProvider);
+  final own = await repo.ownNamed(title);
+  if (own.isEmpty) return;
+  for (final mine in own) {
+    if (mine.copiedFrom != id) continue;
+    await repo.delete(mine.id);
+    showSnackOn(
+      messenger,
+      'Removed from your recipes',
+      actionLabel: 'Undo',
+      onAction: () => repo.restore(mine.id),
+    );
+    return;
+  }
+  showSnackOn(
+    messenger,
+    'You have your own recipe called “$title”',
+    actionLabel: 'Open',
+    onAction: () => router.push(Paths.recipe(own.first.id)),
+  );
+}
+
 /// A photo in the bucket, fetched once and kept; the letter tile until
 /// then, or without one.
 class RemotePhoto extends ConsumerWidget {
@@ -225,12 +259,16 @@ class _OtherTile extends ConsumerWidget {
               if (!mine)
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  tooltip: saved ? 'In your recipes' : 'Save to my recipes',
+                  tooltip: saved
+                      ? 'Remove from my recipes'
+                      : 'Save to my recipes',
                   icon: Icon(
                     saved ? Icons.bookmark : Icons.bookmark_add_outlined,
                     color: saved ? theme.colorScheme.primary : null,
                   ),
-                  onPressed: saved ? null : () => saveOther(context, ref, r),
+                  onPressed: () => saved
+                      ? unsaveOther(context, ref, id: r.id, title: r.title)
+                      : saveOther(context, ref, r),
                 ),
             ],
           ),

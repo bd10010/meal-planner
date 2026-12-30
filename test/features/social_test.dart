@@ -73,6 +73,14 @@ void main() {
     await settle(tester);
     expect(find.text('Saved to your recipes'), findsOneWidget);
     expect(find.text('Saved'), findsOneWidget);
+    // Again takes it back, and Undo brings it back (D-400).
+    await tester.tap(find.text('Saved'));
+    await settle(tester);
+    expect(find.text('Removed from your recipes'), findsOneWidget);
+    expect(find.text('Saved'), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect(find.text('Saved'), findsOneWidget);
     await tab(tester, 'Mine');
     final own = await tester.runAsync(
       () => RecipeRepository(db).watchLibrary(const LibraryFilter()).first,
@@ -137,6 +145,73 @@ void main() {
     await settle(tester);
     expect(find.text('In your recipes'), findsOneWidget);
     expect(find.text('Save to my recipes'), findsNothing);
+
+    // Again takes it back (D-400).
+    await tester.tap(find.text('In your recipes'));
+    await settle(tester);
+    expect(find.text('Removed from your recipes'), findsOneWidget);
+    expect(find.text('Save to my recipes'), findsOneWidget);
+  });
+
+  /// The bookmarks on the tiles.
+  Finder bookmark(String tooltip) => find.byTooltip(tooltip);
+
+  Future<List<String>> mine(WidgetTester tester, AppDatabase db) async => [
+    for (final c in (await tester.runAsync(
+      () => RecipeRepository(db).watchLibrary(const LibraryFilter()).first,
+    ))!)
+      c.title,
+  ];
+
+  testWidgets("a friend's page: the bookmark saves, a second tap takes the "
+      'copy back, Undo brings it back (D-400)', (tester) async {
+    final db = await pumpSam(tester, friends: true);
+    await tab(tester, 'Friends');
+    await tester.tap(find.text('Ben Ito'));
+    await settle(tester);
+    expect(bookmark('Save to my recipes'), findsNWidgets(2));
+    await tester.tap(bookmark('Save to my recipes').first);
+    await settle(tester);
+    final saved = await mine(tester, db);
+    expect(saved, hasLength(2));
+
+    await tester.tap(bookmark('Remove from my recipes'));
+    await settle(tester);
+    expect(find.text('Removed from your recipes'), findsOneWidget);
+    expect(bookmark('Save to my recipes'), findsNWidgets(2));
+    expect(await mine(tester, db), ['Pancakes']);
+
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect(bookmark('Remove from my recipes'), findsOneWidget);
+    expect(await mine(tester, db), saved);
+
+    // And once more, then saved afresh.
+    await tester.tap(bookmark('Remove from my recipes'));
+    await settle(tester);
+    await tester.tap(bookmark('Save to my recipes').first);
+    await settle(tester);
+    expect(find.text('Saved to your recipes'), findsOneWidget);
+    expect(await mine(tester, db), hasLength(2));
+  });
+
+  testWidgets('a recipe of your own with the same name is never removed by '
+      'the bookmark (D-400)', (tester) async {
+    final db = await pumpSam(tester, friends: true);
+    await addRecipe(db, 'Chili');
+    await tab(tester, 'Friends');
+    await tester.tap(find.text('Ben Ito'));
+    await settle(tester);
+    await tester.tap(bookmark('Remove from my recipes'));
+    await settle(tester);
+    expect(
+      find.text('You have your own recipe called “Chili”'),
+      findsOneWidget,
+    );
+    expect(await mine(tester, db), unorderedEquals(['Pancakes', 'Chili']));
+    await tester.tap(find.text('Open'));
+    await settle(tester);
+    expect(find.text('Add to plan'), findsOneWidget);
   });
 
   testWidgets('search on Explore finds by ingredient, and says when nothing '

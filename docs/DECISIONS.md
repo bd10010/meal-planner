@@ -2133,3 +2133,11 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 - The next period takes over what isn't ticked, as any earlier trip's items carry over (D-036). A ticked item stays, struck through, for the rest of that day. A shared plan's own list carries these items itself, so there's no second list next to it.
 - No schema change: an item is stored under today's date.
 **Rejected:** asking for a period first (a bottle of milk needs no plan).
+
+## D-400 (2026-12-29) A second tap on a filled bookmark takes the saved recipe back (5j, no schema or server change; amends D-303)
+**The owner:** "i bookmarked a recipe from friends view, but i cant unbookmark from tapping the icon again". A filled bookmark was a switched-off button.
+- **Everywhere there's a bookmark:** tiles (Explore, someone's page), Home's posts ("Saved"), the recipe's page ("In your recipes") and the recipe with a board post, whose bookmark now fills in too.
+- **It deletes your copy** (the usual soft delete) at once, with Undo and no question, as deleting from the recipe's page. Changes you made to the copy go with it; Undo brings them back.
+- **Only a copy of that very recipe** (`recipes.copied_from`, D-312). The bookmark is filled by name (D-303), so it can stand for a recipe you wrote yourself: that one is never removed; the message says "You have your own recipe called “Chili”", with Open.
+- **Copies saved before v25** don't know where they came from, so they count as your own: delete them from their page.
+**Rejected:** asking first (Undo is enough); filling the bookmark by `copied_from` alone (saving a second recipe with the same name is refused, D-027).
