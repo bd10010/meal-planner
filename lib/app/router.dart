@@ -2,6 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/account/account_screen.dart';
+import '../features/boards/boards_screen.dart';
+import '../features/boards/board_post_screen.dart';
+import '../features/boards/write_post_screen.dart';
 import '../features/calendar/meal_times_screen.dart';
 import '../features/import/import_screen.dart';
 import '../features/import/received_recipe_screen.dart';
@@ -12,7 +15,6 @@ import '../features/library/people_screen.dart';
 import '../features/library/person_screen.dart';
 import '../features/library/post_screen.dart';
 import '../features/more/more_screen.dart';
-import '../features/pantry/pantry_screen.dart';
 import '../features/plan/plan_result_screen.dart';
 import '../features/plan/plan_screen.dart';
 import '../features/plan/plan_settings_screen.dart';
@@ -21,7 +23,7 @@ import '../features/receipts/receipt_screen.dart';
 import '../features/recipe/cook_mode_screen.dart';
 import '../features/recipe/recipe_screen.dart';
 import '../features/recipe_edit/recipe_editor_screen.dart';
-import '../features/shopping/shopping_screen.dart';
+import '../features/shopping/shopping_tabs.dart';
 import '../features/timers/timers_screen.dart';
 import '../features/weight/weight_screen.dart';
 import '../features/ingredients/bought_foods_screen.dart';
@@ -34,7 +36,9 @@ abstract final class Paths {
   static const plan = '/plan';
   static const library = '/library';
   static const shopping = '/shopping';
-  static const pantry = '/pantry';
+
+  /// Discussion boards (5f), in the Pantry's old place (D-321).
+  static const boards = '/boards';
   static const more = '/more';
 
   /// The proposed plan; push with the `NewPlan` as `extra`.
@@ -103,6 +107,16 @@ abstract final class Paths {
 
   /// Someone's page with their recipes, by profile id (5d).
   static String person(String id) => '/person/$id';
+
+  /// A post on a board with its replies (5f).
+  static String boardPost(String id) => '/board-post/$id';
+  static String editBoardPost(String id) => '/board-post/$id/edit';
+
+  /// A new post; [recipe] goes with it.
+  static String newBoardPost({String? recipe}) => Uri(
+    path: '/board-post/new',
+    queryParameters: recipe == null ? null : {'recipe': recipe},
+  ).toString();
   static String editRecipe(String id) => '/recipe/$id/edit';
   static String cook(String id, {String? variantId, int? servings}) => Uri(
     path: '/recipe/$id/cook',
@@ -127,8 +141,8 @@ GoRouter buildRouter() => GoRouter(
       branches: [
         _branch(Paths.plan, const PlanScreen()),
         _branch(Paths.library, const LibraryScreen()),
-        _branch(Paths.shopping, const ShoppingScreen()),
-        _branch(Paths.pantry, const PantryScreen()),
+        _branch(Paths.shopping, const ShoppingTabScreen()),
+        _branch(Paths.boards, const BoardsScreen()),
         _branch(Paths.more, const MoreScreen()),
       ],
     ),
@@ -196,6 +210,22 @@ GoRouter buildRouter() => GoRouter(
       path: '/person/:id',
       builder: (context, state) =>
           PersonScreen(id: state.pathParameters['id']!),
+    ),
+    // Before '/board-post/:id', or "new" would be taken for an id.
+    GoRoute(
+      path: '/board-post/new',
+      builder: (context, state) =>
+          WritePostScreen(recipeId: state.uri.queryParameters['recipe']),
+    ),
+    GoRoute(
+      path: '/board-post/:id',
+      builder: (context, state) =>
+          BoardPostScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/board-post/:id/edit',
+      builder: (context, state) =>
+          WritePostScreen(postId: state.pathParameters['id']),
     ),
     // Before '/recipe/:id', or "new", "import" and "paste" would be taken
     // for ids.

@@ -20,6 +20,7 @@ import '../import/import_screen.dart';
 import '../shopping/chosen_recipes.dart';
 import 'activity_screen.dart';
 import 'explore_view.dart';
+import '../shopping/shopping_providers.dart';
 import 'filter_parts.dart';
 import 'friends_view.dart';
 import 'home_view.dart';
@@ -139,6 +140,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final router = GoRouter.of(context);
     ref.read(librarySelectionProvider.notifier).clear();
     await shopForRecipes(context, ref, {for (final id in selection) id: null});
+    if (!mounted) return;
+    ref.read(shoppingTabProvider.notifier).set(ShoppingTab.list);
     router.go(Paths.shopping);
   }
 

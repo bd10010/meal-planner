@@ -21,8 +21,9 @@ import '../plan/plan_format.dart';
 import '../plan/plan_providers.dart';
 import 'chosen_recipes.dart';
 import 'shopping_providers.dart';
+import 'shopping_tab_bar.dart';
 
-/// The Shopping tab (D-036): everything the next shopping period's meals
+/// Shopping → List (D-036): everything the next shopping period's meals
 /// need (D-040), by aisle, worked out from the plan each time. A tap ticks an item; press
 /// and hold opens its sheet. Staples wait, folded, at the bottom. ⋮ →
 /// "Send some items" turns taps into picking what to send (D-284).
@@ -119,6 +120,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                   ],
                 ),
               ],
+              bottom: const ShoppingTabBar(),
             ),
       body: trips != null && trips.isEmpty
           ? const _NoPeriods()
@@ -160,6 +162,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
           onPressed: picked.isEmpty ? null : () => _sendPicked(picked),
         ),
       ],
+      bottom: const ShoppingTabBar(),
     );
   }
 
@@ -373,7 +376,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
   }
 }
 
-/// The Shopping tab's "+", in `HomeShell`'s Scaffold (L-018): adds an item
+/// The list's "+", in `HomeShell`'s Scaffold (L-018): adds an item
 /// by hand to the trip on screen.
 class ShoppingFab extends ConsumerWidget {
   const ShoppingFab({super.key});

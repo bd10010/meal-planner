@@ -510,13 +510,14 @@ class SocialMessage extends StatelessWidget {
     Object error, {
     required VoidCallback onRetry,
     List<Widget> actions = const [],
+    String offlineText = 'Other people\'s recipes need the internet.',
   }) {
     final offline = error is SocialException && error.offline;
     return SocialMessage(
       icon: offline ? Icons.cloud_off_outlined : Icons.error_outline,
       title: offline ? "You're offline" : "Couldn't load this",
       text: offline
-          ? 'Other people\'s recipes need the internet.'
+          ? offlineText
           : error is SocialException
           ? error.message
           : 'Something went wrong. Try again.',
@@ -586,15 +587,18 @@ class SocialSearchField extends StatelessWidget {
     required this.controller,
     required this.hint,
     required this.onChanged,
+    this.autofocus = false,
   });
 
   final TextEditingController controller;
   final String hint;
   final ValueChanged<String> onChanged;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
+    autofocus: autofocus,
     onChanged: onChanged,
     textInputAction: TextInputAction.search,
     decoration: InputDecoration(

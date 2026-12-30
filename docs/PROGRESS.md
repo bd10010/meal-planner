@@ -6,6 +6,31 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, night (session "Boards": 5f part A built; server NOT applied; not on a device; D-320 to D-322)
+- **What:** Boards in the bottom bar in Pantry's place (posts, nested replies, up and down votes, boards people make), and Pantry as a tab inside Shopping. All of it: `docs/PLAN_5f.md`.
+- **Where:** branch **`phase-5f-boards`**, worktree **`B:\Personal\Meal-Plan_boards`**, from `phase-5d-people-list` at `466ab76`, with `main` at `dc4ef42` merged in (`bf7112c`). No schema change of its own: v25, from 5e.
+- **Server: not applied.** `supabase/migrations/20261230200000_boards.sql`; tried on the real server **together with 5e's two**, with every file in `supabase/checks/`, and rolled back (L-312): 95 for boards, 415 in all. The owner hasn't been asked yet. **Without it the Boards tab only shows an error**, and Pantry has already moved: no phone build with 5f before it's applied.
+- **Tests:** all **1298** pass on the merged code at `91af925` (5e and all of `main` at `dc4ef42` in it; `python tool/run_tests.py`). The run before it had one failure, a 5e test that failed half the time on `main` too (L-332, fixed here). Analyze (in pieces, L-310) and format clean. 14 rules broken on purpose, all caught.
+- **Seen only as pictures from a widget test** (real fonts, light and dark): Shopping's tabs, the list, one board, its menu, a post, deep replies, the reply sheet, writing, All boards. **Not on the emulator or the phone.** Links have only been opened in a test.
+- **Next to 5e:** both had `/post/:id` and a `PostScreen`; Boards uses `/board-post/:id` and `BoardPostScreen` (L-331). The two migrations define none of the same functions.
+- **Next steps:**
+  1. The owner's OK for the server, then `db push --dry-run`, then for real (5e's two migrations have earlier dates: apply them first or together), then every file in `supabase/checks/` and `db advisors`.
+  2. Put the owner's profile in `app_admins`, by one command, not in the repo: then they can take down any post.
+  3. The emulator with the second account, light and dark (x86_64 split build; message the other sessions first). Remove the test posts after.
+  4. With the owner's OK, the phone (arm64 split, L-284).
+  5. The owner's try (scene): Shopping → Pantry → swipe the milk away. Boards → + Post "Why is my rice always mushy?" in Questions. Answer from the emulator, vote on the answer, reply to it. Make a board "Air fryer", post in it from the emulator, and take that post down.
+  6. Then part B: bell, photos, polls, "This helped".
+- **Merge message:**
+  ```
+  Merge phase-5f-boards: Boards, and Pantry inside Shopping
+
+  Boards is a tab of its own: posts from every board or one, sorted by
+  Active, New or Top, with search, nested replies, up and down votes, an
+  attached recipe, links and @names. People make their own boards.
+  Shopping has the tabs List and Pantry. Online only, no schema change.
+  D-320 to D-322.
+  ```
+
 ## Status as of 2026-12-29, night (session "Next steps": everything finished is in `main`; boards still to come)
 - **The owner:** "make sure everything is merged to main first". Merged and pushed: `phase-5d-people-list` (with `phase-5d-usernames`), then `phase-5e-feed` (with `phase-5e-explore`). The merged code is file for file the feed branch that passed 1248 tests, so no new run was needed.
 - **`main` is schema v25 and needs 5e's two server migrations, which aren't applied.** Don't put a build of `main` on the phone before they are: Library -> Home would only show an error. The phone has v24 (5d, `3e10946`).

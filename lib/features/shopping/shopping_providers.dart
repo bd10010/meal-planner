@@ -143,6 +143,25 @@ List<ChosenRecipe>? _chosenOn(Ref ref, ShoppingTrip trip) {
 final tripChosenProvider = Provider.autoDispose
     .family<List<ChosenRecipe>?, ShoppingTrip>(_chosenOn);
 
+/// The Shopping tab's own tabs (D-321): what to buy, and what's at home.
+enum ShoppingTab { list, pantry }
+
+/// The one shown, kept while the app runs; the app starts on List.
+final shoppingTabProvider = NotifierProvider<ShoppingTabChoice, ShoppingTab>(
+  ShoppingTabChoice.new,
+);
+
+class ShoppingTabChoice extends Notifier<ShoppingTab> {
+  @override
+  ShoppingTab build() => ShoppingTab.list;
+
+  void set(ShoppingTab tab) {
+    // What was picked to send belongs to the list.
+    if (tab != state) ref.read(shoppingPickProvider.notifier).stop();
+    state = tab;
+  }
+}
+
 /// The items picked to send to someone (D-284), by [ShoppingRow.id]; null
 /// when not picking. `HomeShell` reads it too: back ends picking, and the
 /// "+" hides meanwhile.

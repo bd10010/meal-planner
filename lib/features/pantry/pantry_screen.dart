@@ -11,11 +11,12 @@ import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../plan/shared/shared_format.dart';
 import '../plan/shared/shared_providers.dart';
+import '../shopping/shopping_tab_bar.dart';
 import 'pantry_format.dart';
 import 'pantry_providers.dart';
 import 'shared_pantry.dart';
 
-/// The Pantry tab (2a, D-065): what's at home, "Use soon" first, then by
+/// Shopping → Pantry (2a, D-065, D-321): what's at home, "Use soon" first, then by
 /// place. Swipe right when it's used up, left when it's thrown out; a tap
 /// opens its sheet. The "+" is `PantryFab`, in `HomeShell` (L-018).
 ///
@@ -84,7 +85,11 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const PantryTitle(), actions: const [PantryMenu()]),
+      appBar: AppBar(
+        title: const PantryTitle(),
+        actions: const [PantryMenu()],
+        bottom: const ShoppingTabBar(),
+      ),
       body: items == null
           ? const SizedBox.shrink()
           : all.isEmpty

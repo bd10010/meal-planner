@@ -241,6 +241,9 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                   onShareMade: ref.watch(socialRepositoryProvider) == null
                       ? null
                       : () => showShareMade(context, recipeId: r.id),
+                  onAsk: ref.watch(boardRepositoryProvider) == null
+                      ? null
+                      : () => context.push(Paths.newBoardPost(recipe: r.id)),
                   onAddVersion: () => showAddVersionSheet(context, ref, r.id),
                   onVersionOf: () => makeVersionOf(context, ref, r.id),
                   onOwnRecipe: () => leaveVersions(context, ref, r.id),
@@ -598,6 +601,7 @@ enum _MenuAction {
   cook,
   send,
   shareMade,
+  ask,
   whoCanSee,
   addVersion,
   versionOf,
@@ -614,6 +618,7 @@ class _RecipeMenu extends StatelessWidget {
     required this.onCook,
     required this.onSend,
     required this.onShareMade,
+    required this.onAsk,
     required this.onAddVersion,
     required this.onVersionOf,
     required this.onOwnRecipe,
@@ -633,6 +638,9 @@ class _RecipeMenu extends StatelessWidget {
 
   /// "I made this" for your friends (D-312); null signed out.
   final VoidCallback? onShareMade;
+
+  /// A post about it on the boards (5f); null signed out.
+  final VoidCallback? onAsk;
   final VoidCallback onAddVersion;
   final VoidCallback onVersionOf;
   final VoidCallback onOwnRecipe;
@@ -646,6 +654,7 @@ class _RecipeMenu extends StatelessWidget {
         _MenuAction.cook => onCook(),
         _MenuAction.send => onSend(),
         _MenuAction.shareMade => onShareMade?.call(),
+        _MenuAction.ask => onAsk?.call(),
         _MenuAction.whoCanSee => onWhoCanSee(),
         _MenuAction.addVersion => onAddVersion(),
         _MenuAction.versionOf => onVersionOf(),
@@ -674,6 +683,14 @@ class _RecipeMenu extends StatelessWidget {
             child: ListTile(
               leading: Icon(Icons.celebration_outlined),
               title: Text('Share that you made it'),
+            ),
+          ),
+        if (onAsk != null)
+          const PopupMenuItem(
+            value: _MenuAction.ask,
+            child: ListTile(
+              leading: Icon(Icons.forum_outlined),
+              title: Text('Ask about this recipe'),
             ),
           ),
         PopupMenuItem(

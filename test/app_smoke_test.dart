@@ -15,7 +15,7 @@ void main() {
     const tabs = {
       'Library': 'Recipes',
       'Shopping': 'Shopping list',
-      'Pantry': 'Pantry',
+      'Boards': 'Boards',
       'More': 'More',
       'Plan': 'Meal plan',
     };
@@ -35,7 +35,7 @@ void main() {
     final reported = recordBackHandling(tester);
     await pumpApp(tester);
 
-    for (final label in ['Shopping', 'Library', 'Pantry', 'More']) {
+    for (final label in ['Shopping', 'Library', 'Boards', 'More']) {
       await tester.tap(navTab(label));
       await tester.pumpAndSettle();
       expect(reported, isNotEmpty);

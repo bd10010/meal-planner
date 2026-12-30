@@ -113,8 +113,7 @@ Future<(AppDatabase, FakeScanner)> pumpScanner(
 /// Pantry → + → Scan a receipt.
 Future<void> scanFromPantry(WidgetTester tester) async {
   if (find.byTooltip('Add to the pantry').evaluate().isEmpty) {
-    await tester.tap(navTab('Pantry'));
-    await tester.pumpAndSettle();
+    await openPantry(tester);
   }
   await tester.tap(find.byTooltip('Add to the pantry'));
   await tester.pumpAndSettle();
@@ -430,8 +429,7 @@ void main() {
       }
     }
 
-    await tester.tap(navTab('Pantry'));
-    await tester.pumpAndSettle();
+    await openPantry(tester);
     await tester.tap(find.byTooltip('Add to the pantry'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Scan a receipt'));

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../data/providers.dart';
 import '../data/seed/starter_bought.dart';
 import '../data/seed/starter_items.dart';
+import '../features/boards/board_providers.dart';
 import '../features/calendar/reminder_providers.dart';
 import '../features/common/snack.dart';
 import '../features/import/import_screen.dart';
@@ -69,6 +70,8 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
       ref.read(syncServiceProvider)?.wake();
       // New recipes and friend requests (5d).
       refreshSocialIfOld(ref);
+      // New posts and replies (5f).
+      refreshBoardsIfOld(ref);
       _refreshTimers();
       _countPastMeals();
       ref.read(reminderTickProvider.notifier).bump();
