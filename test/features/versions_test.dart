@@ -306,7 +306,7 @@ void main() {
     expect(meal.recipeId, b);
   });
 
-  testWidgets('Adjust → Settings has "Recipes with versions"', (tester) async {
+  testWidgets('Adjust → Settings has "Which version to cook"', (tester) async {
     final db = await pumpApp(tester, overrides: [clock]);
     await PeriodRepository(
       db,
@@ -318,7 +318,7 @@ void main() {
     await tester.tap(find.text('Settings').first);
     await tester.pumpAndSettle();
     await scrollTo(tester, chip('Quickest'));
-    expect(find.text('Recipes with versions'), findsOneWidget);
+    expect(find.text('Which version to cook'), findsOneWidget);
     expect(tester.widget<ChoiceChip>(chip('Best tasting')).selected, isTrue);
     await tester.tap(chip('Quickest'));
     await tester.pumpAndSettle();

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../data/providers.dart';
 import '../data/seed/starter_bought.dart';
 import '../data/seed/starter_items.dart';
+import '../domain/nutrition/receipt_prices.dart' show PriceNow;
 import '../features/boards/board_providers.dart';
 import '../features/calendar/reminder_providers.dart';
 import '../features/common/snack.dart';
@@ -19,11 +20,9 @@ import '../features/timers/timer_providers.dart';
 import '../features/timers/timer_widgets.dart';
 import '../features/weight/weight_providers.dart';
 import 'keyboard_focus_guard.dart';
+import 'looks.dart';
 import 'router.dart';
 import 'share_receiver.dart';
-
-/// Fallback seed color when the wallpaper colors aren't available.
-const _fallbackSeed = Color(0xFF3B7A57);
 
 class MealPlannerApp extends ConsumerStatefulWidget {
   const MealPlannerApp({super.key, this.dynamicColor = true});
@@ -76,6 +75,7 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
       refreshBoardsIfOld(ref);
       _refreshTimers();
       _countPastMeals();
+      _exchangePrices();
       ref.read(reminderTickProvider.notifier).bump();
     },
   );
@@ -88,12 +88,18 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
   ///
   /// Then the food log keeps the numbers of every meal whose day is over
   /// (D-090), so changing a recipe later doesn't change past days.
+  ///
+  /// Not before the owner's foods and receipts' prices count: a day keeps
+  /// what it cost when it's logged.
   void _countPastMeals() => unawaited(() async {
+    await _foodsReady;
+    if (!mounted) return;
     try {
       await ref.read(planRepositoryProvider).markPastMealsMade();
     } on Object catch (e) {
       debugPrint('Count meals as made: $e');
     }
+    if (!mounted) return;
     try {
       await ref.read(foodLogRepositoryProvider).keepPastMeals();
     } on Object catch (e) {
@@ -113,8 +119,11 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
   /// The owner's own ingredients count in every estimate (D-104); the
   /// first start adds the common single items (D-130) and restaurant and
   /// store food (D-180), before, so the
-  /// two never write the items' recipes at once.
-  void _startOwnFoods() => unawaited(() async {
+  /// two never write the items' recipes at once. Then what receipts say
+  /// food costs (D-410), now and on every change.
+  late final Future<void> _foodsReady = _startOwnFoods();
+
+  Future<void> _startOwnFoods() async {
     final foods = ref.read(ownFoodRepositoryProvider);
     if (ref.read(starterItemsAtStartProvider)) {
       try {
@@ -128,8 +137,48 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
         debugPrint('Add starter restaurant food: $e');
       }
     }
-    await foods.publish();
-  }());
+    try {
+      await foods.publish();
+      if (!mounted) return;
+      final prices = ref.read(priceRepositoryProvider);
+      await prices.apply(await prices.prices());
+    } on Object catch (e) {
+      debugPrint('Own foods and prices: $e');
+    }
+    if (!mounted) return;
+    ref.listenManual(pricesNowProvider, (_, next) {
+      if (next.value case final now?) unawaited(_usePrices(now));
+    }, fireImmediately: true);
+    // Signing in, and the switch on the Account page.
+    ref.listenManual(syncServiceProvider, (_, _) => _exchangePrices());
+    ref.listenManual(
+      sharePricesProvider,
+      (_, _) => _exchangePrices(),
+      fireImmediately: true,
+    );
+  }
+
+  Future<void> _usePrices(Map<String, PriceNow> now) async {
+    try {
+      await ref.read(priceRepositoryProvider).apply(now);
+    } on Object catch (e) {
+      debugPrint('Prices from receipts: $e');
+    }
+    if (mounted) _exchangePrices();
+  }
+
+  /// The owner's prices to the server and other people's back (D-410),
+  /// while signed in.
+  void _exchangePrices() {
+    final userId = ref.read(meProfileProvider).value?.userId;
+    if (userId == null || ref.read(syncServiceProvider) == null) return;
+    unawaited(
+      ref
+          .read(priceRepositoryProvider)
+          .exchange(ref.read(syncBackendProvider), userId)
+          .catchError((Object e) => debugPrint('Food prices: $e')),
+    );
+  }
 
   /// A tap on a timer's notification (`main.dart`).
   void _openTimers() => openTimersOn(_router);
@@ -149,7 +198,7 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
     _refreshTimers();
     _countPastMeals();
     _rereadReceiptNames();
-    _startOwnFoods();
+    unawaited(_foodsReady);
     // Shared plans sync while signed in (5c-1): keep the service alive.
     ref.listenManual(syncServiceProvider, (_, _) {}, fireImmediately: true);
     // And what friends, comments and the bell ask: signing in happens on a
@@ -212,27 +261,22 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
   }
 
   // dynamic_color 1.8.1's schemes lack the newer surface roles (L-008), so
-  // only the wallpaper's primary color is used, as a seed for a full scheme.
-  Widget _app(ColorScheme? light, ColorScheme? dark) => MaterialApp.router(
-    title: 'Meal Planner',
-    debugShowCheckedModeBanner: false,
-    theme: buildTheme(
-      ColorScheme.fromSeed(seedColor: light?.primary ?? _fallbackSeed),
-    ),
-    darkTheme: buildTheme(
-      ColorScheme.fromSeed(
-        seedColor: dark?.primary ?? _fallbackSeed,
-        brightness: Brightness.dark,
+  // only the wallpaper's primary color is used, as a seed for a full scheme,
+  // and only by the original look (D-430).
+  Widget _app(ColorScheme? light, ColorScheme? dark) {
+    final look = ref.watch(lookProvider);
+    return MaterialApp.router(
+      title: 'Meal Planner',
+      debugShowCheckedModeBanner: false,
+      theme: themeFor(look, Brightness.light, wallpaper: light?.primary),
+      darkTheme: themeFor(look, Brightness.dark, wallpaper: dark?.primary),
+      routerConfig: _router,
+      scaffoldMessengerKey: _messenger,
+      builder: (context, child) => WallpaperColor(
+        light: light?.primary,
+        dark: dark?.primary,
+        child: KeyboardFocusGuard(child: child!),
       ),
-    ),
-    routerConfig: _router,
-    scaffoldMessengerKey: _messenger,
-    builder: (context, child) => KeyboardFocusGuard(child: child!),
-  );
+    );
+  }
 }
-
-ThemeData buildTheme(ColorScheme scheme) => ThemeData(
-  colorScheme: scheme,
-  appBarTheme: const AppBarTheme(centerTitle: false),
-  snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
-);

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:meal_planner/data/sync/sync_backend.dart';
 
 import 'fake_boards.dart';
+import 'fake_prices.dart';
 
 /// The server for sync tests (5c-1): the tables of
 /// `supabase/migrations/20261227230000_shared_plans.sql` and
@@ -61,6 +62,9 @@ class FakeSyncServer {
   /// `activity_seen`, by profile id; when each like was given.
   final activitySeen = <String, String>{};
   final _likedAt = <(String, String), String>{};
+
+  /// Food prices from receipts (`20261231000000_food_prices.sql`).
+  final prices = FakePrices();
 
   /// Discussion boards (`20261230200000_boards.sql`).
   late final boards = FakeBoards(
@@ -1028,6 +1032,10 @@ class FakeSyncServer {
     if (name.endsWith('_shared_pantry')) return _pantryRpc(user, name, p);
     if (_socialRpcs.contains(name)) return _socialRpc(user, name, p);
     final me = _profileOf(user);
+    if (FakePrices.rpcs.contains(name)) {
+      if (me == null) throw const SyncRejected('no_profile');
+      return prices.call(me, name, p);
+    }
     if (FakeBoards.rpcs.contains(name)) {
       if (me == null) throw const SyncRejected('no_profile');
       return boards.call(user, me, name, p);

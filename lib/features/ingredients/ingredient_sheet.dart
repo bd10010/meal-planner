@@ -64,14 +64,14 @@ String measuredText(Measured m) => holdUnits(
   ].join(' · '),
 );
 
-/// "From My foods" (their own, by this name), "Counted as chicken thigh".
+/// "From your added foods" (their own, by this name), "Counted as chicken thigh".
 String _countedAs(Food food, String name) {
   final own = food.id.startsWith('own:');
   final shown = foodName(food);
   if (own && shown.trim().toLowerCase() == name.trim().toLowerCase()) {
-    return 'From My foods';
+    return 'From your added foods';
   }
-  return own ? 'Counted as $shown (yours)' : 'Counted as $shown';
+  return own ? 'Counted as $shown (added food)' : 'Counted as $shown';
 }
 
 /// The food's name as the owner sees it: their own one's, or the table's.
@@ -335,7 +335,7 @@ class _SuggestionTile extends StatelessWidget {
     final s = suggestion;
     final food = s.food;
     final subtitle = s.own
-        ? 'Yours'
+        ? 'Added food'
         : food == null
         ? 'No nutrition yet'
         : foodName(food) == s.name.toLowerCase()
@@ -345,7 +345,7 @@ class _SuggestionTile extends StatelessWidget {
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
       visualDensity: VisualDensity.compact,
-      leading: Icon(s.own ? Icons.person_outline : Icons.add, size: 20),
+      leading: Icon(s.own ? Icons.egg_outlined : Icons.add, size: 20),
       title: Text(s.name),
       subtitle: subtitle == null ? null : Text(subtitle),
       onTap: onTap,

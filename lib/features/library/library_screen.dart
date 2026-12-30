@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
+import '../../app/looks.dart';
 import '../../data/providers.dart';
 import '../../data/seed/sample_recipes.dart';
 import '../../domain/format/durations.dart';
@@ -165,7 +166,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             onPressed: () => notifier.selectAll(cards.map((c) => c.id)),
           ),
         IconButton(
-          tooltip: 'Who can see these',
+          tooltip: 'Visibility',
           icon: const Icon(Icons.visibility_outlined),
           onPressed: () async {
             await showWhoCanSee(context, ref, selection);
@@ -337,7 +338,7 @@ class _SearchField extends StatelessWidget {
             borderRadius: BorderRadius.circular(28),
             borderSide: BorderSide.none,
           ),
-        ),
+        ).borderless,
       ),
     );
   }
@@ -747,7 +748,7 @@ Future<void> loadSamplesInteractive(BuildContext context, WidgetRef ref) async {
   showSnackOn(
     messenger,
     added == 0
-        ? 'The sample recipes are already in your library'
+        ? 'The sample recipes are all here already'
         : 'Added $added sample recipes',
   );
 }
@@ -804,46 +805,50 @@ class LibraryFab extends StatelessWidget {
       tooltip: 'Add a recipe',
       onPressed: () => showAppSheet<void>(
         context,
-        builder: (ctx) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit_note),
-              title: const Text('New recipe'),
-              subtitle: const Text('Type it in'),
-              onTap: () {
-                Navigator.pop(ctx);
-                context.push(Paths.newRecipe);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.link),
-              title: const Text('From a link'),
-              subtitle: const Text('Paste one, or share it from Chrome'),
-              onTap: () {
-                Navigator.pop(ctx);
-                importFromLink(context);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.content_paste),
-              title: const Text('Paste a recipe'),
-              subtitle: const Text('Copy its text on any page first'),
-              onTap: () {
-                Navigator.pop(ctx);
-                pasteRecipe(context);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('From a photo'),
-              subtitle: const Text('A cookbook page, a card or a screenshot'),
-              onTap: () {
-                Navigator.pop(ctx);
-                recipeFromPhoto(context);
-              },
-            ),
-          ],
+        // Its four rows are taller than a sheet with a big text size.
+        scrollControlled: true,
+        builder: (ctx) => SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.edit_note),
+                title: const Text('New recipe'),
+                subtitle: const Text('Type it in'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.push(Paths.newRecipe);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.link),
+                title: const Text('From a link'),
+                subtitle: const Text('Paste one, or share it from Chrome'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  importFromLink(context);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.content_paste),
+                title: const Text('Paste a recipe'),
+                subtitle: const Text('Copy its text on any page first'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  pasteRecipe(context);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('From a photo'),
+                subtitle: const Text('A cookbook page, a card or a screenshot'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  recipeFromPhoto(context);
+                },
+              ),
+            ],
+          ),
         ),
       ),
       child: const Icon(Icons.add),

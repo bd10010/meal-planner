@@ -15,6 +15,7 @@ import '../features/library/library_screen.dart';
 import '../features/library/people_screen.dart';
 import '../features/library/person_screen.dart';
 import '../features/library/post_screen.dart';
+import '../features/more/look_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/plan/plan_result_screen.dart';
 import '../features/plan/plan_screen.dart';
@@ -55,6 +56,9 @@ abstract final class Paths {
 
   /// Weight and graphs (3c, D-102), from More and a weigh-in reminder.
   static const weight = '/weight';
+
+  /// How the app looks (D-430).
+  static const looks = '/theme';
 
   /// More → Foods: My foods | Restaurant & store (D-375).
   static const foods = '/foods';
@@ -165,6 +169,7 @@ GoRouter buildRouter() => GoRouter(
       path: Paths.mealTimes,
       builder: (context, state) => const MealTimesScreen(),
     ),
+    GoRoute(path: Paths.looks, builder: (context, state) => const LookScreen()),
     GoRoute(
       path: Paths.weight,
       builder: (context, state) => const WeightScreen(),

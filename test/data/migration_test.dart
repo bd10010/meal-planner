@@ -797,7 +797,7 @@ void main() {
     await db.close();
   });
 
-  test('v15 → v16: own foods get a place and bought (none): My foods as '
+  test('v15 → v16: own foods get a place and bought (none): Ingredients as '
       'they were (D-180)', () async {
     final schema = await verifier.schemaAt(15);
     final old = v15.DatabaseAtV15(schema.newConnection());

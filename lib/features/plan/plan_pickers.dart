@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/looks.dart';
 import '../../data/providers.dart';
 import '../../domain/format/durations.dart';
 import '../../domain/planner/day.dart';
@@ -257,7 +258,7 @@ class _RecipePickerSheetState extends ConsumerState<_RecipePickerSheet> {
                     borderRadius: BorderRadius.circular(28),
                     borderSide: BorderSide.none,
                   ),
-                ),
+                ).borderless,
               ),
             ),
             Expanded(
@@ -268,7 +269,7 @@ class _RecipePickerSheetState extends ConsumerState<_RecipePickerSheet> {
                     padding: const EdgeInsets.all(24),
                     child: Text(
                       _search.text.trim().isEmpty
-                          ? 'No recipes yet. Add some in the Library first.'
+                          ? 'No recipes yet. Add some in Recipes first.'
                           : 'No recipes match',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(

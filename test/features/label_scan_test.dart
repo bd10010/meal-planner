@@ -69,7 +69,7 @@ String serving(WidgetTester tester) =>
     fieldText(tester, ownField('Serving size'));
 
 void main() {
-  testWidgets('My foods → + → Scan its label: the whole can, or one serving '
+  testWidgets('Ingredients → + → Scan its label: the whole can, or one serving '
       '(D-200)', (tester) async {
     final scanner = FakeLabelScanner(potatoes);
     final db = await pumpApp(tester, overrides: fakes(scanner));
@@ -149,7 +149,7 @@ void main() {
     expect(fieldText(tester, ownField('Protein')), '10');
   });
 
-  testWidgets("Month → Lunch + → Scan label: saved to My foods and added to "
+  testWidgets("Month → Lunch + → Scan label: saved to Ingredients and added to "
       "today's lunch in one go (D-200)", (tester) async {
     final scanner = FakeLabelScanner(potatoes);
     final (db, _) = await cal.pumpCalendar(tester, overrides: fakes(scanner));

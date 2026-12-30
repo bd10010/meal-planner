@@ -9,7 +9,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/app/app.dart';
 import 'package:meal_planner/data/providers.dart';
-import 'package:meal_planner/domain/nutrition/food_match.dart' show useOwnFoods;
+import 'package:meal_planner/domain/nutrition/food_match.dart'
+    show useOwnFoods, usePrices;
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
 import 'package:meal_planner/features/plan/plan_providers.dart' show PlanView;
@@ -47,6 +48,8 @@ Future<AppDatabase> pumpApp(
   final database = db ?? testDatabase();
   // The matcher keeps the owner's own foods globally (D-104).
   addTearDown(() => useOwnFoods(const []));
+  // And what receipts say food costs (D-410).
+  addTearDown(() => usePrices(const {}));
   addTearDown(() async {
     // When a test fails, flutter_test leaves the app mounted, still reading
     // the database. Closing it under the app then stalled `flutter test` for
@@ -101,7 +104,7 @@ Future<String> tagId(AppDatabase db, String name) async => (await (db.select(
 
 /// Opens the Library tab.
 Future<void> openLibrary(WidgetTester tester) async {
-  await tester.tap(navTab('Library'));
+  await tester.tap(navTab('Recipes'));
   await tester.pumpAndSettle();
 }
 

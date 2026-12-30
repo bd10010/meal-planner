@@ -327,7 +327,7 @@ void main() {
 
     await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Pantry it checks'));
+    await tester.tap(find.text('Choose pantry'));
     await tester.pumpAndSettle();
     expect(find.text('Pantry for your meals'), findsOneWidget);
     expect(find.text('Same as your meals'), findsNothing);
@@ -420,7 +420,7 @@ void main() {
     await tester.pumpAndSettle();
 
     Future<void> sheetSays(Matcher atHome) async {
-      await tester.tap(navTab('Library'));
+      await tester.tap(navTab('Recipes'));
       await tester.pumpAndSettle();
       // Signed in, the Library opens on Home (D-301).
       await tester.tap(find.text('My recipes'));
@@ -442,7 +442,7 @@ void main() {
     expect(find.textContaining('You probably have'), findsNothing);
     await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Pantry it checks'));
+    await tester.tap(find.text('Choose pantry'));
     await tester.pumpAndSettle();
     expect(find.text('Pantry for your meals'), findsOneWidget);
     await tester.tap(find.widgetWithText(ListTile, 'Apartment'));

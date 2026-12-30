@@ -49,7 +49,7 @@ void main() {
     final names = {'p-ben': 'Ben Ito', 'p-sam': 'Sam Lee'};
     expect(ownerText('p-ben', 'p-sam', names), "Ben's plan");
     expect(ownerText('p-sam', 'p-sam', names), 'Your plan');
-    expect(claimText(null, 'p-sam', names), 'Not claimed');
+    expect(claimText(null, 'p-sam', names), 'Needs a cook');
     expect(claimText('p-sam', 'p-sam', names), "You're making it");
     expect(claimText('p-ben', 'p-sam', names), "Ben's making it");
     expect(
@@ -61,7 +61,7 @@ void main() {
         meId: 'p-sam',
         names: names,
       ),
-      (text: 'Game night · for 5 · 2 days · Not claimed', unclaimed: true),
+      (text: 'Game night · for 5 · 2 days · Needs a cook', unclaimed: true),
     );
     expect(
       sharedLine(

@@ -170,7 +170,7 @@ Future<void> showAddVersionSheet(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.library_books_outlined),
           title: const Text('One I already have'),
-          subtitle: const Text('A recipe in your Library'),
+          subtitle: const Text('From My recipes'),
           onTap: () {
             Navigator.pop(ctx);
             _joinHere(context, ref, recipeId);

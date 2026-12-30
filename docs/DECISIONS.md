@@ -51,7 +51,7 @@ Entry format:
 **Decision:**
 - Database: `drift` + `drift_flutter` (reactive queries, migrations). *(The FTS5 full-text search first planned here is superseded by D-019.)*
 - State: `flutter_riverpod`. Navigation: `go_router`, with bottom tabs Plan · Library · Shopping · Pantry · More. *(Boards takes Pantry's place, and Pantry is a tab in Shopping: D-321.)*
-- UI: Material 3 with the wallpaper colors through `dynamic_color`, **pinned to 1.8.1** (L-008), and `table_calendar`.
+- UI: Material 3 with the wallpaper colors through `dynamic_color`, **pinned to 1.8.1** (L-008), and `table_calendar`. *(Wallpaper colors are now only the look Original's: D-430.)*
 **Why:** The app has many related tables and live-updating screens (plan, shopping list, pantry), which Drift's reactive queries and Riverpod handle well.
 **Rejected:** a plain ChangeNotifier store as in Reminders (D-016 there). Fine for a prototype, but this app's data is bigger and more relational from the start.
 **Revisit if:** Riverpod adds more friction than it removes.
@@ -1276,6 +1276,7 @@ Entry format:
 **Revisit if:** the owner wants small foods kept apart again in some other way (a tag filter, a "quick" chip) once meal formulas are built.
 
 ## D-108 (2026-12-21) Single items (chips, a banana, yogurt): kept in My ingredients, planned as sides and, if Adjust allows, as a whole meal (built in 1m, schema v14)
+*(On screen a single item is a "simple food" since D-405.)*
 **The owner** (session "Single items as sides", 2026-12-21, after 1c3 part 1, D-115): "for pick sides, can we make it so in addition to recipes we can also pick, like, single items (kinda like ingredients). like if i want to pick chips as a side, that wouldnt be a recipe ... we need an amount and an estimate nutrition information for a given amount... maybe we can have a sides/single item meal item section? maybe another view in library?"
 **Their answers** (AskUserQuestion, as scenes with Chips 1 bag (28 g) 150 kcal $0.60, Banana, Yogurt, Wed 23 Dec):
 - **Where they live: More → My ingredients** (D-104's own ingredients, which already hold a name, the amount the numbers are for, nutrition and an optional price), not a Library view. Picked over "Library: Recipes | Single items" and "mixed in with recipes, marked Item".
@@ -1335,6 +1336,7 @@ Entry format:
 **After the emulator check (same session, 2026-12-21):** "Cook extra for" a meal that isn't ticked (dinner → the next day's lunch, lunch off) now plans that meal anyway, eaten from the leftovers only; it stays off when nothing was cooked for it (Claude's call: that's what the sheet's "the next day's lunch is its leftovers" promises). A side, dessert or drink that spoils is warned about as itself ("No dessert that keeps fits dinner on Fri 25 Dec. …"), not as the meal. The result screen draws a thin line between meals within a day.
 
 ## D-115 (2026-12-21) Sides that go with a recipe (1c3, part 1): "Goes with", a suggested number of sides, "Only these sides" (schema v13)
+*(On screen "Goes with" is "Suggested sides" since D-405.)*
 **The owner** (session "Recipe side pairing suggestions"): "in the library when clicking on a recipe, i want there to be an option to list what sides/other recipes can potentially go with the meal so when the plan is picking a meal and selects that entree for example, it knows what sides ought to go with it", then "and there can be an option associated with that meal that when checked restricts sides to those in that list". This is D-039 item 3 (1c3), which D-035 left for later ("Revisit if … wants sides suggested with a main").
 **Their answers** (AskUserQuestion, as scenes with Chicken Parmesan, Garlic bread, Caesar salad, Mashed potatoes, Tacos):
 - **How many sides:** a suggested number on each recipe, **default none (0)**; Adjust can use each recipe's number or override it with one of its own (the Adjust part belongs to "Per-meal planning options", D-110–D-114).
@@ -1390,6 +1392,7 @@ Entry format:
 **Revisit if:** the owner wants the meal's main's "Goes with" sides (D-115) first, single items set for this meal only, dishes already in the meal marked in the list (today it shows them like any other, and a tap adds a second one), or the one-tap-and-close back for an empty dinner.
 
 ## D-130 (2026-12-21) The app starts with 43 common single items in My ingredients; own ingredients borrow the table's measures they lack (branch `phase-1o-starter-items`)
+*(The menu says Add / Remove simple foods since D-405.)*
 **The owner** (session "Single food items by meal", after 1m was on the phone): "can you go ahead and add a bunch of single items. like, do fruits (which are good sides for lunch or breakfast), nuts (lunch), raisins (lunch or breakfast), canned goods like beans, peas, soup, etc (dinner), chips (dinner), breads (dinner), etc etc".
 **Decision (Claude's choices where the owner left them open):**
 - **A starter list in code**, `lib/data/seed/starter_items.dart` (`starterItems`, 43): fruit (Banana, Apple, Orange, Clementine, Pear, Peach, Grapes, Strawberries, Blueberries, Applesauce cup, Fruit cup) and dried fruit (Raisins, Dried cranberries): **breakfast and lunch**; nuts (Almonds, Cashews, Peanuts, Walnuts, Mixed nuts, Trail mix) and String cheese, Crackers: **lunch**; Baby carrots: lunch and dinner; Greek yogurt cup, Granola bar: breakfast and lunch; Hard-boiled egg, Bagel, English muffin, Instant oatmeal: **breakfast**; canned goods (Black beans, Refried beans, Baked beans, Canned corn, Canned peas, Canned green beans, Chicken noodle soup, Tomato soup), chips (Potato chips, Tortilla chips, Pretzels) and breads (Dinner roll, French bread, Garlic bread, Biscuit, Naan): **dinner**. None is ticked for Snack (the owner didn't ask; they can tick it).
@@ -1457,6 +1460,7 @@ Entry format:
 **Revisit if:** the owner wants the ⓘ text shown inline somewhere, or a section heading still looks smaller than what's under it.
 
 ## D-180 (2026-12-21) Restaurant and store food: its own page in More, a starter list of chain items, planned as a main where ticked (1t, schema v16)
+*(On screen this is "Takeout & ready-made" since D-405.)*
 **The owner** (session "Store and restaurant food defaults"): "can we add store/restaurant bought food defaults to more in a similar way as single food items. cause lets say i bought a cheeseburger at mcdonalds for lunch one day and i want to log -- if i could just select it without having to look up calories and stuff every time". Their answers (AskUserQuestion, as scenes with Tue 22 / Wed 23 Dec):
 - **A starter list, filled in** with the chains' published numbers (as D-130's single items), not an empty page.
 - **Store food goes on the shopping list, restaurant food never**: each food is marked Store or Restaurant when saved ("a frozen pizza from Walmart" vs "a McDonald's cheeseburger").
@@ -1618,7 +1622,7 @@ Entry format:
   - **Friends.**
   - **Everyone.**
   - `RecipeVisibility` gets a `friends` value (enums are stored by name, so no migration, D-020). What's in a shared group (5c) is seen by its members.
-- **Never online:** the food log and weight (D-063), receipts and their text, the pantry (until the owner asks for a shared one, 5c), the phone's settings (`app_settings`), timers.
+- **Never online:** the food log and weight (D-063), receipts and their text (amended by D-410: the food prices on them are, without the receipt), the pantry (until the owner asks for a shared one, 5c), the phone's settings (`app_settings`), timers.
 - **No online backup of "Only me" data for now.** The owner didn't choose one: ask again once accounts exist (5e). 1g's zip is the offline backup.
 - **Signed out, the app works as now.** An account is needed only to share with a group or friends.
 
@@ -1844,6 +1848,7 @@ Entry format:
 - **Answered 2026-12-27 (D-280):** only the ones you're eating.
 
 ## D-280 (2026-12-27) 5c-1: the owner's answers on views, claiming and deleted plans
+*(On screen "Not claimed" is "Needs a cook", and Mine is "My plan", since D-405.)*
 **The owner's answers** (session "Accounts and sync setup", part 4; scenes with Game night on Sat 9 Jan 2027, Sam and Alex):
 1. **Mine shows only the shared dishes you're eating.** A dish you tapped yourself off is only in the Shared view. (D-279's open question.)
 2. **A dish on a shared plan is on nobody's shopping list until someone taps "I'll make it".** This holds even for a week you share from your own plan: its meals go on the shared plan unclaimed.
@@ -2019,6 +2024,7 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 **Revisit if:** strangers use the app: comments then need blocking and reporting.
 
 ## D-311 (2026-12-29) Library: Home | Explore | Mine | Friends; Home is a feed (5e)
+*(The bottom tab says Recipes since D-405.)*
 - **Explore** has the search, the filters (cuisine, method, meal, time, cost) and the sorting (for you, most liked, most viewed, newest, cheapest, quickest). Home has no search.
 - **Home:** friends' news by time, then recipes you may like as full posts, with sideways rows in between, each with See more: **For you** (its own page, not a fifth tab), **People you may know**, **Popular this week** (opens Explore, most liked first). Empty rows are left out.
 - **Claude's choices** (`buildFeed`): three or more recipes by one person on one day are one post; a friend's recipe is news for 60 days; a recipe shows once; Popular picks before For you, or the most liked would always be in the other row; your own like alone makes nothing popular; half the picks are in the row and half are posts, or a small circle's Home would end at once.
@@ -2175,6 +2181,7 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 **Revisit if:** the owner wants photos in replies.
 
 ## D-375 (2026-12-29) More has one "Foods" row, with the tabs My foods | Restaurant & store (the owner's request; amends D-104, D-180)
+**The two tab names are superseded by D-405:** Ingredients | Takeout & ready-made.
 **The owner:** "i want my foods and restaurant and store food to be combined in more -- one clickable option in more that when opened has tabs up top that allow switching between".
 - **More → Foods** (`foods_screen.dart`, route `/foods`; `/my-ingredients` and `/bought-food` are gone). The title is "Foods", the tabs are under it, as Shopping's List | Pantry (D-321). The two screens stay two screens, each with its own search, + and ⋮.
 - **Claude's choices:** the names "Foods" and "Restaurant & store"; the app starts on My foods and remembers the tab while it runs; tabs change by a tap only, since a swipe deletes a food; a search is cleared when the tab changes.
@@ -2233,3 +2240,76 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 - **Only a copy of that very recipe** (`recipes.copied_from`, D-312). The bookmark is filled by name (D-303), so it can stand for a recipe you wrote yourself: that one is never removed; the message says "You have your own recipe called “Chili”", with Open.
 - **Copies saved before v25** don't know where they came from, so they count as your own: delete them from their page.
 **Rejected:** asking first (Undo is enough); filling the bookmark by `copied_from` alone (saving a second recipe with the same name is refused, D-027).
+
+## D-405 (2026-12-30) Names that say what a thing is, across the app (extends D-150; renames parts of D-108, D-115, D-130, D-180, D-280, D-311, D-375; no schema or server change)
+**The owner:** "library should say recipes instead. in foods, rather than my foods, should say something more intuitive for what it actually is (which is a list of like base foods/ingredients. my foods implies i own all them...) ... the foods label and restaurant & store label should also be made more intuitive... as should the add/remove common single items buttons. honestly, maybe take a bit to go through the app and see where labels can be made more [intuitive]". The new names are Claude's choices.
+
+| Where | Before | Now |
+|---|---|---|
+| Bottom bar | Library | **Recipes** |
+| More → Foods, tabs | My foods, Restaurant & store | **Ingredients**, **Takeout & ready-made** |
+| Ingredients, its two parts | Yours, Built into the app | **Added foods**, **Built-in foods, per 100 g** |
+| Foods ⋮ | Add/Remove common single items; … common foods | **Add/Remove simple foods**; **Add/Remove popular foods**, each with examples under it |
+| A food with no place | Any store | **Grocery store** |
+| Everywhere | single item | **simple food** (needs no recipe: chips, a banana) |
+| A food's page | Plan as a single item; Planned for lunch | **Plan it for**; **Good for lunch** |
+| A recipe | Goes with | **Suggested sides** |
+| Plan tab | Mine, Not claimed | **My plan**, **Needs a cook** ("Nobody's making it yet" in its sheet) |
+| Plan settings | Per recipe; Matching / Random sides; Fill to calories; Recipes with versions | **Auto**; **Suggested / Any sides**; **Fill to calorie goal**; **Which version to cook** |
+| More | Meal times | **Meal times & reminders** |
+| Shopping ⋮ | Pantry it checks | **Choose pantry** |
+| Friends ⋮ | Type a code | **Enter a friend's code** |
+| A cooked meal's ⋮ | Share what you made | **Make a post**; its sheet is **New post** (as D-386) |
+
+- **In the code the old words stay:** `LibraryScreen`, `isItem`, "Goes with" in the domain and in older comments. Library = the Recipes tab, single item = simple food.
+- **Left alone:** "shopping period" (the owner's own word), Boards, Effort, the recipe page's Shopping list button.
+**Rejected:** "Pantry foods" and "Basics" for Ingredients (one reads as what's at home, the other says nothing); "Eating out" for the second tab (it also has frozen pizza from a store).
+**Revisit if:** the owner corrects a name.
+
+## D-406 (2026-12-30) Long explanations go behind ⓘ; icons that say what they do (extends D-151)
+**The owner:** "if there are places with long descriptive text, consider either shortening or maybe better putting in a help button next to the respective label", and "if there are any visual elements that might be made more intuitive, feel free to do that as well".
+- **At most one short line stays on the screen;** the rest is behind the ⓘ next to its label. Three pieces in `lib/features/common/settings_parts.dart`: `SectionHeading`/`SubHeading` with `info:` (D-151), **`InfoLine`** (a short muted line with an ⓘ) and **`EmptyPage`** (icon, title, one line, ⓘ, a button that fixes it). An ⓘ's dialog scrolls when the text is taller than the screen.
+- **Texts about who can see something stay in sight:** the note at sign-in, the one before a first board post, the one on Home. They're what the owner's friends agree to.
+- **The proposed plan:** Regenerate was an unlabelled ↻ at the top; it's a button with its name beside Save plan. Swapping a dish is ⇄ (it was the shuffle icon, which doesn't say that only this dish changes); ✨ suggests a dish where there's none.
+- **Empty Foods pages** have a button that adds the starter foods, which was only in ⋮. More → Progress has a line chart (it was a scale, but it's nutrition too). A food you added has the egg of Foods, not a person.
+**Rejected:** ⓘ on everything: a label that needs one gets a better name first.
+
+## D-410 (2026-12-30) Receipts set what food costs, by themselves, and everyone's receipts move the default (amends D-081, D-270; server change, no schema change)
+**The owner:** "their price, or the price of fast/restaurant food, might also be updated by other users … maybe have like a rolling average that discards old values", then "more accurate prices will come from receipts, so when scan a receipt, automatically update default value". Asked with a scene (Tue 5 Jan, a bell pepper for $1.29, the app had guessed $0.57) whether it should count for everyone: **"yes, help set default. note that the price will be a rough approximation because it will be different across different stores and brands … but having that rough estimate is better than no estimate"**.
+- **Which price counts, first to last:** one typed on the owner's own food (as before) → the owner's receipts → other people's → the built-in one (D-081). The built-in foods keep their nutrition; only the price moves.
+- **The owner's receipts:** the middle (median) of the newest 5 purchases of a food in the last year, so one sale doesn't throw it off. Nothing to tap. Undo of a receipt takes it back.
+- **The app's single items** (D-130: Banana, 2% milk …) follow their food's price while they still have the one the app gave them; one the owner typed stays. `item_prices` in `app_settings` says which prices are the app's.
+- **A line's price per kilogram** (`paidPrice`, `lib/domain/nutrition/receipt_prices.dart`): from its weight, volume or count; with no amount, one usual package of the food. **Left out when too far from the built-in price:** more than 4 times either way with a weight, volume or a printed count of pieces; 3 for one piece (a $1.29 pepper is 2.3 times the built-in one, D-060; a $3.99 bag of onions read as one onion is 13); 2 when the package size is a guess. On the owner's receipt of 18 Dec, 15 of 18 lines set a price; chives, a bag of potatoes and beef patties (matched as steak) are left out.
+- **Everyone's** (`price_reports`, `share_prices`, `food_prices` in `20261231000000_food_prices.sql`): while signed in, the phone sends its food, store, month and price per kilogram for this month and the five before. **Not sent:** the receipt, the day, what was printed, a store that isn't one of the app's known names (a typed one could say where somebody lives), wine, beer and liquor.
+- **A shared price counts only once two OTHER people bought the food** (Claude's choice, told to the owner): with one, you could tell whose receipt it was and that they bought it. Your own never counts in what you're told. **This protects against a look, not against trying:** someone with two accounts can send a price from one and work out the third person's from the middle. Each person counts once, with their newest month; the middle is taken. The phone then moves the built-in price towards it: the built-in one weighs as two people (one when it's a guess, D-081), and a price over 4 times off is ignored.
+- **On until turned off:** More → Account → "Share my food prices"; off removes what was sent. The receipt's review says that prices are shared, while they are.
+- The phone sends its whole set each time it changed, so nothing needs a queue, and asks for others' once in 20 hours. **A person with two phones that both have receipts: the last one to send wins** (rare; revisit if it happens).
+- **More → Foods** says "from your receipts" or "from people's receipts" next to a price.
+**Rejected:** averaging nutrition: a different kind or brand isn't a correction, and USDA's numbers don't go out of date. A chain's new menu is a jump, so an average would be wrong for both. Averaging in the odd price with the rest (the middle ignores it).
+**Not built, told to the owner:** nutrition fixes ("Suggest a fix" for basic foods; for fast food, the new number once two people entered the same), restaurant prices (receipts are only read for groceries), and **the owner's "later thing": tap almonds in More and see prices by store and brand**. The store is already kept on the server for it; brands aren't, as receipts often don't print them.
+- **Receipts already scanned** in the last six months are sent too, the first time a signed-in phone runs a build with this.
+**Revisit if:** prices look off for a food (first check which package size it assumed); more people join (raise the 2 in `food_prices`); or there are enough people for prices by area.
+
+## D-425 (2026-12-30) No help cards above content that already works without them
+**The owner:** "not fan of the help bubbles like "nothing planned yet"...".
+**Decision:** three are gone, with nothing in their place:
+- Plan, a period with no meals: "Nothing planned yet. Tap Plan meals to fill the days…".
+- Plan → Shared, a shared plan with no dishes: "Nothing planned yet. Add dishes with +…".
+- Plan → Month, a day with nothing in it: "Nothing planned yet." / "Nothing logged. Tap + to add what you ate." (`DayTotals` shows only when something counts).
+The "+" on each empty meal and the Plan meals button are right there.
+**Claude's reading of "like":** a card of explanation over a screen that works without it. **Kept:** cards that hold the way forward (New shopping period, Plan together, Continue with Google), Home's "Other people can see your recipes too" (said once, then OK), and the message in the middle of a page that is otherwise blank (Shopping, Pantry, Leftovers, Timers).
+**From now on:** don't add a help card above content.
+**Revisit if:** the owner wants the blank pages' messages gone or shorter too.
+
+## D-430 (2026-12-30) A new look in four colors, and a switch back to the old one: More → Theme (amends D-006's wallpaper colors; no schema change)
+**The owner:** "is there a way we can make the ui slightly more stylish and trendy in the way it looks and color scheme... maybe when you implement this, make sure it can be undone in case i dont like".
+- **More → Theme** has five looks; a tap changes the whole app at once. **Matcha** (leaf green, butter yellow; the standard one), **Raspberry** (deep pink, pistachio), **Blueberry** (blue violet, pink), **Tangerine** (orange, mint), and **Original**: exactly the app from before, wallpaper color and Android's font included. Going back is one tap, with nothing to install.
+- **What the new looks share** (`lib/app/looks.dart`): titles in Bricolage Grotesque and the rest in Figtree (both in `assets/fonts/`, open license); white cards on a very pale page instead of one tint over everything (dark mode: nearly black, with lifted cards); the "+" and what's chosen in the full accent color; chips, segments and search boxes as pills without lines; rounder cards, boxes and tick boxes.
+- **"Slightly":** only colors, fonts and shapes. Nothing moved and no spacing or text size changed, so every screen works as the owner knows it.
+- **Colors go through the same Material roles as before** (D-061), so a screen never asks which look is on. A new screen gets all five for free, as long as it takes its colors from `Theme.of(context).colorScheme` and doesn't name its own.
+- **Every text and background pair is tested** for contrast (4.5 or more), in each look, light and dark (`test/features/look_test.dart`).
+- **Saved** as `look` in `app_settings`. It's read before the first frame, so the app never opens in one look and jumps to another. Light or dark still follows the phone.
+- **A search box** (filled, round, no line) ends its decoration with `.borderless`, or the new looks draw a line around it: they set `enabledBorder` for all text boxes, which wins over a box's own `border`.
+**Claude's choices:** the colors and their names, the fonts, and that the new look is on after the update (the owner asked for it; Original is there for not liking it).
+**Rejected:** only a git revert as the way back (the owner would have to ask and wait for an install); wallpaper colors in the new style (they'd undo the picked color pairs; offer it if they miss their wallpaper's color); a new layout ("slightly").
+**Revisit if:** the owner settles on one (the others could go), wants their wallpaper's color in the new style, or never goes back to Original.
