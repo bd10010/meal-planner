@@ -176,7 +176,11 @@ enum MainFrom {
   either('Either'),
 
   /// Single items only: a banana and a yogurt for breakfast.
-  items('Simple foods');
+  items('Simple foods'),
+
+  /// Meal formulas only (D-415). With [recipe] and [either] the formulas
+  /// for the meal come up among the recipes.
+  formulas('Meal formulas');
 
   const MainFrom(this.label);
   final String label;
@@ -217,7 +221,8 @@ class Dishes {
   final int drinks;
 
   /// Where the main dish comes from (with [mains] above 0): a recipe,
-  /// single items, or either (D-108).
+  /// single items, either (D-108), or only meal formulas (D-415), which
+  /// bring their own sides.
   final MainFrom mainFrom;
 
   /// How many single items make the main, when it's single items; null:

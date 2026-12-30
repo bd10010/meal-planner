@@ -262,6 +262,23 @@ class PlanPresets extends Table with SyncedRow {
   DateTimeColumn get lastUsedAt => dateTime().nullable()();
 }
 
+/// A meal formula (D-105, D-415, schema v27): "Sandwich lunch" = a sandwich
+/// and 3 lunch sides, which plans fill in. Only this phone's; it isn't
+/// synced. Rows are `MealFormulaRow`: `MealFormula` is the domain's (L-039).
+@DataClassName('MealFormulaRow')
+class MealFormulas extends Table with SyncedRow {
+  TextColumn get name => text()();
+
+  /// The meals plans use it for: [MealSlot] names, comma-joined, as
+  /// [OwnFoods.meals].
+  TextColumn get meals => text().withDefault(const Constant(''))();
+
+  /// Its parts in order, as JSON (`partsToText`): how many dishes each
+  /// picks, and from which recipes, simple foods and tags. Ids of deleted
+  /// ones stay, so Undo brings them back; readers skip them.
+  TextColumn get parts => text().withDefault(const Constant('[]'))();
+}
+
 /// One generated plan: the days it covers and the settings it was made
 /// with, so it can be generated again.
 class MealPlans extends Table with SyncedRow {

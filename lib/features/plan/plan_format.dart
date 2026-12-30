@@ -197,24 +197,30 @@ String effortLimit(Effort e) =>
 String? dishesText(Dishes d, [MealSlot? slot]) {
   final usual = slot == null ? Dishes.usual : Dishes.usualAt(slot);
   if (d == usual) return null;
+  final byFormula = d.mains > 0 && d.mainFrom == MainFrom.formulas;
   // Simple foods in place of the main (D-108): "3 simple foods",
   // "simple foods to fill calories", "1 main or 3 simple foods".
   final items = d.items == null
       ? 'simple foods to fill calories'
       : plural(d.items!, 'simple food');
   final parts = [
-    if (d.mains > 0 && d.mainFrom == MainFrom.items)
+    // Its parts say how many sides (D-415).
+    if (byFormula)
+      'a meal formula'
+    else if (d.mains > 0 && d.mainFrom == MainFrom.items)
       items
     else if (d.mains > 0 && d.mainFrom == MainFrom.either)
       '${plural(d.mains, 'main')} or $items'
     else if (d.mains > 0 || d.isNone)
       plural(d.mains, 'main'),
-    if (d.sides case final n? when n > 0) plural(n, 'side'),
-    if (d.sides == 0 && d.mains > 0) 'no sides',
-    if (d.sides == null && !d.sidesFromList && d.mains > 0)
-      'any sides'
-    else if ((d.sides ?? 0) > 0 && !d.sidesFromList)
-      'any kind',
+    if (!byFormula) ...[
+      if (d.sides case final n? when n > 0) plural(n, 'side'),
+      if (d.sides == 0 && d.mains > 0) 'no sides',
+      if (d.sides == null && !d.sidesFromList && d.mains > 0)
+        'any sides'
+      else if ((d.sides ?? 0) > 0 && !d.sidesFromList)
+        'any kind',
+    ],
     if (d.desserts > 0) plural(d.desserts, 'dessert'),
     if (d.drinks != usual.drinks)
       d.drinks > 0 ? plural(d.drinks, 'drink') : 'no drinks',

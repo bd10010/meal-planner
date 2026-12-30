@@ -67,6 +67,7 @@ Future<NewPlan?> makePlan(
     settings: settings,
     period: days,
     recipes: recipes,
+    formulas: await repo.mealFormulas(),
     kept: await repo.keptMeals(days),
     recentMeals: await repo.recentMeals(days.start, settings.noRepeatDays),
     // Planned after the shop, its food is bought now: the first day

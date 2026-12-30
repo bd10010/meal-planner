@@ -73,6 +73,16 @@ class MoreScreen extends ConsumerWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push(Paths.foods),
           ),
+          // Meals built from parts, for plans to fill in (D-105, D-415).
+          ListTile(
+            leading: const Icon(Icons.dashboard_customize_outlined),
+            title: const Text('Meal formulas'),
+            subtitle: const Text(
+              'Mix-and-match meals, like a sandwich and 3 sides',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Paths.formulas),
+          ),
           ListTile(
             leading: const Icon(Icons.timer_outlined),
             title: const Text('Timers'),

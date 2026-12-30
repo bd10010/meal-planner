@@ -22083,6 +22083,455 @@ class LeftoverUsesCompanion extends UpdateCompanion<LeftoverUseRow> {
   }
 }
 
+class $MealFormulasTable extends MealFormulas
+    with TableInfo<$MealFormulasTable, MealFormulaRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MealFormulasTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newId,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: DateTime.now,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mealsMeta = const VerificationMeta('meals');
+  @override
+  late final GeneratedColumn<String> meals = GeneratedColumn<String>(
+    'meals',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _partsMeta = const VerificationMeta('parts');
+  @override
+  late final GeneratedColumn<String> parts = GeneratedColumn<String>(
+    'parts',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    name,
+    meals,
+    parts,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'meal_formulas';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MealFormulaRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('meals')) {
+      context.handle(
+        _mealsMeta,
+        meals.isAcceptableOrUnknown(data['meals']!, _mealsMeta),
+      );
+    }
+    if (data.containsKey('parts')) {
+      context.handle(
+        _partsMeta,
+        parts.isAcceptableOrUnknown(data['parts']!, _partsMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MealFormulaRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MealFormulaRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      meals: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}meals'],
+      )!,
+      parts: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parts'],
+      )!,
+    );
+  }
+
+  @override
+  $MealFormulasTable createAlias(String alias) {
+    return $MealFormulasTable(attachedDatabase, alias);
+  }
+}
+
+class MealFormulaRow extends DataClass implements Insertable<MealFormulaRow> {
+  final String id;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String name;
+
+  /// The meals plans use it for: [MealSlot] names, comma-joined, as
+  /// [OwnFoods.meals].
+  final String meals;
+
+  /// Its parts in order, as JSON (`partsToText`): how many dishes each
+  /// picks, and from which recipes, simple foods and tags. Ids of deleted
+  /// ones stay, so Undo brings them back; readers skip them.
+  final String parts;
+  const MealFormulaRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.name,
+    required this.meals,
+    required this.parts,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['name'] = Variable<String>(name);
+    map['meals'] = Variable<String>(meals);
+    map['parts'] = Variable<String>(parts);
+    return map;
+  }
+
+  MealFormulasCompanion toCompanion(bool nullToAbsent) {
+    return MealFormulasCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      name: Value(name),
+      meals: Value(meals),
+      parts: Value(parts),
+    );
+  }
+
+  factory MealFormulaRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MealFormulaRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      name: serializer.fromJson<String>(json['name']),
+      meals: serializer.fromJson<String>(json['meals']),
+      parts: serializer.fromJson<String>(json['parts']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'name': serializer.toJson<String>(name),
+      'meals': serializer.toJson<String>(meals),
+      'parts': serializer.toJson<String>(parts),
+    };
+  }
+
+  MealFormulaRow copyWith({
+    String? id,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? name,
+    String? meals,
+    String? parts,
+  }) => MealFormulaRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    name: name ?? this.name,
+    meals: meals ?? this.meals,
+    parts: parts ?? this.parts,
+  );
+  MealFormulaRow copyWithCompanion(MealFormulasCompanion data) {
+    return MealFormulaRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      name: data.name.present ? data.name.value : this.name,
+      meals: data.meals.present ? data.meals.value : this.meals,
+      parts: data.parts.present ? data.parts.value : this.parts,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MealFormulaRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('name: $name, ')
+          ..write('meals: $meals, ')
+          ..write('parts: $parts')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, createdAt, updatedAt, deletedAt, name, meals, parts);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MealFormulaRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.name == this.name &&
+          other.meals == this.meals &&
+          other.parts == this.parts);
+}
+
+class MealFormulasCompanion extends UpdateCompanion<MealFormulaRow> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<String> name;
+  final Value<String> meals;
+  final Value<String> parts;
+  final Value<int> rowid;
+  const MealFormulasCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.name = const Value.absent(),
+    this.meals = const Value.absent(),
+    this.parts = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MealFormulasCompanion.insert({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    required String name,
+    this.meals = const Value.absent(),
+    this.parts = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : name = Value(name);
+  static Insertable<MealFormulaRow> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? name,
+    Expression<String>? meals,
+    Expression<String>? parts,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (name != null) 'name': name,
+      if (meals != null) 'meals': meals,
+      if (parts != null) 'parts': parts,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MealFormulasCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<String>? name,
+    Value<String>? meals,
+    Value<String>? parts,
+    Value<int>? rowid,
+  }) {
+    return MealFormulasCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      name: name ?? this.name,
+      meals: meals ?? this.meals,
+      parts: parts ?? this.parts,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (meals.present) {
+      map['meals'] = Variable<String>(meals.value);
+    }
+    if (parts.present) {
+      map['parts'] = Variable<String>(parts.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MealFormulasCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('name: $name, ')
+          ..write('meals: $meals, ')
+          ..write('parts: $parts, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -22164,6 +22613,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ChosenRecipesTable chosenRecipes = $ChosenRecipesTable(this);
   late final $LeftoversTable leftovers = $LeftoversTable(this);
   late final $LeftoverUsesTable leftoverUses = $LeftoverUsesTable(this);
+  late final $MealFormulasTable mealFormulas = $MealFormulasTable(this);
   late final Index plannedMealsDay = Index(
     'planned_meals_day',
     'CREATE INDEX planned_meals_day ON planned_meals (day)',
@@ -22257,6 +22707,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     chosenRecipes,
     leftovers,
     leftoverUses,
+    mealFormulas,
     plannedMealsDay,
     shoppingItemsTrip,
     pantryUsesMeal,
@@ -40476,6 +40927,244 @@ typedef $$LeftoverUsesTableProcessedTableManager =
       LeftoverUseRow,
       PrefetchHooks Function({bool mealId, bool leftoverId})
     >;
+typedef $$MealFormulasTableCreateCompanionBuilder =
+    MealFormulasCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      required String name,
+      Value<String> meals,
+      Value<String> parts,
+      Value<int> rowid,
+    });
+typedef $$MealFormulasTableUpdateCompanionBuilder =
+    MealFormulasCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<String> name,
+      Value<String> meals,
+      Value<String> parts,
+      Value<int> rowid,
+    });
+
+class $$MealFormulasTableFilterComposer
+    extends Composer<_$AppDatabase, $MealFormulasTable> {
+  $$MealFormulasTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get meals => $composableBuilder(
+    column: $table.meals,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get parts => $composableBuilder(
+    column: $table.parts,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MealFormulasTableOrderingComposer
+    extends Composer<_$AppDatabase, $MealFormulasTable> {
+  $$MealFormulasTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get meals => $composableBuilder(
+    column: $table.meals,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get parts => $composableBuilder(
+    column: $table.parts,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MealFormulasTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MealFormulasTable> {
+  $$MealFormulasTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get meals =>
+      $composableBuilder(column: $table.meals, builder: (column) => column);
+
+  GeneratedColumn<String> get parts =>
+      $composableBuilder(column: $table.parts, builder: (column) => column);
+}
+
+class $$MealFormulasTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MealFormulasTable,
+          MealFormulaRow,
+          $$MealFormulasTableFilterComposer,
+          $$MealFormulasTableOrderingComposer,
+          $$MealFormulasTableAnnotationComposer,
+          $$MealFormulasTableCreateCompanionBuilder,
+          $$MealFormulasTableUpdateCompanionBuilder,
+          (
+            MealFormulaRow,
+            BaseReferences<_$AppDatabase, $MealFormulasTable, MealFormulaRow>,
+          ),
+          MealFormulaRow,
+          PrefetchHooks Function()
+        > {
+  $$MealFormulasTableTableManager(_$AppDatabase db, $MealFormulasTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MealFormulasTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MealFormulasTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MealFormulasTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> meals = const Value.absent(),
+                Value<String> parts = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MealFormulasCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                name: name,
+                meals: meals,
+                parts: parts,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                required String name,
+                Value<String> meals = const Value.absent(),
+                Value<String> parts = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MealFormulasCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                name: name,
+                meals: meals,
+                parts: parts,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MealFormulasTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MealFormulasTable,
+      MealFormulaRow,
+      $$MealFormulasTableFilterComposer,
+      $$MealFormulasTableOrderingComposer,
+      $$MealFormulasTableAnnotationComposer,
+      $$MealFormulasTableCreateCompanionBuilder,
+      $$MealFormulasTableUpdateCompanionBuilder,
+      (
+        MealFormulaRow,
+        BaseReferences<_$AppDatabase, $MealFormulasTable, MealFormulaRow>,
+      ),
+      MealFormulaRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -40557,4 +41246,6 @@ class $AppDatabaseManager {
       $$LeftoversTableTableManager(_db, _db.leftovers);
   $$LeftoverUsesTableTableManager get leftoverUses =>
       $$LeftoverUsesTableTableManager(_db, _db.leftoverUses);
+  $$MealFormulasTableTableManager get mealFormulas =>
+      $$MealFormulasTableTableManager(_db, _db.mealFormulas);
 }

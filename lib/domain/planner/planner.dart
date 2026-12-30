@@ -5,11 +5,13 @@ import '../recipes/versions.dart';
 import '../storage/shelf_life.dart';
 import 'aim.dart';
 import 'day.dart';
+import 'formulas.dart';
 import 'plan_enums.dart';
 import 'plan_settings.dart';
 import 'sides.dart';
 
 export 'aim.dart';
+export 'formulas.dart';
 
 /// A recipe as the planner sees it. The data layer fills it in from the
 /// library; [ingredientNames] are lower-case.
@@ -349,6 +351,8 @@ class PlannedMealDraft {
     this.position = 0,
     this.course = DishCourse.main,
     this.portion = 1,
+    this.formulaId,
+    this.formulaPart,
   });
 
   final Day day;
@@ -380,6 +384,12 @@ class PlannedMealDraft {
   /// of the meal. Everyone else eats 1.
   final double portion;
 
+  /// The meal formula it was picked for and which of its parts (D-415), so
+  /// a swap picks from the same part. Null: not from a formula. Not saved
+  /// with the plan: a saved meal is its dishes.
+  final String? formulaId;
+  final int? formulaPart;
+
   MealKey get key => (day, slot);
 
   /// This dish's place: its meal and [position].
@@ -406,6 +416,8 @@ class PlannedMealDraft {
     position: position ?? this.position,
     course: course,
     portion: portion ?? this.portion,
+    formulaId: formulaId,
+    formulaPart: formulaPart,
   );
 
   @override
@@ -413,6 +425,7 @@ class PlannedMealDraft {
       '$day ${slot.name}#$position ${course.name} ${mode.name} $recipeId'
       '${variantId == null ? '' : '/$variantId'} ×$servings'
       '${portion == 1 ? '' : ' you×$portion'}'
+      '${formulaId == null ? '' : ' $formulaId.$formulaPart'}'
       '${leftoverOf == null ? '' : ' of ${leftoverOf!.$1} ${leftoverOf!.$2.name}'}';
 }
 
@@ -510,6 +523,18 @@ const _leftoverSources = {MealSlot.brunch, MealSlot.lunch, MealSlot.dinner};
 /// [Dishes.defaultItems] without [targets]. Items are also sides, at the
 /// meals they're ticked for, or wherever a main lists them.
 ///
+/// Meal formulas (D-415): a meal that takes recipes also takes the
+/// [formulas] for it ([MealFormula.isFor]), each as likely as one of the
+/// recipes that fit, half as likely for every time it's planned within the
+/// no-repeat days. One comes up only when every part can be filled within
+/// the rules; its dishes replace the meal's mains and sides, while its
+/// desserts and drinks stay. Its first part is the main: not repeated
+/// within the no-repeat days, unless it's the part's only dish and another
+/// part varies. The other parts may repeat, those planned longest ago
+/// first. With [MainFrom.formulas] nothing else is planned there: then the
+/// rules give in as for a main, a part that can't be filled is left short
+/// with a warning, and with no formula at all the meal stays empty.
+///
 /// Targets (D-109, D-140): with [targets] and [Aim.on], a day's goal is
 /// its planned meals' part of them ([Aim.goalShare]); each meal wants its
 /// share of what the day still lacks ([Aim.shareOf], kept meals counted),
@@ -533,6 +558,7 @@ PlanResult generatePlan({
   Day? shoppingDay,
   DateTime? now,
   PlanTargets? targets,
+  List<MealFormula> formulas = const [],
   required int seed,
 }) {
   final random = Random(seed);
@@ -743,6 +769,7 @@ PlanResult generatePlan({
     MealKey? eatenOn,
     int? daysAfterShop,
     bool included = false,
+    bool inFormula = false,
   }) {
     final (day, slot) = key;
     final ask = asks[key]!;
@@ -764,6 +791,7 @@ PlanResult generatePlan({
           ? null
           : slot.timeOn(day).difference(now).inMinutes,
       included: included,
+      inFormula: inFormula,
     );
   }
 
@@ -916,15 +944,32 @@ PlanResult generatePlan({
       ids.contains(r.id) ||
       (r.dishId != null && ids.any((id) => dishOf[id] == r.dishId));
 
+  /// Those of [options] planned longest ago, seen from [day].
+  List<(PlannerRecipe, String?)> longestAgo(
+    List<(PlannerRecipe, String?)> options,
+    Day day,
+  ) {
+    int gap((PlannerRecipe, String?) o) => (used[o.$1.dishKey] ?? const <Day>[])
+        .map((d) => d.difference(day).abs())
+        .fold(1 << 30, min);
+    final longest = options.map(gap).reduce(max);
+    return [
+      for (final o in options)
+        if (gap(o) == longest) o,
+    ];
+  }
+
   var warnedRepeats = false;
 
   /// A main for the meal at [key] (besides [inMeal]), giving in on the
   /// rules in [_tiers] order; null when nothing fits at all. [fit]: how
-  /// well each suits the targets (D-109).
+  /// well each suits the targets (D-109). [only]: a formula's main part
+  /// (D-415), whose repeats need no warning.
   _Choice? pickMain(
     MealKey key,
     Set<String> inMeal, {
     double Function(PlannerRecipe)? fit,
+    bool Function(PlannerRecipe)? only,
   }) {
     final day = key.$1;
     final daysAfter = afterShop(day);
@@ -934,7 +979,7 @@ PlanResult generatePlan({
     final keepFor = asked?.$1.difference(day);
     final pool = [
       for (final r in others)
-        if (!hasDish(inMeal, r)) r,
+        if (!hasDish(inMeal, r) && (only == null || only(r))) r,
     ];
     var options = const <(PlannerRecipe, String?)>[];
     var relaxed = _tiers.first;
@@ -943,6 +988,9 @@ PlanResult generatePlan({
       options = candidates(
         pool,
         key,
+        // A formula names its dishes: any recipe, whatever its meal.
+        course: only == null ? DishCourse.main : DishCourse.side,
+        inFormula: only != null,
         repeatsOk: tier.repeats,
         keepFor: tier.leftovers ? null : keepFor,
         eatenOn: tier.leftovers ? null : asked,
@@ -953,7 +1001,7 @@ PlanResult generatePlan({
     }
     if (options.isEmpty) return null;
     if (relaxed.repeats) {
-      if (!warnedRepeats) {
+      if (!warnedRepeats && only == null) {
         warnedRepeats = true;
         warnings.add(
           'Not enough recipes to avoid repeats: some come up more than '
@@ -962,15 +1010,7 @@ PlanResult generatePlan({
       }
       // Repeat what was planned longest ago, not any recipe at random
       // (D-049): late in a long period, food storage leaves few recipes.
-      int gap((PlannerRecipe, String?) o) =>
-          (used[o.$1.dishKey] ?? const <Day>[])
-              .map((d) => d.difference(day).abs())
-              .fold(1 << 30, min);
-      final longest = options.map(gap).reduce(max);
-      options = [
-        for (final o in options)
-          if (gap(o) == longest) o,
-      ];
+      options = longestAgo(options, day);
     }
     if (relaxed.leftovers && inMeal.isEmpty) {
       // Nothing keeps that long: the asked-for meal is cooked fresh.
@@ -998,13 +1038,15 @@ PlanResult generatePlan({
 
   /// Up to [count] [course] dishes for the meal at [key], none in
   /// [inMeal]: what keeps as long as the meal's leftovers and hasn't come
-  /// up lately first, then the rest. Fewer when fewer fit.
+  /// up lately first, then the rest. Fewer when fewer fit. [only]: a part
+  /// of a formula (D-415), whose repeats are those planned longest ago.
   List<_Choice> pickExtras(
     MealKey key,
     DishCourse course,
     int count,
     Set<String> inMeal, {
     double Function(PlannerRecipe)? fit,
+    bool Function(PlannerRecipe)? only,
   }) {
     final day = key.$1;
     final daysAfter = afterShop(day);
@@ -1015,7 +1057,7 @@ PlanResult generatePlan({
     for (var n = 0; n < count; n++) {
       final pool = [
         for (final r in others)
-          if (!hasDish(taken, r)) r,
+          if (!hasDish(taken, r) && (only == null || only(r))) r,
       ];
       var options = const <(PlannerRecipe, String?)>[];
       var storageRelaxed = false;
@@ -1027,13 +1069,16 @@ PlanResult generatePlan({
               pool,
               key,
               course: course,
+              inFormula: only != null,
               repeatsOk: repeatsOk,
               keepFor: keep,
               eatenOn: keep == null ? null : asked,
               daysAfterShop: storage ? daysAfter : null,
             );
             storageRelaxed = !storage;
-            if (options.isNotEmpty) break search;
+            if (options.isEmpty) continue;
+            if (only != null && repeatsOk) options = longestAgo(options, day);
+            break search;
           }
         }
       }
@@ -1217,6 +1262,113 @@ PlanResult generatePlan({
     return picked;
   }
 
+  // When each formula was planned here, so none takes over.
+  final formulaDays = <String, List<Day>>{};
+
+  /// What [p] can be at a [slot] meal, before any rule.
+  List<PlannerRecipe> choicesOf(FormulaPart p, MealSlot slot) => [
+    for (final r in others)
+      if (p.takes(r, slot)) r,
+  ];
+
+  /// Whether every part of [f] can be filled at the meal at [key] without
+  /// giving in on a rule: food that keeps from the shop, a main that keeps
+  /// as long as the meal's leftovers, and no main planned within the
+  /// no-repeat days, unless it's the only one and another part varies.
+  bool fillsFormula(MealFormula f, MealKey key) {
+    final (day, slot) = key;
+    final asked = feeds[key];
+    final choices = [for (final p in f.parts) choicesOf(p, slot)];
+    final varies = f.parts.indexed.any(
+      (e) => choices[e.$1].length > e.$2.count,
+    );
+    for (final (i, p) in f.parts.indexed) {
+      final main = i == 0;
+      final fits = candidates(
+        choices[i],
+        key,
+        course: DishCourse.side,
+        inFormula: true,
+        repeatsOk: !main || (varies && choices[i].length <= p.count),
+        keepFor: main ? asked?.$1.difference(day) : null,
+        eatenOn: main ? asked : null,
+        daysAfterShop: afterShop(day),
+      );
+      if (fits.length < p.count) return false;
+    }
+    return true;
+  }
+
+  /// The formula for the meal at [key], or null for a recipe as always.
+  /// With [only] ([MainFrom.formulas]): null when none fits at all.
+  MealFormula? chooseFormula(MealKey key, {required bool only}) {
+    final (day, slot) = key;
+    // A fixed order, so the same seed gives the same plan.
+    final forMeal = [
+      for (final f in formulas)
+        if (f.isFor(slot)) f,
+    ]..sort((a, b) => a.id.compareTo(b.id));
+    if (forMeal.isEmpty) return null;
+    var options = [
+      for (final f in forMeal)
+        if (fillsFormula(f, key)) f,
+    ];
+    if (options.isEmpty && only) {
+      // Any that has a main, at worst with food that may not keep.
+      options = [
+        for (final f in forMeal)
+          if (candidates(
+            choicesOf(f.parts.first, slot),
+            key,
+            course: DishCourse.side,
+            inFormula: true,
+            repeatsOk: true,
+          ).isNotEmpty)
+            f,
+      ];
+    }
+    if (options.isEmpty) return null;
+    // Against the recipes that fit within the rules: each formula is as
+    // likely as the average one of them.
+    final asked = feeds[key];
+    final rivals = only
+        ? const <(PlannerRecipe, String?)>[]
+        : candidates(
+            others,
+            key,
+            repeatsOk: false,
+            keepFor: asked?.$1.difference(day),
+            eatenOn: asked,
+            daysAfterShop: afterShop(day),
+          );
+    final recipes = _weights(
+      rivals,
+      settings,
+      period,
+      planned,
+      afterShop(day),
+    ).fold(0.0, (a, b) => a + b);
+    final dishes = {for (final (r, _) in rivals) r.dishKey}.length;
+    final average = recipes <= 0 ? 1.0 : recipes / dishes;
+    final weights = [
+      for (final f in options)
+        average *
+            pow(
+              0.5,
+              (formulaDays[f.id] ?? const <Day>[])
+                  .where((d) => d.difference(day).abs() < settings.noRepeatDays)
+                  .length,
+            ),
+    ];
+    var at =
+        random.nextDouble() * (recipes + weights.fold(0.0, (a, b) => a + b));
+    for (final (i, f) in options.indexed) {
+      at -= weights[i];
+      if (at < 0) return f;
+    }
+    return recipes <= 0 ? options.last : null;
+  }
+
   void warnStorage(
     MealKey key,
     _Choice choice, {
@@ -1326,6 +1478,7 @@ PlanResult generatePlan({
         for (final k in keys)
           if (mealInfo[k]! case final m
               when !m.items &&
+                  !m.formula &&
                   !m.linked &&
                   m.main != null &&
                   !m.eatenOut &&
@@ -1501,7 +1654,7 @@ PlanResult generatePlan({
         dishes.mains > 0 &&
         !reserved.containsKey(key) &&
         switch (dishes.mainFrom) {
-          MainFrom.recipe => false,
+          MainFrom.recipe || MainFrom.formulas => false,
           MainFrom.items => true,
           MainFrom.either => random.nextDouble() < 0.5,
         };
@@ -1541,8 +1694,89 @@ PlanResult generatePlan({
     final recipeMain =
         !itemsMeal || (!madeOfItems && dishes.mainFrom == MainFrom.either);
     final mustHave = reserved[key] ?? const <_Reserved>[];
+
+    // A meal formula in place of its mains and sides (D-415); a Must
+    // include there makes it a recipe meal, as with single items.
+    final mayBeFormula = recipeMain && dishes.mains > 0 && mustHave.isEmpty;
+    final onlyFormulas = dishes.mainFrom == MainFrom.formulas;
+    final formula = mayBeFormula
+        ? chooseFormula(key, only: onlyFormulas)
+        : null;
+    if (mayBeFormula && onlyFormulas && formula == null) {
+      warnings.add('No meal formula fits ${_mealOn(key)}.');
+      continue;
+    }
+    // Which part of the formula each dish is.
+    final partOf = <String, int>{};
+    if (formula != null) {
+      final parts = formula.parts;
+      final choices = [for (final p in parts) choicesOf(p, slot)];
+      int spare(int i) => choices[i].length - parts[i].count;
+      // The dishes a part can't do without aren't another part's pick.
+      final needed = {
+        for (var i = 0; i < parts.length; i++)
+          if (spare(i) <= 0)
+            for (final r in choices[i]) r.id,
+      };
+      // The main first, then the parts with the least to spare.
+      final order = [
+        0,
+        ...[for (var i = 1; i < parts.length; i++) i]
+          ..sort((a, b) => spare(a) != spare(b) ? spare(a) - spare(b) : a - b),
+      ];
+      double unitsOf(int i) =>
+          parts[i].count *
+          dishShare(i == 0 ? DishCourse.main : DishCourse.side);
+      var units = extrasUnits;
+      for (final i in order) {
+        units += unitsOf(i);
+      }
+      var missing = 0;
+      for (final i in order) {
+        final p = parts[i];
+        bool takes(PlannerRecipe r) =>
+            p.takes(r, slot) && (spare(i) <= 0 || !needed.contains(r.id));
+        final toFill = units;
+        final share = i == 0 ? DishCourse.main : DishCourse.side;
+        final fit = fitFor(share, (_) => toFill);
+        final List<_Choice> got;
+        if (i == 0) {
+          got = [];
+          while (got.length < p.count) {
+            final c = pickMain(
+              key,
+              {...inMeal, for (final g in got) g.recipe.id},
+              fit: fit,
+              only: takes,
+            );
+            if (c == null) break;
+            got.add(c);
+          }
+        } else {
+          got = pickExtras(key, share, p.count, inMeal, fit: fit, only: takes);
+        }
+        for (final c in got) {
+          warnStorage(key, c, mustInclude: false, course: share);
+          add(c, _courseIn(c.recipe, main: i == 0));
+          partOf[c.recipe.id] = i;
+          if (i > 0) sidesPlanned.add(c.recipe.id);
+        }
+        missing += p.count - got.length;
+        units -= unitsOf(i);
+      }
+      // In the formula's own order.
+      chosen.sort((a, b) => partOf[a.$1.recipe.id]! - partOf[b.$1.recipe.id]!);
+      if (missing > 0) {
+        warnings.add(
+          'Not enough to pick from for ${formula.name}: ${_mealOn(key)} is '
+          '${missing == 1 ? '1 dish' : '$missing dishes'} short.',
+        );
+      }
+      formulaDays.putIfAbsent(formula.id, () => []).add(day);
+    }
+
     final mainCount = max(dishes.mains, mustHave.length);
-    for (var m = 0; recipeMain && m < mainCount; m++) {
+    for (var m = 0; recipeMain && formula == null && m < mainCount; m++) {
       final mustInclude = m < mustHave.length;
       final mainsLeft = mainCount - m;
       final choice = mustInclude
@@ -1596,7 +1830,8 @@ PlanResult generatePlan({
         if (course == DishCourse.main) c.recipe,
     ];
     final sideMains = [
-      ...mainChoices,
+      // A formula brings its own sides (D-415).
+      if (formula == null) ...mainChoices,
       if (dishes.mains == 0 || madeOfItems)
         const PlannerRecipe(id: '', title: ''),
     ];
@@ -1688,6 +1923,9 @@ PlanResult generatePlan({
           isOpen(k) &&
           // Not on a meal asking for no main: only a drink, say (D-210).
           asks[k]!.dishes.mains > 0 &&
+          // Nor on one that's always a meal formula (D-415): what's asked
+          // of that meal wins over the plan's leftovers.
+          asks[k]!.dishes.mainFrom != MainFrom.formulas &&
           choiceAt(k) != LeftoverChoice.never &&
           choiceAt(k) != LeftoverChoice.cookExtra &&
           // Not on a meal that leaves a main out (D-062).
@@ -1723,13 +1961,18 @@ PlanResult generatePlan({
         people: ask.people,
         position: i,
         course: course,
+        formulaId: formula != null && partOf.containsKey(c.recipe.id)
+            ? formula.id
+            : null,
+        formulaPart: partOf[c.recipe.id],
       );
       meals.add(draft);
       if (feedsLater) cooked.add(draft);
     }
     if (target != null && cooked.isNotEmpty) claimed[target] = cooked;
     mealInfo[key] = _MealInfo(
-      items: madeOfItems,
+      items: chosen.any((c) => c.$2 == DishCourse.item),
+      formula: formula != null,
       linked: target != null && cooked.isNotEmpty,
       main: mainChoices.firstOrNull,
       sides: chosen.where((c) => c.$2 == DishCourse.side).length,
@@ -1746,6 +1989,7 @@ PlanResult generatePlan({
 class _MealInfo {
   const _MealInfo({
     this.items = false,
+    this.formula = false,
     this.linked = false,
     this.main,
     this.sides = 0,
@@ -1753,6 +1997,10 @@ class _MealInfo {
   });
 
   final bool items;
+
+  /// Made from a meal formula (D-415), which says its dishes: no sides
+  /// added for the targets.
+  final bool formula;
   final bool linked;
   final PlannerRecipe? main;
   final int sides;
@@ -1763,6 +2011,7 @@ class _MealInfo {
 
   _MealInfo withSide() => _MealInfo(
     items: items,
+    formula: formula,
     linked: linked,
     main: main,
     sides: sides + 1,
@@ -1944,7 +2193,8 @@ bool fitsMeal(PlannerRecipe r, MealSlot slot) {
 /// after the shop (null: no check). [prepMinutes]: the time left until the
 /// meal, for recipes that need prep ahead (D-051; null: no check).
 /// [included]: Must include recipes, which may go in even if left out by
-/// name or not to be planned automatically (D-057).
+/// name or not to be planned automatically (D-057). [inFormula]: a meal
+/// formula's choices, which may be ones not planned automatically (D-415).
 List<(PlannerRecipe, String?)> _candidates(
   List<PlannerRecipe> recipes,
   PlanSettings settings,
@@ -1960,6 +2210,7 @@ List<(PlannerRecipe, String?)> _candidates(
   int? daysAfterShop,
   int? prepMinutes,
   bool included = false,
+  bool inFormula = false,
 }) {
   final words = [
     for (final w in leaveOut.ingredients)
@@ -1967,7 +2218,8 @@ List<(PlannerRecipe, String?)> _candidates(
   ];
   final out = <(PlannerRecipe, String?)>[];
   for (final r in recipes) {
-    if (!included && (!r.autoPlan || leaveOut.recipeIds.contains(r.id))) {
+    if (!included &&
+        ((!r.autoPlan && !inFormula) || leaveOut.recipeIds.contains(r.id))) {
       continue;
     }
     if (r.tagIds.any(leaveOut.tagIds.contains)) continue;
@@ -2087,17 +2339,14 @@ String _mealOn(MealKey key) =>
   Random random, {
   double Function(PlannerRecipe)? fit,
 }) {
-  // With "Mix" a dish's versions share one recipe's weight (D-230).
-  final versions = <String, int>{};
-  for (final (r, _) in options) {
-    if (r.dishId case final d?) versions[d] = (versions[d] ?? 0) + 1;
-  }
-  final weights = [
-    for (final (r, _) in options)
-      recipeWeight(r, settings, period, planned, daysAfterShop: daysAfterShop) *
-          (fit?.call(r) ?? 1) /
-          (versions[r.dishId] ?? 1),
-  ];
+  final weights = _weights(
+    options,
+    settings,
+    period,
+    planned,
+    daysAfterShop,
+    fit: fit,
+  );
   final total = weights.fold(0.0, (a, b) => a + b);
   var at = random.nextDouble() * total;
   for (var i = 0; i < options.length; i++) {
@@ -2105,6 +2354,39 @@ String _mealOn(MealKey key) =>
     if (at < 0) return options[i];
   }
   return options.last;
+}
+
+/// How likely each of [options] is to be picked ([_pick]).
+List<double> _weights(
+  List<(PlannerRecipe, String?)> options,
+  PlanSettings settings,
+  PlanPeriod period,
+  Set<String> planned,
+  int daysAfterShop, {
+  double Function(PlannerRecipe)? fit,
+}) {
+  // With "Mix" a dish's versions share one recipe's weight (D-230).
+  final versions = <String, int>{};
+  for (final (r, _) in options) {
+    if (r.dishId case final d?) versions[d] = (versions[d] ?? 0) + 1;
+  }
+  return [
+    for (final (r, _) in options)
+      recipeWeight(r, settings, period, planned, daysAfterShop: daysAfterShop) *
+          (fit?.call(r) ?? 1) /
+          (versions[r.dishId] ?? 1),
+  ];
+}
+
+/// What [r] is in a meal made from a formula (D-415): its first part
+/// ([main]) is the main, or an item when it's a simple food; the others go
+/// by what they are: a drink, a dessert, else a side.
+DishCourse _courseIn(PlannerRecipe r, {required bool main}) {
+  if (main) return r.isItem ? DishCourse.item : DishCourse.main;
+  if (r.isSide) return DishCourse.side;
+  if (r.canBe(DishCourse.drink)) return DishCourse.drink;
+  if (r.canBe(DishCourse.dessert)) return DishCourse.dessert;
+  return DishCourse.side;
 }
 
 /// How likely a recipe is to be picked, relative to others (D-008).

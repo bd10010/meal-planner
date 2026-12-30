@@ -70,13 +70,37 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
         null || DishCourse.main => 'recipe',
         final c => c.label.toLowerCase(),
       };
+      final meal = mealName(dish.$1, dish.$2, today);
+      final formula = _e.formulaOf(draft);
       showSnack(
         context,
-        draft == null
-            ? 'No recipe fits ${mealName(dish.$1, dish.$2, today)}'
-            : 'No other $what fits ${mealName(dish.$1, dish.$2, today)}',
+        formula != null
+            // A swap stays within the dish's part (D-415).
+            ? 'Nothing else to pick here for ${formula.name}'
+            : draft == null
+            ? 'No recipe fits $meal'
+            : 'No other $what fits $meal',
       );
     }
+  }
+
+  /// Other dishes for the whole of a meal made from [formula] (D-415).
+  void _mix(MealKey key, MealFormula formula, Day today) {
+    final before = _e.state;
+    late final bool changed;
+    setState(() => changed = _e.mixAgain(key, _random.nextInt(1 << 31)));
+    if (!changed) {
+      showSnack(context, 'Nothing else to pick for ${formula.name}');
+      return;
+    }
+    showSnack(
+      context,
+      'New dishes for ${mealName(key.$1, key.$2, today)}',
+      actionLabel: 'Undo',
+      onAction: () {
+        if (mounted) setState(() => _e.restore(before));
+      },
+    );
   }
 
   Future<void> _pick(DishKey dish) async {
@@ -89,9 +113,11 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
     final key = (dish.$1, dish.$2);
     final draft = _e.dishAt(dish);
     final several = _e.dishesAt(key).length > 1;
+    final formula = _e.formulaOf(draft);
     final details = [
       shortDay(key.$1),
       key.$2.label,
+      ?formula?.name,
       if (draft != null && draft.course != DishCourse.main) draft.course.label,
       if (draft?.mode == MealMode.leftovers) 'Leftovers',
     ];
@@ -151,6 +177,13 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                     : 'Swap ${draft.course.label.toLowerCase()}',
                 _Action.another,
               ),
+              if (formula != null && several)
+                item(
+                  Icons.shuffle,
+                  'Swap all dishes',
+                  _Action.mix,
+                  'Picks ${formula.name} again',
+                ),
               item(Icons.search, 'Pick a recipe', _Action.pick),
               if (draft != null && several)
                 item(
@@ -211,6 +244,8 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
         setState(() => _e.toggleLock(key));
       case _Action.another:
         _another(dish, today);
+      case _Action.mix:
+        _mix(key, formula!, today);
       case _Action.pick:
         await _pick(dish);
       case _Action.removeDish:
@@ -404,6 +439,12 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
           for (final draft in dishes)
             _DraftRow(
               draft: draft,
+              // The formula's name, once: on its first dish.
+              formula:
+                  draft ==
+                      dishes.where((d) => _e.formulaOf(d) != null).firstOrNull
+                  ? _e.formulaOf(draft)?.name
+                  : null,
               title: _e.recipe(draft.recipeId)?.title ?? '?',
               variant: _e
                   .recipe(draft.recipeId)
@@ -435,7 +476,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
   }
 }
 
-enum _Action { lock, another, pick, removeDish, remove }
+enum _Action { lock, another, mix, pick, removeDish, remove }
 
 /// "≈ 1,950 of 2,100 kcal · 118 of 130 g protein · 60 of 70 g fat · 240
 /// of 260 g carbs" for a planned day against its goal (D-109, D-140): the
@@ -475,6 +516,7 @@ String _k(double kcal) => NumberFormat.decimalPattern().format(roundKcal(kcal));
 class _DraftRow extends StatelessWidget {
   const _DraftRow({
     required this.draft,
+    this.formula,
     required this.title,
     required this.variant,
     required this.locked,
@@ -485,6 +527,9 @@ class _DraftRow extends StatelessWidget {
   });
 
   final PlannedMealDraft draft;
+
+  /// The meal formula to name in this row (D-415).
+  final String? formula;
   final String title;
   final String? variant;
   final bool locked;
@@ -500,6 +545,7 @@ class _DraftRow extends StatelessWidget {
     final leftovers = draft.mode == MealMode.leftovers;
     final details = [
       draft.slot.label,
+      ?formula,
       if (draft.course != DishCourse.main) draft.course.label,
       if (leftovers) 'Leftovers',
       ?variant,
