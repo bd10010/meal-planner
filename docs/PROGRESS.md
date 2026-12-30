@@ -10,8 +10,8 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **The owner:** "make the ui slightly more stylish and trendy in the way it looks and color scheme ... make sure it can be undone in case i dont like".
 - **Where:** branch **`phase-1ak-new-look`**, worktree **`B:\Personal\Meal-Plan_look`**, from `main` at `c7f5dc9`. No schema or server change, no new package; two fonts in `assets/fonts/` (0.5 MB). For the combined build (D-330). Not on a device.
 - **What:** More → **Theme**: Matcha (standard), Raspberry, Blueberry, Tangerine, and Original, the app exactly as it was. All of it, and why: D-430. Code: `lib/app/looks.dart`, `lib/features/more/look_screen.dart`.
-- **Tests:** @@TESTS@@
-- **Seen as pictures from a widget test** (`scratch/pics.sh` in the worktree): 29 screens in Matcha, light; the same in Blueberry, dark; the main ones in the rest.
+- **Tests:** **all 1428 passed** (`python tool/run_tests.py`, 290 s) at `60d84d9`, which has `combined-2026-12-30b` (`ea56be8`: clear names and no help cards) in it, so this run counts for those two as well. 17 are new. Analyze (in pieces: the whole of `lib/features` at once crashed again, L-310) and format clean.
+- **Seen as pictures from a widget test** (`scratch/pics.sh` in the worktree): 29 screens in Matcha, light; the same in Blueberry, dark; the main ones in the rest. After the merge the main screens again, in all five, and at 1.5 times the text size in Matcha and Original: both cut off the same few things (filter chips, a day's heading), so the new fonts make nothing worse.
 - **When merging:**
   - The app's theme is no longer `buildTheme` in `app.dart` but `themeFor` in `looks.dart`. `_originalTheme` there must stay as it is.
   - A new search box on another branch (filled, round, `BorderSide.none`) needs `.borderless` after its `InputDecoration(...)`, or it gets a line around it. A text box with `InputBorder.none` needs that as `enabledBorder` and `focusedBorder` too.
