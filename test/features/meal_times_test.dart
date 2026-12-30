@@ -69,7 +69,7 @@ void main() {
     expect(start.at, DateTime(2026, 12, 22, 17, 35));
     expect(start.title, 'Start Chili in 10 min');
 
-    await openMore(tester, 'Meal times');
+    await openMore(tester, 'Meal times & reminders');
     expect(find.widgetWithText(ListTile, 'Breakfast'), findsOneWidget);
     expect(find.text('8:00 am'), findsOneWidget);
     expect(find.text('6:30 pm'), findsOneWidget);

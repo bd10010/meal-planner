@@ -103,10 +103,7 @@ Future<void> generateInteractive(
     targets: targets,
   );
   if (plan == null) {
-    showSnackOn(
-      messenger,
-      'Add some recipes first: plans are made from your recipes',
-    );
+    showSnackOn(messenger, 'Add some recipes first: plans are made from them');
     return;
   }
   if (context.mounted) context.push(Paths.planWeek, extra: plan);

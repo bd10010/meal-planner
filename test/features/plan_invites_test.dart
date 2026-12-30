@@ -122,7 +122,7 @@ void main() {
     final app = await pump(tester, friends: false);
     await newPlan(tester);
     await openInvite(tester);
-    expect(find.textContaining('Library → Friends'), findsOneWidget);
+    expect(find.textContaining('Recipes → Friends'), findsOneWidget);
     await tester.tap(find.text('Send a code'));
     await tester.pumpAndSettle();
     final code = app.server.rows('shared_plans').single['invite_code'];

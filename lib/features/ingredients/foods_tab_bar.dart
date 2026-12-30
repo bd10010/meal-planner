@@ -45,7 +45,6 @@ class ReadyFoodsMenu extends StatelessWidget {
       String subtitle,
     ) => PopupMenuItem(
       value: run,
-      padding: EdgeInsets.zero,
       child: ListTile(
         leading: Icon(icon),
         title: Text(title),
@@ -109,7 +108,14 @@ class _FoodsTabBarState extends ConsumerState<FoodsTabBar>
       controller: _tabs,
       tabs: const [
         Tab(height: 40, text: 'Ingredients'),
-        Tab(height: 40, text: 'Takeout & ready-made'),
+        Tab(
+          height: 40,
+          // The longest one: with a big text size it shrinks to fit.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('Takeout & ready-made'),
+          ),
+        ),
       ],
       onTap: (i) => ref.read(foodsTabProvider.notifier).set(FoodsTab.values[i]),
     ),

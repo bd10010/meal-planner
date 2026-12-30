@@ -182,7 +182,7 @@ void main() {
     );
     await tapText(tester, 'Generate');
     expect(
-      find.text('Add some recipes first: plans are made from your library'),
+      find.text('Add some recipes first: plans are made from them'),
       findsOneWidget,
     );
     expect(find.byType(PlanResultScreen), findsNothing);
@@ -199,7 +199,7 @@ void main() {
     await openPlanSheet(tester);
     expect(inSheet('Tue 15 – Sun 20'), findsOneWidget);
     expect(find.text('6 days left · shopped Mon 14 Dec'), findsOneWidget);
-    expect(find.textContaining('Generate keeps meals'), findsNothing);
+    expect(find.textContaining('Keeps meals you locked'), findsNothing);
     await tapText(tester, 'Generate');
 
     expect(find.byType(PlanResultScreen), findsOneWidget);
@@ -232,7 +232,7 @@ void main() {
     expect(find.text('Removed'), findsNothing);
 
     // New suggestions keep the locked meals.
-    await tester.tap(find.byTooltip('Regenerate'));
+    await tester.tap(find.text('Regenerate'));
     await tester.pumpAndSettle();
     expect(find.text('Soup'), findsNWidgets(2));
 
@@ -262,7 +262,7 @@ void main() {
     expect(presets.single.name, PlanRepository.lastUsedName);
 
     await openPlanSheet(tester);
-    expect(find.textContaining('Generate keeps meals'), findsOneWidget);
+    expect(find.textContaining('Keeps meals you locked'), findsOneWidget);
   });
 
   testWidgets('back from the proposed plan saves nothing', (tester) async {
@@ -402,7 +402,11 @@ void main() {
     expect(find.text('7 days · shopping Mon 21 Dec'), findsOneWidget);
     await tapText(tester, 'Settings');
     expect(find.byType(PlanSettingsScreen), findsOneWidget);
-    expect(find.textContaining('7 days: Mon 21 – Sun 27.'), findsOneWidget);
+    expect(find.text('Mon 21 – Sun 27 · 7 days'), findsOneWidget);
+    await tester.tap(find.byTooltip('About Plan settings'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('save them as a preset'), findsOneWidget);
+    await tapText(tester, 'OK');
 
     // The screen's list builds lazily: scroll until it's there (L-025).
     // Not `.first`: it throws while nothing is found yet.
@@ -932,7 +936,7 @@ void main() {
     await tester.enterText(field('Calories'), '105');
     await tapVisible(tester, find.widgetWithText(FilterChip, 'Breakfast'));
     await tapVisible(tester, find.widgetWithText(FilledButton, 'Save').last);
-    expect(find.textContaining('Planned for breakfast'), findsNWidgets(2));
+    expect(find.textContaining('Good for breakfast'), findsNWidgets(2));
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(navTab('Plan'));
@@ -943,13 +947,13 @@ void main() {
     await tickMeal(tester, 'Breakfast');
     await openMeal(tester, 'Breakfast');
     expect(inSheet('Main dish'), findsOneWidget);
-    await tapVisible(tester, inSheet('Single items'));
+    await tapVisible(tester, inSheet('Simple foods'));
     await tapVisible(tester, inSheet('2').first);
     await closeSheet(tester);
     expect(
       find.descendant(
         of: mealRow('Breakfast'),
-        matching: find.textContaining('2 single items'),
+        matching: find.textContaining('2 simple foods'),
       ),
       findsOneWidget,
     );
@@ -970,7 +974,7 @@ void main() {
     );
   });
 
-  testWidgets('drinks (D-210): Milk marked a drink in My foods; Adjust → '
+  testWidgets('drinks (D-210): Milk marked a drink in Ingredients; Adjust → '
       'Dinner → Drink… names it: every dinner has it as its drink', (
     tester,
   ) async {

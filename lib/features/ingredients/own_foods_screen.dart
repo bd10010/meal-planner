@@ -12,6 +12,12 @@ import '../common/snack.dart';
 import 'foods_tab_bar.dart';
 import 'own_food_sheet.dart';
 
+/// The ⓘ next to "Added foods".
+const _addedInfo =
+    'Foods you added, and the simple ones the app starts with, like a banana '
+    'or yogurt.\n'
+    'Tap one to change it. Swipe left to delete it.';
+
 /// More → Foods → Ingredients (D-104, D-375): the foods added, with their label's
 /// numbers (tap to change, swipe to delete with Undo, + to add), then the
 /// app's own foods in their groups, to look up or copy (D-250). One
@@ -85,10 +91,10 @@ class _OwnFoodsScreenState extends ConsumerState<OwnFoodsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Foods you add with + show here. Or start with fruit, nuts, '
-                'chips and more:',
-                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+              const SectionHeading(
+                'Added foods',
+                first: true,
+                info: _addedInfo,
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
@@ -102,14 +108,7 @@ class _OwnFoodsScreenState extends ConsumerState<OwnFoodsScreen> {
       if (mine != null && mine.isNotEmpty) ...[
         () => const Padding(
           padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: SectionHeading(
-            'Added foods',
-            first: true,
-            info:
-                'Foods you added, and the simple ones the app starts with, '
-                'like a banana or yogurt.\n'
-                'Tap one to change it. Swipe left to delete it.',
-          ),
+          child: SectionHeading('Added foods', first: true, info: _addedInfo),
         ),
         for (final f in mine) () => _OwnFoodTile(food: f),
       ],

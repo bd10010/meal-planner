@@ -523,7 +523,7 @@ void main() {
     );
     // Sides first, then single items, then every recipe.
     final sides = tester.getTopLeft(inSheet('Sides')).dy;
-    final items = tester.getTopLeft(inSheet('Single items')).dy;
+    final items = tester.getTopLeft(inSheet('Simple foods')).dy;
     final all = tester.getTopLeft(inSheet('All recipes')).dy;
     expect(sides < items && items < all, isTrue);
     expect(tester.getTopLeft(inSheet('Toast').first).dy, lessThan(items));
@@ -905,7 +905,7 @@ void main() {
       of: find.byType(BottomSheet),
       matching: find.text(text),
     );
-    expect(inSheet('Restaurant & store food'), findsOneWidget);
+    expect(inSheet('Takeout & ready-made'), findsOneWidget);
     expect(inSheet('Cheeseburger'), findsNothing);
     await tester.tap(find.widgetWithText(ActionChip, "McDonald's"));
     await tester.pumpAndSettle();
