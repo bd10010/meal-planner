@@ -1055,3 +1055,9 @@ There's no local database (no Docker), and `db push --dry-run` only lists the fi
 **Root cause:** two recipes with the same score are sorted by id, and ids are random. Half the time the one looked for stood above the list's place, and `homeDownTo` only scrolled down.
 **Fix:** `homeDownTo` (`test/social_app.dart`) starts from the top: 12 of 12.
 **Rule:** before blaming a merge, run the failing test several times on both sides. And read `run_tests.py`'s last line ("ALL PASSED"), never just the number of passes: that number went into the docs once with a failure next to it.
+
+## L-370 (2026-12-29) A photo from the picker still says where it was taken
+**Found** by reading, before anything went live: `image_picker` makes the photo smaller but copies its Exif data over (`ExifDataCopier.java`), GPS position, date and phone included. From the gallery Android usually takes the position out; from the camera, with "Location tags" on, it doesn't. A board post shows its photos to everyone, so it could have said where the owner lives.
+**Fix:** `withoutPhotoDetails` (`lib/domain/photos/photo_details.dart`) in `postPhotoPickerProvider`. It keeps the picture, its colors and which way up it goes (without that, photos lie on their side).
+**Not covered:** photos of **recipes** still go up as they are (`SyncService._sendPhoto`), and friends or everyone can see those. The owner has been told; the same function would do it there. Photos that are in the bucket already would need sending again.
+**Rule:** any photo other people can see goes through `withoutPhotoDetails` first.

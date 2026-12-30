@@ -6,6 +6,24 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, late (session "Image attachments in board posts": photos in board posts; server NOT applied; waiting for the combined build; D-370)
+- **The owner:** "i want ability to include pictures in posts on boards". What and why: D-370. **Phone schema unchanged: v25.**
+- **Where:** branch **`phase-5f-board-photos`**, worktree **`B:\Personal\Meal-Plan_boardphotos`**. It contains `phase-5f-board-search` (`3d1c5ba`) and `phase-5e-post-photos` (`ebdd8e8`): **merge it after those two.** Home's photo row and swiping moved from `share_made_sheet.dart` and `feed_parts.dart` into `lib/features/library/post_photos.dart`.
+- **Server: not applied.** `supabase/migrations/20261230500000_board_photos.sql`, **after** `20261230300000_post_photos.sql` (it replaces `private.can_see_photo` starting from that one). Both together tried on the real server and rolled back (L-312) with every file in `supabase/checks/`: 447 passed (boards 122, feed 92, explore 59, friends 64, photos 7, pantries 29, plans 36, usernames 38). The build on the phone keeps working with it: it shows no photos, and editing a post from it leaves them. **A build with this needs the migration first:** without it, posting on Boards fails.
+- **Tests:** TESTS_HERE
+- **Seen only as pictures from a widget test** (light and dark). **Not on the emulator or the phone;** pinching and the real camera and gallery haven't been tried.
+- **To look at on the emulator:** Boards → + Post → a title, three photos at once, × one, Post; swipe, tap one, pinch and double tap, close with × and with back; the list's small photo; the second account sees them; Edit → take one off, add one from the camera, Save; delete the post, Undo. Home's "Share what you made" row as before.
+- **Next steps:** the combined build (D-330), the owner's OK for the server, `main`, the phone. The owner's try (scene): Boards → + Post "Is this done?" in Questions, take a photo of dinner, Post, tap it. **Ask the owner** whether recipe photos should lose their place too (L-370).
+- **Merge message:**
+  ```
+  Merge phase-5f-board-photos: photos in board posts
+
+  A board post can have up to four photos: swipe through them, tap one to
+  see it whole, and the list shows the first. Photos in posts, on Home
+  too, no longer say where they were taken. Needs the server's
+  20261230500000_board_photos.sql; still schema v25. D-370, L-370.
+  ```
+
 ## Status as of 2026-12-29, late (session "Board search": search for boards; not merged, not on a device; D-323)
 - **The owner:** Boards needs a search, as there will be many boards and the tabs on top won't do.
 - **What:** a search box in the title's place that finds boards and posts, six chips at most with "N more", a search box in All boards, and the same list for a new post's board. Why and how: D-323.
@@ -24,6 +42,24 @@ enough on their own: you shouldn't need an earlier session's transcript.
   posts. At most six boards have a chip: those opened last, then the
   busiest. All boards has a search box, and a new post's board is picked
   from the same list. No server or schema change. D-323.
+  ```
+
+## Status as of 2026-12-29, late (session "Multiple photos in posts": several photos in an "I made this" post; server NOT applied; waiting for the combined build; D-360)
+- **What:** the owner wants several photos in a post. Library -> Home -> "What did you make?" takes up to ten; the post swipes through them. Details: D-360 and `docs/PLAN_5e.md`. Board posts have no photos here: `phase-5f-board-photos` adds them, on top of this branch.
+- **Where:** branch **`phase-5e-post-photos`** (pushed), worktree `B:\Personal\Meal-Plan_postphotos`, from `main` at `99d591c`. **Phone schema unchanged: v25.**
+- **Server: not applied.** `supabase/migrations/20261230300000_post_photos.sql`. Tried on the real server and rolled back (L-312): 92 checks, and existing posts keep their photo. The combining session applies it, with the owner's OK (D-330), **before** `20261230400000_plan_invites.sql`, `20261230500000_board_photos.sql` and any phone build with this. The build on the phone now (v25) keeps posting and showing one photo with it; from a post with several it shows the first, and clearing away such a post from that build would leave its other photos in the bucket.
+- **Tests:** the post and feed tests pass (3 new), analyze (in pieces, L-310) and format clean. **The full suite hasn't run on this branch** (one run at a time on this PC).
+- **Seen only as pictures from a widget test** (light and dark). Not on the emulator or the phone; the real gallery picking several hasn't been tried.
+- **To look at on the emulator:** pick 3 from the gallery at once, take one more with the camera, × one out, Post; swipe through it on Home; the second account sees all of them; a post with one photo and one with none look as before; delete the post.
+- **Next steps:** the full suite and the emulator in the combined build (D-330), the owner's OK for the server, then `main` and the phone. The owner's try (scene): cook something, Made -> Share what you made -> three photos -> Post.
+- **Merge message:**
+  ```
+  Merge phase-5e-post-photos: several photos in an "I made this" post
+
+  Pick up to ten photos at once, take any out again, and swipe through
+  them in the post. Needs the server's 20261230300000_post_photos.sql;
+  still schema v25. D-360.
+
   ```
 
 ## Status as of 2026-12-29, 21:00 (session "Phone install and Supabase update": the server is up to date and `main` is on the phone; waiting for the owner's try)

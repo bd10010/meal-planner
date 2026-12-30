@@ -23,9 +23,9 @@ The owner's answers: D-320. Pantry inside Shopping: D-321. How it was built: D-3
 
 **Search for boards** (D-323): branch `phase-5f-board-search`; the rules are `chipBoards` and `findBoards` in `boards.dart`.
 
-## Part B, branch `phase-5f-boards-more` (not started; needs 5e part A's bell)
+## Part B (photos built, on `phase-5f-board-photos`; the rest not started, needs 5e part A's bell)
 1. **Bell:** replies to you, @names and "This helped" join `my_activity`; `board_activity_count` for a number on Boards; the bell in Boards' top bar.
-2. **Photos:** up to 4 per post, 1600 px, quality 85. Uploaded directly and **not** recorded in `sync_state`, or `SyncService._dropUnusedPhotos` would delete them. `private.can_see_photo` also allows a live post's photos. The writer's phone removes the files a day after the post is deleted.
+2. **Photos (built, D-370):** `supabase/migrations/20261230500000_board_photos.sql` (after `20261230300000_post_photos.sql`), `BoardPhoto` in `board_repository.dart`, `lib/features/library/post_photos.dart` (shared with Home's posts), `lib/domain/photos/photo_details.dart` (L-370). Up to 4 per post, 1600 px, quality 85. Uploaded directly and **not** recorded in `sync_state`, or `SyncService._dropUnusedPhotos` would delete them. `private.can_see_photo` also allows a live post's photos. The writer's phone removes the files a day after the post is deleted.
 3. **Polls** (2 to 6 choices, one vote each) and **"This helped"** (the asker marks a reply; it moves to the top).
 
 ## Before people the owner doesn't know can sign in

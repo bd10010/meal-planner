@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
@@ -296,14 +295,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('2 of 4'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Close'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('2/4'), findsOneWidget);
     await pressBack(tester);
     await settle(tester);
     // In the list: the first one, and how many.
-    expect(find.bySemanticsLabel('4 photos'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('4 photos')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

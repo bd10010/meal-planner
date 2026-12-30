@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../data/providers.dart';
+import '../../domain/photos/photo_details.dart';
 import '../common/sheets.dart';
 import '../recipe_edit/editor_parts.dart' show PhotoChoice, PhotoChoiceSheet;
 import 'social_parts.dart';
@@ -34,7 +35,11 @@ final postPhotoPickerProvider =
               );
         return [
           for (final p in picked)
-            (bytes: await p.readAsBytes(), extension: _extension(p.name)),
+            (
+              // The picker keeps where it was taken (L-370).
+              bytes: withoutPhotoDetails(await p.readAsBytes()),
+              extension: _extension(p.name),
+            ),
         ];
       },
     );
@@ -67,7 +72,7 @@ Future<List<PostPhoto>> choosePhotos(
   );
 }
 
-const _tile = 140.0;
+const _tile = 120.0;
 
 /// The photos of a post being written, each with ×, then a button for
 /// more while there's room for them.
@@ -101,33 +106,44 @@ class PhotoStrip extends StatelessWidget {
     final remove = onRemove;
     return SizedBox(
       height: _tile,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (i, photo) in photos.indexed)
-            Padding(
-              key: ObjectKey(photo.key),
-              padding: const EdgeInsets.only(right: 8),
-              child: _PhotoTile(
-                image: photo.image,
-                number: i + 1,
-                onRemove: remove == null ? null : () => remove(i),
-              ),
-            ),
-          if (photos.length < max)
-            SizedBox.square(
-              dimension: _tile,
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+          Expanded(
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final (i, photo) in photos.indexed)
+                  Padding(
+                    key: ObjectKey(photo.key),
+                    padding: const EdgeInsets.only(right: 8),
+                    child: _PhotoTile(
+                      image: photo.image,
+                      number: i + 1,
+                      onRemove: remove == null ? null : () => remove(i),
+                    ),
                   ),
-                ),
-                onPressed: onAdd,
-                child: const Icon(
-                  Icons.add_a_photo_outlined,
-                  semanticLabel: 'Add more photos',
+              ],
+            ),
+          ),
+          // Beside the photos, not after them: always in sight.
+          if (photos.length < max)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: SizedBox(
+                width: 56,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: onAdd,
+                  child: const Icon(
+                    Icons.add_a_photo_outlined,
+                    semanticLabel: 'Add more photos',
+                  ),
                 ),
               ),
             ),

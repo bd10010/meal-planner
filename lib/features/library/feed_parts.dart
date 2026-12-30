@@ -13,6 +13,7 @@ import '../plan/shared/shared_parts.dart' show PersonAvatar;
 import '../plan/shared/shared_providers.dart' show meIdProvider;
 import 'comments_sheet.dart';
 import 'social_format.dart';
+import 'post_photos.dart';
 import 'social_parts.dart';
 import 'social_providers.dart';
 
@@ -28,7 +29,7 @@ void _openRecipe(BuildContext context, WidgetRef ref, OtherRecipe r) =>
           : Paths.browse(r.id),
     );
 
-/// One post, edge to edge: who and when, the photo, what it's about, who
+/// One post, edge to edge: who and when, the photos, what it's about, who
 /// likes it, and Like, Comment and Save.
 class _PostFrame extends ConsumerWidget {
   const _PostFrame({
@@ -41,7 +42,7 @@ class _PostFrame extends ConsumerWidget {
     required this.comments,
     this.menu,
     this.text = '',
-    this.photo,
+    this.photos = const [],
     this.photoTitle = '',
     this.photoKey,
     this.title,
@@ -61,8 +62,8 @@ class _PostFrame extends ConsumerWidget {
   final Widget? menu;
   final String text;
 
-  /// In the bucket; null shows the recipe's letter instead.
-  final String? photo;
+  /// In the bucket, several side by side; none shows the recipe's letter.
+  final List<String> photos;
   final String photoTitle;
   final String? photoKey;
 
@@ -150,12 +151,19 @@ class _PostFrame extends ConsumerWidget {
             children: [
               // No photo: a low strip with the recipe's letter.
               AspectRatio(
-                aspectRatio: photo == null ? 3 : 4 / 3,
-                child: RemotePhoto(
-                  remote: photo,
-                  title: photoTitle,
-                  colorKey: photoKey,
-                ),
+                aspectRatio: photos.isEmpty ? 3 : 4 / 3,
+                child: photos.length > 1
+                    ? PostPhotos(
+                        key: ValueKey(place.id),
+                        photos: photos,
+                        title: photoTitle,
+                        colorKey: photoKey,
+                      )
+                    : RemotePhoto(
+                        remote: photos.firstOrNull,
+                        title: photoTitle,
+                        colorKey: photoKey,
+                      ),
               ),
               if (title case final title?)
                 Padding(
@@ -317,7 +325,7 @@ class MadePostCard extends ConsumerWidget {
             )
           : null,
       text: p.text,
-      photo: p.photo ?? r?.cover,
+      photos: p.photos.isEmpty ? [?r?.cover] : p.photos,
       photoTitle: p.recipeTitle,
       photoKey: r?.cuisine,
       title: r?.title,
@@ -369,7 +377,7 @@ class RecipePostCard extends ConsumerWidget {
         ],
       ),
       detail: suggested ? 'Suggested for you' : _ago(ref, r.createdAt),
-      photo: r.cover,
+      photos: [?r.cover],
       photoTitle: r.title,
       photoKey: r.cuisine,
       title: r.title,

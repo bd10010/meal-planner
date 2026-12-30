@@ -2017,7 +2017,7 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 - **For friends only**, on a public account too: what you cook has been private until now. The card about being seen says "unless you share it".
 - **Whose recipe:** a post about a copy you saved leads to the original while you can open it (`recipes.copied_from`, schema v25, on this phone only). Copies saved before v25 lead to your copy.
 - **An Only me recipe:** friends see its name and can't open it; the sheet says so.
-- A photo is optional; without one the recipe's own is shown. No editing: delete it and post again.
+- A photo is optional (several since D-360); without one the recipe's own is shown. No editing: delete it and post again.
 **Rejected:** posting on Made (the owner chose "posts you choose to share").
 
 ## D-313 (2026-12-29) People you may know (5e)
@@ -2060,3 +2060,23 @@ The owner: "there needs to be a search in boards. i forsee there being a lot of 
 - **Searched on the phone:** `board_list` already sends every board. Capitals and accents don't count.
 **Rejected:** no chips at all: one tap more for the boards used every day.
 **Revisit if:** there are so many boards (thousands) that sending them all is slow: then the server has to search.
+
+## D-360 (2026-12-29) Several photos in an "I made this" post (5e; amends D-312)
+**The owner:** "when posting, i want ability to include multiple photos in a post".
+- Pick several at once from the gallery, or take them one by one. They stand in a row in the sheet, each with ×; the button to add more stays beside them.
+- On Home and on the post's page you swipe through them, with "2/3" in the corner and dots. A tap still opens the recipe. The first one picked shows first, and in the bell.
+- **Claude's choices:** ten at most (`maxPostPhotos`, and `add_post` on the server); no changing their order: take one out and add it again.
+- The server keeps them in `posts.photos` in place of `posts.photo`. Builds from before this still send and read one photo.
+**Rejected:** a grid of small photos in the post (each would be too small to see the food on a phone).
+**Revisit if:** the owner wants another order, or a tap to see a photo full screen.
+
+## D-370 (2026-12-29) Photos in board posts (5f part B, item 2; amends D-322)
+**The owner:** "i want ability to include pictures in posts on boards".
+- **Up to four** (`maxBoardPhotos`, and `private.check_board_photos` on the server), as in the plan they approved. "Add photos" stands beside "Add a recipe"; the row of picked ones, with × on each, is the one Home's posts have (D-360).
+- **On the post's page** they stand between the text and the recipe: swipe, "1/3" in the corner, and a tap shows one whole on a black page (pinch or double tap to look closer). In the list a post has its first photo at the right, with how many there are.
+- **Everyone in the app sees them,** like the rest of the post, until the post or its board goes. Editing can add photos and take them off.
+- **Kept with the draft** while the app runs, as the words are. A photo alone counts as something to keep.
+- **Files:** one taken off is deleted at once; those of a post that went, a day later, at the writer's next look at Boards.
+- **What a camera writes into a photo** (place, date, phone) is taken out before it goes up, in Home's posts too (L-370).
+**Left out:** photos in replies (the owner said posts); changing their order (take one out and add it again).
+**Revisit if:** the owner wants photos in replies.

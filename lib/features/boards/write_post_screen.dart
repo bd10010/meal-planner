@@ -257,6 +257,22 @@ class _PostFormState extends ConsumerState<_PostForm> {
         widget.post?.boardId ??
         (shownBoardOf(boards, wanted) ?? boards.firstOrNull)?.id;
     final ready = !_busy && boardId != null && _draft.title.trim().isNotEmpty;
+    // A button while there are none.
+    final strip = PhotoStrip(
+      photos: [
+        for (final p in _draft.photos)
+          (
+            key: p.picked?.bytes ?? p.remote!,
+            image: switch (p.picked) {
+              final picked? => PickedPhoto(picked),
+              null => RemotePhoto(remote: p.remote, title: _draft.title),
+            },
+          ),
+      ],
+      max: maxBoardPhotos,
+      onAdd: _busy ? null : _addPhotos,
+      onRemove: _busy ? null : _removePhoto,
+    );
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) _left();
@@ -325,43 +341,31 @@ class _PostFormState extends ConsumerState<_PostForm> {
                 ),
               ),
               const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: PhotoStrip(
-                  photos: [
-                    for (final p in _draft.photos)
-                      (
-                        key: p.picked?.bytes ?? p.remote!,
-                        image: switch (p.picked) {
-                          final picked? => PickedPhoto(picked),
-                          null => RemotePhoto(
-                            remote: p.remote,
-                            title: _draft.title,
-                          ),
-                        },
-                      ),
-                  ],
-                  max: maxBoardPhotos,
-                  onAdd: _busy ? null : _addPhotos,
-                  onRemove: _busy ? null : _removePhoto,
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (_draft.recipeId case final id?)
+              if (_draft.photos.isNotEmpty) ...[
+                strip,
+                const SizedBox(height: 16),
+              ],
+              if (_draft.recipeId case final id?) ...[
                 _AttachedRecipe(
                   id: id,
                   onRemove: () => _set(_draft.copyWith(recipeId: () => null)),
                   onShow: () => _showRecipe(id),
-                )
-              else
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.menu_book_outlined),
-                    label: const Text('Add a recipe'),
-                    onPressed: _pickRecipe,
-                  ),
                 ),
+                const SizedBox(height: 16),
+              ],
+              // What it can still have, side by side.
+              Wrap(
+                spacing: 8,
+                children: [
+                  if (_draft.photos.isEmpty) strip,
+                  if (_draft.recipeId == null)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.menu_book_outlined),
+                      label: const Text('Add a recipe'),
+                      onPressed: _pickRecipe,
+                    ),
+                ],
+              ),
             ],
           ),
         ),

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../data/providers.dart';
 import '../../domain/recipes/recipe_enums.dart';
@@ -10,42 +9,17 @@ import '../../domain/sharing/social.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../plan/shared/shared_providers.dart' show meIdProvider;
-import '../recipe_edit/editor_parts.dart' show PhotoChoice, PhotoChoiceSheet;
+import 'post_photos.dart';
 import 'social_parts.dart';
 import 'social_providers.dart';
 
-/// "Share what you made" (5e, D-312): a photo and a line about [recipeId]
+/// "Share what you made" (5e, D-312): photos and a line about [recipeId]
 /// for your friends. Nothing is ever posted without its Post button.
 Future<void> showShareMade(BuildContext context, {required String recipeId}) =>
     showAppSheet<void>(
       context,
       scrollControlled: true,
       builder: (_) => _ShareMadeSheet(recipeId: recipeId),
-    );
-
-/// Gets a photo from the camera or gallery; null when nothing was picked.
-/// Replaced in tests, which have neither.
-final postPhotoPickerProvider =
-    Provider<Future<PostPhoto?> Function(ImageSource)>(
-      (ref) => (source) async {
-        // The editor's limits.
-        final picked = await ImagePicker().pickImage(
-          source: source,
-          maxWidth: 1600,
-          imageQuality: 85,
-        );
-        if (picked == null) return null;
-        final dot = picked.name.lastIndexOf('.');
-        final ext = dot < 0 ? '' : picked.name.substring(dot).toLowerCase();
-        return (
-          bytes: await picked.readAsBytes(),
-          // The names the server takes.
-          extension:
-              const {'.jpg', '.jpeg', '.png', '.webp', '.gif'}.contains(ext)
-              ? ext
-              : '.jpg',
-        );
-      },
     );
 
 class _ShareMadeSheet extends ConsumerStatefulWidget {
@@ -61,7 +35,7 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
   final _text = TextEditingController();
   final _draft = PostDraft();
   late final SocialRepository? _social = ref.read(socialRepositoryProvider);
-  PostPhoto? _photo;
+  final _photos = <PostPhoto>[];
   bool _sending = false;
   bool _sent = false;
   String? _problem;
@@ -74,34 +48,27 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
 
   @override
   void dispose() {
-    // Closed without posting: a photo that went up already goes again.
+    // Closed without posting: photos that went up already go again.
     // Still sending: `_send` sees to it.
     if (!_sent && !_sending) unawaited(_social?.dropPost(_draft));
     _text.dispose();
     super.dispose();
   }
 
-  Future<void> _choosePhoto() async {
-    final choice = await showAppSheet<PhotoChoice>(
-      context,
-      builder: (_) => PhotoChoiceSheet(hasPhoto: _photo != null),
-    );
-    if (choice == null || !mounted) return;
-    if (choice == PhotoChoice.remove) {
-      setState(() => _photo = null);
-      return;
-    }
+  Future<void> _addPhotos() async {
+    final room = maxPostPhotos - _photos.length;
     try {
-      final picked = await ref.read(postPhotoPickerProvider)(
-        choice == PhotoChoice.camera ? ImageSource.camera : ImageSource.gallery,
-      );
-      if (picked == null || !mounted) return;
+      final picked = await choosePhotos(context, ref, max: room);
+      if (picked.isEmpty || !mounted) return;
       setState(() {
-        _photo = picked;
-        _problem = null;
+        // Not every phone's gallery keeps to the limit.
+        _photos.addAll(picked.take(room));
+        _problem = picked.length > room
+            ? 'A post has up to $maxPostPhotos photos; the rest were left out.'
+            : null;
       });
     } on Object {
-      if (mounted) setState(() => _problem = "Couldn't get the photo.");
+      if (mounted) setState(() => _problem = "Couldn't get the photos.");
     }
   }
 
@@ -122,7 +89,7 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
         _draft,
         recipeId: widget.recipeId,
         text: _text.text,
-        photo: _photo,
+        photos: _photos,
       );
       _sent = true;
     } on SocialException catch (e) {
@@ -168,7 +135,6 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
         r.ownerId == ref.watch(meIdProvider) &&
         r.visibility == RecipeVisibility.private &&
         r.copiedFrom == null;
-    final photo = _photo;
     return SheetScaffold(
       title: 'Share what you made',
       avoidKeyboard: true,
@@ -177,35 +143,16 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
         children: [
           Text(r?.title ?? '', style: theme.textTheme.titleMedium),
           const SizedBox(height: 12),
-          if (photo == null)
-            OutlinedButton.icon(
-              icon: const Icon(Icons.add_a_photo_outlined),
-              label: const Text('Add a photo'),
-              onPressed: _sending ? null : _choosePhoto,
-            )
-          else
-            Semantics(
-              button: true,
-              label: 'Change the photo',
-              child: InkWell(
-                onTap: _sending ? null : _choosePhoto,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    height: 200,
-                    child: Image.memory(
-                      photo.bytes,
-                      fit: BoxFit.cover,
-                      cacheWidth: 1000,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => const Center(
-                        child: Icon(Icons.image_outlined, size: 48),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          PhotoStrip(
+            photos: [
+              for (final p in _photos) (key: p.bytes, image: PickedPhoto(p)),
+            ],
+            max: maxPostPhotos,
+            onAdd: _sending ? null : _addPhotos,
+            onRemove: _sending
+                ? null
+                : (i) => setState(() => _photos.removeAt(i)),
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: _text,
