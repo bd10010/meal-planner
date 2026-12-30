@@ -2072,3 +2072,18 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 **Rejected:** a cloud AI (D-004: later, if the rules aren't good enough); the page as the recipe's picture (a page of text on a tile); a camera of the app's own (a permission).
 **Known limits:** handwriting (the recognizer is made for print); an introduction above steps without numbers comes in as the first step; amounts can be misread, which is why the notice says to check them.
 **Revisit if:** the owner's own books read badly (calibrate on `files/recipes/`); they want to share a screenshot straight to the app; they'd like the photo in view while checking.
+
+## D-330 (2026-12-29) Parallel sessions merge first, then one emulator test of everything together (amends D-012, D-023 and D-054's "ask before driving the emulator")
+**The owner** asked: "would it be faster if, instead of doing an emulator for each session, have sessions finish their work, merge, and test full thing in just 1 emulator, and then if something is broke then fix?" and said yes to this version of it.
+**Decision,** when more than one session builds at the same time:
+1. **Each session finishes on its own branch without the emulator:** code, tests, analyze, format, docs, commit, push. Then it tells the combining session: branch, commit, test result, any schema or server change, and **what to look at on the emulator**.
+2. **The combining session merges the branches one at a time** into a combined branch from `main` (`git merge --no-ff`), about 3 to 5 features at once, not into `main`. The whole test suite passes there before the emulator.
+3. **One emulator test of the combined build:** every new feature, plus Plan, Shopping and Pantry.
+4. **What's broken is fixed on the combined branch** by the combining session, which can ask the session that wrote it.
+5. **Then it goes into `main` and, with the owner's OK, on the phone.** The owner tries it there.
+**Schema and server changes go in one at a time, in order.** The first schema change merged takes the next version; a later one is renumbered (snapshot, generated tests, migration test). Only the combining session applies server migrations, with the owner's OK.
+**Doc numbers:** each session gets a block, as in D-054.
+**Why:** the sessions share one emulator and take turns, each with its own build and up to 30 minutes of checking, and the merged build had to be checked again anyway. The PC hasn't the memory for several emulators.
+**Rejected:** an emulator per session (memory); merging straight into `main` before the test (`main` has to stay fit for the phone).
+**Cost:** a bug can be harder to trace to its feature, and layout problems, which tests mostly miss, show up later.
+**Revisit if:** the combined test keeps finding so much that fixing it takes longer than the separate checks did. A session working alone checks on the emulator as before.

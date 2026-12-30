@@ -27,6 +27,31 @@ enough on their own: you shouldn't need an earlier session's transcript.
   schema change. D-355.
   ```
 
+## Status as of 2026-12-29, late (session "Single shared emulator for testing sessions": one combined emulator test instead of one per session, D-330)
+- **The owner** agreed to D-330. This session is the combining one. The sessions below were messaged: no emulator, say when ready to merge.
+- **Waiting for** (nothing merged yet; all from `main` at `99d591c` or just before it):
+
+| Branch | Worktree | Changes the schema or server? |
+|---|---|---|
+| `phase-5e-tile-counts` (`71bcde2`, D-307) | `_counts` | no |
+| `phase-5f-board-search` (`3d1c5ba`, D-323) | `_boardsearch` | no |
+| `phase-5g-friends-menu` | `_friendsmenu` | none so far |
+| `phase-2c-photo-recipes` | `_photo` | none so far |
+| `phase-5e-post-photos` | `_postphotos` | server: `20261230300000_post_photos.sql` |
+| `phase-5h-plan-invites` | `_invites` | server: `20261230400000_plan_invites.sql` |
+| `phase-3a-leftovers` | `_leftovers` | schema v26 |
+| `phase-5f-board-photos` (D-370 to D-374), after board search and post photos | `_boardphotos` | server: `20261230500000_board_photos.sql`, after the two above |
+| `phase-5i-home-plus` (D-365 to D-369) | `_plus` | no |
+
+- **Where they are:** no branch has been merged. **Friends menu** is finished at `00dd9ff` (D-340), full run still to do. **Home plus** is coded, full run still to do. **Tile counts** passed all 1300 at `71bcde2`, then went on hold: the owner asked for the numbers on their own recipes too, so it needs another full run.
+- **Friends menu, on the emulator:** Friends with a friend shows only people, ⋮ at the top right. In it: Send my code opens Android's share sheet (the text says "Library → Friends → ⋮ → Type a code"); Type a code opens the box with the keyboard; Make a new code asks first (Cancel is enough); My page opens and back returns to Friends. The ⋮ on Mine still has the sample recipes; Home and Explore have none.
+- **Post photos** is finished at `ebdd8e8` (D-360), full run still to do. Its migration was read by the combining session: it copies `posts.photo` into `posts.photos`, then drops the old column; the app on `main` uses only the RPCs, which still take and give `photo`. That build hasn't been run against it. **Apply it before any build with this branch goes on a device,** or posting fails.
+- **Post photos, on the emulator:** Library → Home → "What did you make?": pick 3 from the gallery at once (never tried for real), add one with the camera, x one out, Post. Swipe through them on Home; the second account sees them all. Posts with one photo and with none look as before. Delete the post.
+- **Next free doc numbers: D-375 and L-375** (CLAUDE.md still says 365).
+- **Full test runs go by turns** given out by this session (the PC had 0.9 GB of memory free at 23:22): board search, recipes from photos (skipped if not finished), home plus, friends menu, post photos, then whoever asks.
+- **Likely conflicts:** `library_screen.dart` (friends menu, recipes from photos, home plus, which renames the Library's Mine to "My recipes") and `feed_parts.dart` (tile counts, post photos).
+- **Next steps:** when 3 to 5 are ready, make a combined branch from `main` in a worktree of its own, merge them one at a time, run the whole suite, then the server migrations in date order (the owner's OK first), one x86_64 split build on the emulator, fixes, `main`, and the phone with the owner's OK.
+
 ## Status as of 2026-12-29, 21:00 (session "Phone install and Supabase update": the server is up to date and `main` is on the phone; waiting for the owner's try)
 - **The owner:** "install phone and update supabase". Both done. **This replaces every "server NOT applied" and "not on the phone" in the sections below** for usernames, Friends as a list, 1ac, 5e and 5f.
 - **Server: all three applied** (`db push --remote`): `20261230000000_explore.sql`, `20261230100000_feed.sql`, `20261230200000_boards.sql`. Every file in `supabase/checks/` as it is: 415 passed (boards 95, explore 59, feed 87, friends 64, photos 7, pantries 29, plans 36, usernames 38), no made-up rows left. `db advisors`: only the app's own functions and the known password note.
@@ -878,7 +903,6 @@ enough on their own: you shouldn't need an earlier session's transcript.
   - Reading `dumpsys alarm`: `grep -c 'timer_ring.RING'` also counts the history of fired and cancelled alarms; read the `origWhen` lines for what's waiting.
 - **On the phone since 2026-12-20 18:30:41, through the calendar build:** the calendar session installed `phase-3b-month-calendar` at `341c51a` (which merges `65d61c8`; schema **v8**, the owner agreed). **The phone is on schema v8 now: never install a build of `phase-2b-receipts` alone (v7) there;** to try anything on the phone, build from `phase-3b-month-calendar` or merge into it first. The calendar session ("Calendar functionality requirements recap", worktree `B:\Personal\Meal-Plan_3b`) was told the fix is on `phase-2b-receipts` and will merge it before its v8 install on the phone.
 - **Next:** the owner tries it on the phone (already installed) with the ringer on vibrate, and on silent (it should ring at alarm volume until Stop; opening the shade no longer stops it). If it still only vibrates: `adb logcat -s TimerRing` and `dumpsys activity services com.personal.meal_planner` while it should ring (D-100's "Revisit if").
-
 
 **Session 32: the owner's first real receipts, and the Pantry's chips, search and one row per food (D-088, D-089, L-099), on `phase-2b-receipts`; committed and pushed as `c4cdc54`; on the phone since 2026-12-20 17:36:03, not seen on the emulator.** The owner asked for the pantry to be "searchable by category" (place and food group) and why a Kroger receipt's "KROGER 2% RF MILK" became "rf milk", and what happens to brands ("multiple entries, even though it is essentially the same milk"). They answered (AskUserQuestion): the same food bought twice is **one row**, and **yes, copy the receipts' text** (pulled over USB to `B:\Personal\MealPlanner_Receipts\receipts\`: a Lowe's hardware receipt, 10 Oct, and a Kroger one, 18 items, 18 Dec; the owner then unplugged the phone).
 - **Receipts (D-088, L-099):** the real Kroger receipt had lost 3 of 18 items (the tax letter B read as 8), both weights (Kroger's "0.56 (0.57) lb @ 0.99 /1b") and most names. Now all 18 items and their weights are read, and the names come out as 2% milk, mozzarella cheese, shredded cheese, 80/20 beef patties, spreadable butter, yellow onion, chives, asparagus, eggs, potatoes, white hamburger buns. Brands the lists don't know are dropped from the front when the rest is a known food. Lowe's and Home Depot lines start as Not food. Still asked about: the two horseradishes and "fries".
@@ -1773,7 +1797,6 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
 5. ✅ (session 31: installed 2026-12-18 09:18:11, `firstInstallTime` 2026-12-15 00:26:57 kept; signer checked) **The phone** (schema **v7**: tell the owner an older version can't go back on afterwards; their data stays; ask before installing, Auto Blocker off, L-013). **Then the new app icon (D-087, `a762709`, same code otherwise) went on at 2026-12-18 09:23:31.** Then tell them what to try, as scenes: after a shop, Pantry → + → Scan a receipt, hold the phone over the receipt (a long one in several photos, top to bottom), fix what it got wrong, Add to the pantry. And that **what the app read is kept as text on the phone** (not the photo) so Claude can improve the reading: scan every receipt they have, even ones that read badly, and back out of those if they like.
 6. ⏳ (session 32: the first two, a Lowe's and a Kroger, read and fixed, D-088; keep going as more come) **Calibrate on their receipts** (L-040, L-042), with the owner's OK to copy them: `adb -s R5GL40DL5CR pull /sdcard/Android/data/com.personal.meal_planner/files/receipts/` into `B:\Personal\MealPlanner_Receipts\` (outside the repo: receipts carry card digits, addresses and member numbers). A throwaway test reads every file through `rowsOfPages`, `RuleReceiptParser` and `guessItem` and prints each line; compare with the photo's lines as the owner sees them (or ask for a photo of a hard one). Fix the rules; add each real receipt as a test with its personal lines removed. Diff the output of every file before and after each rule change.
 7. **Merge** after the owner's OK, after `phase-2a-pantry` (§0 step 10): `git merge --no-ff phase-2b-receipts -F scratch/merge_msg.txt` (L-003).
-
 
 ### 1. Next: the combined build on the phone, the owner's try, then `main` fast-forwards (D-059)
 **Since session 28 the phone has the pantry build (schema v6, `phase-2a-pantry`), so no build of `combined-1c4-1f-1h` alone may go on it any more.** The fast-forward of `main` itself is unaffected (it's only git); the owner's OK for it is still open.
