@@ -738,12 +738,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       days: shown.days,
       today: today,
       section: section,
-      top: [
-        if (shown.end.isBefore(today))
-          _PastPeriod(onNew: _newPeriod)
-        else if (meals.isEmpty)
-          const _Intro(),
-      ],
+      top: [if (shown.end.isBefore(today)) _PastPeriod(onNew: _newPeriod)],
     );
   }
 
@@ -897,7 +892,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       days: days,
       today: today,
       section: section,
-      top: [if (meals.isEmpty) const _SharedIntro()],
     );
   }
 
@@ -1285,66 +1279,6 @@ class _PastPeriod extends StatelessWidget {
           ),
           TextButton(onPressed: onNew, child: const Text('New period')),
         ],
-      ),
-    );
-  }
-}
-
-/// Shown above the days while nothing is planned in the period.
-class _Intro extends StatelessWidget {
-  const _Intro();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card.filled(
-      margin: const EdgeInsets.only(top: 8, bottom: 5),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Nothing planned yet', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              'Tap Plan meals to fill the days from your recipes. Or add '
-              'meals one at a time: + on a day, or Add to plan on a recipe.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Shown above a shared plan's days while nothing is planned on it.
-class _SharedIntro extends StatelessWidget {
-  const _SharedIntro();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card.filled(
-      margin: const EdgeInsets.only(top: 8, bottom: 5),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Nothing planned yet', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              'Add dishes with + on a day. Everyone in the plan sees them; '
-              "tap one to say who's eating and who's making it.",
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

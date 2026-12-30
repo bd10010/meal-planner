@@ -125,7 +125,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Tue 15 – Thu 17'), findsOneWidget);
-    expect(find.text('Nothing planned yet'), findsOneWidget);
+    // No help card above the days (D-425): their "+" is right there.
+    expect(find.text('Nothing planned yet'), findsNothing);
+    expect(find.byTooltip("Add today's dinner"), findsOneWidget);
     expect(find.text('Today · Tue 15 Dec'), findsOneWidget);
     expect(
       find.descendant(
@@ -458,7 +460,6 @@ void main() {
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(find.text("Added Chili to Thursday's dinner"), findsOneWidget);
-    expect(find.text('Nothing planned yet'), findsNothing);
     expect(
       find.descendant(
         of: find

@@ -2233,3 +2233,14 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 - **Only a copy of that very recipe** (`recipes.copied_from`, D-312). The bookmark is filled by name (D-303), so it can stand for a recipe you wrote yourself: that one is never removed; the message says "You have your own recipe called “Chili”", with Open.
 - **Copies saved before v25** don't know where they came from, so they count as your own: delete them from their page.
 **Rejected:** asking first (Undo is enough); filling the bookmark by `copied_from` alone (saving a second recipe with the same name is refused, D-027).
+
+## D-425 (2026-12-30) No help cards above content that already works without them
+**The owner:** "not fan of the help bubbles like "nothing planned yet"...".
+**Decision:** three are gone, with nothing in their place:
+- Plan, a period with no meals: "Nothing planned yet. Tap Plan meals to fill the days…".
+- Plan → Shared, a shared plan with no dishes: "Nothing planned yet. Add dishes with +…".
+- Plan → Month, a day with nothing in it: "Nothing planned yet." / "Nothing logged. Tap + to add what you ate." (`DayTotals` shows only when something counts).
+The "+" on each empty meal and the Plan meals button are right there.
+**Claude's reading of "like":** a card of explanation over a screen that works without it. **Kept:** cards that hold the way forward (New shopping period, Plan together, Continue with Google), Home's "Other people can see your recipes too" (said once, then OK), and the message in the middle of a page that is otherwise blank (Shopping, Pantry, Leftovers, Timers).
+**From now on:** don't add a help card above content.
+**Revisit if:** the owner wants the blank pages' messages gone or shorter too.
