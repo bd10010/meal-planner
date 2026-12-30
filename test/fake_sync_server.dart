@@ -79,6 +79,10 @@ class FakeSyncServer {
     },
   );
 
+  /// `plan_invites` (`20261230400000_plan_invites.sql`, D-345), by id.
+  final planInvites =
+      <String, ({String plan, String from, String to, String at})>{};
+
   final _changes = StreamController<void>.broadcast();
 
   /// The backend a phone signed in as [userId] uses.
@@ -415,10 +419,52 @@ class FakeSyncServer {
         });
       }
     }
+    for (final e in openInvites(me)) {
+      out.add({'kind': 'invite', 'at': e.value.at, ..._inviteLine(e)});
+    }
     final seen = activitySeen[me] ?? '';
     return [
       for (final e in out) {...e, 'new': '${e['at']}'.compareTo(seen) > 0},
     ]..sort((a, b) => '${b['at']}'.compareTo('${a['at']}'));
+  }
+
+  bool _onPlan(Object? plan, Object? person) => rows('plan_members').any(
+    (m) =>
+        m['plan_id'] == plan &&
+        m['profile_id'] == person &&
+        m['deleted_at'] == null,
+  );
+
+  /// `private.open_invites`, newest first; the server's day is its clock's.
+  List<MapEntry<String, ({String plan, String from, String to, String at})>>
+  openInvites(String me) => [
+    for (final e in planInvites.entries)
+      if (tables['shared_plans']![e.value.plan]! case final s
+          when e.value.to == me &&
+              s['deleted_at'] == null &&
+              '${s['end_day']}'.compareTo(
+                    _clock
+                        .subtract(const Duration(days: 1))
+                        .toIso8601String()
+                        .substring(0, 10),
+                  ) >=
+                  0 &&
+              _onPlan(e.value.plan, e.value.from) &&
+              _areFriends(e.value.from, me))
+        e,
+  ]..sort((a, b) => b.value.at.compareTo(a.value.at));
+
+  Map<String, Object?> _inviteLine(
+    MapEntry<String, ({String plan, String from, String to, String at})> e,
+  ) {
+    final s = tables['shared_plans']![e.value.plan]!;
+    return {
+      'id': e.key,
+      'person': _named(e.value.from),
+      'plan': {
+        for (final k in const ['id', 'name', 'start_day', 'end_day']) k: s[k],
+      },
+    };
   }
 
   static String _pairKey(String a, String b) => ([a, b]..sort()).join('|');
@@ -978,7 +1024,14 @@ class FakeSyncServer {
       }
     }
 
+    void onPlan(Object? planId) {
+      if (me == null) throw const SyncRejected('no_profile');
+      if (!_onPlan(planId, me)) throw const SyncRejected('not_member');
+    }
+
     void member(Object? planId, String profile, String userId) {
+      // `plan_members_answer_invite`: joining answers the invite.
+      planInvites.removeWhere((_, i) => i.plan == planId && i.to == profile);
       final existing = tables['plan_members']!.values.where(
         (m) => m['plan_id'] == planId && m['profile_id'] == profile,
       );
@@ -1022,6 +1075,52 @@ class FakeSyncServer {
         if (found.isEmpty) throw const SyncRejected('no_plan');
         member(found.first['id'], me, user);
         return {...found.first};
+      case 'plan_invited':
+        onPlan(p['p_plan']);
+        return [
+          for (final i in planInvites.values)
+            if (i.plan == p['p_plan']) i.to,
+        ];
+      case 'invite_to_plan':
+        final planId = p['p_plan']! as String, to = p['p_profile']! as String;
+        onPlan(planId);
+        if (plan(planId)['deleted_at'] != null) {
+          throw const SyncRejected('plan_deleted');
+        }
+        if (!_areFriends(me, to)) throw const SyncRejected('not_friends');
+        if (_onPlan(planId, to)) return null;
+        final old = planInvites.entries
+            .where((e) => e.value.plan == planId && e.value.to == to)
+            .firstOrNull;
+        if (old?.value.from == me) return null;
+        planInvites[old?.key ?? 'invite-${planInvites.length + 1}'] = (
+          plan: planId,
+          from: me!,
+          to: to,
+          at: _stamp(),
+        );
+        return null;
+      case 'uninvite_from_plan':
+        onPlan(p['p_plan']);
+        planInvites.removeWhere(
+          (_, i) => i.plan == p['p_plan'] && i.to == p['p_profile'],
+        );
+        return null;
+      case 'my_plan_invites':
+        if (me == null) throw const SyncRejected('no_profile');
+        return [for (final e in openInvites(me)) _inviteLine(e)];
+      case 'answer_plan_invite':
+        if (me == null) throw const SyncRejected('no_profile');
+        if (p['p_yes'] != true) {
+          planInvites.removeWhere((k, i) => k == p['p_invite'] && i.to == me);
+          return null;
+        }
+        final yes = openInvites(
+          me,
+        ).where((e) => e.key == p['p_invite']).firstOrNull;
+        if (yes == null) throw const SyncRejected('no_invite');
+        member(yes.value.plan, me, user);
+        return {...plan(yes.value.plan)};
       case 'leave_shared_plan':
         final planId = p['p_plan'];
         if (!_isMember(user, planId)) throw const SyncRejected('not_member');

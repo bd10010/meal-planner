@@ -6,6 +6,28 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, late night (session "Shared plan invites from friends list": 5h built; server NOT applied, its SQL never run yet; D-345)
+- **What:** Invite on a shared plan opens your friends list; the friend answers on Plan → Shared (No, Join), with a number on that tab and a line in the bell. All of it: D-345.
+- **Where:** branch **`phase-5h-plan-invites`** (pushed), worktree **`B:\Personal\Meal-Plan_invites`**, from `main` at `99d591c`. **No schema change** (v25). Not merged: the combining session does that (D-330).
+- **Server: not applied, and the SQL has not been run at all,** not even as a rolled-back trial (L-312): the CLI wants the owner's word for a writable query. `supabase/migrations/20261230400000_plan_invites.sql` and its check `supabase/checks/plan_invites_rls.sql`. It wraps `private.activity_of` (renames the one there to `social_activity_of`). It goes in after `20261230300000_post_photos.sql`. **Without it** Invite's sheet says something went wrong (Send a code still works), and no invites show.
+- **Code:** `invitePeople` and `_InviteSheet` (`shared_sheets.dart`), `PlanInvitesAbove` (`shared_view.dart`), `planInvitesProvider`, `askPlanInvitesAgain` (`shared_providers.dart`), `SharedPlanRepository.invite` and the rest, `PlanInvite` and `ActivityKind.invite` (`social.dart`). `app.dart` listens to `sharedPlanRepositoryProvider` (L-320).
+- **Tests:** 6 in `test/data/plan_invites_test.dart`, 9 in `test/features/plan_invites_test.dart`; with the shared plan, social, explore and account tests, all pass. Analyze (the folders touched) and format clean. **The full suite has not been run** (turns, D-330). No mutation check.
+- **Seen only as pictures from a widget test** (light and dark: bell, card, joined, sheet). Not on the emulator or the phone.
+- **Next steps:**
+  1. The owner's OK for the server: the trial with the check (L-312), then `db push` in date order, every file in `supabase/checks/`, `db advisors`.
+  2. The full suite, then the combined build (D-330).
+  3. On the emulator with two accounts that are friends: phone → a shared plan → Invite → Invite next to the name; emulator → Plan → Shared: the number, the card, Join; the bell's line; then No, and Invited tapped to take one back. Both phones need this build. Remove the test plan after.
+  4. Ask the owner whether shared pantries should have the same.
+- **Merge message:**
+  ```
+  Merge phase-5h-plan-invites: invite friends to a shared plan
+
+  Invite lists your friends, with Send a code under them. The friend
+  answers on Plan -> Shared (No, Join): a number on the tab, a card, and
+  a line in the bell. Needs 20261230400000_plan_invites.sql on the
+  server. No schema change. D-345.
+  ```
+
 ## Status as of 2026-12-29, 21:00 (session "Phone install and Supabase update": the server is up to date and `main` is on the phone; waiting for the owner's try)
 - **The owner:** "install phone and update supabase". Both done. **This replaces every "server NOT applied" and "not on the phone" in the sections below** for usernames, Friends as a list, 1ac, 5e and 5f.
 - **Server: all three applied** (`db push --remote`): `20261230000000_explore.sql`, `20261230100000_feed.sql`, `20261230200000_boards.sql`. Every file in `supabase/checks/` as it is: 415 passed (boards 95, explore 59, feed 87, friends 64, photos 7, pantries 29, plans 36, usernames 38), no made-up rows left. `db advisors`: only the app's own functions and the known password note.

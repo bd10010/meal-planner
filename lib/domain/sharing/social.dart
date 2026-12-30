@@ -4,6 +4,7 @@ library;
 
 import '../nutrition/display.dart';
 import '../nutrition/estimate.dart';
+import '../planner/day.dart';
 import '../recipes/recipe_draft.dart';
 import '../recipes/recipe_enums.dart';
 import '../recipes/recipe_names.dart';
@@ -308,6 +309,37 @@ class SocialComment {
   final bool canDelete;
 }
 
+/// A friend asks you onto their shared plan (5h, D-345).
+class PlanInvite {
+  const PlanInvite({
+    required this.id,
+    required this.fromId,
+    required this.fromName,
+    required this.planName,
+    required this.start,
+    required this.end,
+  });
+
+  factory PlanInvite.fromJson(Map<String, Object?> j) {
+    final person = _map(j['person']), plan = _map(j['plan']);
+    return PlanInvite(
+      id: j['id']! as String,
+      fromId: person['id']! as String,
+      fromName: (person['name'] as String? ?? '').trim(),
+      planName: plan['name'] as String? ?? '',
+      start: Day.parse(plan['start_day']! as String),
+      end: Day.parse(plan['end_day']! as String),
+    );
+  }
+
+  final String id;
+  final String fromId;
+  final String fromName;
+  final String planName;
+  final Day start;
+  final Day end;
+}
+
 /// What a line of the bell is about.
 enum ActivityKind {
   /// On a recipe of yours, or after yours on someone else's.
@@ -324,6 +356,9 @@ enum ActivityKind {
 
   /// A friend shared that they made one of your recipes (D-312).
   made,
+
+  /// A friend asks you onto a shared plan (D-345). Gone once answered.
+  invite,
 }
 
 /// One line of the bell.
@@ -340,6 +375,7 @@ class Activity {
     this.recipeCover,
     this.recipeMine = false,
     this.postId,
+    this.planName = '',
     this.text = '',
     this.likes = const RecipeLikes(),
   });
@@ -364,6 +400,7 @@ class Activity {
       recipeTitle: recipe['title'] as String? ?? '',
       recipeCover: (post.isEmpty ? recipe['cover'] : post['photo']) as String?,
       recipeMine: recipe['mine'] == true,
+      planName: _map(j['plan'])['name'] as String? ?? '',
       text: j['text'] as String? ?? '',
       likes: RecipeLikes.fromJson(_map(j['likes'])),
     );
@@ -386,6 +423,9 @@ class Activity {
 
   /// The post it's about, instead of a recipe.
   final String? postId;
+
+  /// The shared plan of an invite.
+  final String planName;
 
   /// The start of a comment.
   final String text;

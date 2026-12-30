@@ -5,8 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/share_receiver.dart';
 import '../../../data/providers.dart';
 import '../../../domain/planner/day.dart';
+import '../../../domain/sharing/social.dart' show Person;
 import '../../common/sheets.dart';
 import '../../common/snack.dart';
+import '../../library/social_providers.dart'
+    show askFriendsAgain, myFriendsProvider;
 import '../period_sheets.dart' show DateRow;
 import '../plan_format.dart';
 import 'shared_format.dart';
@@ -435,9 +438,171 @@ class _JoinCodeSheetState extends State<JoinCodeSheet> {
 // ---------------------------------------------------------------------
 // Invite, leave, delete.
 
+/// Your friends, each with Invite, and Send a code for anyone else (5h,
+/// D-345).
+Future<void> invitePeople(BuildContext context, SharedPlanRow plan) async {
+  final byCode = await showAppSheet<bool>(
+    context,
+    scrollControlled: true,
+    builder: (ctx) => _InviteSheet(plan: plan),
+  );
+  if (byCode == true && context.mounted) await _sendCode(context, plan);
+}
+
+class _InviteSheet extends ConsumerStatefulWidget {
+  const _InviteSheet({required this.plan});
+
+  final SharedPlanRow plan;
+
+  @override
+  ConsumerState<_InviteSheet> createState() => _InviteSheetState();
+}
+
+class _InviteSheetState extends ConsumerState<_InviteSheet> {
+  /// Asked (true) or taken back (false) here, on top of what the server
+  /// said when the sheet opened.
+  final _changed = <String, bool>{};
+  final _busy = <String>{};
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // Someone may have become a friend since.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) askFriendsAgain(ref);
+    });
+  }
+
+  Future<void> _set(Person person, {required bool invited}) async {
+    final repo = ref.read(sharedPlanRepositoryProvider);
+    if (repo == null) return;
+    setState(() {
+      _busy.add(person.id);
+      _error = null;
+    });
+    try {
+      invited
+          ? await repo.invite(widget.plan.id, person.id)
+          : await repo.uninvite(widget.plan.id, person.id);
+      _changed[person.id] = invited;
+    } on SharedPlanException catch (e) {
+      _error = e.message;
+    }
+    if (mounted) setState(() => _busy.remove(person.id));
+  }
+
+  void _again() {
+    ref
+      ..invalidate(myFriendsProvider)
+      ..invalidate(planInvitedProvider(widget.plan.id));
+  }
+
+  Widget _friend(Person p, {required bool onPlan, required bool invited}) {
+    final busy = _busy.contains(p.id);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: PersonAvatar(profileId: p.id, name: p.name),
+      title: Text(
+        p.name.isEmpty ? 'Someone' : p.name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: p.username == null ? null : Text('@${p.username}'),
+      trailing: onPlan
+          ? const Text('On the plan')
+          : invited
+          ? Tooltip(
+              message: 'Take the invite back',
+              child: TextButton.icon(
+                onPressed: busy ? null : () => _set(p, invited: false),
+                icon: const Icon(Icons.check),
+                label: const Text('Invited'),
+              ),
+            )
+          : FilledButton.tonal(
+              onPressed: busy ? null : () => _set(p, invited: true),
+              child: const Text('Invite'),
+            ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final plan = widget.plan;
+    final mine = ref.watch(myFriendsProvider);
+    final asked = ref.watch(planInvitedProvider(plan.id));
+    final onPlan = {
+      for (final p
+          in ref.watch(sharedPeopleProvider(plan.id)).value ?? const [])
+        p.profileId,
+    };
+    final failed = mine.value == null
+        ? mine.error
+        : asked.value == null
+        ? asked.error
+        : null;
+    final friends = mine.value?.friends;
+    final invited = asked.value;
+    return SheetScaffold(
+      title: 'Invite to ${plan.name}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (failed != null) ...[
+            Text('$failed', style: muted),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: _again,
+                child: const Text('Try again'),
+              ),
+            ),
+          ] else if (friends == null || invited == null)
+            const LinearProgressIndicator()
+          else if (friends.isEmpty)
+            Text(
+              'Friends you add in Library → Friends show up here.',
+              style: muted,
+            )
+          else
+            for (final p in friends)
+              _friend(
+                p,
+                onPlan: onPlan.contains(p.id),
+                invited: _changed[p.id] ?? invited.contains(p.id),
+              ),
+          if (_error case final error?)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                error,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ),
+          const Divider(height: 16),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.share),
+            title: const Text('Send a code'),
+            subtitle: Text("${codeText(plan.inviteCode)}, for anyone else"),
+            onTap: () => Navigator.pop(context, true),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Opens the share sheet with the invite. Without one (tests), the invite
 /// goes to the clipboard instead.
-Future<void> invitePeople(BuildContext context, SharedPlanRow plan) async {
+Future<void> _sendCode(BuildContext context, SharedPlanRow plan) async {
   final messenger = ScaffoldMessenger.of(context);
   final text = inviteText(plan);
   if (await ShareReceiver.shareText(text, subject: plan.name)) return;
@@ -625,7 +790,7 @@ class _PeopleSheet extends ConsumerWidget {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.person_add_alt),
             title: const Text('Invite people'),
-            subtitle: Text('Code ${codeText(plan.inviteCode)}'),
+            subtitle: const Text('Your friends, or anyone with a code'),
             onTap: () => Navigator.pop(context, _PeopleAction.invite),
           ),
           if (owner)
