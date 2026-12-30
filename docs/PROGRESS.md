@@ -68,6 +68,21 @@ enough on their own: you shouldn't need an earlier session's transcript.
   removed. Board posts' bookmarks fill in too. D-400.
   ```
 
+## Status as of 2026-12-29, late (session "Plus button recipe tab behavior": "+" is each Library tab's own, Mine is My recipes; D-365)
+- **Where:** branch **`phase-5i-home-plus`**, worktree **`B:\Personal\Meal-Plan_plus`**, from `main` at `3b180b7`. No schema or server change. For the combined build (D-330); not on a device.
+- **What:** Library → My recipes (was Mine): "+" adds a recipe. Home: "+" starts a post (`HomeFab`, `home_view.dart`); none while signed out. Explore and Friends: none.
+- **Tests:** the seven files it touches or that tap "+" pass (`feed`, `social`, `explore`, `boards`, `editor`, `import`, `versions`: 94), analyze on `lib/app` and `lib/features/library` and format clean. **The full run hasn't passed yet.** The first (2026-12-30, `b79b09b`): 814 passed and 1 failed, `shared_pantry_test.dart` still tapping 'Mine' (fixed since); part 1 collided at its start (L-365), so 35 files never ran, among them `plan`, `shopping` and `migration`. It needs a new turn from the combining session. No mutation check was done.
+- **When merging:** the Library's 'Mine' became 'My recipes' in the tab itself, Home's note about being seen, and the tests that tap it: `boards_test.dart` (1), `explore_test.dart` (3), `feed_test.dart` (1), `social_test.dart` (2), `shared_pantry_test.dart` (1). A test another branch adds needs `libraryTab(tester, 'My recipes')` too. **Stays 'Mine':** the Plan tab's Mine | Shared (`plan_screen.dart`, `shared_plans_test.dart`), a made-up board name (`board_repository_test.dart`), and `LibraryTab.mine` in code.
+- **Look at on the emulator:** the four tab names side by side, light and dark; Home, scroll down, "+" → pick a recipe → the post sheet (close it unsent); My recipes, "+" → the add-a-recipe sheet; the button changing when you go from Home to My recipes.
+- **Still open:** Home's "+" can lie over a post's Save button, as before.
+- **Merge message:**
+  ```
+  Merge phase-5i-home-plus: "+" is each Library tab's own
+
+  On Home "+" starts a post; adding a recipe is on My recipes only, the
+  new name of the tab Mine. D-365.
+  ```
+
 ## Status as of 2026-12-29, late (session "Single shared emulator for testing sessions": one combined emulator test instead of one per session, D-330)
 - **The owner** agreed to D-330. This session is the combining one. The sessions below were messaged: no emulator, say when ready to merge.
 - **Waiting for** (nothing merged yet; all from `main` at `99d591c` or just before it):

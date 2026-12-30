@@ -313,7 +313,7 @@ class RecipeTileCounts extends ConsumerWidget {
   }
 }
 
-/// The same line under your own recipe on Mine; "Only me" on one nobody
+/// The same line under your own recipe on My recipes; "Only me" on one nobody
 /// else can see. Empty until the server has answered: a 0 that may be wrong
 /// is worse than none.
 class MyTileCounts extends ConsumerWidget {

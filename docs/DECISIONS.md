@@ -2113,6 +2113,12 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 **Known limits:** handwriting (the recognizer is made for print); an introduction above steps without numbers comes in as the first step; amounts can be misread, which is why the notice says to check them.
 **Revisit if:** the owner's own books read badly (calibrate on `files/recipes/`); they want to share a screenshot straight to the app; they'd like the photo in view while checking.
 
+## D-365 (2026-12-29) "+" is each Library tab's own, and Mine is called My recipes (amends D-311)
+**The owner:** "the plus button should only add recipe in mine tab (also, mine tab should be renamed to something more intuitive, like my recipes or something). plus button should add a post in home".
+- **My recipes** (was Mine): "+" adds a recipe. **Home:** "+" starts a post, the same as "What did you make?" at the top, from anywhere in the feed. **Explore and Friends:** no "+", as before.
+- **Claude's choices:** the box at the top of Home stays; no "+" on Home while signed out, where there's nothing to post with; the name shrinks to fit with a big text size. The Plan tab's Mine | Shared keeps its names.
+- Older entries and plans that say Library → Mine mean My recipes. In code it's still `LibraryTab.mine`.
+
 ## D-375 (2026-12-29) More has one "Foods" row, with the tabs My foods | Restaurant & store (the owner's request; amends D-104, D-180)
 **The owner:** "i want my foods and restaurant and store food to be combined in more -- one clickable option in more that when opened has tabs up top that allow switching between".
 - **More → Foods** (`foods_screen.dart`, route `/foods`; `/my-ingredients` and `/bought-food` are gone). The title is "Foods", the tabs are under it, as Shopping's List | Pantry (D-321). The two screens stay two screens, each with its own search, + and ⋮.

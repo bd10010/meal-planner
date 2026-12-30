@@ -1066,6 +1066,11 @@ Rules written on ideal line positions passed at once. Real recognition then show
 **What works:** Windows has text recognition built in (`Windows.Media.Ocr`), with places. `tool/recipe_photos/draw_pages.py` draws recipe pages, `read_pages.ps1 <folder>` reads them into the app's `OcrPage` JSON in `<folder>/win/`; `test/fixtures/recipe_photos/` comes from it. It isn't ML Kit: the phone's own slips can differ, so real scans still decide (D-068).
 **Rule:** give a reader of scanned text at least one round of real recognition before calling it done.
 
+## L-365 (2026-12-30) One of the three test parts never got going, though they start 12 s apart
+**Symptom:** `run_tests.py`: "part 1: exit time limit, NOT FINISHED", three files stuck at "loading", 35 never ran. `scratch/tests/part1.txt`, first lines: `PathExistsException: Cannot copy file to 'build\test_cache\build\….cache.dill.track.dill'`.
+**Root cause:** as L-308, with another file: each part copies its compiled code to the same place in `build/test_cache/`, and two did it at the same moment. With the PC busy, 12 s apart isn't always enough. The part then hangs until its limit instead of ending.
+**Rule:** a minute into a full run, look at the first lines of `scratch/tests/part*.txt`; with a `PathExistsException` there, stop that run and start again. The script already says NOT PASSED: a part that didn't finish counts as not tested.
+
 ## L-390 (2026-12-29) A "+" that did nothing: a disabled FloatingActionButton looks just like a working one
 **Symptom:** the owner tapped "+" on the shopping list and nothing happened, no message either.
 **Root cause:** `ShoppingFab` passed `onPressed: null` whenever there was no list to show, meant for loading, but also true with no shopping period. Material doesn't gray out a disabled floating button. The test for "no shopping period" never tapped it.

@@ -40,24 +40,30 @@ void main() {
 
   const tab = libraryTab;
 
-  testWidgets('signed out, the Library opens on Mine; Home says what it is '
-      'and what signing in shows; then it has recipes', (tester) async {
-    await pumpSam(tester, signedIn: false);
-    expect(find.text('Pancakes'), findsOneWidget);
-    expect(server.rows('recipes'), hasLength(2));
+  testWidgets(
+    'signed out, the Library opens on My recipes; Home says what it is '
+    'and what signing in shows; then it has recipes',
+    (tester) async {
+      await pumpSam(tester, signedIn: false);
+      expect(find.text('Pancakes'), findsOneWidget);
+      expect(server.rows('recipes'), hasLength(2));
 
-    await tab(tester, 'Home');
-    expect(find.text('See what others cook'), findsOneWidget);
-    expect(find.textContaining('everyone who uses the app'), findsOneWidget);
-    await tester.tap(find.text('Continue with Google'));
-    await settle(tester);
-    await homeDownTo(tester, find.text('Chili'));
-    // Sam's own recipe went up, for everyone.
-    expect(
-      server.rows('recipes').map((r) => (r['title'], r['visibility'])),
-      contains(('Pancakes', 'public')),
-    );
-  });
+      expect(find.byTooltip('Add a recipe'), findsOneWidget);
+      await tab(tester, 'Home');
+      expect(find.text('See what others cook'), findsOneWidget);
+      // Nothing to post with yet.
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.textContaining('everyone who uses the app'), findsOneWidget);
+      await tester.tap(find.text('Continue with Google'));
+      await settle(tester);
+      await homeDownTo(tester, find.text('Chili'));
+      // Sam's own recipe went up, for everyone.
+      expect(
+        server.rows('recipes').map((r) => (r['title'], r['visibility'])),
+        contains(('Pancakes', 'public')),
+      );
+    },
+  );
 
   testWidgets('signed in it opens on Home: a tile saves with one tap, and '
       'the note about being seen goes for good', (tester) async {
@@ -81,7 +87,7 @@ void main() {
     await tester.tap(find.text('Undo'));
     await settle(tester);
     expect(find.text('Saved'), findsOneWidget);
-    await tab(tester, 'Mine');
+    await tab(tester, 'My recipes');
     final own = await tester.runAsync(
       () => RecipeRepository(db).watchLibrary(const LibraryFilter()).first,
     );
@@ -470,7 +476,7 @@ void main() {
     Future<RecipeVisibility> now() async => (await (db.select(
       db.recipes,
     )..where((r) => r.title.equals('Pancakes'))).getSingle()).visibility;
-    await tab(tester, 'Mine');
+    await tab(tester, 'My recipes');
     await tester.tap(find.text('Pancakes'));
     await tester.pumpAndSettle();
     await tester.tap(find.byWidgetPredicate((w) => w is PopupMenuButton).last);
@@ -696,7 +702,7 @@ void main() {
   };
 
   testWidgets("a friend's page: search by name or ingredient, time and tags, "
-      'as under Mine (D-306)', (tester) async {
+      'as under My recipes (D-306)', (tester) async {
     await openBen(tester);
     expect(find.text('5 recipes'), findsOneWidget);
     expect(find.text('Clear filters'), findsNothing);

@@ -185,52 +185,55 @@ void main() {
     expect(counts('0 views, 0 likes, 0 comments'), findsNWidgets(3));
   });
 
-  testWidgets('Mine: the same under your own recipes, asked again when the '
-      'tab opens; Only me says so', (tester) async {
-    final app = await SocialApp.pump(tester);
-    Finder counts(String text) => find.bySemanticsLabel(RegExp('$text\$'));
-    await libraryTab(tester, 'Mine');
-    expect(counts('0 views, 0 likes, 0 comments'), findsOneWidget);
+  testWidgets(
+    'My recipes: the same under your own recipes, asked again when the '
+    'tab opens; Only me says so',
+    (tester) async {
+      final app = await SocialApp.pump(tester);
+      Finder counts(String text) => find.bySemanticsLabel(RegExp('$text\$'));
+      await libraryTab(tester, 'My recipes');
+      expect(counts('0 views, 0 likes, 0 comments'), findsOneWidget);
 
-    // Ben looks at it and likes it.
-    final id = (await app.db.select(app.db.recipes).get())
-        .singleWhere((r) => r.title == 'Pancakes')
-        .id;
-    await app.ben.social.open(id);
-    await app.ben.social.like(id, on: true);
-    await libraryTab(tester, 'Explore');
-    await libraryTab(tester, 'Mine');
-    expect(counts('1 view, 1 like, 0 comments'), findsOneWidget);
+      // Ben looks at it and likes it.
+      final id = (await app.db.select(app.db.recipes).get())
+          .singleWhere((r) => r.title == 'Pancakes')
+          .id;
+      await app.ben.social.open(id);
+      await app.ben.social.like(id, on: true);
+      await libraryTab(tester, 'Explore');
+      await libraryTab(tester, 'My recipes');
+      expect(counts('1 view, 1 like, 0 comments'), findsOneWidget);
 
-    // Offline it keeps what it had.
-    app.server.offline = true;
-    await libraryTab(tester, 'Explore');
-    await libraryTab(tester, 'Mine');
-    expect(counts('1 view, 1 like, 0 comments'), findsOneWidget);
+      // Offline it keeps what it had.
+      app.server.offline = true;
+      await libraryTab(tester, 'Explore');
+      await libraryTab(tester, 'My recipes');
+      expect(counts('1 view, 1 like, 0 comments'), findsOneWidget);
 
-    await RecipeRepository(
-      app.db,
-    ).setVisibility([id], RecipeVisibility.private);
-    await settle(tester);
-    expect(find.text('Only me'), findsOneWidget);
-    expect(find.byType(SocialCounts), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      await RecipeRepository(
+        app.db,
+      ).setVisibility([id], RecipeVisibility.private);
+      await settle(tester);
+      expect(find.text('Only me'), findsOneWidget);
+      expect(find.byType(SocialCounts), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('signed out, Mine has no such line', (tester) async {
+  testWidgets('signed out, My recipes has no such line', (tester) async {
     await SocialApp.pump(tester, signedIn: false);
-    await libraryTab(tester, 'Mine');
+    await libraryTab(tester, 'My recipes');
     expect(find.text('Pancakes'), findsOneWidget);
     expect(find.byType(MyTileCounts), findsNothing);
   });
 
-  testWidgets('the search box is as far down on Mine as on Explore', (
+  testWidgets('the search box is as far down on My recipes as on Explore', (
     tester,
   ) async {
     await SocialApp.pump(tester);
     await libraryTab(tester, 'Explore');
     final explore = tester.getRect(find.byType(TextField));
-    await libraryTab(tester, 'Mine');
+    await libraryTab(tester, 'My recipes');
     expect(tester.getRect(find.byType(TextField)), explore);
   });
 
@@ -346,7 +349,7 @@ void main() {
 
   testWidgets('My notes stay on the phone', (tester) async {
     final app = await SocialApp.pump(tester);
-    await libraryTab(tester, 'Mine');
+    await libraryTab(tester, 'My recipes');
     await tester.tap(find.text('Pancakes'));
     await settle(tester);
     await scrollTo(tester, find.text('My notes'));
@@ -391,13 +394,13 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await SocialApp.pump(tester, before: joCooks);
-    for (final t in ['Explore', 'Mine', 'Friends', 'Home', 'Explore']) {
+    for (final t in ['Explore', 'My recipes', 'Friends', 'Home', 'Explore']) {
       await libraryTab(tester, t);
       final e = tester.takeException();
       expect(e is FlutterError ? '$t: ${e.toStringDeep()}' : e, isNull);
     }
     // Your own: someone else's has a button too wide for the test's font.
-    await libraryTab(tester, 'Mine');
+    await libraryTab(tester, 'My recipes');
     await tester.tap(find.text('Pancakes'));
     await settle(tester);
     expect(tester.takeException(), isNull);

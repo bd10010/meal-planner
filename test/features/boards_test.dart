@@ -658,7 +658,10 @@ void main() {
     await settle(tester);
     await tapAndSettle(
       tester,
-      find.descendant(of: find.byType(TabBar), matching: find.text('Mine')),
+      find.descendant(
+        of: find.byType(TabBar),
+        matching: find.text('My recipes'),
+      ),
     );
     await tapAndSettle(tester, find.text('Pancakes'));
     await tapAndSettle(tester, find.byTooltip('Show menu'));

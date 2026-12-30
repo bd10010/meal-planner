@@ -12,7 +12,7 @@ import 'home_view.dart' show SocialSignIn;
 import 'social_parts.dart';
 import 'social_providers.dart';
 
-/// Library → Explore (5e, D-311): everyone's recipes, with a search, Mine's
+/// Library → Explore (5e, D-311): everyone's recipes, with a search, My recipes'
 /// filters, cost, and sorting. The server searches; filtering and sorting
 /// are done here, on what came back.
 class LibraryExploreView extends ConsumerStatefulWidget {

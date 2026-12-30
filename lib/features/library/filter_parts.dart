@@ -9,10 +9,10 @@ import '../../domain/sharing/social.dart';
 import '../common/money.dart';
 import '../common/sheets.dart';
 
-/// The filter controls that Mine, Explore and people's pages share (D-306,
+/// The filter controls that My recipes, Explore and people's pages share (D-306,
 /// D-311).
 
-/// Mine's chips for other people's recipes: Liked in place of your
+/// My recipes' chips for other people's recipes: Liked in place of your
 /// favorites, and only the tags [recipes] have. Explore has sorting and
 /// cost too.
 class BrowseFilterChips extends StatelessWidget {

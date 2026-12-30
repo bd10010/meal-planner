@@ -50,7 +50,7 @@ class LibrarySelection extends Notifier<Set<String>> {
 }
 
 /// The Library tab (5d, D-301): Home, other people's recipes picked for
-/// you; Explore, all of them with search and sorting (5e); Mine, every
+/// you; Explore, all of them with search and sorting (5e); My recipes, every
 /// recipe of yours in a photo grid, with search and filters; Friends.
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -61,7 +61,7 @@ class LibraryScreen extends ConsumerStatefulWidget {
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen>
     with SingleTickerProviderStateMixin {
-  /// Home | Explore | Mine | Friends, by a tap, as the Plan tab's.
+  /// Home | Explore | My recipes | Friends, by a tap, as the Plan tab's.
   late final TabController _tabs;
 
   // Made in initState, not as a lazy `late final`: an empty library never
@@ -198,7 +198,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         tabs: const [
           Tab(height: 40, text: 'Home'),
           Tab(height: 40, text: 'Explore'),
-          Tab(height: 40, text: 'Mine'),
+          Tab(
+            height: 40,
+            // The longest one: with a big text size it shrinks to fit.
+            child: FittedBox(fit: BoxFit.scaleDown, child: Text('My recipes')),
+          ),
           Tab(height: 40, child: _FriendsTabLabel()),
         ],
         onTap: (i) {
@@ -789,7 +793,7 @@ class _LibraryMenu extends ConsumerWidget {
   }
 }
 
-/// The Library tab's "+" button (shown by `HomeShell`): new recipe now;
+/// The "+" button on My recipes (shown by `HomeShell`): new recipe now;
 /// from a link (1b), pasted (D-026) or from a photo (2c, D-355).
 class LibraryFab extends StatelessWidget {
   const LibraryFab({super.key});
