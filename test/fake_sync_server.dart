@@ -3,11 +3,13 @@ import 'dart:typed_data';
 
 import 'package:meal_planner/data/sync/sync_backend.dart';
 
+import 'fake_boards.dart';
+
 /// The server for sync tests (5c-1): the tables of
 /// `supabase/migrations/20261227230000_shared_plans.sql` and
 /// `20261228220000_shared_pantries.sql` (5c-3), and the friends and
 /// browsing of `20261229200000_friends.sql` (5d), and
-/// `20261229230000_usernames.sql` (D-305), with the same
+/// `20261229230000_usernames.sql` (D-305), and [boards] (5f), with the same
 /// row-level security and RPCs, in memory. Each phone talks to it through
 /// [as], acting as one account. `server_updated_at` comes from a clock
 /// that moves 1 ms per write, so the 5 s overlap re-reads rows (as it
@@ -37,6 +39,26 @@ class FakeSyncServer {
 
   /// `recipe_likes`, as (recipe id, profile id).
   final likes = <(String, String)>{};
+
+  /// Discussion boards (`20261230200000_boards.sql`).
+  late final boards = FakeBoards(
+    stamp: _stamp,
+    author: (profile) => switch (tables['profiles']![profile]) {
+      null => null,
+      final p => {
+        'id': p['id'],
+        'name': p['display_name'],
+        'username': usernames[p['id']],
+      },
+    },
+    recipe: (user, id) {
+      if (id == null) return null;
+      final r = tables['recipes']![id];
+      return r != null && canBrowse(user, r)
+          ? _recipeCard(r, _profileOf(user)!)
+          : {'hidden': true};
+    },
+  );
 
   final _changes = StreamController<void>.broadcast();
 
@@ -514,6 +536,10 @@ class FakeSyncServer {
     if (name.endsWith('_shared_pantry')) return _pantryRpc(user, name, p);
     if (_socialRpcs.contains(name)) return _socialRpc(user, name, p);
     final me = _profileOf(user);
+    if (FakeBoards.rpcs.contains(name)) {
+      if (me == null) throw const SyncRejected('no_profile');
+      return boards.call(user, me, name, p);
+    }
     ServerRow plan(Object? id) => tables['shared_plans']![id]!;
     void owner(Object? planId) {
       if (tables['shared_plans']![planId]?['owner_id'] != me) {

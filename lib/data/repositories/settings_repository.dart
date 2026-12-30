@@ -101,6 +101,14 @@ class SettingsRepository {
 
   Future<void> setSeenByOthersRead() => _set(seenByOthersRead, 'yes');
 
+  /// "Everyone can read this" was said before the first post (5f, D-322).
+  static const boardsNoteRead = 'boards_note_read';
+
+  Stream<bool> watchBoardsNoteRead() =>
+      _watch(boardsNoteRead).map((v) => v != null);
+
+  Future<void> setBoardsNoteRead() => _set(boardsNoteRead, 'yes');
+
   Stream<String?> _watch(String name) =>
       (_db.select(_db.appSettings)..where((s) => s.name.equals(name)))
           .watchSingleOrNull()

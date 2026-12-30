@@ -1,0 +1,180 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:meal_planner/data/providers.dart';
+import 'package:meal_planner/domain/boards/boards.dart';
+import 'package:meal_planner/domain/recipes/recipe_enums.dart';
+
+import '../fake_boards.dart';
+import '../fake_sync_server.dart';
+import '../sync_phone.dart';
+
+/// Discussion boards (5f) with several phones on the fake server, whose
+/// rules are the real one's (`supabase/checks/boards_rls.sql`).
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  late FakeSyncServer server;
+  late Phone ben, sam;
+  late BoardRepository bens, sams;
+
+  setUp(() async {
+    server = FakeSyncServer();
+    ben = Phone(server, profileId: 'p-ben', userId: 'u-ben');
+    sam = Phone(server, profileId: 'p-sam', userId: 'u-sam');
+    await ben.signIn('Ben Ito');
+    await sam.signIn('Sam Lee');
+    bens = BoardRepository(server.as('u-ben'));
+    sams = BoardRepository(server.as('u-sam'));
+  });
+  tearDown(() async {
+    await ben.close();
+    await sam.close();
+  });
+
+  Matcher says(String message, {bool offline = false}) => throwsA(
+    isA<SocialException>()
+        .having((e) => e.message, 'message', message)
+        .having((e) => e.offline, 'offline', offline),
+  );
+
+  test('a post and its answers, as the other one sees them', () async {
+    await bens.addPost(
+      'p1',
+      boardId: FakeBoards.questions,
+      title: ' Mushy  rice? ',
+      text: 'Help',
+    );
+    // The answer got lost and the phone sent it again.
+    await bens.addPost(
+      'p1',
+      boardId: FakeBoards.questions,
+      title: 'Mushy rice?',
+    );
+    final page = await sams.feed();
+    expect(page.posts, hasLength(1));
+    final post = page.posts.single;
+    expect(post.title, 'Mushy rice?');
+    expect(post.boardName, 'Questions');
+    expect(post.author!.label, '@benito');
+    expect((post.mine, post.canRemove, post.edited), (false, false, false));
+
+    await sams.addReply('r1', postId: 'p1', text: 'Rinse it');
+    await bens.addReply('r2', postId: 'p1', parentId: 'r1', text: 'Thanks');
+    final thread = await sams.thread('p1');
+    expect(thread.post.replies, 2);
+    expect(
+      [for (final r in thread.replies) (r.text, r.parentId, r.mine)],
+      [('Rinse it', null, true), ('Thanks', 'r1', false)],
+    );
+
+    expect(await bens.voteReply('r1', 1), const BoardVotes(score: 1, mine: 1));
+    expect(
+      (await sams.thread('p1')).replies.first.votes,
+      const BoardVotes(score: 1),
+    );
+    await expectLater(
+      sams.voteReply('r1', 1),
+      says("You can't vote on your own."),
+    );
+  });
+
+  test('a recipe with a post: only who may open it learns which', () async {
+    final chili = await ben.recipe('Chili', lines: ['1 lb beef']);
+    await ben.sync.syncNow();
+    await bens.addPost(
+      'p1',
+      boardId: FakeBoards.general,
+      title: 'Too dry',
+      recipeId: chili,
+    );
+    expect((await sams.feed()).posts.single.recipe!.recipe!.title, 'Chili');
+
+    await ben.recipes.setVisibility([chili], RecipeVisibility.friends);
+    await ben.sync.syncNow();
+    final seen = (await sams.feed()).posts.single;
+    expect(seen.recipe!.recipe, isNull);
+    expect(seen.recipeId, isNull);
+    // Ben can still edit the post and keep it.
+    expect((await bens.thread('p1')).post.recipeId, chili);
+  });
+
+  test('who may take what down, and put it back', () async {
+    await bens.createBoard('fryer', name: 'Air fryer');
+    await sams.addPost('p1', boardId: 'fryer', title: 'Rude');
+    await sams.addPost('p2', boardId: FakeBoards.general, title: 'Fine');
+
+    // Ben made the board: only there.
+    expect((await bens.feed(board: 'fryer')).posts.single.canRemove, isTrue);
+    await bens.removePost('p1');
+    await expectLater(sams.thread('p1'), says('This post is gone.'));
+    await expectLater(sams.restorePost('p1'), says('This post is gone.'));
+    await expectLater(
+      bens.removePost('p2'),
+      says("That's not yours to change."),
+    );
+    await bens.restorePost('p1');
+    expect((await sams.feed()).posts, hasLength(2));
+
+    // An admin, anywhere.
+    server.boards.admins.add('p-ben');
+    await bens.removePost('p2');
+    expect((await sams.feed()).posts, hasLength(1));
+  });
+
+  test('boards: names are taken once, hiding is your own, deleting takes '
+      'the posts along', () async {
+    await bens.createBoard('fryer', name: 'Air fryer', about: 'Crispy');
+    await expectLater(
+      sams.createBoard('b2', name: 'AIRFRYER'),
+      says("There's already a board with that name."),
+    );
+    await expectLater(
+      sams.updateBoard('fryer', name: 'Mine'),
+      says("That's not yours to change."),
+    );
+    await sams.addPost('p1', boardId: 'fryer', title: 'Fries');
+
+    await sams.hideBoard('fryer', on: true);
+    expect((await sams.feed()).posts, isEmpty);
+    expect((await sams.feed(board: 'fryer')).posts, hasLength(1));
+    expect((await bens.feed()).posts, hasLength(1));
+    expect((await sams.boards()).last.hidden, isTrue);
+
+    await bens.deleteBoard('fryer');
+    expect((await bens.feed()).posts, isEmpty);
+    expect(await sams.boards(), hasLength(2));
+    await bens.restoreBoard('fryer');
+    expect((await bens.feed()).posts, hasLength(1));
+  });
+
+  test('sorting, searching and the next page', () async {
+    for (var i = 0; i < 32; i++) {
+      await bens.addPost('p$i', boardId: FakeBoards.general, title: 'Post $i');
+    }
+    await sams.addReply('r', postId: 'p3', text: 'Salt it early');
+    await sams.votePost('p5', 1);
+    Future<String> first(BoardSort sort) async =>
+        (await sams.feed(sort: sort)).posts.first.id;
+    expect(await first(BoardSort.active), 'p3');
+    expect(await first(BoardSort.newest), 'p31');
+    expect(await first(BoardSort.top), 'p5');
+    expect((await sams.feed(query: ' SALT ')).posts.single.id, 'p3');
+
+    final one = await sams.feed(sort: BoardSort.newest);
+    expect((one.posts.length, one.more), (30, true));
+    final all = one.followedBy(
+      await sams.feed(sort: BoardSort.newest, offset: one.posts.length),
+    );
+    expect((all.posts.length, all.more), (32, false));
+  });
+
+  test('offline says so, and nothing is posted', () async {
+    server.offline = true;
+    await expectLater(
+      bens.addPost('p1', boardId: FakeBoards.general, title: 'Hi'),
+      says("You're offline.", offline: true),
+    );
+    server.offline = false;
+    expect((await bens.feed()).posts, isEmpty);
+  });
+}

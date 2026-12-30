@@ -12,6 +12,7 @@ import 'db/database.dart';
 import 'import/recipe_importer.dart';
 import 'photos/photo_store.dart';
 import 'photos/remote_photos.dart';
+import 'repositories/board_repository.dart';
 import 'repositories/account_repository.dart';
 import 'repositories/chosen_recipe_repository.dart';
 import 'repositories/food_log_repository.dart';
@@ -35,6 +36,7 @@ import 'sync/sync_service.dart';
 
 export 'account/account_backend.dart';
 export 'db/database.dart';
+export 'repositories/board_repository.dart';
 export 'repositories/account_repository.dart';
 export 'repositories/chosen_recipe_repository.dart';
 export 'repositories/food_log_repository.dart';
@@ -358,6 +360,12 @@ final socialRepositoryProvider = Provider<SocialRepository?>((ref) {
     sync,
     now: ref.watch(clockProvider),
   );
+});
+
+/// Discussion boards (5f): null while signed out.
+final boardRepositoryProvider = Provider<BoardRepository?>((ref) {
+  if (ref.watch(syncServiceProvider) == null) return null;
+  return BoardRepository(ref.watch(syncBackendProvider));
 });
 
 /// Other people's photos, for the tiles (5d).
