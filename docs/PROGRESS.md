@@ -6,16 +6,16 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-30, 10:30 (session "Resume merging and building changes": rounds 1 and 2 of the combined build are in `main`; round 2 isn't on the phone; D-330)
+## Status as of 2026-12-30, 10:30 (session "Resume merging and building changes": rounds 1 and 2 of the combined build are in `main` and on the phone; D-330)
 - **This is the combining session.** Everything finished so far is merged. **The sections below that call these branches "waiting" or their server part "not applied" are out of date.**
 - **Round 2 is in `main`** (`affb8e6`; **schema v26**, **1411 tests**, all passed on `ba3e67b`, the same code): post photos, plan invites, leftovers, board photos, person posts, recipe menu.
 - **Tried on the emulator** (real server): v25 to v26 on its data; a post with several photos (add, take out, swipe, delete); a board post with photos (full screen, double-tap zoom, list picture, edit, delete); Posts on My page and on a friend's page; New shared plan, Invite, Invited taken back, delete; the recipe clock with the timer bar and Undo; Copy this recipe; leftovers by hand and from a meal marked Made. Dark mode for the recipe, timers, share sheet, plan and leftovers. Test posts, plan, meal and leftovers deleted again.
 - **Found and fixed there:** with photos added, the keyboard covered Post on "Share what you made" (`SheetScaffold` has a `footer` that stays in view). In the full run: a crash on leaving someone's page (L-395).
 - **Not tried on a device:** answering a plan invite (Join and No, the number on Shared, the bell line: needs round 2 on both accounts), pinching with two fingers, the camera, Freezer in Leftovers, the clock hiding with the keyboard. From round 1: "+" on Shopping without a period, Send my code's share sheet, Make a new code, Add a version from a photo, a real camera on a real page.
-- **The phone has round 1** since 09:49:54 (code of `4b8c852`, v25). **Round 2's build is ready, the owner's OK is needed:** `B:\Personal\Meal-Plan_combined\build\app\outputs\flutter-apk\app-arm64-v8a-release.apk`, code of `ba3e67b`, SHA-1 `ad89f095…4f11`, the phone's signer. `adb -s R5GL40DL5CR install -r` (L-284). After it (v26) no v25 build can go back on. The emulator has the same code (x86_64).
+- **The phone has round 2 since 2026-12-30 10:29:22** (the owner: "install"): code of `ba3e67b`, **v26**, SHA-1 `ad89f095…4f11`, the same on the phone, `firstInstallTime` kept. Not opened there by Claude. No v25 build can go back on. The emulator has the same code (x86_64).
 - **Server: all four new migrations are applied** (with the owner's yes): 20261230300000, 400000, 500000, 600000. All 490 checks passed on the live server.
 - **To ask the owner some time:** Home's "+" lies over a post's Comment button at some scroll positions; the Timer button next to Add to plan, now that the clock is there (D-385); recipe photos losing their place too (L-370); eaten leftovers in the day's calories (D-350).
-- **Next steps:** the phone, with the owner's OK; then their try, by the scenes in the sections below, plan invites with both accounts first.
+- **Next steps:** the owner's try, by the scenes in the sections below, plan invites with both accounts first.
 
 ## Status as of 2026-12-29, late (session "Recipe timer button": the recipe page's clock button, menu names, copying a recipe as a version; D-385 to D-387)
 - **Where:** branch **`phase-1ag-recipe-menu`**, worktree **`B:\Personal\Meal-Plan_timercorner`**, from `main` at `3905417`. No schema or server change. **Not on the emulator or the phone.** The combining session merges it (D-330).
