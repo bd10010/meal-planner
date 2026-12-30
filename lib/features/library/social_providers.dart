@@ -116,19 +116,60 @@ final recipeSocialProvider = FutureProvider.autoDispose
       }
     });
 
-/// A recipe's comments, oldest first.
+/// A recipe's or post's comments, oldest first.
 final commentsProvider = FutureProvider.autoDispose
-    .family<List<SocialComment>, String>(
+    .family<List<SocialComment>, SocialPlace>(
       retry: _noRetry,
-      (ref, id) async =>
-          await ref.watch(socialRepositoryProvider)?.comments(id) ?? const [],
+      (ref, place) async =>
+          await ref.watch(socialRepositoryProvider)?.comments(place) ??
+          const [],
     );
 
-/// The bell's lines.
-final activityProvider = FutureProvider.autoDispose<List<Activity>>(
+/// "I made this" posts, yours and your friends', for Home (D-312).
+final postsProvider = FutureProvider<List<MadePost>>(
+  retry: _noRetry,
+  (ref) async => await ref.watch(socialRepositoryProvider)?.posts() ?? const [],
+);
+
+/// One of them on its own page, from the bell.
+final postProvider = FutureProvider.autoDispose.family<MadePost?, String>(
+  retry: _noRetry,
+  (ref, id) async => ref.watch(socialRepositoryProvider)?.openPost(id),
+);
+
+final peopleYouMayKnowProvider = FutureProvider<List<MaybeFriend>>(
   retry: _noRetry,
   (ref) async =>
-      await ref.watch(socialRepositoryProvider)?.activity() ?? const [],
+      await ref.watch(socialRepositoryProvider)?.peopleYouMayKnow() ?? const [],
+);
+
+/// People taken off that list, by profile id.
+final hiddenPeopleProvider = StreamProvider<Set<String>>(
+  (ref) => ref.watch(settingsRepositoryProvider).watchHiddenPeople(),
+);
+
+/// People asked from "People you may know" since the list was fetched:
+/// they stay there as "Asked" rather than jumping away under your finger.
+final askedPeopleProvider = NotifierProvider<AskedPeople, Set<String>>(
+  AskedPeople.new,
+);
+
+class AskedPeople extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    ref.watch(socialRepositoryProvider);
+    return const {};
+  }
+
+  void add(String profileId) => state = {...state, profileId};
+}
+
+/// The bell's lines.
+final activityProvider = FutureProvider.autoDispose<BellPage>(
+  retry: _noRetry,
+  (ref) async =>
+      await ref.watch(socialRepositoryProvider)?.activity() ??
+      (lines: const <Activity>[], newest: null, anyNew: false),
 );
 
 /// How many of them are new; 0 signed out and when the server can't be
@@ -143,8 +184,8 @@ final activityCountProvider = FutureProvider<int>(retry: _noRetry, (ref) async {
   }
 });
 
-/// Likes given or taken back since the lists were fetched, so every tile
-/// shows them at once.
+/// Likes given or taken back since the lists were fetched, by the recipe's
+/// or post's id, so every tile shows them at once.
 final likeChangesProvider =
     NotifierProvider<LikeChanges, Map<String, RecipeLikes>>(LikeChanges.new);
 
@@ -156,12 +197,11 @@ class LikeChanges extends Notifier<Map<String, RecipeLikes>> {
     return const {};
   }
 
-  void put(String recipeId, RecipeLikes likes) =>
-      state = {...state, recipeId: likes};
+  void put(String id, RecipeLikes likes) => state = {...state, id: likes};
 }
 
-/// How many comments recipes have, where that changed since the lists were
-/// fetched.
+/// How many comments recipes and posts have, where that changed since the
+/// lists were fetched.
 final commentCountsProvider = NotifierProvider<CommentCounts, Map<String, int>>(
   CommentCounts.new,
 );
@@ -173,8 +213,8 @@ class CommentCounts extends Notifier<Map<String, int>> {
     return const {};
   }
 
-  void put(String recipeId, int count) {
-    if (state[recipeId] != count) state = {...state, recipeId: count};
+  void put(String id, int count) {
+    if (state[id] != count) state = {...state, id: count};
   }
 }
 
@@ -208,6 +248,13 @@ Future<void> pullAgain(WidgetRef ref, Refreshable<Future<Object?>> list) async {
   }
 }
 
+/// Pulling Home down: everything on it, asked for at once.
+Future<void> pullHomeAgain(WidgetRef ref) => Future.wait([
+  pullAgain(ref, browsedProvider.future),
+  pullAgain(ref, postsProvider.future),
+  pullAgain(ref, peopleYouMayKnowProvider.future),
+]);
+
 /// Someone may have asked or accepted since: asked for again when Friends
 /// opens and when the app comes back. What was there stays on
 /// screen meanwhile.
@@ -227,7 +274,10 @@ void refreshSocialIfOld(WidgetRef ref) {
   final at = ref.read(browsedProvider).value?.at;
   final now = ref.read(clockProvider)();
   if (at != null && now.difference(at) < const Duration(minutes: 10)) return;
-  ref.invalidate(browsedProvider);
+  ref
+    ..invalidate(browsedProvider)
+    ..invalidate(postsProvider)
+    ..invalidate(peopleYouMayKnowProvider);
 }
 
 /// Friendships changed: what depends on them is asked for again.
@@ -235,6 +285,8 @@ void refreshFriends(WidgetRef ref) {
   ref
     ..invalidate(myFriendsProvider)
     ..invalidate(browsedProvider)
+    ..invalidate(postsProvider)
+    ..invalidate(peopleYouMayKnowProvider)
     ..invalidate(personPageProvider)
     ..invalidate(peopleSearchProvider);
 }

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../domain/sharing/recommend.dart';
 import '../../domain/sharing/social.dart';
@@ -26,6 +29,29 @@ typedef BrowsedRecipes = ({
   List<OtherRecipe> forYou,
   DateTime at,
 });
+
+/// The bell's lines, newest first. [newest]: the latest time in the
+/// server's answer, a kind of line this app doesn't know included, so
+/// looking at them all brings the number to 0.
+typedef BellPage = ({List<Activity> lines, DateTime? newest, bool anyNew});
+
+/// A photo for a post: what's in the file, and ".jpg" and the like.
+typedef PostPhoto = ({Uint8List bytes, String extension});
+
+/// An "I made this" post being written. Sending it again after a lost
+/// answer uses the same id and photo, so it's never there twice.
+class PostDraft {
+  PostDraft() : id = newId();
+
+  final String id;
+
+  /// The photo that went up for it, and where it is in the bucket.
+  PostPhoto? _photo;
+  String? _remote;
+
+  /// Whether the server may have it already.
+  bool _maybeSent = false;
+}
 
 /// Friends, and looking through other people's recipes (5d, D-301,
 /// D-302). Everything here asks the server and needs to be online; only
@@ -102,11 +128,141 @@ class SocialRepository {
         _map(await _call('like_recipe', {'p_recipe': recipeId, 'p_on': on})),
       );
 
-  // Comments (5e, D-310)
+  // Posts (5e, D-312)
+
+  bool _tidied = false;
+
+  /// Yours and your friends', newest first.
+  Future<List<MadePost>> posts() async {
+    final out = [
+      for (final p in _list(await _call('friend_posts', const {})))
+        MadePost.fromJson(p),
+    ];
+    if (!_tidied) {
+      _tidied = true;
+      unawaited(_forgetRemovedPosts());
+    }
+    return out;
+  }
+
+  Future<MadePost> openPost(String id) async =>
+      MadePost.fromJson(_map(await _call('open_post', {'p_post': id})));
+
+  /// Shows your friends that you made [recipeId]. A saved copy's post leads
+  /// to the recipe it was copied from, while you can open that one.
+  Future<MadePost> sendPost(
+    PostDraft draft, {
+    required String recipeId,
+    String text = '',
+    PostPhoto? photo,
+  }) async {
+    final recipe = await (_db.select(
+      _db.recipes,
+    )..where((r) => r.id.equals(recipeId))).getSingleOrNull();
+    if (recipe == null) throw const SocialException('This recipe is gone.');
+    try {
+      if (photo != draft._photo) await _dropPhoto(draft);
+      if (photo != null && draft._remote == null) {
+        final folder = await _myUserId();
+        final remote = '$folder/${newId()}${photo.extension}';
+        await _backend.uploadPhoto(
+          remote,
+          photo.bytes,
+          contentType: SyncService.photoContentType(remote),
+        );
+        draft
+          .._photo = photo
+          .._remote = remote;
+      }
+    } on SyncOffline {
+      throw _offline;
+    } on SyncRejected {
+      throw const SocialException("This photo can't be sent. Try another.");
+    }
+    draft._maybeSent = true;
+    try {
+      return MadePost.fromJson(
+        _map(
+          await _call('add_post', {
+            'p_id': draft.id,
+            'p_title': recipe.title,
+            'p_recipe': recipeId,
+            'p_original': recipe.copiedFrom,
+            'p_text': text.trim(),
+            'p_photo': draft._remote,
+          }),
+        ),
+      );
+    } on SocialException catch (e) {
+      if (!e.offline) draft._maybeSent = false;
+      rethrow;
+    }
+  }
+
+  /// [draft] wasn't posted after all: what went up for it goes again.
+  Future<void> dropPost(PostDraft draft) async {
+    try {
+      if (draft._maybeSent) {
+        // Usually it never got there, which is the server's "no".
+        await removePost(draft.id).catchError(
+          (Object _) {},
+          test: (e) => e is SocialException && !e.offline,
+        );
+      }
+      await _dropPhoto(draft);
+    } on Object catch (e) {
+      debugPrint("Post: its photo couldn't be removed: $e");
+    }
+  }
+
+  Future<void> _dropPhoto(PostDraft draft) async {
+    final remote = draft._remote;
+    if (remote == null) return;
+    await _backend.deletePhotos([remote]);
+    draft
+      .._photo = null
+      .._remote = null;
+  }
+
+  Future<void> removePost(String id) => _call('remove_post', {'p_id': id});
+
+  /// Undoes [removePost].
+  Future<void> restorePost(String id) => _call('restore_post', {'p_id': id});
+
+  Future<RecipeLikes> likePost(String id, {required bool on}) async =>
+      RecipeLikes.fromJson(
+        _map(await _call('like_post', {'p_post': id, 'p_on': on})),
+      );
+
+  /// Posts you took away, once Undo is long past: their photos go from the
+  /// bucket, then the posts themselves.
+  Future<void> _forgetRemovedPosts() async {
+    try {
+      final gone = _list(await _call('removed_posts', const {}));
+      if (gone.isEmpty) return;
+      final photos = [
+        for (final p in gone)
+          if (p['photo'] case final String photo) photo,
+      ];
+      if (photos.isNotEmpty) await _backend.deletePhotos(photos);
+      await _call('forget_posts', {
+        'p_ids': [for (final p in gone) p['id']],
+      });
+    } on Object catch (e) {
+      // The next start tries again.
+      debugPrint('Posts: removed ones not cleared away: $e');
+    }
+  }
+
+  // Comments (5e, D-310), on a recipe or a post
+
+  static Map<String, Object?> _at(SocialPlace place) => {
+    place.isPost ? 'p_post' : 'p_recipe': place.id,
+  };
 
   /// Oldest first.
-  Future<List<SocialComment>> comments(String recipeId) async => [
-    for (final c in _list(await _call('comments_of', {'p_recipe': recipeId})))
+  Future<List<SocialComment>> comments(SocialPlace place) async => [
+    for (final c in _list(await _call('comments_of', _at(place))))
       SocialComment.fromJson(c),
   ];
 
@@ -115,16 +271,12 @@ class SocialRepository {
   String newCommentId() => newId();
 
   Future<SocialComment> addComment(
-    String recipeId,
+    SocialPlace place,
     String body, {
     required String id,
   }) async => SocialComment.fromJson(
     _map(
-      await _call('add_comment', {
-        'p_id': id,
-        'p_recipe': recipeId,
-        'p_body': body,
-      }),
+      await _call('add_comment', {'p_id': id, ..._at(place), 'p_body': body}),
     ),
   );
 
@@ -137,10 +289,14 @@ class SocialRepository {
 
   // The bell
 
-  Future<List<Activity>> activity() async => [
-    for (final a in _list(await _call('my_activity', const {})))
-      ?Activity.tryJson(a),
-  ];
+  Future<BellPage> activity() async {
+    final all = _list(await _call('my_activity', const {}));
+    return (
+      lines: [for (final a in all) ?Activity.tryJson(a)],
+      newest: DateTime.tryParse('${all.firstOrNull?['at']}'),
+      anyNew: all.any((a) => a['new'] == true),
+    );
+  }
 
   /// How many lines of the bell are new.
   Future<int> activityCount() async =>
@@ -169,6 +325,12 @@ class SocialRepository {
       await _call('search_people', {'p_query': query.trim()}),
     ))
       Person.fromJson(p),
+  ];
+
+  /// Friends of friends first, then people with recipes to see (D-313).
+  Future<List<MaybeFriend>> peopleYouMayKnow() async => [
+    for (final p in _list(await _call('people_you_may_know', const {})))
+      MaybeFriend.fromJson(p),
   ];
 
   /// Friends at once with whoever's [code] it is (D-301).
@@ -235,6 +397,10 @@ class SocialRepository {
     ];
   }
 
+  Future<String?> _myUserId() async => (await (_db.select(
+    _db.profiles,
+  )..where((p) => p.isMe.equals(true))).getSingle()).userId;
+
   Future<Person> _person(String rpc, Map<String, Object?> params) async =>
       Person.fromJson(_map(await _call(rpc, params)));
 
@@ -253,6 +419,8 @@ class SocialRepository {
   static String _words(SyncRejected e) => switch (e.key) {
     'no_recipe' => "You can't see this recipe any more.",
     'no_person' => 'This person is gone.',
+    'no_post' => 'This post is gone.',
+    'bad_post' => 'A post can have up to 1,000 characters.',
     'no_comment' => 'This comment is gone.',
     'bad_comment' => 'A comment can have up to 1,000 characters.',
     'no_friend_code' => 'Nobody has that friend code.',

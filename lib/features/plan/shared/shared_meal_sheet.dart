@@ -9,6 +9,7 @@ import '../../../domain/planner/day.dart';
 import '../../../domain/planner/plan_enums.dart';
 import '../../common/sheets.dart';
 import '../../common/snack.dart';
+import '../../library/share_made_sheet.dart';
 import '../meal_sheet.dart';
 import '../plan_format.dart';
 import '../plan_pickers.dart';
@@ -17,7 +18,7 @@ import 'shared_format.dart';
 import 'shared_parts.dart';
 import 'shared_providers.dart';
 
-enum _SharedAction { open, another, move, justMe, delete, notEating }
+enum _SharedAction { open, shareMade, another, move, justMe, delete, notEating }
 
 /// The sheet of a dish on a shared plan (PLAN_5c1): who's making it,
 /// who's eating, guests, servings to cook (worked out, D-281), how much
@@ -52,6 +53,10 @@ Future<void> showSharedMealSheet(
   switch (picked as _SharedAction) {
     case _SharedAction.open:
       if (view.recipe case final r?) context.push(Paths.recipe(r.id));
+    case _SharedAction.shareMade:
+      if (view.recipe case final r?) {
+        await showShareMade(context, recipeId: r.id);
+      }
     case _SharedAction.another:
       final card = await pickRecipe(context, title: 'Another recipe');
       if (card == null) return;
@@ -231,6 +236,8 @@ class _SharedMealSheet extends ConsumerWidget {
             selected: {meal.status},
             onSelectionChanged: (s) => plans.setStatus(meal.id, s.single),
           ),
+          if (canShareMade(ref, view))
+            ShareMadeTile(onTap: () => close(_SharedAction.shareMade)),
           const Divider(height: 24),
           if (view.recipe != null)
             ListTile(

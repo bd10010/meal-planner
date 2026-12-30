@@ -4,12 +4,17 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 import '../../data/providers.dart';
+import '../../domain/sharing/explore.dart';
+import '../../domain/sharing/feed.dart';
+import '../plan/plan_pickers.dart';
 import '../plan/shared/shared_parts.dart';
+import 'feed_parts.dart';
+import 'share_made_sheet.dart';
 import 'social_parts.dart';
 import 'social_providers.dart';
 
-/// Library → Home (5d, D-301): recipes from other people, the ones most
-/// like yours first. Searching them is Explore's (5e, D-311).
+/// Library → Home (5e, D-311): friends' news, recipes you may like and
+/// people you may know, as one feed (`buildFeed`).
 class LibraryHomeView extends ConsumerWidget {
   const LibraryHomeView({super.key});
 
@@ -24,63 +29,223 @@ class LibraryHomeView extends ConsumerWidget {
       );
     }
     return RefreshIndicator(
-      onRefresh: () => pullAgain(ref, browsedProvider.future),
+      onRefresh: () => pullHomeAgain(ref),
       child: CustomScrollView(
+        // Where you were, after a look at another tab.
+        key: const PageStorageKey('library-home'),
         physics: const AlwaysScrollableScrollPhysics(),
-        slivers: _forYou(context, ref),
+        slivers: _feed(context, ref),
       ),
     );
   }
 
-  List<Widget> _forYou(BuildContext context, WidgetRef ref) {
+  List<Widget> _feed(BuildContext context, WidgetRef ref) {
     void show(LibraryTab tab) => ref.read(libraryTabProvider.notifier).set(tab);
-    final theme = Theme.of(context);
-    final async = ref.watch(browsedProvider);
-    return [
-      const SliverToBoxAdapter(child: _SeenByOthersCard()),
-      ...switch (async) {
-        AsyncValue(value: final page?) when page.forYou.isEmpty => [
-          SocialMessage(
-            icon: Icons.restaurant_menu,
-            title: 'Nothing new here yet',
-            text: 'Recipes show up as friends and other people add them.',
-            actions: [
-              FilledButton.icon(
-                icon: const Icon(Icons.person_add_alt),
-                label: const Text('Add friends'),
-                onPressed: () => show(LibraryTab.friends),
-              ),
-              OutlinedButton(
-                onPressed: () => show(LibraryTab.mine),
-                child: const Text('My recipes'),
-              ),
-            ],
-          ),
-        ],
-        AsyncValue(value: final page?) => [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text('For you', style: theme.textTheme.titleMedium),
-            ),
-          ),
-          OtherRecipeGrid(recipes: page.forYou),
-        ],
-        AsyncValue(:final error?) => [
+    final browsed = ref.watch(browsedProvider);
+    final posts = ref.watch(postsProvider);
+    final people = ref.watch(peopleYouMayKnowProvider);
+    final hidden = ref.watch(hiddenPeopleProvider).value ?? const {};
+    const top = [
+      SliverToBoxAdapter(child: _SeenByOthersCard()),
+      SliverToBoxAdapter(child: _WhatDidYouMake()),
+    ];
+    final page = browsed.value;
+    if (page == null) {
+      return [
+        if (browsed.error case final error?)
           SocialMessage.failed(
             error,
-            onRetry: () => ref.invalidate(browsedProvider),
+            onRetry: () => ref
+              ..invalidate(browsedProvider)
+              ..invalidate(postsProvider)
+              ..invalidate(peopleYouMayKnowProvider),
             actions: [
               FilledButton(
                 onPressed: () => show(LibraryTab.mine),
                 child: const Text('My recipes'),
               ),
             ],
+          )
+        else
+          socialLoading,
+      ];
+    }
+    // All of it at once, so nothing jumps in while you read.
+    bool waiting(AsyncValue<Object?> v) => !v.hasValue && !v.hasError;
+    if (waiting(posts) || waiting(people)) return [...top, socialLoading];
+
+    final items = buildFeed(
+      all: page.all,
+      forYou: page.forYou,
+      posts: posts.value ?? const [],
+      people: people.value ?? const [],
+      hidden: hidden,
+      now: page.at,
+    );
+    return [
+      ...top,
+      if (!posts.hasValue)
+        SliverToBoxAdapter(
+          child: ListTile(
+            leading: const Icon(Icons.error_outline),
+            title: const Text("Couldn't load your friends' posts"),
+            trailing: TextButton(
+              onPressed: () => ref.invalidate(postsProvider),
+              child: const Text('Try again'),
+            ),
+          ),
+        ),
+      if (items.isEmpty)
+        SocialMessage(
+          icon: Icons.restaurant_menu,
+          title: 'Nothing new here yet',
+          text: 'Recipes show up as friends and other people add them.',
+          actions: [
+            FilledButton.icon(
+              icon: const Icon(Icons.person_add_alt),
+              label: const Text('Add friends'),
+              onPressed: () => show(LibraryTab.friends),
+            ),
+            OutlinedButton(
+              onPressed: () => show(LibraryTab.mine),
+              child: const Text('My recipes'),
+            ),
+          ],
+        )
+      else ...[
+        SliverList.builder(
+          itemCount: items.length,
+          itemBuilder: (context, i) => Column(
+            key: ValueKey(_keyOf(items[i])),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [const _Gap(), _item(context, ref, items[i])],
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: Column(
+            children: [
+              const _Gap(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 96),
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.search),
+                  label: const Text('Find more in Explore'),
+                  onPressed: () => show(LibraryTab.explore),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ];
+  }
+
+  static String _keyOf(FeedItem item) => switch (item) {
+    FeedMade(:final post) => 'post ${post.id}',
+    FeedAdded(:final recipes) => 'added ${recipes.first.id}',
+    FeedSuggested(:final recipe) => 'suggested ${recipe.id}',
+    FeedForYou() => 'for you',
+    FeedPopular() => 'popular',
+    FeedPeople() => 'people',
+  };
+
+  static Widget _item(BuildContext context, WidgetRef ref, FeedItem item) =>
+      switch (item) {
+        FeedMade(:final post) => MadePostCard(post: post),
+        FeedAdded(recipes: [final only]) => RecipePostCard(recipe: only),
+        FeedAdded(:final recipes) => RecipesPostCard(recipes: recipes),
+        FeedSuggested(:final recipe) => RecipePostCard(
+          recipe: recipe,
+          suggested: true,
+        ),
+        FeedForYou(:final recipes) => FeedRow.recipes(
+          title: 'For you',
+          recipes: recipes,
+          onMore: () => context.push(Paths.forYou),
+        ),
+        FeedPopular(:final recipes) => FeedRow.recipes(
+          title: 'Popular this week',
+          recipes: recipes,
+          onMore: () {
+            ref.read(exploreProvider.notifier).setSort(ExploreSort.liked);
+            ref.read(libraryTabProvider.notifier).set(LibraryTab.explore);
+          },
+        ),
+        FeedPeople(:final people) => FeedRow(
+          title: 'People you may know',
+          onMore: () => context.push(Paths.peopleYouMayKnow),
+          child: PeopleStrip(people: people),
+        ),
+      };
+}
+
+/// Between two posts.
+class _Gap extends StatelessWidget {
+  const _Gap();
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Theme.of(context).colorScheme.surfaceContainerHigh,
+    child: const SizedBox(height: 8, width: double.infinity),
+  );
+}
+
+/// "What did you make?": pick a recipe, then a photo and a line (D-312).
+class _WhatDidYouMake extends ConsumerWidget {
+  const _WhatDidYouMake();
+
+  Future<void> _start(BuildContext context) async {
+    final card = await pickRecipe(context, title: 'What did you make?');
+    if (card == null || !context.mounted) return;
+    await showShareMade(context, recipeId: card.id);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final me = ref.watch(meProfileProvider).value;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Row(
+        children: [
+          PersonAvatar(
+            profileId: me?.id ?? '',
+            name: me?.displayName ?? '',
+            size: 40,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Material(
+              color: theme.colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(28),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => _start(context),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'What did you make?',
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.photo_camera_outlined,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
-        _ => [socialLoading],
-      },
-    ];
+      ),
+    );
   }
 }
 
@@ -109,7 +274,8 @@ class _SeenByOthersCard extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'With their notes, but never your stars or what you cook. '
+              'With their notes, but never your stars, or what you cook unless '
+              'you share it. '
               'To hide some, press and hold them under Mine and tap the eye. '
               'To show them only to friends, make your account private.',
               style: theme.textTheme.bodySmall?.copyWith(

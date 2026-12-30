@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
 
@@ -25,6 +26,7 @@ class SocialApp {
     bool signedIn = true,
     bool friends = false,
     Future<void> Function(Phone ben, Phone jo)? before,
+    List<Override> overrides = const [],
   }) async {
     final server = FakeSyncServer()..addProfile('p-sam', 'user-sam', 'Sam Lee');
     final account = FakeAccountBackend(next: sam)
@@ -54,6 +56,7 @@ class SocialApp {
       overrides: [
         accountBackendProvider.overrideWithValue(account),
         syncBackendProvider.overrideWithValue(server.as('user-sam')),
+        ...overrides,
       ],
     );
     await settle(tester);
@@ -69,6 +72,21 @@ Future<void> befriendSam(FakeSyncServer server, Phone phone) async {
   await server.as('user-sam').rpc('accept_friend', {
     'p_profile': phone.profileId,
   });
+}
+
+/// Scrolls the Library's Home until [f] is in sight.
+Future<void> homeDownTo(WidgetTester tester, Finder f) async {
+  await tester.scrollUntilVisible(
+    f,
+    200,
+    scrollable: find
+        .descendant(
+          of: find.byKey(const PageStorageKey('library-home')),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
 }
 
 /// Taps a tab at the top of the Library.

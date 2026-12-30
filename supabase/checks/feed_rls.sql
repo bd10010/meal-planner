@@ -115,7 +115,8 @@ begin
     end;
   end loop;
 
-  -- B made A's friends-only stew, with a photo; sent twice, posted once.
+  -- B made A's friends-only stew, with a photo; sent twice, posted once, as
+  -- the second time had it.
   perform set_config('request.jwt.claims', as_b, true);
   answer := public.add_post(t_friends, '  Rls5e stew ', r_copy, r_friends,
     E' so good \n', photo);
@@ -126,7 +127,11 @@ begin
     raise exception 'FAIL B''s post: %', answer;
   end if;
   perform public.add_post(t_friends, 'Rls5e stew', r_copy, r_friends,
-    'so good', photo);
+    'so nice', photo);
+  answer := public.open_post(t_friends);
+  if answer ->> 'text' <> 'so nice' then
+    raise exception 'FAIL sending it again: %', answer;
+  end if;
   -- And their own Only me recipe, the original gone from B's sight.
   answer := public.add_post(t_copy, 'Rls5e copy', r_copy, r_secret);
   if answer ->> 'recipe_id' <> r_copy::text
@@ -138,7 +143,7 @@ begin
   if jsonb_array_length(answer) <> 2 then
     raise exception 'FAIL B''s posts: %', answer;
   end if;
-  checks := checks + 3;
+  checks := checks + 4;
 
   -- What a post may not be.
   foreach one in array array[
@@ -186,7 +191,7 @@ begin
   answer := public.open_post(t_friends);
   if answer -> 'recipe' <> 'null'::jsonb
     or answer -> 'recipe_id' <> 'null'::jsonb
-    or answer ->> 'text' <> 'so good' or answer::text ~ 'Anna'
+    or answer ->> 'text' <> 'so nice' or answer::text ~ 'Anna'
     or answer::text ~ pa::text then
     raise exception 'FAIL D''s view of the stew: %', answer;
   end if;

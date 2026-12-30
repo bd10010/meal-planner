@@ -56,12 +56,13 @@ class ActivityScreen extends ConsumerStatefulWidget {
 }
 
 class _ActivityScreenState extends ConsumerState<ActivityScreen> {
-  /// Told the server it's been looked at, up to the newest line shown.
-  Future<void> _seen(List<Activity> lines) async {
+  /// Told the server it's been looked at, up to the newest line it sent.
+  Future<void> _seen(BellPage page) async {
     final social = ref.read(socialRepositoryProvider);
-    if (social == null || !lines.any((a) => a.isNew)) return;
+    final until = page.newest;
+    if (social == null || until == null || !page.anyNew) return;
     try {
-      await social.markActivitySeen(lines.first.at);
+      await social.markActivitySeen(until);
     } on SocialException {
       return; // The number stays, and the next look tries again.
     }
@@ -82,23 +83,25 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             switch (async) {
-              AsyncValue(value: final lines?) when lines.isEmpty =>
+              AsyncValue(value: (:final lines, newest: _, anyNew: _)?)
+                  when lines.isEmpty =>
                 const SocialMessage(
                   icon: Icons.notifications_none,
                   title: 'Nothing new',
                   text:
-                      'Comments and likes on your recipes, and friend '
+                      'Comments and likes on what you share, and friend '
                       'requests, show up here.',
                 ),
-              AsyncValue(value: final lines?) => SliverPadding(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.paddingOf(context).bottom + 16,
+              AsyncValue(value: (:final lines, newest: _, anyNew: _)?) =>
+                SliverPadding(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.paddingOf(context).bottom + 16,
+                  ),
+                  sliver: SliverList.builder(
+                    itemCount: lines.length,
+                    itemBuilder: (context, i) => _ActivityTile(line: lines[i]),
+                  ),
                 ),
-                sliver: SliverList.builder(
-                  itemCount: lines.length,
-                  itemBuilder: (context, i) => _ActivityTile(line: lines[i]),
-                ),
-              ),
               AsyncValue(:final error?) => SocialMessage.failed(
                 error,
                 onRetry: () => ref.invalidate(activityProvider),
@@ -115,19 +118,23 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
 /// A line's words, without who: [who] is shown in bold before it.
 ({String who, String what}) activityText(Activity a) {
   final name = a.personName.isEmpty ? 'Someone' : a.personName;
+  final about = a.postId == null
+      ? a.recipeTitle
+      : a.recipeMine
+      ? 'post about ${a.recipeTitle}'
+      : 'a post about ${a.recipeTitle}';
   return switch (a.kind) {
     ActivityKind.comment => (
       who: name,
-      what: a.recipeMine
-          ? 'commented on your ${a.recipeTitle}'
-          : 'commented on ${a.recipeTitle}',
+      what: a.recipeMine ? 'commented on your $about' : 'commented on $about',
     ),
     ActivityKind.likes => (
       who: likesText(a.likes),
-      what: '${a.likes.count == 1 ? 'likes' : 'like'} your ${a.recipeTitle}',
+      what: '${a.likes.count == 1 ? 'likes' : 'like'} your $about',
     ),
     ActivityKind.request => (who: name, what: 'wants to be friends'),
     ActivityKind.friends => (who: name, what: 'and you are friends now'),
+    ActivityKind.made => (who: name, what: 'made your ${a.recipeTitle}'),
   };
 }
 
@@ -138,17 +145,24 @@ class _ActivityTile extends ConsumerWidget {
 
   void _open(BuildContext context) {
     final a = line;
-    void recipe() {
-      if (a.recipeId case final id?) {
+    void open() {
+      if (a.postId case final id?) {
+        context.push(Paths.post(id));
+      } else if (a.recipeId case final id?) {
         context.push(a.recipeMine ? Paths.recipe(id) : Paths.browse(id));
       }
     }
 
     switch (a.kind) {
       case ActivityKind.comment when a.recipeId != null:
-        showComments(context, recipeId: a.recipeId!, onOpenRecipe: recipe);
-      case ActivityKind.comment || ActivityKind.likes:
-        recipe();
+        showComments(
+          context,
+          place: (id: a.recipeId!, isPost: false),
+          onOpen: open,
+        );
+      // A post's page has its comments on it.
+      case ActivityKind.comment || ActivityKind.likes || ActivityKind.made:
+        open();
       case ActivityKind.request || ActivityKind.friends:
         if (a.personId case final id?) context.push(Paths.person(id));
     }
@@ -199,7 +213,9 @@ class _ActivityTile extends ConsumerWidget {
         overflow: TextOverflow.ellipsis,
       ),
       trailing: switch (a.kind) {
-        ActivityKind.comment || ActivityKind.likes => SizedBox.square(
+        ActivityKind.comment ||
+        ActivityKind.likes ||
+        ActivityKind.made => SizedBox.square(
           dimension: 48,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(8),

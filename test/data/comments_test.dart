@@ -35,10 +35,13 @@ void main() {
     }
   });
 
-  Future<SocialComment> say(Phone p, String text) =>
-      p.social.addComment(chili, text, id: p.social.newCommentId());
+  Future<SocialComment> say(Phone p, String text) => p.social.addComment(
+    (id: chili, isPost: false),
+    text,
+    id: p.social.newCommentId(),
+  );
   Future<List<String>> bell(Phone p) async => [
-    for (final a in await p.social.activity())
+    for (final a in (await p.social.activity()).lines)
       '${a.kind.name}${a.isNew ? '!' : ''} '
           '${a.personName}${a.recipeTitle.isEmpty ? '' : ' ${a.recipeTitle}'}',
   ];
@@ -50,11 +53,11 @@ void main() {
       'whose they are decides who may delete', () async {
     await say(sam, '  so good ');
     await say(jo, 'more salt');
-    final forSam = await sam.social.comments(chili);
+    final forSam = await sam.social.comments((id: chili, isPost: false));
     expect(forSam.map((c) => c.body), ['so good', 'more salt']);
     expect(forSam.map((c) => c.authorName), ['Sam Lee', 'Jo Park']);
     expect(forSam.map((c) => c.canDelete), [true, false]);
-    final forBen = await ben.social.comments(chili);
+    final forBen = await ben.social.comments((id: chili, isPost: false));
     expect(forBen.map((c) => (c.mine, c.canDelete)), [
       (false, true),
       (false, true),
@@ -64,9 +67,9 @@ void main() {
 
   test('sent twice after a lost answer, a comment is there once', () async {
     final id = jo.social.newCommentId();
-    await jo.social.addComment(chili, 'yum', id: id);
-    await jo.social.addComment(chili, 'yum', id: id);
-    expect(await jo.social.comments(chili), hasLength(1));
+    await jo.social.addComment((id: chili, isPost: false), 'yum', id: id);
+    await jo.social.addComment((id: chili, isPost: false), 'yum', id: id);
+    expect(await jo.social.comments((id: chili, isPost: false)), hasLength(1));
   });
 
   test("deleting and Undo; the writer can't bring back what the recipe's "
@@ -77,13 +80,13 @@ void main() {
       says('This comment is gone.'),
     );
     await ben.social.removeComment(c.id);
-    expect(await jo.social.comments(chili), isEmpty);
+    expect(await jo.social.comments((id: chili, isPost: false)), isEmpty);
     await expectLater(
       jo.social.restoreComment(c.id),
       says('This comment is gone.'),
     );
     await ben.social.restoreComment(c.id);
-    expect(await jo.social.comments(chili), hasLength(1));
+    expect(await jo.social.comments((id: chili, isPost: false)), hasLength(1));
   });
 
   test('nothing typed, or far too much, says why; offline too', () async {
@@ -108,7 +111,7 @@ void main() {
       await ben.recipes.setVisibility([chili], RecipeVisibility.private);
       await ben.sync.syncNow();
       await expectLater(
-        jo.social.comments(chili),
+        jo.social.comments((id: chili, isPost: false)),
         says("You can't see this recipe any more."),
       );
       await expectLater(
@@ -146,7 +149,7 @@ void main() {
     expect(await bell(sam), ['comment! Ben Ito Chili']);
     expect(await bell(jo), isEmpty);
 
-    await ben.social.markActivitySeen((await ben.social.activity()).first.at);
+    await ben.social.markActivitySeen((await ben.social.activity()).newest!);
     expect(await ben.social.activityCount(), 0);
     expect((await bell(ben)).first, 'request Jo Park');
     await say(jo, 'me too');

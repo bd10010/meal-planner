@@ -50,7 +50,7 @@ void main() {
     expect(find.textContaining('everyone who uses the app'), findsOneWidget);
     await tester.tap(find.text('Continue with Google'));
     await settle(tester);
-    expect(find.text('Chili'), findsOneWidget);
+    await homeDownTo(tester, find.text('Chili'));
     // Sam's own recipe went up, for everyone.
     expect(
       server.rows('recipes').map((r) => (r['title'], r['visibility'])),
@@ -61,18 +61,17 @@ void main() {
   testWidgets('signed in it opens on Home: a tile saves with one tap, and '
       'the note about being seen goes for good', (tester) async {
     final db = await pumpSam(tester);
-    expect(find.text('For you'), findsOneWidget);
-    expect(find.text('Chili'), findsOneWidget);
+    expect(find.text('Suggested for you'), findsWidgets);
     expect(find.text('Pancakes'), findsNothing);
     expect(find.text('Other people can see your recipes too'), findsOneWidget);
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(find.text('Other people can see your recipes too'), findsNothing);
 
-    await tester.tap(find.byTooltip('Save to my recipes').first);
+    await tester.tap(find.text('Save').first);
     await settle(tester);
     expect(find.text('Saved to your recipes'), findsOneWidget);
-    expect(find.byTooltip('In your recipes'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
     await tab(tester, 'Mine');
     final own = await tester.runAsync(
       () => RecipeRepository(db).watchLibrary(const LibraryFilter()).first,
@@ -85,6 +84,7 @@ void main() {
     await pumpSam(tester);
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
+    await homeDownTo(tester, find.text('Chili'));
     await tester.tap(find.text('Chili'));
     await settle(tester);
     expect(find.text("Ben's recipe"), findsOneWidget);
@@ -114,10 +114,12 @@ void main() {
       accepted: false,
     ));
 
-    // Back on Home, the tile has the like too.
+    // Back on Home, the post has the like too.
     await pressBack(tester);
     await pressBack(tester);
-    expect(find.bySemanticsLabel(RegExp('1 like')), findsOneWidget);
+    await homeDownTo(tester, find.text('Chili'));
+    expect(find.text('Liked'), findsOneWidget);
+    expect(find.text('You'), findsOneWidget);
   });
 
   testWidgets("saved from its page, the button says it's yours", (
@@ -126,6 +128,7 @@ void main() {
     await pumpSam(tester);
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
+    await homeDownTo(tester, find.text('Chili'));
     await tester.tap(find.text('Chili'));
     await settle(tester);
     expect(find.text('In your recipes'), findsNothing);
@@ -155,10 +158,14 @@ void main() {
       'again works', (tester) async {
     await pumpSam(tester);
     server.offline = true;
-    await tester.fling(find.text('For you'), const Offset(0, 400), 1000);
+    await tester.fling(
+      find.text('What did you make?'),
+      const Offset(0, 400),
+      1000,
+    );
     await settle(tester);
     // What was there stays.
-    expect(find.text('Chili'), findsOneWidget);
+    await homeDownTo(tester, find.text('Chili'));
     await tab(tester, 'Explore');
     await tester.enterText(fieldWithHint("Search everyone's"), 'chili');
     await settle(tester);
@@ -701,6 +708,7 @@ void main() {
     await pumpSam(tester);
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
+    await homeDownTo(tester, find.text('Chili'));
     await tester.tap(find.text('Chili'));
     await settle(tester);
     server.offline = true;
@@ -718,15 +726,15 @@ void main() {
     await tab(tester, 'Home');
     await tester.tap(navTab('Shopping'));
     await settle(tester);
-    // A recipe called Chili of Sam's own: Home's tile is one Sam has now.
+    // A recipe called Chili of Sam's own: Home's post is one Sam has now.
     await addRecipe(db, 'Chili');
     await settle(tester);
     await openLibrary(tester);
     await settle(tester);
     expect(tester.takeException(), isNull);
-    expect(find.byTooltip('In your recipes'), findsOneWidget);
     // Still on Home, the tab picked last.
-    expect(find.text('For you').hitTestable(), findsOneWidget);
+    expect(find.text('What did you make?').hitTestable(), findsOneWidget);
+    await homeDownTo(tester, find.text('Saved'));
     await tab(tester, 'Friends');
     expect(tester.takeException(), isNull);
     expect(find.text('Ben Ito'), findsOneWidget);

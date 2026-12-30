@@ -43,6 +43,16 @@ class FakeSyncServer {
   final views = <(String, String)>{};
   final comments = <String, Map<String, Object?>>{};
 
+  /// `posts` by id, and `post_likes` as (post id, profile id)
+  /// (`20261230100000_feed.sql`, 5e). [oldRemoval]: removed posts count as
+  /// removed over an hour ago.
+  final posts = <String, Map<String, Object?>>{};
+  final postLikes = <(String, String)>{};
+  bool oldRemoval = false;
+
+  /// While true, a post fails for a reason of the server's own.
+  bool refusePosts = false;
+
   /// `activity_seen`, by profile id; when each like was given.
   final activitySeen = <String, String>{};
   final _likedAt = <(String, String), String>{};
@@ -197,7 +207,64 @@ class FakeSyncServer {
             path.split('/').first ==
                 tables['profiles']![r['owner_id']]!['user_id'] &&
             (canBrowse(user, r) || _canReadRecipe(user, r)),
+      ) ||
+      posts.values.any(
+        (t) => t['photo'] == path && _canSeePost(t, _profileOf(user)),
       );
+
+  // Posts (5e part B).
+
+  bool _canSeePost(Map<String, Object?>? t, String? me) =>
+      t != null &&
+      me != null &&
+      t['deleted_at'] == null &&
+      (t['author_id'] == me || _areFriends(t['author_id'], me));
+
+  Map<String, Object?> _postLikesOf(Object? post, String me) => {
+    'likes': postLikes.where((l) => l.$1 == post).length,
+    'liked': postLikes.contains((post, me)),
+    'liked_by': [
+      for (final l in [...postLikes].reversed)
+        if (l.$1 == post && l.$2 != me && _areFriends(l.$2, me)) _named(l.$2),
+    ].take(3).toList(),
+  };
+
+  Map<String, Object?> _postCard(
+    String user,
+    Map<String, Object?> t,
+    String me,
+  ) {
+    final r = tables['recipes']![t['recipe_id']];
+    final open = r != null && canBrowse(user, r);
+    return {
+      'id': t['id'],
+      'author_id': t['author_id'],
+      'author_name': _named(t['author_id'])['name'],
+      'mine': t['author_id'] == me,
+      'recipe_title': t['recipe_title'],
+      'recipe_id': open || t['author_id'] == me ? t['recipe_id'] : null,
+      'recipe': open ? _recipeCard(r, me) : null,
+      'text': t['body'],
+      'photo': t['photo'],
+      'created_at': t['created_at'],
+      'comments': comments.values
+          .where((c) => c['post_id'] == t['id'] && c['deleted_at'] == null)
+          .length,
+      ..._postLikesOf(t['id'], me),
+    };
+  }
+
+  Map<String, Object?> _postLine(Map<String, Object?> t, String me) => {
+    'id': t['id'],
+    'title': t['recipe_title'],
+    'mine': t['author_id'] == me,
+    'photo': t['photo'],
+  };
+
+  /// The owner of what a comment is on.
+  Object? _ownerOfPlace(Map<String, Object?>? c) =>
+      posts[c?['post_id']]?['author_id'] ??
+      tables['recipes']![c?['recipe_id']]?['owner_id'];
 
   Map<String, Object?> _likesOf(Object? recipe, String me) => {
     'likes': likes.where((l) => l.$1 == recipe).length,
@@ -230,9 +297,7 @@ class FakeSyncServer {
     'body': c['body'],
     'created_at': c['created_at'],
     'mine': c['author_id'] == me,
-    'can_delete':
-        c['author_id'] == me ||
-        tables['recipes']![c['recipe_id']]!['owner_id'] == me,
+    'can_delete': c['author_id'] == me || _ownerOfPlace(c) == me,
   };
 
   /// `private.activity_of`, newest first.
@@ -245,24 +310,53 @@ class FakeSyncServer {
     };
     final out = <Map<String, Object?>>[];
     for (final c in comments.values) {
-      final r = tables['recipes']![c['recipe_id']]!;
       if (c['deleted_at'] != null || c['author_id'] == me) continue;
+      final post = posts[c['post_id']];
+      final r = tables['recipes']![c['recipe_id']];
       final after = comments.values.any(
         (b) =>
             b['recipe_id'] == c['recipe_id'] &&
+            b['post_id'] == c['post_id'] &&
             b['author_id'] == me &&
             b['deleted_at'] == null &&
             '${b['created_at']}'.compareTo('${c['created_at']}') < 0,
       );
-      if (!canBrowse(user, r) || (r['owner_id'] != me && !after)) continue;
+      final seen = post == null ? canBrowse(user, r!) : _canSeePost(post, me);
+      if (!seen || (_ownerOfPlace(c) != me && !after)) continue;
       out.add({
         'kind': 'comment',
         'id': c['id'],
         'at': c['created_at'],
         'person': _named(c['author_id']),
-        'recipe': about(r),
+        if (post != null) 'post': _postLine(post, me) else 'recipe': about(r!),
         'text': c['body'],
       });
+    }
+    for (final t in posts.values) {
+      if (!_canSeePost(t, me)) continue;
+      final at = [
+        for (final l in postLikes)
+          if (l.$1 == t['id']) _likedAt[l]!,
+      ]..sort();
+      final r = tables['recipes']![t['recipe_id']];
+      if (t['author_id'] == me) {
+        if (at.isEmpty) continue;
+        out.add({
+          'kind': 'likes',
+          'id': t['id'],
+          'at': at.last,
+          'post': _postLine(t, me),
+          'likes': _postLikesOf(t['id'], me),
+        });
+      } else if (r != null && r['owner_id'] == me && canBrowse(user, r)) {
+        out.add({
+          'kind': 'made',
+          'id': t['id'],
+          'at': t['created_at'],
+          'person': _named(t['author_id']),
+          'post': _postLine(t, me),
+        });
+      }
     }
     for (final r in rows('recipes')) {
       if (r['owner_id'] != me || !canBrowse(user, r)) continue;
@@ -393,6 +487,15 @@ class FakeSyncServer {
     'remove_friend',
     'set_account_private',
     'set_username',
+    'friend_posts',
+    'open_post',
+    'add_post',
+    'remove_post',
+    'restore_post',
+    'removed_posts',
+    'forget_posts',
+    'like_post',
+    'people_you_may_know',
   };
 
   Object? _socialRpc(String user, String name, Map<String, Object?> p) {
@@ -429,8 +532,125 @@ class FakeSyncServer {
       }
     }
 
+    Map<String, Object?> post(Object? id) {
+      final t = posts[id];
+      if (!_canSeePost(t, me)) throw const SyncRejected('no_post');
+      return t!;
+    }
+
+    /// Where a comment is: `private.can_see_place`.
+    Map<String, Object?> place() => p['p_post'] == null
+        ? {'recipe_id': recipe()['id'], 'post_id': null}
+        : {'recipe_id': null, 'post_id': post(p['p_post'])['id']};
+
     final other = p['p_profile'] as String?;
     switch (name) {
+      case 'friend_posts':
+        return [
+          for (final t in posts.values)
+            if (_canSeePost(t, me)) _postCard(user, t, me),
+        ]..sort((a, b) => '${b['created_at']}'.compareTo('${a['created_at']}'));
+      case 'open_post':
+        return _postCard(user, post(p['p_post']), me);
+      case 'add_post':
+        if (refusePosts) throw const SyncRejected('error', 'refused');
+        final title = (p['p_title'] as String? ?? '').trim();
+        final text = (p['p_text'] as String? ?? '').trim();
+        final photo = p['p_photo'] as String?;
+        if (title.isEmpty ||
+            text.length > 1000 ||
+            (photo != null && !photo.startsWith('$user/'))) {
+          throw const SyncRejected('bad_post');
+        }
+        final original = tables['recipes']![p['p_original']];
+        final mine = tables['recipes']![p['p_recipe']];
+        final id = p['p_id']! as String;
+        final old = posts[id];
+        if (old != null &&
+            (old['author_id'] != me || old['deleted_at'] != null)) {
+          throw const SyncRejected('no_post');
+        }
+        final t = posts[id] = {
+          'id': id,
+          'author_id': me,
+          'recipe_id': original != null && canBrowse(user, original)
+              ? original['id']
+              : mine != null &&
+                    (mine['owner_id'] == me || canBrowse(user, mine))
+              ? mine['id']
+              : null,
+          'recipe_title': title,
+          'body': text.isEmpty ? null : text,
+          'photo': photo,
+          'created_at': old?['created_at'] ?? _stamp(),
+          'deleted_at': null,
+        };
+        return _postCard(user, t, me);
+      case 'remove_post' || 'restore_post':
+        final t = posts[p['p_id']];
+        final remove = name == 'remove_post';
+        if (t == null ||
+            t['author_id'] != me ||
+            (t['deleted_at'] == null) != remove) {
+          throw const SyncRejected('no_post');
+        }
+        t['deleted_at'] = remove ? _stamp() : null;
+        return null;
+      case 'removed_posts':
+        return [
+          for (final t in posts.values)
+            if (oldRemoval && t['author_id'] == me && t['deleted_at'] != null)
+              {'id': t['id'], 'photo': t['photo']},
+        ];
+      case 'forget_posts':
+        posts.removeWhere(
+          (id, t) =>
+              oldRemoval &&
+              (p['p_ids']! as List).contains(id) &&
+              t['author_id'] == me &&
+              t['deleted_at'] != null,
+        );
+        return null;
+      case 'like_post':
+        final t = post(p['p_post']);
+        if (t['author_id'] == me) throw const SyncRejected('own_post');
+        final like = (t['id']! as String, me);
+        if (p['p_on'] == true) {
+          if (postLikes.add(like)) _likedAt[like] = _stamp();
+        } else {
+          postLikes.remove(like);
+        }
+        return _postLikesOf(t['id'], me);
+      case 'people_you_may_know':
+        final friends = [
+          for (final l in friendLinks)
+            if (l.accepted && (l.from == me || l.to == me))
+              l.from == me ? l.to : l.from,
+        ];
+        return [
+            for (final r in rows('profiles'))
+              if (r['id'] != me &&
+                  !friendLinks.any((l) => _pair(l, me, r['id'])))
+                {
+                  ..._personCard(r['id'], me),
+                  'friends_in_common': friends
+                      .where((f) => _areFriends(f, r['id']))
+                      .length,
+                  'recipes': newest((x) => x['owner_id'] == r['id']).length,
+                },
+          ]
+          ..removeWhere(
+            (c) => c['is_private'] == true && c['friends_in_common'] == 0,
+          )
+          ..sort((a, b) {
+            int by(String key) => (b[key]! as int).compareTo(a[key]! as int);
+            final common = by('friends_in_common');
+            if (common != 0) return common;
+            final recipes = by('recipes');
+            return recipes != 0
+                ? recipes
+                : '${a['name']}'.compareTo('${b['name']}');
+          });
       case 'browse_recipes':
         return cards(
           newest(
@@ -482,14 +702,16 @@ class FakeSyncServer {
       case 'recipe_social':
         return _countsOf(recipe()['id'], me);
       case 'comments_of':
-        final id = recipe()['id'];
+        final at = place();
         return [
           for (final c in comments.values)
-            if (c['recipe_id'] == id && c['deleted_at'] == null)
+            if (c['recipe_id'] == at['recipe_id'] &&
+                c['post_id'] == at['post_id'] &&
+                c['deleted_at'] == null)
               _commentCard(c, me),
         ]..sort((a, b) => '${a['created_at']}'.compareTo('${b['created_at']}'));
       case 'add_comment':
-        final r = recipe();
+        final at = place();
         final body = (p['p_body'] as String? ?? '').trim();
         if (body.isEmpty || body.length > 1000) {
           throw const SyncRejected('bad_comment');
@@ -498,20 +720,22 @@ class FakeSyncServer {
           p['p_id']! as String,
           () => {
             'id': p['p_id'],
-            'recipe_id': r['id'],
+            ...at,
             'author_id': me,
             'body': body,
             'created_at': _stamp(),
             'deleted_at': null,
           },
         );
-        if (c['author_id'] != me || c['recipe_id'] != r['id']) {
+        if (c['author_id'] != me ||
+            c['recipe_id'] != at['recipe_id'] ||
+            c['post_id'] != at['post_id']) {
           throw const SyncRejected('no_comment');
         }
         return _commentCard(c, me);
       case 'remove_comment':
         final c = comments[p['p_id']];
-        final owner = tables['recipes']![c?['recipe_id']]?['owner_id'];
+        final owner = _ownerOfPlace(c);
         if (c == null ||
             c['deleted_at'] != null ||
             (c['author_id'] != me && owner != me)) {

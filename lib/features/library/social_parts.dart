@@ -350,7 +350,8 @@ class RecipeSocialRow extends ConsumerWidget {
         if (likes.count > 0) part(Icons.favorite, likesText(likes)),
         InkWell(
           borderRadius: BorderRadius.circular(8),
-          onTap: () => showComments(context, recipeId: recipeId),
+          onTap: () =>
+              showComments(context, place: (id: recipeId, isPost: false)),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: part(Icons.chat_bubble_outline, switch (comments) {
@@ -370,24 +371,25 @@ class RecipeSocialRow extends ConsumerWidget {
   }
 }
 
-/// The latest comments near the end of a recipe's page, and a way to the
-/// rest. Nothing when the server won't say.
-class RecipeCommentsSection extends ConsumerWidget {
-  const RecipeCommentsSection({super.key, required this.recipeId});
+/// The latest comments near the end of a recipe's page, or all of them
+/// under a post on its own, and a way to write one. Nothing when the
+/// server won't say.
+class SocialCommentsSection extends ConsumerWidget {
+  const SocialCommentsSection({super.key, required this.place});
 
-  final String recipeId;
-
-  static const _shown = 3;
+  final SocialPlace place;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(recipeSocialProvider(recipeId)).value == null) {
+    if (!place.isPost &&
+        ref.watch(recipeSocialProvider(place.id)).value == null) {
       return const SizedBox.shrink();
     }
-    final all = ref.watch(commentsProvider(recipeId)).value;
+    final all = ref.watch(commentsProvider(place)).value;
     if (all == null) return const SizedBox.shrink();
+    final most = place.isPost ? all.length : 3;
     void open({bool write = false}) =>
-        showComments(context, recipeId: recipeId, write: write);
+        showComments(context, place: place, write: write);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -399,12 +401,12 @@ class RecipeCommentsSection extends ConsumerWidget {
             children: [
               Text('Comments', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 4),
-              for (final c in all.skip(math.max(0, all.length - _shown)))
+              for (final c in all.skip(math.max(0, all.length - most)))
                 CommentLine(comment: c),
               Wrap(
                 spacing: 8,
                 children: [
-                  if (all.length > _shown)
+                  if (all.length > most)
                     TextButton(
                       onPressed: open,
                       child: Text('See all ${all.length}'),
@@ -425,11 +427,13 @@ class RecipeCommentsSection extends ConsumerWidget {
 }
 
 /// The heart on someone else's recipe page: how many like it, and your
-/// own like. Hidden when the server won't say.
+/// own like. Hidden when the server won't say. On Home, with [likes] known
+/// from the list, it says "Like" instead: the number is above it.
 class LikeButton extends ConsumerStatefulWidget {
-  const LikeButton({super.key, required this.recipeId, this.color});
+  const LikeButton({super.key, required this.place, this.likes, this.color});
 
-  final String recipeId;
+  final SocialPlace place;
+  final RecipeLikes? likes;
   final Color? color;
 
   @override
@@ -447,34 +451,45 @@ class _LikeButtonState extends ConsumerState<LikeButton> {
     final changes = ref.read(likeChangesProvider.notifier);
     // Shown at once; put back if the server says no.
     _busy = true;
-    changes.put(widget.recipeId, now.toggled);
+    final (:id, :isPost) = widget.place;
+    changes.put(id, now.toggled);
     final ok = await trySocial(messenger, () async {
       changes.put(
-        widget.recipeId,
-        await social.like(widget.recipeId, on: !now.mine),
+        id,
+        isPost
+            ? await social.likePost(id, on: !now.mine)
+            : await social.like(id, on: !now.mine),
       );
     });
-    if (!ok) changes.put(widget.recipeId, now);
+    if (!ok) changes.put(id, now);
     _busy = false;
   }
 
   @override
   Widget build(BuildContext context) {
-    final fetched = ref
-        .watch(recipeSocialProvider(widget.recipeId))
-        .value
-        ?.likes;
+    final id = widget.place.id;
+    final known = widget.likes;
+    final fetched = known ?? ref.watch(recipeSocialProvider(id)).value?.likes;
     final likes =
-        ref.watch(likeChangesProvider.select((l) => l[widget.recipeId])) ??
-        fetched;
+        ref.watch(likeChangesProvider.select((l) => l[id])) ?? fetched;
     if (likes == null) return const SizedBox.shrink();
     return TextButton.icon(
       style: TextButton.styleFrom(foregroundColor: widget.color),
       icon: Icon(
         likes.mine ? Icons.favorite : Icons.favorite_border,
-        semanticLabel: likes.mine ? 'Take back your like' : 'Like',
+        semanticLabel: known != null
+            ? null
+            : likes.mine
+            ? 'Take back your like'
+            : 'Like',
       ),
-      label: Text('${likes.count}'),
+      label: Text(
+        known == null
+            ? '${likes.count}'
+            : likes.mine
+            ? 'Liked'
+            : 'Like',
+      ),
       onPressed: () => _tap(likes),
     );
   }

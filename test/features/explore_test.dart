@@ -215,7 +215,11 @@ void main() {
                 .firstWhere((r) => r['title'] == 'Pancakes')['id']!
             as String;
     await tester.runAsync(
-      () => app.ben.social.addComment(pancakes, 'fluffy!', id: 'c-1'),
+      () => app.ben.social.addComment(
+        (id: pancakes, isPost: false),
+        'fluffy!',
+        id: 'c-1',
+      ),
     );
     await tester.tap(navTab('Plan'));
     await resume(tester);

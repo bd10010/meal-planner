@@ -184,7 +184,94 @@ class RecipeSocial {
   final int views;
 }
 
-/// The most a comment holds: the server's rule too (`social_comments`).
+/// Where likes and comments are: a recipe, or someone's "I made this" post.
+typedef SocialPlace = ({String id, bool isPost});
+
+/// "I made this" (5e, D-312): something a friend, or you, chose to share.
+class MadePost {
+  const MadePost({
+    required this.id,
+    required this.authorId,
+    required this.authorName,
+    required this.recipeTitle,
+    required this.createdAt,
+    this.mine = false,
+    this.recipeId,
+    this.recipe,
+    this.text = '',
+    this.photo,
+    this.likes = const RecipeLikes(),
+    this.comments = 0,
+  });
+
+  factory MadePost.fromJson(Map<String, Object?> j) => MadePost(
+    id: j['id']! as String,
+    authorId: j['author_id']! as String,
+    authorName: (j['author_name'] as String? ?? '').trim(),
+    mine: j['mine'] == true,
+    recipeTitle: j['recipe_title'] as String? ?? '',
+    recipeId: j['recipe_id'] as String?,
+    recipe: switch (j['recipe']) {
+      final Map r => OtherRecipe.fromJson(Map<String, Object?>.from(r)),
+      _ => null,
+    },
+    text: (j['text'] as String? ?? '').trim(),
+    photo: j['photo'] as String?,
+    createdAt: _time(j['created_at']),
+    likes: RecipeLikes.fromJson(j),
+    comments: _count(j['comments']),
+  );
+
+  final String id;
+  final String authorId;
+  final String authorName;
+  final bool mine;
+
+  /// What was made, as its author has it: there even when you can't open
+  /// the recipe.
+  final String recipeTitle;
+
+  /// The recipe, when you can open it.
+  final String? recipeId;
+
+  /// It as others see it; null too for an Only me recipe of your own.
+  final OtherRecipe? recipe;
+  final String text;
+
+  /// The post's own photo, in the bucket.
+  final String? photo;
+  final DateTime createdAt;
+  final RecipeLikes likes;
+  final int comments;
+
+  SocialPlace get place => (id: id, isPost: true);
+}
+
+/// Someone you may know (5e, D-313).
+class MaybeFriend {
+  const MaybeFriend({
+    required this.person,
+    this.inCommon = 0,
+    this.recipes = 0,
+  });
+
+  factory MaybeFriend.fromJson(Map<String, Object?> j) => MaybeFriend(
+    person: Person.fromJson(j),
+    inCommon: _count(j['friends_in_common']),
+    recipes: _count(j['recipes']),
+  );
+
+  final Person person;
+
+  /// How many friends you share; never who.
+  final int inCommon;
+
+  /// How many of their recipes you can see.
+  final int recipes;
+}
+
+/// The most a comment holds: the server's rule too (`social_comments`). A
+/// post's text as well.
 const maxCommentLength = 1000;
 
 /// A comment others can see. (The recipe page's own notes, `Comments` in
@@ -234,6 +321,9 @@ enum ActivityKind {
 
   /// They said yes, or typed your code.
   friends,
+
+  /// A friend shared that they made one of your recipes (D-312).
+  made,
 }
 
 /// One line of the bell.
@@ -249,6 +339,7 @@ class Activity {
     this.recipeTitle = '',
     this.recipeCover,
     this.recipeMine = false,
+    this.postId,
     this.text = '',
     this.likes = const RecipeLikes(),
   });
@@ -258,7 +349,9 @@ class Activity {
     final kind = ActivityKind.values.asNameMap()[j['kind']];
     final id = j['id'];
     if (kind == null || id is! String) return null;
-    final person = _map(j['person']), recipe = _map(j['recipe']);
+    final person = _map(j['person']), post = _map(j['post']);
+    // About a post: what was made stands in for the recipe.
+    final recipe = post.isEmpty ? _map(j['recipe']) : post;
     return Activity(
       kind: kind,
       id: id,
@@ -266,9 +359,10 @@ class Activity {
       isNew: j['new'] == true,
       personId: person['id'] as String?,
       personName: (person['name'] as String? ?? '').trim(),
-      recipeId: recipe['id'] as String?,
+      postId: post['id'] as String?,
+      recipeId: post.isEmpty ? recipe['id'] as String? : null,
       recipeTitle: recipe['title'] as String? ?? '',
-      recipeCover: recipe['cover'] as String?,
+      recipeCover: (post.isEmpty ? recipe['cover'] : post['photo']) as String?,
       recipeMine: recipe['mine'] == true,
       text: j['text'] as String? ?? '',
       likes: RecipeLikes.fromJson(_map(j['likes'])),
@@ -286,7 +380,12 @@ class Activity {
   final String? recipeId;
   final String recipeTitle;
   final String? recipeCover;
+
+  /// The recipe is yours; or the post, when it's about one.
   final bool recipeMine;
+
+  /// The post it's about, instead of a recipe.
+  final String? postId;
 
   /// The start of a comment.
   final String text;

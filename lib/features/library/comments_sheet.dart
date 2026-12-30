@@ -11,39 +11,35 @@ import '../plan/shared/shared_parts.dart' show PersonAvatar;
 import 'social_format.dart';
 import 'social_providers.dart';
 
-/// Opens a recipe's comments (5e, D-310): everyone's who may see it, with a
-/// box to add one. [write]: ready to type. [onOpenRecipe]: from the bell,
-/// where the recipe isn't behind the sheet.
+/// Opens a recipe's or post's comments (5e, D-310): everyone's who may see
+/// it, with a box to add one. [write]: ready to type. [onOpen]: from the
+/// bell, where what they're about isn't behind the sheet.
 Future<void> showComments(
   BuildContext context, {
-  required String recipeId,
+  required SocialPlace place,
   bool write = false,
-  VoidCallback? onOpenRecipe,
+  VoidCallback? onOpen,
 }) async {
   final container = ProviderScope.containerOf(context, listen: false);
   await showAppSheet<void>(
     context,
     scrollControlled: true,
-    builder: (_) => _CommentsSheet(
-      recipeId: recipeId,
-      write: write,
-      onOpenRecipe: onOpenRecipe,
-    ),
+    builder: (_) => _CommentsSheet(place: place, write: write, onOpen: onOpen),
   );
-  // What was added or taken away, for the recipe's page.
-  container.invalidate(commentsProvider(recipeId));
+  // What was added or taken away, for the page behind.
+  container.invalidate(commentsProvider(place));
 }
 
 class _CommentsSheet extends ConsumerStatefulWidget {
   const _CommentsSheet({
-    required this.recipeId,
+    required this.place,
     required this.write,
-    required this.onOpenRecipe,
+    required this.onOpen,
   });
 
-  final String recipeId;
+  final SocialPlace place;
   final bool write;
-  final VoidCallback? onOpenRecipe;
+  final VoidCallback? onOpen;
 
   @override
   ConsumerState<_CommentsSheet> createState() => _CommentsSheetState();
@@ -85,10 +81,10 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   }
 
   void _tellCount() {
-    final fetched = ref.read(commentsProvider(widget.recipeId)).value;
+    final fetched = ref.read(commentsProvider(widget.place)).value;
     if (fetched == null) return;
     final count = _all(fetched).where((c) => !_removed.contains(c.id)).length;
-    ref.read(commentCountsProvider.notifier).put(widget.recipeId, count);
+    ref.read(commentCountsProvider.notifier).put(widget.place.id, count);
   }
 
   /// Runs [action]; when it can't be done, says why under the list.
@@ -111,7 +107,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     setState(() => _sending = true);
     await _try((social) async {
       final sent = await social.addComment(
-        widget.recipeId,
+        widget.place,
         body,
         id: _id ??= social.newCommentId(),
       );
@@ -146,7 +142,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final async = ref.watch(commentsProvider(widget.recipeId));
+    final async = ref.watch(commentsProvider(widget.place));
     final comments = async.value == null ? null : _all(async.value!);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     // Always wrapped, or the box would lose focus as the keyboard opens
@@ -168,13 +164,15 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                   Expanded(
                     child: Text('Comments', style: theme.textTheme.titleLarge),
                   ),
-                  if (widget.onOpenRecipe case final open?)
+                  if (widget.onOpen case final open?)
                     TextButton(
                       onPressed: () {
                         Navigator.pop(context);
                         open();
                       },
-                      child: const Text('Open recipe'),
+                      child: Text(
+                        widget.place.isPost ? 'Open post' : 'Open recipe',
+                      ),
                     ),
                 ],
               ),
@@ -185,7 +183,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                   text: '${async.error}',
                   action: TextButton(
                     onPressed: () =>
-                        ref.invalidate(commentsProvider(widget.recipeId)),
+                        ref.invalidate(commentsProvider(widget.place)),
                     child: const Text('Try again'),
                   ),
                 ),

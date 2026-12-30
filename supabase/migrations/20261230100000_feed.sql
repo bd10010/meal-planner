@@ -268,8 +268,12 @@ begin
   end if;
   insert into public.posts (id, author_id, recipe_id, recipe_title, body, photo)
   values (p_id, me, about, named, typed, p_photo)
-  on conflict (id) do nothing;
-  -- Sent before: yours and still there, or it's an id that isn't yours.
+  -- Sent before, the answer lost: as it is now.
+  on conflict (id) do update
+    set recipe_id = excluded.recipe_id, recipe_title = excluded.recipe_title,
+      body = excluded.body, photo = excluded.photo
+    where posts.author_id = me and posts.deleted_at is null;
+  -- Removed since, or an id that isn't yours.
   if not exists (
     select 1 from public.posts t
     where t.id = p_id and t.author_id = me and t.deleted_at is null

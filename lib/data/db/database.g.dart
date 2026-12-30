@@ -906,6 +906,17 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _copiedFromMeta = const VerificationMeta(
+    'copiedFrom',
+  );
+  @override
+  late final GeneratedColumn<String> copiedFrom = GeneratedColumn<String>(
+    'copied_from',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -947,6 +958,7 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
     ownFoodId,
     dishId,
     versionOrder,
+    copiedFrom,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1225,6 +1237,12 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
         ),
       );
     }
+    if (data.containsKey('copied_from')) {
+      context.handle(
+        _copiedFromMeta,
+        copiedFrom.isAcceptableOrUnknown(data['copied_from']!, _copiedFromMeta),
+      );
+    }
     return context;
   }
 
@@ -1398,6 +1416,10 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
         DriftSqlType.int,
         data['${effectivePrefix}version_order'],
       )!,
+      copiedFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}copied_from'],
+      ),
     );
   }
 
@@ -1495,6 +1517,11 @@ class Recipe extends DataClass implements Insertable<Recipe> {
   /// The order versions were added: their letters, among those not
   /// deleted (D-230).
   final int versionOrder;
+
+  /// The recipe this one was saved from ("Save to my recipes"), so what you
+  /// share about cooking it can lead there. A plain key, as [dishId]: that
+  /// recipe may be gone from this phone. Kept on this phone only.
+  final String? copiedFrom;
   const Recipe({
     required this.id,
     required this.createdAt,
@@ -1535,6 +1562,7 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     this.ownFoodId,
     this.dishId,
     required this.versionOrder,
+    this.copiedFrom,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1642,6 +1670,9 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       map['dish_id'] = Variable<String>(dishId);
     }
     map['version_order'] = Variable<int>(versionOrder);
+    if (!nullToAbsent || copiedFrom != null) {
+      map['copied_from'] = Variable<String>(copiedFrom);
+    }
     return map;
   }
 
@@ -1736,6 +1767,9 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           ? const Value.absent()
           : Value(dishId),
       versionOrder: Value(versionOrder),
+      copiedFrom: copiedFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(copiedFrom),
     );
   }
 
@@ -1806,6 +1840,7 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       ownFoodId: serializer.fromJson<String?>(json['ownFoodId']),
       dishId: serializer.fromJson<String?>(json['dishId']),
       versionOrder: serializer.fromJson<int>(json['versionOrder']),
+      copiedFrom: serializer.fromJson<String?>(json['copiedFrom']),
     );
   }
   @override
@@ -1861,6 +1896,7 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       'ownFoodId': serializer.toJson<String?>(ownFoodId),
       'dishId': serializer.toJson<String?>(dishId),
       'versionOrder': serializer.toJson<int>(versionOrder),
+      'copiedFrom': serializer.toJson<String?>(copiedFrom),
     };
   }
 
@@ -1904,6 +1940,7 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     Value<String?> ownFoodId = const Value.absent(),
     Value<String?> dishId = const Value.absent(),
     int? versionOrder,
+    Value<String?> copiedFrom = const Value.absent(),
   }) => Recipe(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -1964,6 +2001,7 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     ownFoodId: ownFoodId.present ? ownFoodId.value : this.ownFoodId,
     dishId: dishId.present ? dishId.value : this.dishId,
     versionOrder: versionOrder ?? this.versionOrder,
+    copiedFrom: copiedFrom.present ? copiedFrom.value : this.copiedFrom,
   );
   Recipe copyWithCompanion(RecipesCompanion data) {
     return Recipe(
@@ -2054,6 +2092,9 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       versionOrder: data.versionOrder.present
           ? data.versionOrder.value
           : this.versionOrder,
+      copiedFrom: data.copiedFrom.present
+          ? data.copiedFrom.value
+          : this.copiedFrom,
     );
   }
 
@@ -2098,7 +2139,8 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           ..write('onlyListedSides: $onlyListedSides, ')
           ..write('ownFoodId: $ownFoodId, ')
           ..write('dishId: $dishId, ')
-          ..write('versionOrder: $versionOrder')
+          ..write('versionOrder: $versionOrder, ')
+          ..write('copiedFrom: $copiedFrom')
           ..write(')'))
         .toString();
   }
@@ -2144,6 +2186,7 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     ownFoodId,
     dishId,
     versionOrder,
+    copiedFrom,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -2187,7 +2230,8 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           other.onlyListedSides == this.onlyListedSides &&
           other.ownFoodId == this.ownFoodId &&
           other.dishId == this.dishId &&
-          other.versionOrder == this.versionOrder);
+          other.versionOrder == this.versionOrder &&
+          other.copiedFrom == this.copiedFrom);
 }
 
 class RecipesCompanion extends UpdateCompanion<Recipe> {
@@ -2230,6 +2274,7 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
   final Value<String?> ownFoodId;
   final Value<String?> dishId;
   final Value<int> versionOrder;
+  final Value<String?> copiedFrom;
   final Value<int> rowid;
   const RecipesCompanion({
     this.id = const Value.absent(),
@@ -2271,6 +2316,7 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     this.ownFoodId = const Value.absent(),
     this.dishId = const Value.absent(),
     this.versionOrder = const Value.absent(),
+    this.copiedFrom = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RecipesCompanion.insert({
@@ -2313,6 +2359,7 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     this.ownFoodId = const Value.absent(),
     this.dishId = const Value.absent(),
     this.versionOrder = const Value.absent(),
+    this.copiedFrom = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : ownerId = Value(ownerId),
        title = Value(title);
@@ -2356,6 +2403,7 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     Expression<String>? ownFoodId,
     Expression<String>? dishId,
     Expression<int>? versionOrder,
+    Expression<String>? copiedFrom,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2403,6 +2451,7 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
       if (ownFoodId != null) 'own_food_id': ownFoodId,
       if (dishId != null) 'dish_id': dishId,
       if (versionOrder != null) 'version_order': versionOrder,
+      if (copiedFrom != null) 'copied_from': copiedFrom,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2447,6 +2496,7 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     Value<String?>? ownFoodId,
     Value<String?>? dishId,
     Value<int>? versionOrder,
+    Value<String?>? copiedFrom,
     Value<int>? rowid,
   }) {
     return RecipesCompanion(
@@ -2490,6 +2540,7 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
       ownFoodId: ownFoodId ?? this.ownFoodId,
       dishId: dishId ?? this.dishId,
       versionOrder: versionOrder ?? this.versionOrder,
+      copiedFrom: copiedFrom ?? this.copiedFrom,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2626,6 +2677,9 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     if (versionOrder.present) {
       map['version_order'] = Variable<int>(versionOrder.value);
     }
+    if (copiedFrom.present) {
+      map['copied_from'] = Variable<String>(copiedFrom.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2674,6 +2728,7 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
           ..write('ownFoodId: $ownFoodId, ')
           ..write('dishId: $dishId, ')
           ..write('versionOrder: $versionOrder, ')
+          ..write('copiedFrom: $copiedFrom, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -21503,6 +21558,7 @@ typedef $$RecipesTableCreateCompanionBuilder =
       Value<String?> ownFoodId,
       Value<String?> dishId,
       Value<int> versionOrder,
+      Value<String?> copiedFrom,
       Value<int> rowid,
     });
 typedef $$RecipesTableUpdateCompanionBuilder =
@@ -21546,6 +21602,7 @@ typedef $$RecipesTableUpdateCompanionBuilder =
       Value<String?> ownFoodId,
       Value<String?> dishId,
       Value<int> versionOrder,
+      Value<String?> copiedFrom,
       Value<int> rowid,
     });
 
@@ -21960,6 +22017,11 @@ class $$RecipesTableFilterComposer
 
   ColumnFilters<int> get versionOrder => $composableBuilder(
     column: $table.versionOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get copiedFrom => $composableBuilder(
+    column: $table.copiedFrom,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -22436,6 +22498,11 @@ class $$RecipesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get copiedFrom => $composableBuilder(
+    column: $table.copiedFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ProfilesTableOrderingComposer get ownerId {
     final $$ProfilesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -22631,6 +22698,11 @@ class $$RecipesTableAnnotationComposer
 
   GeneratedColumn<int> get versionOrder => $composableBuilder(
     column: $table.versionOrder,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get copiedFrom => $composableBuilder(
+    column: $table.copiedFrom,
     builder: (column) => column,
   );
 
@@ -22988,6 +23060,7 @@ class $$RecipesTableTableManager
                 Value<String?> ownFoodId = const Value.absent(),
                 Value<String?> dishId = const Value.absent(),
                 Value<int> versionOrder = const Value.absent(),
+                Value<String?> copiedFrom = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecipesCompanion(
                 id: id,
@@ -23029,6 +23102,7 @@ class $$RecipesTableTableManager
                 ownFoodId: ownFoodId,
                 dishId: dishId,
                 versionOrder: versionOrder,
+                copiedFrom: copiedFrom,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -23072,6 +23146,7 @@ class $$RecipesTableTableManager
                 Value<String?> ownFoodId = const Value.absent(),
                 Value<String?> dishId = const Value.absent(),
                 Value<int> versionOrder = const Value.absent(),
+                Value<String?> copiedFrom = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecipesCompanion.insert(
                 id: id,
@@ -23113,6 +23188,7 @@ class $$RecipesTableTableManager
                 ownFoodId: ownFoodId,
                 dishId: dishId,
                 versionOrder: versionOrder,
+                copiedFrom: copiedFrom,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
