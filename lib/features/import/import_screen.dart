@@ -9,6 +9,7 @@ import '../../data/providers.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
 import '../../importers/links.dart';
+import '../../importers/recipe_page_text.dart';
 import '../../importers/recipe_parser.dart';
 import '../../importers/shared_text.dart';
 import '../../importers/tag_matching.dart';
@@ -351,8 +352,17 @@ class _PastedRecipeScreenState extends ConsumerState<PastedRecipeScreen> {
     }
     // Amounts are what text recognition gets wrong.
     if (r.draft.sourceType == RecipeSource.photo) {
-      return 'Filled in from the photo. Check the amounts and the steps '
+      const check =
+          'Filled in from the photo. Check the amounts and the steps '
           'against it, then Save.';
+      // The ones that look wrong, by name (D-356). Three are enough to read.
+      final doubtful = doubtfulAmounts([
+        for (final i in r.draft.ingredients) i.rawText,
+      ]);
+      if (doubtful.isEmpty) return check;
+      final names = [for (final d in doubtful.take(3)) '“$d”'].join(', ');
+      final more = doubtful.length > 3 ? ' and more' : '';
+      return '$check These were hard to read: $names$more.';
     }
     final link = r.draft.sourceUrl;
     final on = link == null ? '' : ' on ${siteName(Uri.parse(link))}';

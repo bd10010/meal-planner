@@ -12,8 +12,8 @@ var _n = 0;
 ImportedRecipe? parse(List<OcrPage> pages) =>
     PhotoRecipeParser(newId: () => 'id${_n++}').parse(pages);
 
-/// What text recognition (Windows') read on a drawn page, its slips
-/// included (D-355).
+/// What text recognition read on a drawn page, its slips included: Windows'
+/// (D-355), and Android's own as `mlkit_…` (D-356).
 List<OcrPage> photo(String name) => [
   for (final p
       in jsonDecode(
@@ -152,7 +152,108 @@ void main() {
     });
   });
 
+  group("the same pages, as Android's own recognition read them (D-356)", () {
+    List<String> doubted(ImportedRecipe r) => doubtfulAmounts(ingredients(r));
+
+    test('cookbook: small fractions', () {
+      final r = parse(photo('mlkit_cookbook'))!;
+      expect(ingredients(r), [
+        '2 tablespoons olive oil',
+        '1 large yellow onion, finely chopped',
+        '4 garlic cloves, minced',
+        '1 1/2 teaspoons smoked paprika',
+        '1/2 teaspoon ground cumin',
+        '2 (15-ounce) cans chickpeas, drained and rinsed',
+        '1 (14-ounce) can crushed tomatoes',
+        '3 cups vegetable broth',
+        'Kosher salt and freshly ground black pepper',
+        '5 ounces baby spinach',
+        'Crusty bread, for serving',
+      ]);
+      expect(steps(r), hasLength(4));
+      expect(doubted(r), isEmpty);
+    });
+
+    test('screenshot: bullets and a number that were not read', () {
+      final r = parse(photo('mlkit_screenshot'))!;
+      expect(ingredients(r), [
+        '8 bone-in, skin-on chicken thighs (about 3 pounds)',
+        '2 tablespoons unsalted butter, softened',
+        '6 cloves garlic, minced',
+        'teaspoon Italian seasoning',
+        '1/2 cup low-sodium chicken broth',
+        'Juice of 1 lemon',
+        'fresh parsley, chopped, for garnish',
+      ]);
+      expect(doubted(r), ['teaspoon Italian seasoning']);
+      expect(steps(r), hasLength(4));
+    });
+
+    test('magazine: amounts that could be anything are named', () {
+      final r = parse(photo('mlkit_magazine'))!;
+      expect((r.draft.servings, r.draft.totalMinutes), (12, 25));
+      expect(ingredients(r), hasLength(10));
+      expect(ingredients(r)[7], '1 lemon, zested and juiced');
+      expect(doubted(r), ['4 tsp salt', 'A cup milk']);
+    });
+
+    test('card', () {
+      final r = parse(photo('mlkit_card'))!;
+      expect(ingredients(r), hasLength(8));
+      expect(ingredients(r)[3], '1 egg, beaten');
+      expect(steps(r), hasLength(2));
+    });
+
+    test('two pages, a step number read wrong', () {
+      final r = parse(photo('mlkit_ragu'))!;
+      expect(ingredients(r), hasLength(11));
+      expect(ingredients(r)[4], '1/4 cup tomato paste');
+      expect(ingredients(r).last, '1/4 cup breadcrumbs, toasted');
+      expect(steps(r), hasLength(5));
+      expect(steps(r)[1], startsWith('Add the beef'));
+      expect(steps(r)[2], endsWith('Fish out the thyme.'));
+      expect(steps(r)[3], startsWith('Meanwhile, cook'));
+      expect(steps(r)[4], startsWith('Toss the pasta'));
+      expect(doubted(r), isEmpty);
+    });
+  });
+
   group('the rules', () {
+    test('what only looks like a slip stays as it is (D-356)', () {
+      const lines = [
+        'V8 juice, to taste',
+        '12 tbsp butter',
+        '2 tsp cumin',
+        '12 large eggs',
+        '10 oz spinach',
+      ];
+      final read = text([
+        column(['Ingredients', ...lines]),
+      ]).skip(1).toList();
+      expect(read, lines);
+      expect(doubtfulAmounts(read), ['12 tbsp butter']);
+      expect(
+        text([
+          column(['I make this one on Sundays.', 'Ingredients', '2 eggs']),
+        ]).first,
+        'I make this one on Sundays.',
+      );
+    });
+
+    test('a measure on the next line belongs to its amount', () {
+      expect(
+        text([
+          column([
+            'Ingredients',
+            '1 or 2 heaped',
+            'teaspoons ground cumin',
+            '1 onion',
+          ]),
+        ]).skip(1),
+        ['1 or 2 heaped teaspoons ground cumin', '1 onion'],
+      );
+    });
+
     test('slips with only one meaning are put right; others stay', () {
       expect(
         text([

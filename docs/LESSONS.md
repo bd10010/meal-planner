@@ -1066,6 +1066,12 @@ Rules written on ideal line positions passed at once. Real recognition then show
 **What works:** Windows has text recognition built in (`Windows.Media.Ocr`), with places. `tool/recipe_photos/draw_pages.py` draws recipe pages, `read_pages.ps1 <folder>` reads them into the app's `OcrPage` JSON in `<folder>/win/`; `test/fixtures/recipe_photos/` comes from it. It isn't ML Kit: the phone's own slips can differ, so real scans still decide (D-068).
 **Rule:** give a reader of scanned text at least one round of real recognition before calling it done.
 
+## L-357 (2026-12-30) Recipe photos passed every test and still said "12 tsp" for 1½ on Android
+**Symptom:** the drawn cookbook page, read on the emulator: "12 tsp smoked paprika", "V2 teaspoon ground cumin", "Juice of 1 lemon fresh parsley, chopped" as one ingredient. All 19 tests passed.
+**Root cause:** the fixtures came from Windows' text recognition (L-356). ML Kit makes other slips: small fractions lose their stroke, bullets and single digits disappear.
+**Fix:** D-356's rules; a line that ended early ends its ingredient even when the next one is set in; a step number may skip one. ML Kit's own readings of the five pages are fixtures now (`test/fixtures/recipe_photos/mlkit_*.json`).
+**Rule:** calibrate on the recognizer the phone uses. The emulator runs it: push the pages to `/sdcard/Pictures`, pick them in the scanner's gallery, and pull `/sdcard/Android/data/com.personal.meal_planner/files/recipes/`. The scanner's Auto capture photographs the emulator's fake room after about 3 s: tap Manual first.
+
 ## L-365 (2026-12-30) One of the three test parts never got going, though they start 12 s apart
 **Symptom:** `run_tests.py`: "part 1: exit time limit, NOT FINISHED", three files stuck at "loading", 35 never ran. `scratch/tests/part1.txt`, first lines: `PathExistsException: Cannot copy file to 'build\test_cache\build\….cache.dill.track.dill'`.
 **Root cause:** as L-308, with another file: each part copies its compiled code to the same place in `build/test_cache/`, and two did it at the same moment. With the PC busy, 12 s apart isn't always enough. The part then hangs until its limit instead of ending.

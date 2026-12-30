@@ -162,8 +162,28 @@ List<_Piece> _pieces(OcrPage page) {
 }
 
 /// Text recognition's usual slips put right, where only one reading makes
-/// sense: "l cup", "11b beef" (1 lb), "11/2 cups" (1½) and "4250F".
+/// sense: "l cup", "11b beef" (1 lb), "11/2 cups" (1½), "V2 tsp" (½) and
+/// "4250F". Amounts that can't be known are for [doubtfulAmounts].
 String _withoutSlips(String s) => s
+    // The rest of a step number or bullet that wasn't read.
+    .replaceFirst(RegExp(r'^[)\].,:;]\s+'), '')
+    .replaceAll(RegExp(r'(?<![\d.])0(?=unces?\b)'), 'o')
+    .replaceFirstMapped(
+      RegExp(r'^(\d{1,2})(?=\(|(?:extra-?|large|medium|small|whole)\b)'),
+      (m) => '${m[1]} ',
+    )
+    // A small printed "1/2" or "1/4", its 1 and stroke read as a V.
+    .replaceFirstMapped(
+      RegExp('^(?:(\\d)\\s?)?V([2348A])(?=\\s(?:$_measures)\\b)'),
+      (m) => '${m[1] == null ? '' : '${m[1]} '}1/${m[2] == 'A' ? 4 : m[2]}',
+    )
+    // No cook writes twelve teaspoons: 1½, its stroke lost.
+    .replaceFirstMapped(
+      RegExp(r'^([1-9])2(?=\s(?:tsps?|teaspoons?)\b)'),
+      (m) => '${m[1]} 1/2',
+    )
+    // "l egg": no English word is a lone small l.
+    .replaceFirst(RegExp(r'^l(?=\s\p{Ll})', unicode: true), '1')
     .replaceFirstMapped(
       RegExp(r'^(\d{1,2}|[lI|])\s?(?:1b|lb|Ib)(s?)\b'),
       (m) => '${_one(m[1]!)} lb${m[2]}',
@@ -185,6 +205,27 @@ String _withoutSlips(String s) => s
       RegExp(r'\b([1-5]\d[05])[0oO]\s?([FC])\b'),
       (m) => '${m[1]}°${m[2]}',
     );
+
+const _measures =
+    'c|C|cups?|tbsps?|tablespoons?|tsps?|teaspoons?|oz|ounces?|lbs?|pounds?';
+
+/// The ingredients of a photographed recipe whose amount is probably not
+/// what was printed, but could be more than one thing (D-356): "4 tsp salt"
+/// (¼, as three teaspoons are a tablespoon), "A cup milk" (¾), "12 cups"
+/// (1½), "teaspoon cumin" (its number is gone).
+List<String> doubtfulAmounts(Iterable<String> ingredients) => [
+  for (final i in ingredients)
+    if (_doubtful.hasMatch(i)) i,
+];
+
+final _doubtful = RegExp(
+  r'^(?:'
+  r'(?:[4-9]|\d{2,})\s(?:tsps?|teaspoons?)'
+  r'|\d?[1-9][2348]\s(?:c|C|cups?|tbsps?|tablespoons?)'
+  r'|(?:\d\s?)?[A-Z%][A-Z\d%]?\s(?:cups?|tbsps?|tablespoons?|tsps?|teaspoons?)'
+  r'|(?:cups?|tbsps?|tablespoons?|tsps?|teaspoons?)'
+  r')\s',
+);
 
 String _one(String s) => RegExp(r'^\d').hasMatch(s) ? s : '1';
 
@@ -458,7 +499,15 @@ class _Unwrapper {
 
   void run() {
     for (final p in lines) {
-      final text = _numberedStep(p.text);
+      final text = _numberedStep(
+        section == RecipeSection.ingredients
+            // "I lemon": in a list of food it's a 1.
+            ? p.text.replaceFirst(
+                RegExp(r'^[I|](?=\s\p{Ll})', unicode: true),
+                '1',
+              )
+            : p.text,
+      );
       final line = p.withText(text);
       final heading = recipeSectionOf(text);
       if (heading != null) {
@@ -489,7 +538,9 @@ class _Unwrapper {
     if (m == null) return text;
     final n = int.parse(m[1]!);
     if (m[2]!.isEmpty &&
-        (n != _step + 1 ||
+        // Or the one after: the number before it can be misread.
+        (n <= _step ||
+            n > _step + (_step == 0 ? 1 : 2) ||
             // Without a heading, "1 Large onion" could be next.
             (section != RecipeSection.steps &&
                 !_stepStart.hasMatch(text.substring(m.end))))) {
@@ -537,8 +588,17 @@ class _Unwrapper {
     };
     if (inList) {
       if (quantity) return !(goesOn && !hadRoom);
-      // Wrapped lines set in under their ingredient.
-      if (p.left > first.left + first.letter * 1.2 && !far) return false;
+      // "teaspoon cumin", its number not read, after a whole ingredient.
+      if (_measureFirst.hasMatch(text) &&
+          _words(out.last) >= 3 &&
+          !_wantsMeasure.hasMatch(out.last)) {
+        return true;
+      }
+      // Wrapped lines set in under their ingredient. Not after a line that
+      // ended early: that one's bullet wasn't read.
+      if (p.left > first.left + first.letter * 1.2 && !far) {
+        return last.right < right - (right - first.left) * 0.4 && hadRoom;
+      }
       if (hadRoom || far) return !(lower && goesOn);
       return !lower;
     }
@@ -551,6 +611,18 @@ class _Unwrapper {
     return far || hadRoom || setIn;
   }
 }
+
+final _measureFirst = RegExp(
+  r'^(?:cups?|tbsps?|tablespoons?|tsps?|teaspoons?)\s',
+  caseSensitive: false,
+);
+
+/// The end of a line whose measure is on the next one.
+final _wantsMeasure = RegExp(
+  r'(?:[\d½⅓⅔¼¾⅛⅜⅝⅞]|\b(?:heaped|heaping|level|rounded|scant|generous|to|or'
+  r'|plus|and))$',
+  caseSensitive: false,
+);
 
 /// Words steps start with, for telling "1 Heat the oil" from "1 Onion".
 final _stepStart = RegExp(
@@ -567,9 +639,15 @@ final _stepStart = RegExp(
   caseSensitive: false,
 );
 
-/// "Prep 10 min | Cook 20 min | Serves 4" as three lines.
+/// "Prep 10 min | Cook 20 min | Serves 4" as three lines, and "Makes 12
+/// Total time 25 min", its line between them not read, as two.
 List<String> _splitFacts(String line) {
-  final parts = line.split(RegExp(r'\s+[|•·/]\s+'));
+  final parts = line.split(
+    RegExp(
+      r'\s+[|•·/]\s+|(?<=\d.*)\s+(?=(?:prep|cook|total)\s+time\b\W*\d)',
+      caseSensitive: false,
+    ),
+  );
   final facts = parts.where(
     (p) => RegExp(
       r'^(?:prep|cook|bak|total|active|serves|servings|yield|makes)',

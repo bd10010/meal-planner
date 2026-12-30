@@ -2113,6 +2113,14 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 **Known limits:** handwriting (the recognizer is made for print); an introduction above steps without numbers comes in as the first step; amounts can be misread, which is why the notice says to check them.
 **Revisit if:** the owner's own books read badly (calibrate on `files/recipes/`); they want to share a screenshot straight to the app; they'd like the photo in view while checking.
 
+## D-356 (2026-12-30) Recipes from a photo: amounts that can't be known are named, not guessed (adds to D-355)
+**Why now:** the first try with Android's own text recognition, on the emulator (L-357). It reads small printed fractions badly: 1½ teaspoons became "12 teaspoons", ¼ tsp salt "4 tsp salt", ¾ cup milk "A cup milk".
+**Decision** (Claude's, within D-355's "only where one reading makes sense"):
+- **Put right:** "V2", "V3", "V4", "V8" and "VA" before a measure (½, ⅓, ¼, ⅛, ¼), "12 teaspoons" (1½: nobody writes twelve teaspoons), "l egg", "I lemon" (in the ingredients only), "15-0unce".
+- **Named in the notice over the editor,** at most three: "These were hard to read: “4 tsp salt”, “A cup milk”." They are four teaspoons or more, a cup or tablespoon amount like 12 or 14 (1½, 1¼), a letter for a number, and a measure without a number. A right one now and then ("12 tbsp butter") is named too: it costs a glance.
+**Rejected:** guessing ¼ for "4 tsp": a wrong guess looks checked.
+**Revisit if:** the owner's own books bring other slips (`files/recipes/`), or the notice names right amounts too often.
+
 ## D-365 (2026-12-29) "+" is each Library tab's own, and Mine is called My recipes (amends D-311)
 **The owner:** "the plus button should only add recipe in mine tab (also, mine tab should be renamed to something more intuitive, like my recipes or something). plus button should add a post in home".
 - **My recipes** (was Mine): "+" adds a recipe. **Home:** "+" starts a post, the same as "What did you make?" at the top, from anywhere in the feed. **Explore and Friends:** no "+", as before.

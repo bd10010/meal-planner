@@ -100,6 +100,35 @@ void main() {
     expect(row.sourceUrl, isNull);
   });
 
+  testWidgets('amounts that were hard to read are named, three at most '
+      '(D-356)', (tester) async {
+    final scanner = FakeRecipeScanner([...pancakes]..insert(2, '4 tsp salt'));
+    await pumpApp(tester, overrides: fakes(scanner));
+    await openLibrary(tester);
+    await fromPhoto(tester);
+    expect(
+      find.textContaining('These were hard to read: “4 tsp salt”.'),
+      findsOneWidget,
+    );
+    await pressBack(tester);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+
+    scanner.rows = [
+      'Ingredients',
+      for (final f in ['salt', 'cumin', 'thyme', 'sage']) '4 tsp $f',
+      ...pancakes.skip(3),
+    ];
+    await fromPhoto(tester);
+    expect(
+      find.textContaining(
+        '“4 tsp salt”, “4 tsp cumin”, “4 tsp thyme” and more.',
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('backing out of the scanner does nothing; one that cannot '
       'start says so', (tester) async {
     final scanner = FakeRecipeScanner(null);
