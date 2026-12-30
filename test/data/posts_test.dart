@@ -40,6 +40,8 @@ void main() {
     bytes: Uint8List.fromList([1, 2, 3]),
     extension: '.jpg',
   );
+  PostPhoto other(int byte) =>
+      (bytes: Uint8List.fromList([byte]), extension: '.jpg');
   Matcher says(String message) => throwsA(
     isA<SocialException>().having((e) => e.message, 'message', message),
   );
@@ -55,15 +57,15 @@ void main() {
       PostDraft(),
       recipeId: copy,
       text: ' so good ',
-      photo: photo,
+      photos: [photo],
     );
     expect((sent.mine, sent.text, sent.recipeId), (true, 'so good', chili));
     expect(sent.recipe!.ownerName, 'Ben Ito');
-    expect(sent.photo, startsWith('user-sam/'));
+    expect(sent.photos.single, startsWith('user-sam/'));
 
     final forBen = (await ben.social.posts()).single;
     expect((forBen.authorName, forBen.recipeTitle), ('Sam Lee', 'Chili'));
-    expect(await ben.backend.downloadPhoto(sent.photo!), [1, 2, 3]);
+    expect(await ben.backend.downloadPhoto(sent.photos.single), [1, 2, 3]);
     // Ben hears that Sam made it.
     final made = (await ben.social.activity()).lines.firstWhere(
       (a) => a.kind == ActivityKind.made,
@@ -72,11 +74,11 @@ void main() {
     // The sync leaves the photo alone: no recipe has it.
     await sam.recipe('Tea');
     await sam.sync.syncNow();
-    expect(server.photos, contains(sent.photo));
+    expect(server.photos, contains(sent.photos.single));
 
     await sam.social.remove('p-ben');
     expect(await ben.social.posts(), isEmpty);
-    expect(await ben.backend.downloadPhoto(sent.photo!), isNull);
+    expect(await ben.backend.downloadPhoto(sent.photos.single), isNull);
   });
 
   test("a friend's page has their posts alone, newest first; a stranger's "
@@ -118,12 +120,12 @@ void main() {
     final draft = PostDraft();
     server.offline = true;
     await expectLater(
-      sam.social.sendPost(draft, recipeId: id, photo: photo),
+      sam.social.sendPost(draft, recipeId: id, photos: [photo]),
       says("You're offline."),
     );
     server.offline = false;
-    await sam.social.sendPost(draft, recipeId: id, photo: photo);
-    await sam.social.sendPost(draft, recipeId: id, photo: photo, text: 'hm');
+    await sam.social.sendPost(draft, recipeId: id, photos: [photo]);
+    await sam.social.sendPost(draft, recipeId: id, photos: [photo], text: 'hm');
     expect(server.photoUploads, hasLength(1));
     expect((await sam.social.posts()).single.text, 'hm');
 
@@ -132,7 +134,7 @@ void main() {
       sam.social.sendPost(
         refused,
         recipeId: id,
-        photo: photo,
+        photos: [photo],
         text: 'x' * 1001,
       ),
       says('A post can have up to 1,000 characters.'),
@@ -144,10 +146,61 @@ void main() {
     await sam.social.sendPost(
       draft,
       recipeId: id,
-      photo: (bytes: Uint8List.fromList([9]), extension: '.png'),
+      photos: [
+        (bytes: Uint8List.fromList([9]), extension: '.png'),
+      ],
     );
     expect(server.photos.values.single, [9]);
     expect(server.photos.keys.single, endsWith('.png'));
+  });
+
+  test('several photos: in their order, only the changed ones go up or away; '
+      'friends open each', () async {
+    final id = await sam.recipe('Tea');
+    final draft = PostDraft();
+    final a = other(1), b = other(2), c = other(3);
+    server.refusePosts = true;
+    await expectLater(
+      sam.social.sendPost(draft, recipeId: id, photos: [a, b]),
+      throwsA(isA<SocialException>()),
+    );
+    expect(server.photoUploads, hasLength(2));
+    server.refusePosts = false;
+    // One taken out, another added in front.
+    final sent = await sam.social.sendPost(draft, recipeId: id, photos: [c, b]);
+    expect(server.photoUploads, hasLength(3));
+    expect(server.photos.keys, unorderedEquals(sent.photos));
+
+    final forBen = (await ben.social.posts()).single;
+    expect(
+      [
+        for (final p in forBen.photos)
+          (await ben.backend.downloadPhoto(p))!.single,
+      ],
+      [3, 2],
+    );
+    await jo.social.remove('p-sam');
+    expect(await jo.backend.downloadPhoto(sent.photos.last), isNull);
+  });
+
+  test('one of several photos refused: it says which, and the others go '
+      'again when the post is given up', () async {
+    final id = await sam.recipe('Tea');
+    final draft = PostDraft();
+    // Over the bucket's limit.
+    final PostPhoto huge = (bytes: Uint8List(10485761), extension: '.jpg');
+    await expectLater(
+      sam.social.sendPost(
+        draft,
+        recipeId: id,
+        photos: [other(1), huge, other(3)],
+      ),
+      says("Photo 2 can't be sent. Try another."),
+    );
+    expect(server.posts, isEmpty);
+    expect(server.photos, hasLength(2));
+    await sam.social.dropPost(draft);
+    expect(server.photos, isEmpty);
   });
 
   test('likes and comments on a post; its author may delete any, with undo; '
@@ -156,7 +209,7 @@ void main() {
     final post = await sam.social.sendPost(
       PostDraft(),
       recipeId: id,
-      photo: photo,
+      photos: [photo, other(7)],
     );
     final likes = await ben.social.likePost(post.id, on: true);
     expect((likes.count, likes.mine), (1, true));

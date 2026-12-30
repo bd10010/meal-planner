@@ -28,7 +28,7 @@ void _openRecipe(BuildContext context, WidgetRef ref, OtherRecipe r) =>
           : Paths.browse(r.id),
     );
 
-/// One post, edge to edge: who and when, the photo, what it's about, who
+/// One post, edge to edge: who and when, the photos, what it's about, who
 /// likes it, and Like, Comment and Save.
 class _PostFrame extends ConsumerWidget {
   const _PostFrame({
@@ -41,7 +41,7 @@ class _PostFrame extends ConsumerWidget {
     required this.comments,
     this.menu,
     this.text = '',
-    this.photo,
+    this.photos = const [],
     this.photoTitle = '',
     this.photoKey,
     this.title,
@@ -62,8 +62,8 @@ class _PostFrame extends ConsumerWidget {
   final Widget? menu;
   final String text;
 
-  /// In the bucket; null shows the recipe's letter instead.
-  final String? photo;
+  /// In the bucket, several side by side; none shows the recipe's letter.
+  final List<String> photos;
   final String photoTitle;
   final String? photoKey;
 
@@ -156,12 +156,19 @@ class _PostFrame extends ConsumerWidget {
             children: [
               // No photo: a low strip with the recipe's letter.
               AspectRatio(
-                aspectRatio: photo == null ? 3 : 4 / 3,
-                child: RemotePhoto(
-                  remote: photo,
-                  title: photoTitle,
-                  colorKey: photoKey,
-                ),
+                aspectRatio: photos.isEmpty ? 3 : 4 / 3,
+                child: photos.length > 1
+                    ? _PostPhotos(
+                        key: ValueKey(place.id),
+                        photos: photos,
+                        title: photoTitle,
+                        colorKey: photoKey,
+                      )
+                    : RemotePhoto(
+                        remote: photos.firstOrNull,
+                        title: photoTitle,
+                        colorKey: photoKey,
+                      ),
               ),
               if (title case final title?)
                 Padding(
@@ -220,6 +227,115 @@ class _PostFrame extends ConsumerWidget {
               ),
               if (save case final r?) Expanded(child: _SaveButton(recipe: r)),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A post's photos, one at a time (D-360): swipe for the next, with "2/4"
+/// in the corner. A tap goes to what's around it.
+class _PostPhotos extends StatefulWidget {
+  const _PostPhotos({
+    super.key,
+    required this.photos,
+    required this.title,
+    this.colorKey,
+  });
+
+  /// Two or more.
+  final List<String> photos;
+  final String title;
+  final String? colorKey;
+
+  @override
+  State<_PostPhotos> createState() => _PostPhotosState();
+}
+
+class _PostPhotosState extends State<_PostPhotos> {
+  // Scrolled far away and back, it starts at the first again, as `_at` does.
+  final _controller = PageController(keepPage: false);
+  int _at = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = widget.photos.length;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PageView.builder(
+          controller: _controller,
+          // Fetches the next one too, so a swipe finds it there.
+          allowImplicitScrolling: true,
+          onPageChanged: (i) => setState(() => _at = i),
+          itemCount: count,
+          itemBuilder: (_, i) => Semantics(
+            image: true,
+            label: 'Photo ${i + 1} of $count',
+            child: RemotePhoto(
+              remote: widget.photos[i],
+              title: widget.title,
+              colorKey: widget.colorKey,
+            ),
+          ),
+        ),
+        // White on dark in both themes: it lies on a photo.
+        Positioned(
+          top: 8,
+          right: 8,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  child: Text(
+                    '${_at + 1}/$count',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelMedium?.copyWith(color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 8,
+          child: IgnorePointer(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < count; i++)
+                  Container(
+                    width: 6,
+                    height: 6,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i == _at ? Colors.white : Colors.white54,
+                      boxShadow: const [
+                        BoxShadow(color: Colors.black45, blurRadius: 3),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ],
@@ -326,7 +442,7 @@ class MadePostCard extends ConsumerWidget {
             )
           : null,
       text: p.text,
-      photo: p.photo ?? r?.cover,
+      photos: p.photos.isEmpty ? [?r?.cover] : p.photos,
       photoTitle: p.recipeTitle,
       photoKey: r?.cuisine,
       title: r?.title,
@@ -379,7 +495,7 @@ class RecipePostCard extends ConsumerWidget {
         ],
       ),
       detail: suggested ? 'Suggested for you' : _ago(ref, r.createdAt),
-      photo: r.cover,
+      photos: [?r.cover],
       photoTitle: r.title,
       photoKey: r.cuisine,
       title: r.title,

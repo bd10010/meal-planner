@@ -14,7 +14,7 @@ import '../recipe_edit/editor_parts.dart' show PhotoChoice, PhotoChoiceSheet;
 import 'social_parts.dart';
 import 'social_providers.dart';
 
-/// "Share what you made" (5e, D-312): a photo and a line about [recipeId]
+/// "Share what you made" (5e, D-312): photos and a line about [recipeId]
 /// for your friends. Nothing is ever posted without its Post button.
 Future<void> showShareMade(BuildContext context, {required String recipeId}) =>
     showAppSheet<void>(
@@ -23,30 +23,42 @@ Future<void> showShareMade(BuildContext context, {required String recipeId}) =>
       builder: (_) => _ShareMadeSheet(recipeId: recipeId),
     );
 
-/// Gets a photo from the camera or gallery; null when nothing was picked.
-/// Replaced in tests, which have neither.
+/// Gets a photo from the camera, or up to [max] from the gallery; empty when
+/// nothing was picked. Replaced in tests, which have neither.
 final postPhotoPickerProvider =
-    Provider<Future<PostPhoto?> Function(ImageSource)>(
-      (ref) => (source) async {
+    Provider<Future<List<PostPhoto>> Function(ImageSource, {required int max})>(
+      (ref) => (source, {required max}) async {
         // The editor's limits.
-        final picked = await ImagePicker().pickImage(
-          source: source,
-          maxWidth: 1600,
-          imageQuality: 85,
-        );
-        if (picked == null) return null;
-        final dot = picked.name.lastIndexOf('.');
-        final ext = dot < 0 ? '' : picked.name.substring(dot).toLowerCase();
-        return (
-          bytes: await picked.readAsBytes(),
-          // The names the server takes.
-          extension:
-              const {'.jpg', '.jpeg', '.png', '.webp', '.gif'}.contains(ext)
-              ? ext
-              : '.jpg',
-        );
+        const width = 1600.0, quality = 85;
+        final picker = ImagePicker();
+        final picked = source == ImageSource.camera
+            ? [
+                ?await picker.pickImage(
+                  source: source,
+                  maxWidth: width,
+                  imageQuality: quality,
+                ),
+              ]
+            : await picker.pickMultiImage(
+                maxWidth: width,
+                imageQuality: quality,
+                limit: max,
+              );
+        return [
+          for (final p in picked)
+            (bytes: await p.readAsBytes(), extension: _extension(p.name)),
+        ];
       },
     );
+
+/// [name]'s, when it's one the server takes.
+String _extension(String name) {
+  final dot = name.lastIndexOf('.');
+  final ext = dot < 0 ? '' : name.substring(dot).toLowerCase();
+  return const {'.jpg', '.jpeg', '.png', '.webp', '.gif'}.contains(ext)
+      ? ext
+      : '.jpg';
+}
 
 class _ShareMadeSheet extends ConsumerStatefulWidget {
   const _ShareMadeSheet({required this.recipeId});
@@ -61,7 +73,7 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
   final _text = TextEditingController();
   final _draft = PostDraft();
   late final SocialRepository? _social = ref.read(socialRepositoryProvider);
-  PostPhoto? _photo;
+  final _photos = <PostPhoto>[];
   bool _sending = false;
   bool _sent = false;
   String? _problem;
@@ -74,34 +86,35 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
 
   @override
   void dispose() {
-    // Closed without posting: a photo that went up already goes again.
+    // Closed without posting: photos that went up already go again.
     // Still sending: `_send` sees to it.
     if (!_sent && !_sending) unawaited(_social?.dropPost(_draft));
     _text.dispose();
     super.dispose();
   }
 
-  Future<void> _choosePhoto() async {
+  Future<void> _addPhotos() async {
     final choice = await showAppSheet<PhotoChoice>(
       context,
-      builder: (_) => PhotoChoiceSheet(hasPhoto: _photo != null),
+      builder: (_) => const PhotoChoiceSheet(hasPhoto: false),
     );
     if (choice == null || !mounted) return;
-    if (choice == PhotoChoice.remove) {
-      setState(() => _photo = null);
-      return;
-    }
+    final room = maxPostPhotos - _photos.length;
     try {
       final picked = await ref.read(postPhotoPickerProvider)(
         choice == PhotoChoice.camera ? ImageSource.camera : ImageSource.gallery,
+        max: room,
       );
-      if (picked == null || !mounted) return;
+      if (picked.isEmpty || !mounted) return;
       setState(() {
-        _photo = picked;
-        _problem = null;
+        // Not every phone's gallery keeps to the limit.
+        _photos.addAll(picked.take(room));
+        _problem = picked.length > room
+            ? 'A post has up to $maxPostPhotos photos; the rest were left out.'
+            : null;
       });
     } on Object {
-      if (mounted) setState(() => _problem = "Couldn't get the photo.");
+      if (mounted) setState(() => _problem = "Couldn't get the photos.");
     }
   }
 
@@ -122,7 +135,7 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
         _draft,
         recipeId: widget.recipeId,
         text: _text.text,
-        photo: _photo,
+        photos: _photos,
       );
       _sent = true;
     } on SocialException catch (e) {
@@ -168,7 +181,6 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
         r.ownerId == ref.watch(meIdProvider) &&
         r.visibility == RecipeVisibility.private &&
         r.copiedFrom == null;
-    final photo = _photo;
     return SheetScaffold(
       title: 'Share what you made',
       avoidKeyboard: true,
@@ -177,33 +189,59 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
         children: [
           Text(r?.title ?? '', style: theme.textTheme.titleMedium),
           const SizedBox(height: 12),
-          if (photo == null)
+          if (_photos.isEmpty)
             OutlinedButton.icon(
               icon: const Icon(Icons.add_a_photo_outlined),
-              label: const Text('Add a photo'),
-              onPressed: _sending ? null : _choosePhoto,
+              label: const Text('Add photos'),
+              onPressed: _sending ? null : _addPhotos,
             )
           else
-            Semantics(
-              button: true,
-              label: 'Change the photo',
-              child: InkWell(
-                onTap: _sending ? null : _choosePhoto,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    height: 200,
-                    child: Image.memory(
-                      photo.bytes,
-                      fit: BoxFit.cover,
-                      cacheWidth: 1000,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => const Center(
-                        child: Icon(Icons.image_outlined, size: 48),
-                      ),
+            SizedBox(
+              height: _tile,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        for (final (i, photo) in _photos.indexed)
+                          Padding(
+                            key: ObjectKey(photo.bytes),
+                            padding: const EdgeInsets.only(right: 8),
+                            child: _PhotoTile(
+                              photo: photo,
+                              number: i + 1,
+                              onRemove: _sending
+                                  ? null
+                                  : () => setState(() => _photos.remove(photo)),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                ),
+                  // Beside the photos, not after them: always in sight.
+                  if (_photos.length < maxPostPhotos)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: SizedBox(
+                        width: 56,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: _sending ? null : _addPhotos,
+                          child: const Icon(
+                            Icons.add_a_photo_outlined,
+                            semanticLabel: 'Add more photos',
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           const SizedBox(height: 12),
@@ -268,4 +306,59 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
       ),
     );
   }
+}
+
+const _tile = 120.0;
+
+/// One picked photo, with × to take it out.
+class _PhotoTile extends StatelessWidget {
+  const _PhotoTile({
+    required this.photo,
+    required this.number,
+    required this.onRemove,
+  });
+
+  final PostPhoto photo;
+  final int number;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: _tile,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.memory(
+            photo.bytes,
+            semanticLabel: 'Photo $number',
+            fit: BoxFit.cover,
+            cacheWidth: 600,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) =>
+                const Center(child: Icon(Icons.image_outlined, size: 48)),
+          ),
+        ),
+        Align(
+          alignment: Alignment.topRight,
+          child: IconButton(
+            tooltip: 'Remove photo $number',
+            // White on dark in both themes: it lies on a photo.
+            icon: const DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.black54,
+                shape: BoxShape.circle,
+              ),
+              child: Padding(
+                padding: EdgeInsets.all(4),
+                child: Icon(Icons.close, size: 18, color: Colors.white),
+              ),
+            ),
+            onPressed: onRemove,
+          ),
+        ),
+      ],
+    ),
+  );
 }
