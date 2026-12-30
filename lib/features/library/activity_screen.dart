@@ -6,7 +6,9 @@ import 'package:intl/intl.dart';
 import '../../app/router.dart';
 import '../../data/providers.dart';
 import '../../domain/sharing/social.dart';
+import '../plan/plan_providers.dart';
 import '../plan/shared/shared_parts.dart' show PersonAvatar;
+import '../plan/shared/shared_providers.dart';
 import 'comments_sheet.dart';
 import 'social_format.dart';
 import 'social_parts.dart';
@@ -89,8 +91,8 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                   icon: Icons.notifications_none,
                   title: 'Nothing new',
                   text:
-                      'Comments and likes on what you share, and friend '
-                      'requests, show up here.',
+                      'Comments and likes on what you share, friend '
+                      'requests and plan invites show up here.',
                 ),
               AsyncValue(value: (:final lines, newest: _, anyNew: _)?) =>
                 SliverPadding(
@@ -135,6 +137,10 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     ActivityKind.request => (who: name, what: 'wants to be friends'),
     ActivityKind.friends => (who: name, what: 'and you are friends now'),
     ActivityKind.made => (who: name, what: 'made your ${a.recipeTitle}'),
+    ActivityKind.invite => (
+      who: name,
+      what: 'invited you to the plan ${a.planName}',
+    ),
   };
 }
 
@@ -143,7 +149,7 @@ class _ActivityTile extends ConsumerWidget {
 
   final Activity line;
 
-  void _open(BuildContext context) {
+  void _open(BuildContext context, WidgetRef ref) {
     final a = line;
     void open() {
       if (a.postId case final id?) {
@@ -165,6 +171,13 @@ class _ActivityTile extends ConsumerWidget {
         open();
       case ActivityKind.request || ActivityKind.friends:
         if (a.personId case final id?) context.push(Paths.person(id));
+      // Plan → Shared, where it's answered.
+      case ActivityKind.invite:
+        ref.read(planSelectionProvider.notifier).clear();
+        ref.read(planViewProvider.notifier).set(PlanView.period);
+        ref.read(planTabProvider.notifier).set(PlanTab.shared);
+        askPlanInvitesAgain(ref);
+        context.go(Paths.plan);
     }
   }
 
@@ -222,13 +235,13 @@ class _ActivityTile extends ConsumerWidget {
             child: RemotePhoto(remote: a.recipeCover, title: a.recipeTitle),
           ),
         ),
-        ActivityKind.request => Text(
+        ActivityKind.request || ActivityKind.invite => Text(
           'Answer',
           style: TextStyle(color: theme.colorScheme.primary),
         ),
         ActivityKind.friends => null,
       },
-      onTap: () => _open(context),
+      onTap: () => _open(context, ref),
     );
   }
 }

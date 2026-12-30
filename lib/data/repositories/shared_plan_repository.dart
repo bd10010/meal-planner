@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../../domain/planner/aim.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
+import '../../domain/sharing/social.dart' show PlanInvite;
 import '../db/database.dart';
 import '../sharing/shared_meals.dart';
 
@@ -95,6 +96,43 @@ class SharedPlanRepository {
     await _sync.applyServerPlan(row);
     return row['id']! as String;
   }
+
+  // -------------------------------------------------------------------
+  // Inviting friends without a code (5h, D-345).
+
+  /// The invites waiting for your answer, newest first.
+  Future<List<PlanInvite>> invites() async => [
+    if (await _call('my_plan_invites', const {}) case final List list)
+      for (final i in list)
+        if (i is Map) PlanInvite.fromJson(Map<String, Object?>.from(i)),
+  ];
+
+  /// Who has been asked onto [planId] and hasn't answered: profile ids.
+  Future<Set<String>> invited(String planId) async => {
+    if (await _call('plan_invited', {'p_plan': planId}) case final List list)
+      for (final id in list)
+        if (id is String) id,
+  };
+
+  /// Asks a friend onto [planId]; they see it under Plan → Shared.
+  Future<void> invite(String planId, String profileId) =>
+      _call('invite_to_plan', {'p_plan': planId, 'p_profile': profileId});
+
+  Future<void> uninvite(String planId, String profileId) =>
+      _call('uninvite_from_plan', {'p_plan': planId, 'p_profile': profileId});
+
+  /// Yes to an invite: you're on the plan. Returns its id.
+  Future<String> acceptInvite(String inviteId) async {
+    final row = rpcRow(
+      await _call('answer_plan_invite', {'p_invite': inviteId, 'p_yes': true}),
+    );
+    await _sync.applyServerPlan(row);
+    return row['id']! as String;
+  }
+
+  /// No to an invite. Nobody is told.
+  Future<void> declineInvite(String inviteId) =>
+      _call('answer_plan_invite', {'p_invite': inviteId, 'p_yes': false});
 
   /// Leaves [planId]: the dishes you were eating stay on your own plan as
   /// copies (D-273, D-280); the plan and the rest go from this phone.
@@ -539,6 +577,9 @@ class SharedPlanRepository {
     } on SyncRejected catch (e) {
       throw SharedPlanException(switch (e.key) {
         'no_plan' => 'No plan has that code.',
+        'no_invite' => "This invite doesn't count any more.",
+        'not_friends' => "You aren't friends any more. Send a code instead.",
+        'plan_deleted' => 'This plan was deleted.',
         'not_owner' => 'Only the plan\'s owner can do that.',
         'not_member' => "You're not in that plan any more.",
         'owner_cannot_leave' =>

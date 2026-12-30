@@ -2093,6 +2093,17 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 - The text sent with a code now says "Library → Friends → ⋮ → Type a code".
 **Revisit if:** the owner looks for My page somewhere else, such as under More.
 
+## D-345 (2026-12-29) Inviting a friend to a shared plan from the friends list; invites are answered on Plan → Shared (adds to D-281's codes; server change, no schema change)
+**The owner:** "when i invite someone to a shared plan, i want to be able to select from friends list. also, where in app can i see plan invites and incoming friend requests?" Friend requests were already in Library → Friends and the bell; plan invites were nowhere, as an invite was only a text with a code.
+**Claude's choices:**
+- **Invite** (the people strip, ⋮, People, "Made …") opens your friends, each with Invite. A tap asks at once; a tap on Invited takes it back; "On the plan" for who's in it. **Send a code** is under them, for anyone else, as before.
+- **They're asked, not added:** the friend sees "Ben invited you to Game night", No and Join, above whatever Plan → Shared shows (List and Month), one at a time, newest first. A number on the Shared tab, and a line in the bell that leads there.
+- **Anyone on the plan can ask their own friends,** as anyone could already pass the code on. Nobody is told about a No; asking again is allowed.
+- **An invite stops counting** when the plan is deleted or over, or when who asked has left the plan or isn't a friend any more. Joining with the code answers it.
+- Asked of the server when Shared is tapped or pulled down and when the app comes back, like friend requests (D-303). No phone notification (D-310).
+**Rejected:** adding friends without asking (their plan and shopping list would change by itself).
+**Not done:** the same for shared pantries, which still use a code only. Ask the owner.
+
 ## D-355 (2026-12-29) Recipes from a photo (2c): the scanner, the page put in reading order, then the copied-text rules (no schema change)
 **The owner:** "do recipes from a photo". The details are Claude's, within D-004 (on the phone, rules, always a review) and D-026 (photos become text for the same reader).
 **Decision:**

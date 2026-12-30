@@ -14,6 +14,7 @@ import '../features/common/snack.dart';
 import '../features/import/import_screen.dart';
 import '../features/import/received_recipe_screen.dart';
 import '../features/library/social_providers.dart';
+import '../features/plan/shared/shared_providers.dart';
 import '../features/timers/timer_providers.dart';
 import '../features/timers/timer_widgets.dart';
 import '../features/weight/weight_providers.dart';
@@ -70,6 +71,7 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
       ref.read(syncServiceProvider)?.wake();
       // New recipes and friend requests (5d).
       refreshSocialIfOld(ref);
+      askPlanInvitesAgain(ref);
       // New posts and replies (5f).
       refreshBoardsIfOld(ref);
       _refreshTimers();
@@ -155,6 +157,11 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
     // it would change in the middle of that page's build (L-320).
     ref.listenManual(
       socialRepositoryProvider,
+      (_, _) {},
+      fireImmediately: true,
+    );
+    ref.listenManual(
+      sharedPlanRepositoryProvider,
       (_, _) {},
       fireImmediately: true,
     );

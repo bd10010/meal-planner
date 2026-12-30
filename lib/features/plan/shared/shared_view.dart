@@ -5,8 +5,11 @@ import 'package:intl/intl.dart';
 import '../../../data/providers.dart';
 import '../../../domain/planner/day.dart';
 import '../../../domain/planner/plan_enums.dart';
+import '../../../domain/sharing/social.dart' show PlanInvite;
 import '../../calendar/calendar_providers.dart' show Month;
 import '../../common/recipe_photo.dart';
+import '../../common/snack.dart';
+import '../../library/social_providers.dart' show activityCountProvider;
 import '../plan_format.dart';
 import 'shared_format.dart';
 import 'shared_meal_sheet.dart';
@@ -48,7 +51,12 @@ class SharedStart extends ConsumerWidget {
                       color: theme.colorScheme.tertiary,
                     ),
                     const SizedBox(width: 8),
-                    Text('Plan together', style: theme.textTheme.titleMedium),
+                    Flexible(
+                      child: Text(
+                        'Plan together',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -83,6 +91,143 @@ class SharedStart extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// [child] (Plan → Shared, whatever it shows) with a friend's invite above
+/// it: "Ben invited you to Game night", No and Join (5h, D-345). One at a
+/// time, the newest first; the next comes once it's answered.
+class PlanInvitesAbove extends ConsumerStatefulWidget {
+  const PlanInvitesAbove({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<PlanInvitesAbove> createState() => _PlanInvitesAboveState();
+}
+
+class _PlanInvitesAboveState extends ConsumerState<PlanInvitesAbove> {
+  bool _busy = false;
+
+  Future<void> _answer(PlanInvite invite, {required bool yes}) async {
+    final repo = ref.read(sharedPlanRepositoryProvider);
+    if (repo == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      if (yes) {
+        final id = await repo.acceptInvite(invite.id);
+        if (mounted) ref.read(pickedSharedPlanProvider.notifier).pick(id);
+        showSnackOn(messenger, 'Joined ${invite.planName}');
+      } else {
+        await repo.declineInvite(invite.id);
+        showSnackOn(messenger, 'Said no to ${invite.planName}');
+      }
+    } on SharedPlanException catch (e) {
+      showSnackOn(messenger, e.message);
+    }
+    if (!mounted) return;
+    ref
+      ..invalidate(planInvitesProvider)
+      ..invalidate(activityCountProvider);
+    setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final invites = ref.watch(planInvitesProvider).value ?? const [];
+    return Column(
+      children: [
+        if (invites.firstOrNull case final invite?)
+          _InviteCard(
+            invite: invite,
+            more: invites.length - 1,
+            onAnswer: _busy ? null : (yes) => _answer(invite, yes: yes),
+          ),
+        Expanded(child: widget.child),
+      ],
+    );
+  }
+}
+
+class _InviteCard extends StatelessWidget {
+  const _InviteCard({
+    required this.invite,
+    required this.more,
+    required this.onAnswer,
+  });
+
+  final PlanInvite invite;
+
+  /// How many are behind this one.
+  final int more;
+
+  /// Null while an answer is on its way.
+  final ValueChanged<bool>? onAnswer;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final onAnswer = this.onAnswer;
+    final dates = SharedPlanRepository.datesName(invite.start, invite.end);
+    final under = [
+      if (invite.planName != dates) dates,
+      if (more > 0) '$more more after this',
+    ].join(' · ');
+    return Card.filled(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      color: theme.colorScheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                PersonAvatar(profileId: invite.fromId, name: invite.fromName),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${firstName(invite.fromName)} invited you to '
+                        '${invite.planName}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: theme.colorScheme.onSecondaryContainer,
+                        ),
+                      ),
+                      if (under.isNotEmpty)
+                        Text(
+                          under,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSecondaryContainer,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: onAnswer == null ? null : () => onAnswer(false),
+                  child: const Text('No'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: onAnswer == null ? null : () => onAnswer(true),
+                  child: const Text('Join'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

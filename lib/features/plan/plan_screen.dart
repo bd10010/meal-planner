@@ -335,21 +335,34 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   }
 
   /// Mine | Shared, 40 dp, text only (PLAN_5c1).
-  Widget _tabBar() => SizedBox(
-    height: 40,
-    child: TabBar(
-      controller: _tabs,
-      tabs: const [
-        Tab(height: 40, text: 'Mine'),
-        Tab(height: 40, text: 'Shared'),
-      ],
-      onTap: (i) {
-        // Selected dishes belong to the tab they were picked on.
-        ref.read(planSelectionProvider.notifier).clear();
-        ref.read(planTabProvider.notifier).set(PlanTab.values[i]);
-      },
-    ),
-  );
+  Widget _tabBar() {
+    final invites = ref.watch(planInvitesProvider).value?.length ?? 0;
+    return SizedBox(
+      height: 40,
+      child: TabBar(
+        controller: _tabs,
+        tabs: [
+          const Tab(height: 40, text: 'Mine'),
+          // How many friends ask you onto their plans (D-345).
+          Tab(
+            height: 40,
+            child: Badge.count(
+              count: invites,
+              isLabelVisible: invites > 0,
+              offset: const Offset(14, -4),
+              child: const Text('Shared'),
+            ),
+          ),
+        ],
+        onTap: (i) {
+          // Selected dishes belong to the tab they were picked on.
+          ref.read(planSelectionProvider.notifier).clear();
+          ref.read(planTabProvider.notifier).set(PlanTab.values[i]);
+          askPlanInvitesAgain(ref);
+        },
+      ),
+    );
+  }
 
   /// The tab row, then [bar] (a period's or a shared plan's) under it.
   PreferredSizeWidget _bottom(Widget? bar) => PreferredSize(
@@ -382,7 +395,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       ),
       (PlanTab.shared, true) => Scaffold(
         appBar: AppBar(title: const _PlanTitle(), bottom: _bottom(null)),
-        body: const SharedMonthView(),
+        body: const PlanInvitesAbove(child: SharedMonthView()),
       ),
       (PlanTab.mine, false) => _minePage(),
       (PlanTab.shared, false) => _sharedPage(),
@@ -582,28 +595,32 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               ],
               bottom: bottom,
             ),
-      body: repo == null || plans == null || shown == null
-          ? (plans == null && repo != null
-                ? const SizedBox.shrink()
-                : SharedStart(
-                    onNew: () => _newSharedPlan(repo!),
-                    onJoin: () => _joinSharedPlan(repo!),
-                  ))
-          : Column(
-              children: [
-                PeopleStrip(plan: shown),
-                Expanded(
-                  child: meals == null
-                      ? const SizedBox.shrink()
-                      : RefreshIndicator(
-                          onRefresh: () =>
-                              ref.read(syncServiceProvider)?.syncNow() ??
-                              Future.value(),
-                          child: _sharedDays(shown, meals, today, selection),
-                        ),
-                ),
-              ],
-            ),
+      body: PlanInvitesAbove(
+        child: repo == null || plans == null || shown == null
+            ? (plans == null && repo != null
+                  ? const SizedBox.shrink()
+                  : SharedStart(
+                      onNew: () => _newSharedPlan(repo!),
+                      onJoin: () => _joinSharedPlan(repo!),
+                    ))
+            : Column(
+                children: [
+                  PeopleStrip(plan: shown),
+                  Expanded(
+                    child: meals == null
+                        ? const SizedBox.shrink()
+                        : RefreshIndicator(
+                            onRefresh: () {
+                              askPlanInvitesAgain(ref);
+                              return ref.read(syncServiceProvider)?.syncNow() ??
+                                  Future.value();
+                            },
+                            child: _sharedDays(shown, meals, today, selection),
+                          ),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 
