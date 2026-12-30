@@ -22,8 +22,10 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | `phase-5f-board-photos` (D-370 to D-374), after board search and post photos | `_boardphotos` | server: `20261230500000_board_photos.sql`, after the two above |
 | `phase-5i-home-plus` (D-365 to D-369) | `_plus` | no |
 
+- **Where they are:** no branch has been merged. **Friends menu** is finished at `00dd9ff` (D-340), full run still to do. **Home plus** is coded, full run still to do. **Tile counts** passed all 1300 at `71bcde2`, then went on hold: the owner asked for the numbers on their own recipes too, so it needs another full run.
+- **Friends menu, on the emulator:** Friends with a friend shows only people, ⋮ at the top right. In it: Send my code opens Android's share sheet (the text says "Library → Friends → ⋮ → Type a code"); Type a code opens the box with the keyboard; Make a new code asks first (Cancel is enough); My page opens and back returns to Friends. The ⋮ on Mine still has the sample recipes; Home and Explore have none.
 - **Next free doc numbers: D-375 and L-375** (CLAUDE.md still says 365).
-- **Full test runs go by turns** given out by this session (the PC had 0.9 GB of memory free at 23:22): board search, then recipes from photos, then whoever asks.
+- **Full test runs go by turns** given out by this session (the PC had 0.9 GB of memory free at 23:22): board search, recipes from photos (skipped if not finished), home plus, friends menu, then whoever asks.
 - **Likely conflicts:** `library_screen.dart` (friends menu, recipes from photos, home plus, which renames the Library's Mine to "My recipes") and `feed_parts.dart` (tile counts, post photos).
 - **Next steps:** when 3 to 5 are ready, make a combined branch from `main` in a worktree of its own, merge them one at a time, run the whole suite, then the server migrations in date order (the owner's OK first), one x86_64 split build on the emulator, fixes, `main`, and the phone with the owner's OK.
 
