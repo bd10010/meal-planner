@@ -13,16 +13,12 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **Found and fixed there (D-356, L-357):** Android's text recognition read 1½ teaspoons as "12". ML Kit's own readings are fixtures now, and doubtful amounts are named in the notice.
 - **Not tried on a device:** "+" on Shopping without a period (the emulator has one; only tests), Send my code's share sheet, Make a new code, Add a version from a photo, a real camera on a real page.
 - **To ask the owner some time:** Home's "+" lies over a post's Comment button at some scroll positions.
-- **The phone build is ready, not installed** (the phone wasn't plugged in; the owner's OK is needed): `B:\Personal\Meal-Plan_combined\build\app\outputs\flutter-apk\app-arm64-v8a-release.apk`, code of `4b8c852`, SHA-1 `76b6ee92…e274e7`, the phone's signer. `adb -s R5GL40DL5CR install -r` (L-284). A round 2 build in that folder overwrites it.
-- **Round 2:**
-  - **Post photos** `ebdd8e8`, **plan invites** `c2e63a7`: finished, each needs its migration.
-  - **Leftovers** `2c29e5e` (v26): one test's fix never run.
-  - **Board photos** `ced1fe5`, **person posts** `0e090a0`: tests never run; each needs its migration.
-  - **Recipe menu** `9e950ad` (it was uncommitted, saved as in progress): `timers_test`, `versions_test` and analyze never run.
-- **Server: none of the four new migrations is applied, and the owner hasn't been asked yet.** Order: 300000 post photos, 400000 plan invites, 500000 board photos, 600000 person posts. Tried and rolled back: post photos, and post photos with board photos. Plan invites and person posts: no trial known; try them first (L-312).
+- **Round 1 is on the phone since 09:49:54** (the owner: "yes to both, phone is plugged in"): code of `4b8c852`, SHA-1 `76b6ee92…e274e7`, the same on the phone, `firstInstallTime` kept. Not opened there by Claude. A copy: `B:\Personal\Meal-Plan_combined\scratch\phone_r1\`.
+- **Server: all four new migrations are applied** (the same yes; `db push`): 300000 post photos, 400000 plan invites, 500000 board photos, 600000 person posts. All 9 check files passed in a rolled-back trial before it and on the live server after it (490 checks). `db advisors`: only the app's own functions and the known password note. The owner's post with its photo and their 3 board posts are still there. **This replaces every "server NOT applied" below.** The app on the phone skips bell lines it doesn't know, so invites don't break it.
+- **Round 2 is on `combined-2026-12-30`** (worktree `B:\Personal\Meal-Plan_combined`, from `main`; **schema v26**, from leftovers): post photos, plan invites, leftovers, board photos, person posts, recipe menu. The first full run found a crash on leaving someone's page (fixed, L-395 on that branch).
 - **Next steps:**
-  1. The phone, with the owner's OK and the phone plugged in. Then their try, by the scenes in the sections below.
-  2. Round 2 on a new combined branch from `main`: finish the unfinished four, merge, one full run, trial the migrations, ask the owner, then the emulator, `main` and the phone.
+  1. Round 2: the full run has to pass, then the x86_64 build on the emulator (what to look at: the section below and those on the branch), fixes, `main`, and the phone with the owner's OK. After v26 no v25 build can go back on.
+  2. The owner's try of round 1, by the scenes in the sections below.
 
 ## Status as of 2026-12-29, late (session "Recipes from photos": 2c built; not on a device; D-355)
 - **The owner:** "do recipes from a photo". Built as D-355: Library → "+" → From a photo, and Add a version → From a photo.
