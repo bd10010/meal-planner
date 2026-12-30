@@ -1622,7 +1622,7 @@ Entry format:
   - **Friends.**
   - **Everyone.**
   - `RecipeVisibility` gets a `friends` value (enums are stored by name, so no migration, D-020). What's in a shared group (5c) is seen by its members.
-- **Never online:** the food log and weight (D-063), receipts and their text, the pantry (until the owner asks for a shared one, 5c), the phone's settings (`app_settings`), timers.
+- **Never online:** the food log and weight (D-063), receipts and their text (amended by D-410: the food prices on them are, without the receipt), the pantry (until the owner asks for a shared one, 5c), the phone's settings (`app_settings`), timers.
 - **No online backup of "Only me" data for now.** The owner didn't choose one: ask again once accounts exist (5e). 1g's zip is the offline backup.
 - **Signed out, the app works as now.** An account is needed only to share with a group or friends.
 
@@ -2273,6 +2273,22 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 - **The proposed plan:** Regenerate was an unlabelled ↻ at the top; it's a button with its name beside Save plan. Swapping a dish is ⇄ (it was the shuffle icon, which doesn't say that only this dish changes); ✨ suggests a dish where there's none.
 - **Empty Foods pages** have a button that adds the starter foods, which was only in ⋮. More → Progress has a line chart (it was a scale, but it's nutrition too). A food you added has the egg of Foods, not a person.
 **Rejected:** ⓘ on everything: a label that needs one gets a better name first.
+
+## D-410 (2026-12-30) Receipts set what food costs, by themselves, and everyone's receipts move the default (amends D-081, D-270; server change, no schema change)
+**The owner:** "their price, or the price of fast/restaurant food, might also be updated by other users … maybe have like a rolling average that discards old values", then "more accurate prices will come from receipts, so when scan a receipt, automatically update default value". Asked with a scene (Tue 5 Jan, a bell pepper for $1.29, the app had guessed $0.57) whether it should count for everyone: **"yes, help set default. note that the price will be a rough approximation because it will be different across different stores and brands … but having that rough estimate is better than no estimate"**.
+- **Which price counts, first to last:** one typed on the owner's own food (as before) → the owner's receipts → other people's → the built-in one (D-081). The built-in foods keep their nutrition; only the price moves.
+- **The owner's receipts:** the middle (median) of the newest 5 purchases of a food in the last year, so one sale doesn't throw it off. Nothing to tap. Undo of a receipt takes it back.
+- **The app's single items** (D-130: Banana, 2% milk …) follow their food's price while they still have the one the app gave them; one the owner typed stays. `item_prices` in `app_settings` says which prices are the app's.
+- **A line's price per kilogram** (`paidPrice`, `lib/domain/nutrition/receipt_prices.dart`): from its weight, volume or count; with no amount, one usual package of the food. **Left out when too far from the built-in price:** more than 4 times either way with a weight, volume or a printed count of pieces; 3 for one piece (a $1.29 pepper is 2.3 times the built-in one, D-060; a $3.99 bag of onions read as one onion is 13); 2 when the package size is a guess. On the owner's receipt of 18 Dec, 15 of 18 lines set a price; chives, a bag of potatoes and beef patties (matched as steak) are left out.
+- **Everyone's** (`price_reports`, `share_prices`, `food_prices` in `20261231000000_food_prices.sql`): while signed in, the phone sends its food, store, month and price per kilogram for this month and the five before. **Not sent:** the receipt, the day, what was printed, a store that isn't one of the app's known names (a typed one could say where somebody lives), wine, beer and liquor.
+- **A shared price counts only once two OTHER people bought the food** (Claude's choice, told to the owner): with one, you could tell whose receipt it was and that they bought it. Your own never counts in what you're told. **This protects against a look, not against trying:** someone with two accounts can send a price from one and work out the third person's from the middle. Each person counts once, with their newest month; the middle is taken. The phone then moves the built-in price towards it: the built-in one weighs as two people (one when it's a guess, D-081), and a price over 4 times off is ignored.
+- **On until turned off:** More → Account → "Share my food prices"; off removes what was sent. The receipt's review says that prices are shared, while they are.
+- The phone sends its whole set each time it changed, so nothing needs a queue, and asks for others' once in 20 hours. **A person with two phones that both have receipts: the last one to send wins** (rare; revisit if it happens).
+- **More → Foods** says "from your receipts" or "from people's receipts" next to a price.
+**Rejected:** averaging nutrition: a different kind or brand isn't a correction, and USDA's numbers don't go out of date. A chain's new menu is a jump, so an average would be wrong for both. Averaging in the odd price with the rest (the middle ignores it).
+**Not built, told to the owner:** nutrition fixes ("Suggest a fix" for basic foods; for fast food, the new number once two people entered the same), restaurant prices (receipts are only read for groceries), and **the owner's "later thing": tap almonds in More and see prices by store and brand**. The store is already kept on the server for it; brands aren't, as receipts often don't print them.
+- **Receipts already scanned** in the last six months are sent too, the first time a signed-in phone runs a build with this.
+**Revisit if:** prices look off for a food (first check which package size it assumed); more people join (raise the 2 in `food_prices`); or there are enough people for prices by area.
 
 ## D-425 (2026-12-30) No help cards above content that already works without them
 **The owner:** "not fan of the help bubbles like "nothing planned yet"...".
