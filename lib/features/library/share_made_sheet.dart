@@ -138,6 +138,15 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
     return SheetScaffold(
       title: 'Share what you made',
       avoidKeyboard: true,
+      footer: FilledButton(
+        onPressed: _sending || r == null ? null : _send,
+        child: _sending
+            ? const SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Text('Post'),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -201,16 +210,6 @@ class _ShareMadeSheetState extends ConsumerState<_ShareMadeSheet> {
                 ),
               ),
             ),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: _sending || r == null ? null : _send,
-            child: _sending
-                ? const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Post'),
-          ),
         ],
       ),
     );

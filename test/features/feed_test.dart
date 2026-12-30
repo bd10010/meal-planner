@@ -214,6 +214,17 @@ void main() {
     expect(find.byTooltip('Remove photo 2'), findsOneWidget);
     expect(find.byTooltip('Remove photo 3'), findsNothing);
 
+    // Post stays in reach with the keyboard up (it takes 300 dp).
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 300 * tester.view.devicePixelRatio,
+    );
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(find.text('Post').hitTestable(), findsOneWidget);
+    expect(tester.getRect(find.text('Post')).bottom, lessThan(832 - 300));
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+
     // A gallery that doesn't keep to the limit.
     picked = 12;
     await add(more);
