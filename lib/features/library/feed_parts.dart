@@ -560,16 +560,7 @@ class _SmallTile extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: muted,
               ),
-            SocialCounts(
-              likes:
-                  (ref.watch(likeChangesProvider.select((l) => l[r.id])) ??
-                          r.likes)
-                      .count,
-              comments:
-                  ref.watch(commentCountsProvider.select((c) => c[r.id])) ??
-                  r.comments,
-              views: r.views,
-            ),
+            RecipeTileCounts(recipe: r),
           ],
         ),
       ),

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
+import 'package:meal_planner/features/library/social_parts.dart';
 
 import '../helpers.dart';
 import '../social_app.dart';
@@ -158,6 +159,49 @@ void main() {
     await pressBack(tester);
     await settle(tester);
     expect(find.bySemanticsLabel(RegExp('1 comment')), findsOneWidget);
+  });
+
+  testWidgets('every tile says its views, likes and comments, also at 0; '
+      'opening one counts at once', (tester) async {
+    await SocialApp.pump(tester, before: joCooks);
+    Finder counts(String text) => find.bySemanticsLabel(RegExp('$text\$'));
+    // Home's small tiles, in a sideways row.
+    await homeDownTo(tester, find.text('For you'));
+    expect(counts('0 views, 0 likes, 0 comments'), findsWidgets);
+    await libraryTab(tester, 'Explore');
+    expect(counts('0 views, 0 likes, 0 comments'), findsNWidgets(4));
+
+    await tester.ensureVisible(find.text('Chili'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chili'));
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel(RegExp('^Like')));
+    await settle(tester);
+    await pressBack(tester);
+    await settle(tester);
+    expect(counts('1 view, 1 like, 0 comments'), findsOneWidget);
+    expect(counts('0 views, 0 likes, 0 comments'), findsNWidgets(3));
+  });
+
+  testWidgets('big numbers and big text stay whole on a tile', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 144,
+            child: SocialCounts(views: 12400, likes: 1240, comments: 999),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    final box = tester.getRect(find.byType(SocialCounts));
+    for (final n in ['12k', '1.2k', '999']) {
+      final at = tester.getRect(find.text(n));
+      expect(at.right, lessThanOrEqualTo(box.right + 0.01), reason: n);
+    }
   });
 
   testWidgets('offline, a comment stays in the box and says why; sent again '

@@ -218,6 +218,24 @@ class CommentCounts extends Notifier<Map<String, int>> {
   }
 }
 
+/// How many people opened recipes, as last seen on their pages: opening
+/// one counts a view the lists don't have yet.
+final viewCountsProvider = NotifierProvider<ViewCounts, Map<String, int>>(
+  ViewCounts.new,
+);
+
+class ViewCounts extends Notifier<Map<String, int>> {
+  @override
+  Map<String, int> build() {
+    ref.watch(socialRepositoryProvider);
+    return const {};
+  }
+
+  void put(String id, int count) {
+    if (state[id] != count) state = {...state, id: count};
+  }
+}
+
 /// A bucket photo's path on this phone, fetched the first time.
 final remotePhotoProvider = FutureProvider.autoDispose.family<String?, String>(
   retry: _noRetry,
