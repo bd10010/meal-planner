@@ -145,6 +145,14 @@ class SocialRepository {
     return out;
   }
 
+  /// [profileId]'s, newest first: only a friend's, or your own (D-395).
+  Future<List<MadePost>> personPosts(String profileId) async => [
+    for (final p in _list(
+      await _call('person_posts', {'p_profile': profileId}),
+    ))
+      MadePost.fromJson(p),
+  ];
+
   Future<MadePost> openPost(String id) async =>
       MadePost.fromJson(_map(await _call('open_post', {'p_post': id})));
 

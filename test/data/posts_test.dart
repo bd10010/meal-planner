@@ -79,6 +79,30 @@ void main() {
     expect(await ben.backend.downloadPhoto(sent.photo!), isNull);
   });
 
+  test("a friend's page has their posts alone, newest first; a stranger's "
+      'none (D-395)', () async {
+    final tea = await sam.recipe('Tea');
+    final soup = await sam.recipe('Soup');
+    final bread = await jo.recipe('Bread');
+    await sam.sync.syncNow();
+    await sam.social.sendPost(PostDraft(), recipeId: tea);
+    await jo.social.sendPost(PostDraft(), recipeId: bread);
+    final gone = await sam.social.sendPost(PostDraft(), recipeId: tea);
+    await sam.social.removePost(gone.id);
+    await sam.social.sendPost(PostDraft(), recipeId: soup);
+
+    Future<List<String>> on(Phone viewer, String page) async => [
+      for (final p in await viewer.social.personPosts(page)) p.recipeTitle,
+    ];
+    expect(await on(ben, 'p-sam'), ['Soup', 'Tea']);
+    expect(await on(sam, 'p-sam'), ['Soup', 'Tea']);
+    expect(await on(sam, 'p-jo'), ['Bread']);
+    // Friends of a friend.
+    expect(await on(ben, 'p-jo'), isEmpty);
+    await ben.social.remove('p-sam');
+    expect(await on(ben, 'p-sam'), isEmpty);
+  });
+
   test('an Only me recipe: friends see its name, not the recipe', () async {
     final id = await sam.recipe('Secret soup');
     await sam.recipes.setVisibility([id], RecipeVisibility.private);

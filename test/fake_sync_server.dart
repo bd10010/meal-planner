@@ -510,6 +510,7 @@ class FakeSyncServer {
     'set_account_private',
     'set_username',
     'friend_posts',
+    'person_posts',
     'open_post',
     'add_post',
     'remove_post',
@@ -567,10 +568,12 @@ class FakeSyncServer {
 
     final other = p['p_profile'] as String?;
     switch (name) {
-      case 'friend_posts':
+      case 'friend_posts' || 'person_posts':
         return [
           for (final t in posts.values)
-            if (_canSeePost(t, me)) _postCard(user, t, me),
+            if ((name == 'friend_posts' || t['author_id'] == other) &&
+                _canSeePost(t, me))
+              _postCard(user, t, me),
         ]..sort((a, b) => '${b['created_at']}'.compareTo('${a['created_at']}'));
       case 'open_post':
         return _postCard(user, post(p['p_post']), me);

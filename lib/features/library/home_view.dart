@@ -118,13 +118,13 @@ class LibraryHomeView extends ConsumerWidget {
           itemBuilder: (context, i) => Column(
             key: ValueKey(_keyOf(items[i])),
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [const _Gap(), _item(context, ref, items[i])],
+            children: [const FeedGap(), _item(context, ref, items[i])],
           ),
         ),
         SliverToBoxAdapter(
           child: Column(
             children: [
-              const _Gap(),
+              const FeedGap(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 24, 16, 96),
                 child: OutlinedButton.icon(
@@ -179,9 +179,9 @@ class LibraryHomeView extends ConsumerWidget {
       };
 }
 
-/// Between two posts.
-class _Gap extends StatelessWidget {
-  const _Gap();
+/// Between two posts, on people's pages too.
+class FeedGap extends StatelessWidget {
+  const FeedGap();
 
   @override
   Widget build(BuildContext context) => ColoredBox(
