@@ -5,6 +5,7 @@ import '../../data/providers.dart';
 import '../../data/seed/starter_bought.dart';
 import '../../domain/nutrition/own_food.dart';
 import '../common/money.dart';
+import '../common/settings_parts.dart';
 import '../common/snack.dart';
 import 'foods_tab_bar.dart';
 import 'own_food_sheet.dart';
@@ -20,15 +21,15 @@ String boughtSummary(OwnFood f) {
   ].join('\u00a0· ');
 }
 
-/// The heading a bought food is listed under: its place, else "Any
+/// The heading a bought food is listed under: its place, else "Grocery
 /// store" or "Other restaurants".
 String boughtPlace(OwnFood f) => f.place.trim().isNotEmpty
     ? f.place.trim()
     : f.isRestaurant
     ? 'Other restaurants'
-    : 'Any store';
+    : 'Grocery store';
 
-/// More → Foods → Restaurant & store (D-180, D-375): food bought ready to eat, by
+/// More → Foods → Takeout & ready-made (D-180, D-375): food bought ready to eat, by
 /// place, with its numbers per serving; a search, tap to change, swipe to
 /// delete (with Undo), + to add.
 class BoughtFoodsScreen extends ConsumerStatefulWidget {
@@ -80,9 +81,9 @@ class _BoughtFoodsScreenState extends ConsumerState<BoughtFoodsScreen> {
         bottom: const FoodsTabBar(),
       ),
       floatingActionButton: FloatingActionButton(
-        // As My foods' button.
+        // As Ingredients' button.
         heroTag: null,
-        tooltip: 'Add restaurant or store food',
+        tooltip: 'Add takeout or ready-made food',
         onPressed: () => showOwnFoodSheet(
           context,
           bought: BoughtFrom.restaurant,
@@ -93,16 +94,20 @@ class _BoughtFoodsScreenState extends ConsumerState<BoughtFoodsScreen> {
       body: all == null
           ? const Center(child: CircularProgressIndicator())
           : all.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(
-                  'Food you buy ready to eat shows here, with its '
-                  'nutrition, so logging it is one tap. Add one with +; '
-                  'the ⋮ menu adds common fast food and ready meals.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyLarge?.copyWith(color: muted),
-                ),
+          ? SingleChildScrollView(
+              child: EmptyPage(
+                icon: Icons.takeout_dining_outlined,
+                title: 'No takeout or ready-made food yet',
+                text:
+                    'Add what you buy with +, and logging it is one tap. Or '
+                    'start with popular fast food and frozen meals.',
+                actions: [
+                  FilledButton.tonalIcon(
+                    icon: const Icon(Icons.playlist_add),
+                    label: const Text('Add popular foods'),
+                    onPressed: () => _addPopular(context, ref),
+                  ),
+                ],
               ),
             )
           : ListView(
@@ -213,53 +218,48 @@ class _BoughtTile extends ConsumerWidget {
   }
 }
 
-enum _MenuAction { addStarters, removeStarters }
+String _popularFoods(int n) => n == 1 ? '1 popular food' : '$n popular foods';
 
-/// The app bar's ⋮ menu: add or remove the common restaurant and store
-/// food (D-180), as My foods' single items (D-130).
+/// Adds the fast food and ready meals the app has ready (D-180).
+Future<void> _addPopular(BuildContext context, WidgetRef ref) async {
+  final repo = ref.read(ownFoodRepositoryProvider);
+  final messenger = ScaffoldMessenger.of(context);
+  final added = await addStarterBought(repo);
+  showSnackOn(
+    messenger,
+    added == 0
+        ? 'The popular foods are all here already'
+        : 'Added ${_popularFoods(added)}',
+  );
+}
+
+Future<void> _removePopular(BuildContext context, WidgetRef ref) async {
+  final repo = ref.read(ownFoodRepositoryProvider);
+  final messenger = ScaffoldMessenger.of(context);
+  final ids = await removeStarterBought(repo);
+  showSnackOn(
+    messenger,
+    ids.isEmpty
+        ? 'There are no popular foods to remove'
+        : 'Removed ${_popularFoods(ids.length)}',
+    actionLabel: ids.isEmpty ? null : 'Undo',
+    onAction: () => repo.restoreAll(ids),
+  );
+}
+
+/// The app bar's ⋮ menu: add or remove the popular foods (D-180, D-405),
+/// as Ingredients' simple foods (D-130).
 class _BoughtMenu extends ConsumerWidget {
   const _BoughtMenu();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    String foods(int n) => n == 1 ? '1 food' : '$n foods';
-    return PopupMenuButton<_MenuAction>(
-      onSelected: (action) async {
-        final repo = ref.read(ownFoodRepositoryProvider);
-        final messenger = ScaffoldMessenger.of(context);
-        switch (action) {
-          case _MenuAction.addStarters:
-            final added = await addStarterBought(repo);
-            showSnackOn(
-              messenger,
-              added == 0
-                  ? 'The common foods are all here already'
-                  : 'Added ${foods(added)}',
-            );
-          case _MenuAction.removeStarters:
-            final ids = await removeStarterBought(repo);
-            showSnackOn(
-              messenger,
-              ids.isEmpty
-                  ? 'There are no common foods to remove'
-                  : 'Removed ${foods(ids.length)}',
-              actionLabel: ids.isEmpty ? null : 'Undo',
-              onAction: () => repo.restoreAll(ids),
-            );
-        }
-      },
-      itemBuilder: (context) => const [
-        PopupMenuItem(
-          value: _MenuAction.addStarters,
-          child: Text('Add common foods'),
-        ),
-        PopupMenuItem(
-          value: _MenuAction.removeStarters,
-          child: Text('Remove common foods'),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => ReadyFoodsMenu(
+    add: 'Add popular foods',
+    examples: 'McDonald’s, Chipotle, frozen pizza',
+    onAdd: () => _addPopular(context, ref),
+    remove: 'Remove popular foods',
+    onRemove: () => _removePopular(context, ref),
+  );
 }
 
 /// [text] for matching a search: lower case, no apostrophes ("mcdonalds"

@@ -78,7 +78,7 @@ String? ownFoodMealsText(OwnFood f) {
   final list = names.length == 1
       ? names.single
       : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
-  return f.isDrink ? 'A drink for $list' : 'Planned for $list';
+  return f.isDrink ? 'A drink for $list' : 'Good for $list';
 }
 
 class OwnFoodSheet extends ConsumerStatefulWidget {
@@ -584,7 +584,7 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
                 ],
               ),
               const SizedBox(height: 8),
-              // A single item a plan can use (D-108).
+              // A simple food a plan can use (D-108).
               _restaurant
                   ? const SectionHeading(
                       'Plan it for',
@@ -594,11 +594,13 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
                           'none to add it only yourself, with a meal\'s +.',
                     )
                   : const SectionHeading(
-                      'Plan as a single item',
+                      'Plan it for',
                       info:
                           'Generate can add it as a side at the meals you '
-                          'pick here, or make a whole meal of single items '
-                          '(Plan settings → a meal → Main dish).',
+                          'pick here, or make a meal of simple foods like it '
+                          '(Plan settings → a meal → Main dish).\n'
+                          'Pick none and it only comes with recipes that '
+                          'list it as a side.',
                     ),
               const SizedBox(height: 4),
               Wrap(
@@ -623,9 +625,7 @@ class _OwnFoodSheetState extends ConsumerState<OwnFoodSheet> {
                   key: const Key('own-drink'),
                   contentPadding: EdgeInsets.zero,
                   title: const Text("It's a drink"),
-                  subtitle: const Text(
-                    "Plans add it as a meal's drink, not as a side.",
-                  ),
+                  subtitle: const Text('Planned as a drink, not a side'),
                   value: _drink,
                   onChanged: (v) => setState(() => _drink = v),
                 ),

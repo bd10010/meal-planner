@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// The tabs of More → Foods (D-375): the owner's own foods with the
-/// app's, and food bought ready to eat.
+/// The tabs of More → Foods (D-375, named in D-405): what goes into a meal,
+/// built in or added, and food bought ready to eat.
 enum FoodsTab { mine, bought }
 
-/// The one shown, kept while the app runs; the app starts on My foods.
+/// The one shown, kept while the app runs; the app starts on
+/// Ingredients.
 final foodsTabProvider = NotifierProvider<FoodsTabChoice, FoodsTab>(
   FoodsTabChoice.new,
 );
@@ -17,8 +18,57 @@ class FoodsTabChoice extends Notifier<FoodsTab> {
   void set(FoodsTab tab) => state = tab;
 }
 
-/// My foods | Restaurant & store, 40 dp, text only, as Shopping's List |
-/// Pantry: the `bottom` of both screens' app bars. By a tap only: a swipe
+/// Either tab's ⋮: put in the foods the app has ready, or take them out
+/// again, each with a line on what they are (D-405).
+class ReadyFoodsMenu extends StatelessWidget {
+  const ReadyFoodsMenu({
+    super.key,
+    required this.add,
+    required this.examples,
+    required this.onAdd,
+    required this.remove,
+    required this.onRemove,
+  });
+
+  final String add;
+  final String examples;
+  final VoidCallback onAdd;
+  final String remove;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    PopupMenuItem<VoidCallback> item(
+      VoidCallback run,
+      IconData icon,
+      String title,
+      String subtitle,
+    ) => PopupMenuItem(
+      value: run,
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: Text(subtitle),
+      ),
+    );
+    return PopupMenuButton<VoidCallback>(
+      onSelected: (run) => run(),
+      itemBuilder: (_) => [
+        item(onAdd, Icons.playlist_add, add, examples),
+        item(
+          onRemove,
+          Icons.playlist_remove,
+          remove,
+          'Only the ones the app added',
+        ),
+      ],
+    );
+  }
+}
+
+/// Ingredients | Takeout & ready-made, 40 dp, text only, as Shopping's
+/// List | Pantry: the `bottom` of both screens' app bars. By a tap only: a swipe
 /// deletes a food.
 class FoodsTabBar extends ConsumerStatefulWidget
     implements PreferredSizeWidget {
@@ -58,8 +108,8 @@ class _FoodsTabBarState extends ConsumerState<FoodsTabBar>
     child: TabBar(
       controller: _tabs,
       tabs: const [
-        Tab(height: 40, text: 'My foods'),
-        Tab(height: 40, text: 'Restaurant & store'),
+        Tab(height: 40, text: 'Ingredients'),
+        Tab(height: 40, text: 'Takeout & ready-made'),
       ],
       onTap: (i) => ref.read(foodsTabProvider.notifier).set(FoodsTab.values[i]),
     ),

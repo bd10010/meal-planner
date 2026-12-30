@@ -1530,7 +1530,7 @@ PlanResult generatePlan({
       }
       madeOfItems = items.isNotEmpty;
       if (!madeOfItems && dishes.mainFrom == MainFrom.items) {
-        warnings.add('No single items fit ${_mealOn(key)}.');
+        warnings.add('No simple foods fit ${_mealOn(key)}.');
       }
     }
 

@@ -141,7 +141,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                         "Regenerate won't replace it",
                       ),
               item(
-                Icons.shuffle,
+                draft == null ? Icons.auto_awesome : Icons.swap_horiz,
                 draft == null
                     ? 'Suggest a meal'
                     : draft.mode == MealMode.leftovers
@@ -281,23 +281,14 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(periodRange(_e.period)),
-        actions: [
-          IconButton(
-            tooltip: 'Regenerate',
-            icon: const Icon(Icons.refresh),
-            onPressed: _regenerate,
-          ),
-        ],
-      ),
+      appBar: AppBar(title: Text(periodRange(_e.period))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
           Text(
             '${plural(_e.period.length, 'day')}'
             '${_e.period.start == today ? ' from today' : ''}. Tap a dish '
-            'to lock, swap or remove it.',
+            'to change it.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -376,10 +367,25 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: FilledButton.icon(
-            icon: const Icon(Icons.check),
-            label: const Text('Save plan'),
-            onPressed: _saving ? null : _save,
+          child: Row(
+            children: [
+              // Half the row each, as Settings and Generate before this.
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Regenerate'),
+                  onPressed: _saving ? null : _regenerate,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.check),
+                  label: const Text('Save plan'),
+                  onPressed: _saving ? null : _save,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -420,7 +426,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
             subtitle: Text(slot.label),
             trailing: IconButton(
               tooltip: 'Suggest a meal',
-              icon: const Icon(Icons.shuffle),
+              icon: const Icon(Icons.auto_awesome),
               onPressed: () => _another((day, slot, 0), today),
             ),
             onTap: () => _mealSheet((day, slot, 0), today),
@@ -521,7 +527,7 @@ class _DraftRow extends StatelessWidget {
                 : draft.course == DishCourse.main
                 ? 'Swap'
                 : 'Swap ${draft.course.label.toLowerCase()}',
-            icon: const Icon(Icons.shuffle),
+            icon: const Icon(Icons.swap_horiz),
             onPressed: onAnother,
           ),
         ],
