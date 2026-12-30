@@ -155,7 +155,7 @@ void main() {
     );
     await tester.tap(navTab('More'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('My foods'));
+    await tester.tap(find.text('Foods'));
     await tester.pumpAndSettle();
     expect(find.text('Oat milk'), findsOneWidget);
     expect(
@@ -188,7 +188,7 @@ void main() {
     final db = await pumpApp(tester);
     await tester.tap(navTab('More'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('My foods'));
+    await tester.tap(find.text('Foods'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add an ingredient'));
     await tester.pumpAndSettle();
@@ -237,7 +237,7 @@ void main() {
     expect(all.where((f) => f.bought != null), hasLength(starterBought.length));
     await tester.tap(navTab('More'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('My foods'));
+    await tester.tap(find.text('Foods'));
     await tester.pumpAndSettle();
     expect(find.text('Almonds'), findsOneWidget);
     expect(find.textContaining('Planned for lunch'), findsWidgets);
@@ -273,7 +273,7 @@ void main() {
     final db = await pumpApp(tester);
     await tester.tap(navTab('More'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('My foods'));
+    await tester.tap(find.text('Foods'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Foods you add with their nutrition'), findsOne);
     expect(find.text('Built into the app'), findsOneWidget);

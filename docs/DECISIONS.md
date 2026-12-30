@@ -2066,3 +2066,10 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 **Rejected:** an emulator per session (memory); merging straight into `main` before the test (`main` has to stay fit for the phone).
 **Cost:** a bug can be harder to trace to its feature, and layout problems, which tests mostly miss, show up later.
 **Revisit if:** the combined test keeps finding so much that fixing it takes longer than the separate checks did. A session working alone checks on the emulator as before.
+
+## D-375 (2026-12-29) More has one "Foods" row, with the tabs My foods | Restaurant & store (the owner's request; amends D-104, D-180)
+**The owner:** "i want my foods and restaurant and store food to be combined in more -- one clickable option in more that when opened has tabs up top that allow switching between".
+- **More → Foods** (`foods_screen.dart`, route `/foods`; `/my-ingredients` and `/bought-food` are gone). The title is "Foods", the tabs are under it, as Shopping's List | Pantry (D-321). The two screens stay two screens, each with its own search, + and ⋮.
+- **Claude's choices:** the names "Foods" and "Restaurant & store"; the app starts on My foods and remembers the tab while it runs; tabs change by a tap only, since a swipe deletes a food; a search is cleared when the tab changes.
+- Texts that point there say "More → Foods" (Plan settings, a food's page, Pick sides). The pickers' heading "Restaurant & store food" is unchanged.
+**Revisit if:** the owner wants one search through both, or Restaurant and Store as separate tabs.

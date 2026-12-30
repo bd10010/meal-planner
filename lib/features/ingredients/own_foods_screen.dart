@@ -9,9 +9,10 @@ import '../../domain/nutrition/own_food.dart';
 import '../common/money.dart';
 import '../common/settings_parts.dart';
 import '../common/snack.dart';
+import 'foods_tab_bar.dart';
 import 'own_food_sheet.dart';
 
-/// More → My foods (D-104): the owner's own foods with their label's
+/// More → Foods → My foods (D-104, D-375): the owner's own foods with their label's
 /// numbers (tap to change, swipe to delete with Undo, + to add), then the
 /// app's own foods in their groups, to look up or copy (D-250). One
 /// search goes through both.
@@ -39,7 +40,7 @@ class _OwnFoodsScreenState extends ConsumerState<OwnFoodsScreen> {
     final muted = theme.colorScheme.onSurfaceVariant;
     final q = _search.text.trim();
     final words = searchWords(q);
-    // Restaurant and store food has its own page (D-180).
+    // Restaurant and store food has its own tab (D-180, D-375).
     final all = ref
         .watch(ownFoodsProvider)
         .value
@@ -130,10 +131,13 @@ class _OwnFoodsScreenState extends ConsumerState<OwnFoodsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My foods'),
+        title: const Text('Foods'),
         actions: const [_OwnFoodsMenu()],
+        bottom: const FoodsTabBar(),
       ),
       floatingActionButton: FloatingActionButton(
+        // Both tabs' buttons are there while one fades into the other.
+        heroTag: null,
         tooltip: 'Add an ingredient',
         onPressed: () => showOwnFoodSheet(context),
         child: const Icon(Icons.add),

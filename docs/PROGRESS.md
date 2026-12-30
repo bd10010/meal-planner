@@ -52,6 +52,21 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **Likely conflicts:** `library_screen.dart` (friends menu, recipes from photos, tile counts, home plus, which renames the Library's Mine to "My recipes"), `recipe_screen.dart` and `router.dart` (food tabs, no cook mode, recipe menu) and `feed_parts.dart` (tile counts, post photos).
 - **Next steps:** when 3 to 5 are ready, make a combined branch from `main` in a worktree of its own, merge them one at a time, run the whole suite, then the server migrations in date order (the owner's OK first), one x86_64 split build on the emulator, fixes, `main`, and the phone with the owner's OK.
 
+## Status as of 2026-12-29, night (session "Combined foods menu under More": built, waiting for its full test run and the combined build; D-375)
+- **What:** More → Foods, one row with the tabs My foods | Restaurant & store, in place of two rows. No schema or server change.
+- **Where:** branch **`phase-1ae-food-tabs`**, worktree **`B:\Personal\Meal-Plan_foodtabs`**, from `main` at `c777dd2`.
+- **Tests:** bought food, label scan, own ingredients, plan week and sides pass (43). Analyze is clean on the folders changed, and format. **No full run yet:** the combining session gives the turn (D-330).
+- **Seen only as pictures from a widget test** (light; dark with text at 1.5, where "Restaurant & store" is cut off at the end; at normal size it fits). Not on a device.
+- **On the emulator:** More → Foods opens on My foods; tap Restaurant & store and back; + and ⋮ belong to the tab shown; swipe a food away and Undo in both; back goes to More; Foods opens again on the last tab.
+- **Next steps:** the full run, the combined build, then the owner's try (scene): More → Foods → Restaurant & store → search "whopper".
+- **Merge message:**
+  ```
+  Merge phase-1ae-food-tabs: one Foods page in More
+
+  More -> Foods has the tabs My foods and Restaurant & store, in place
+  of two rows. No schema change. D-375.
+  ```
+
 ## Status as of 2026-12-29, 21:00 (session "Phone install and Supabase update": the server is up to date and `main` is on the phone; waiting for the owner's try)
 - **The owner:** "install phone and update supabase". Both done. **This replaces every "server NOT applied" and "not on the phone" in the sections below** for usernames, Friends as a list, 1ac, 5e and 5f.
 - **Server: all three applied** (`db push --remote`): `20261230000000_explore.sql`, `20261230100000_feed.sql`, `20261230200000_boards.sql`. Every file in `supabase/checks/` as it is: 415 passed (boards 95, explore 59, feed 87, friends 64, photos 7, pantries 29, plans 36, usernames 38), no made-up rows left. `db advisors`: only the app's own functions and the known password note.

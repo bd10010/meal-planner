@@ -6,6 +6,7 @@ import '../../data/seed/starter_bought.dart';
 import '../../domain/nutrition/own_food.dart';
 import '../common/money.dart';
 import '../common/snack.dart';
+import 'foods_tab_bar.dart';
 import 'own_food_sheet.dart';
 
 /// "300 kcal · 15 g protein · 13 g fat · 32 g carbs · $2.79": one
@@ -27,7 +28,7 @@ String boughtPlace(OwnFood f) => f.place.trim().isNotEmpty
     ? 'Other restaurants'
     : 'Any store';
 
-/// More → Restaurant & store food (D-180): food bought ready to eat, by
+/// More → Foods → Restaurant & store (D-180, D-375): food bought ready to eat, by
 /// place, with its numbers per serving; a search, tap to change, swipe to
 /// delete (with Undo), + to add.
 class BoughtFoodsScreen extends ConsumerStatefulWidget {
@@ -74,10 +75,13 @@ class _BoughtFoodsScreenState extends ConsumerState<BoughtFoodsScreen> {
     }
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Restaurant & store food'),
+        title: const Text('Foods'),
         actions: const [_BoughtMenu()],
+        bottom: const FoodsTabBar(),
       ),
       floatingActionButton: FloatingActionButton(
+        // As My foods' button.
+        heroTag: null,
         tooltip: 'Add restaurant or store food',
         onPressed: () => showOwnFoodSheet(
           context,
