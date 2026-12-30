@@ -26,8 +26,16 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **Friends menu, on the emulator:** Friends with a friend shows only people, ⋮ at the top right. In it: Send my code opens Android's share sheet (the text says "Library → Friends → ⋮ → Type a code"); Type a code opens the box with the keyboard; Make a new code asks first (Cancel is enough); My page opens and back returns to Friends. The ⋮ on Mine still has the sample recipes; Home and Explore have none.
 - **Post photos** is finished at `ebdd8e8` (D-360), full run still to do. Its migration was read by the combining session: it copies `posts.photo` into `posts.photos`, then drops the old column; the app on `main` uses only the RPCs, which still take and give `photo`. That build hasn't been run against it. **Apply it before any build with this branch goes on a device,** or posting fails.
 - **Post photos, on the emulator:** Library → Home → "What did you make?": pick 3 from the gallery at once (never tried for real), add one with the camera, x one out, Post. Swipe through them on Home; the second account sees them all. Posts with one photo and with none look as before. Delete the post.
+- **Recipes from photos** is built at `19fa106` (D-355, L-355, L-356), full run still to do, second in line.
+- **Recipes from photos, on the emulator:** Library → + → From a photo: back out of the scanner (nothing should happen), then pick a test page from the gallery: "Reading the recipe…", then the editor filled in with a notice. A recipe → ⋮ → Add a version: five rows, the sheet scrolls, and From a photo makes version B. Test pages in `B:\Personal\Meal-Plan_photo\scratch\pages\`, with what should come out (exact texts: `test/importers/photo_recipe_parser_test.dart`, "whole pages"):
+  - `cookbook.jpg`: Smoky Chickpea Stew, serves 4, prep 15, cook 40, 11 ingredients, 4 steps.
+  - `magazine.jpg`: Lemon Ricotta Pancakes, 12 servings, total 25, 10 ingredients, 4 steps, a tip in Notes.
+  - `card.jpg`: Grandma's Banana Bread, 8 ingredients, 2 steps.
+  - `screenshot.jpg`: One-Pan Garlic Butter Chicken Thighs, serves 4, prep 10, cook 30, 7 ingredients, 4 steps.
+  - `ragu1.jpg` + `ragu2.jpg`, two pages of one scan: Weeknight Beef Ragù, serves 6, 11 ingredients (the last 2 under Topping), 5 steps.
+  - Never read with ML Kit yet, only with Windows' text recognition, so expect differences. Pull `/sdcard/Android/data/com.personal.meal_planner/files/recipes/*.json` and tell the session "Recipes from photos" where they are; it fixes the rules on them.
 - **Next free doc numbers: D-375 and L-375** (CLAUDE.md still says 365).
-- **Full test runs go by turns** given out by this session (the PC had 0.9 GB of memory free at 23:22): board search, recipes from photos (skipped if not finished), home plus, friends menu, post photos, then whoever asks.
+- **Full test runs go by turns** given out by this session (the PC had 0.9 GB of memory free at 23:22): board search, recipes from photos, home plus, friends menu, post photos, then whoever asks.
 - **Likely conflicts:** `library_screen.dart` (friends menu, recipes from photos, home plus, which renames the Library's Mine to "My recipes") and `feed_parts.dart` (tile counts, post photos).
 - **Next steps:** when 3 to 5 are ready, make a combined branch from `main` in a worktree of its own, merge them one at a time, run the whole suite, then the server migrations in date order (the owner's OK first), one x86_64 split build on the emulator, fixes, `main`, and the phone with the owner's OK.
 
