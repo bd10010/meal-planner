@@ -1093,3 +1093,9 @@ Rules written on ideal line positions passed at once. Real recognition then show
 **Root cause:** `ShoppingFab` passed `onPressed: null` whenever there was no list to show, meant for loading, but also true with no shopping period. Material doesn't gray out a disabled floating button. The test for "no shopping period" never tapped it.
 **Fix:** D-390; null now only while loading.
 **Rule:** a floating button is never disabled for a state that lasts: it works, says why not, or isn't there. Test each screen's "+" in its empty state too.
+
+## L-395 (2026-12-30) Leaving someone's page threw: a lazy `late final` TabController was first made in `dispose`
+**Symptom:** three tests of the round 2 build ("Looking up a deactivated widget's ancestor is unsafe"), all closing the page of someone who isn't a friend. Two of them then hung until the time limit.
+**Root cause:** `late final _tabs = TabController(vsync: this, …)` is made on first use. Only a friend's page has tabs (D-395), so on other pages the first use was `_tabs.dispose()`, too late to ask for a ticker. The branch's own tests had never been run.
+**Fix:** made in `initState`, as `library_screen.dart` already did.
+**Rule:** anything that takes `vsync: this` or `context` is made in `initState`, never as a lazy `late final`.

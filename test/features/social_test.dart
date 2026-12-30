@@ -916,6 +916,8 @@ void main() {
       });
     });
     await tab(tester, 'Friends');
+    await tester.tap(find.byTooltip('Friend codes and my page'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('My page'));
     await settle(tester);
     await tester.tap(pageTab('Posts'));

@@ -29,15 +29,23 @@ class PersonScreen extends ConsumerStatefulWidget {
 
 class _PersonScreenState extends ConsumerState<PersonScreen>
     with SingleTickerProviderStateMixin {
-  late final _tabs = TabController(
-    length: 2,
-    vsync: this,
-    animationDuration: const Duration(milliseconds: 150),
-  );
+  // Made in initState, not as a lazy `late final`: only a friend's page has
+  // tabs, and the first use would be `dispose`, which throws (L-395).
+  late final TabController _tabs;
   final _search = TextEditingController();
   final _scroll = ScrollController();
   final _header = GlobalKey();
   BrowseFilter _filter = const BrowseFilter();
+
+  @override
+  void initState() {
+    super.initState();
+    _tabs = TabController(
+      length: 2,
+      vsync: this,
+      animationDuration: const Duration(milliseconds: 150),
+    );
+  }
 
   @override
   void dispose() {
