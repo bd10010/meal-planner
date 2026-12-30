@@ -6,6 +6,14 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, night (session "Next steps": everything finished is in `main`; boards still to come)
+- **The owner:** "make sure everything is merged to main first". Merged and pushed: `phase-5d-people-list` (with `phase-5d-usernames`), then `phase-5e-feed` (with `phase-5e-explore`). The merged code is file for file the feed branch that passed 1248 tests, so no new run was needed.
+- **`main` is schema v25 and needs 5e's two server migrations, which aren't applied.** Don't put a build of `main` on the phone before they are: Library -> Home would only show an error. The phone has v24 (5d, `3e10946`).
+- **The owner hasn't tried any of 5d, 1ac, usernames, Friends as a list or 5e yet.** Merged on their word, not after a try.
+- **Boards (`phase-5f-boards`) isn't in yet.** Its session is renaming its `/post/:id` route and `PostScreen`, which 5e has too (git shows no conflict for it), and running its full suite. Then: merge it into `main` on a side branch, keep both sides of the conflicts (`home_shell.dart`: 5e's `_destinations(news)` with Boards in Pantry's place), run the full suite on the result, push. Its migration `20261230200000_boards.sql` isn't applied either.
+- **Older branches git calls unmerged** (`phase-1aa`, `1ab`, `1n`, `1p`, `1u`, `1w`, `1x`, `1y`) hold only old hand-off notes; their code is in `main`. Nothing to merge.
+- **Next steps:** boards (above); the owner's OK for the three migrations; then 5e's section below, steps 1 to 4, with a build of `main`.
+
 ## Status as of 2026-12-29, night (session "Home tab and Explore feed design": 5e built, both parts; server NOT applied; waiting for the owner's OK; D-310 to D-313)
 - **What:** Library is Home | Explore | Mine | Friends. Home is a feed, Explore searches everyone's recipes, plus comments, views, friends' names on likes, a bell and "I made this" posts. All of it: `docs/PLAN_5e.md`.
 - **Where:** worktree **`B:\Personal\Meal-Plan_feed`**. **`phase-5e-explore`** (part A, v24) and on top of it **`phase-5e-feed`** (part B, **schema v25**), both pushed. They contain `phase-5d-people-list` at `466ab76` (Friends as a list, usernames, 5d, 1ac). `phase-5e-feed` is the one to build.
