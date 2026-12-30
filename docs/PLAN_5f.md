@@ -19,7 +19,7 @@ The owner's answers: D-320. Pantry inside Shopping: D-321. How it was built: D-3
 
 **Server:** tables `boards`, `board_posts`, `board_replies`, `board_votes`, `board_hides`, `app_admins`; row-level security on, no policies, no grants: reached only through RPCs (`board_list`, `board_feed`, `board_thread`, `add_board_post`, …). Whoever is in `app_admins` looks after every board. The owner's profile is put there by hand once, after the migration, and not in the repo.
 
-**Going live:** the 5e session's migrations have earlier dates (`20261230000000`, `20261230100000`). If boards goes up first, theirs need `db push --include-all` later; if theirs go first, nothing special.
+**Going live:** together with 5e's two migrations (`20261230000000`, `20261230100000`), which have earlier dates. All three passed every check together in a rolled-back trial.
 
 ## Part B, branch `phase-5f-boards-more` (not started; needs 5e part A's bell)
 1. **Bell:** replies to you, @names and "This helped" join `my_activity`; `board_activity_count` for a number on Boards; the bell in Boards' top bar.

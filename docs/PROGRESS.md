@@ -8,9 +8,9 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ## Status as of 2026-12-29, night (session "Boards": 5f part A built; server NOT applied; not on a device; D-320 to D-322)
 - **What:** Boards in the bottom bar in Pantry's place (posts, nested replies, up and down votes, boards people make), and Pantry as a tab inside Shopping. All of it: `docs/PLAN_5f.md`.
-- **Where:** branch **`phase-5f-boards`**, worktree **`B:\Personal\Meal-Plan_boards`**, from `phase-5d-people-list` at `466ab76`. **No schema change (v24).**
-- **Server: not applied.** `supabase/migrations/20261230200000_boards.sql`; tried on the real server and rolled back with its check, 95 checks (L-312). The owner hasn't been asked yet. **Without it the Boards tab only shows an error**, and Pantry has already moved: no phone build with 5f before it's applied.
-- **Tests:** @@SUITE@@ Analyze (in pieces, L-310) and format clean. 14 rules broken on purpose, all caught.
+- **Where:** branch **`phase-5f-boards`**, worktree **`B:\Personal\Meal-Plan_boards`**, from `phase-5d-people-list` at `466ab76`, with `main` at `dc4ef42` merged in (`bf7112c`). No schema change of its own: v25, from 5e.
+- **Server: not applied.** `supabase/migrations/20261230200000_boards.sql`; tried on the real server **together with 5e's two**, with every file in `supabase/checks/`, and rolled back (L-312): 95 for boards, 415 in all. The owner hasn't been asked yet. **Without it the Boards tab only shows an error**, and Pantry has already moved: no phone build with 5f before it's applied.
+- **Tests:** **1297** pass on the merged code at `bf7112c` (5e and all of `main` at `dc4ef42` in it; `python tool/run_tests.py`). Analyze (in pieces, L-310) and format clean. 14 rules broken on purpose, all caught.
 - **Seen only as pictures from a widget test** (real fonts, light and dark): Shopping's tabs, the list, one board, its menu, a post, deep replies, the reply sheet, writing, All boards. **Not on the emulator or the phone.** Links have only been opened in a test.
 - **Next to 5e:** both had `/post/:id` and a `PostScreen`; Boards uses `/board-post/:id` and `BoardPostScreen` (L-331). The two migrations define none of the same functions.
 - **Next steps:**
