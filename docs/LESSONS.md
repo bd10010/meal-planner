@@ -1049,3 +1049,9 @@ There's no local database (no Docker), and `db push --dry-run` only lists the fi
 **Symptom (found before the merge):** 5e and 5f, built side by side, both had the route `/post/:id` and a class `PostScreen`. In `router.dart` the two routes sit in different places, so git reports nothing; go_router takes the first match, and a board post would have opened in the feed's page.
 **Fix:** Boards uses `/board-post/:id`, `BoardPostScreen`, `BoardPostDraft` and `boardAgoText`.
 **Rule:** before merging branches that were built side by side, compare the routes and top-level names of the new files, not only git's conflicts. Prefix a new route with its feature.
+
+## L-332 (2026-12-29) A test that passed or failed by the recipes' random ids
+**Symptom:** "a tile opens the recipe with a like" failed in the full run after a merge; run alone it failed 3 of 6 times, on the merged branch and on 5e's own code alike.
+**Root cause:** two recipes with the same score are sorted by id, and ids are random. Half the time the one looked for stood above the list's place, and `homeDownTo` only scrolled down.
+**Fix:** `homeDownTo` (`test/social_app.dart`) starts from the top: 12 of 12.
+**Rule:** before blaming a merge, run the failing test several times on both sides. And read `run_tests.py`'s last line ("ALL PASSED"), never just the number of passes: that number went into the docs once with a failure next to it.
