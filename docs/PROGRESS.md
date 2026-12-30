@@ -19,8 +19,8 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | `phase-5e-post-photos` | `_postphotos` | server: `20261230300000_post_photos.sql` |
 | `phase-5h-plan-invites` | `_invites` | server: `20261230400000_plan_invites.sql` |
 | `phase-3a-leftovers` | `_leftovers` | schema v26 |
-| `phase-5f-board-photos` (D-365 to D-369), after board search and post photos | `_boardphotos` | server: `20261230500000_board_photos.sql`, after the two above |
-| `phase-5i-home-plus` (D-370 to D-374) | `_plus` | no |
+| `phase-5f-board-photos` (D-370 to D-374), after board search and post photos | `_boardphotos` | server: `20261230500000_board_photos.sql`, after the two above |
+| `phase-5i-home-plus` (D-365 to D-369) | `_plus` | no |
 
 - **Next free doc numbers: D-375 and L-375** (CLAUDE.md still says 365).
 - **Full test runs go by turns** given out by this session (the PC had 0.9 GB of memory free at 23:22): board search, then recipes from photos, then whoever asks.
