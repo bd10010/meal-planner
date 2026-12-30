@@ -19,8 +19,12 @@ enough on their own: you shouldn't need an earlier session's transcript.
 | `phase-5e-post-photos` | `_postphotos` | server: `20261230300000_post_photos.sql` |
 | `phase-5h-plan-invites` | `_invites` | server: `20261230400000_plan_invites.sql` |
 | `phase-3a-leftovers` | `_leftovers` | schema v26 |
+| `phase-5f-board-photos` (D-365 to D-369), after board search and post photos | `_boardphotos` | server: `20261230500000_board_photos.sql`, after the two above |
+| `phase-5i-home-plus` (D-370 to D-374) | `_plus` | no |
 
-- **Likely conflicts:** `library_screen.dart` (friends menu, recipes from photos) and `feed_parts.dart` (tile counts, post photos).
+- **Next free doc numbers: D-375 and L-375** (CLAUDE.md still says 365).
+- **Full test runs go by turns** given out by this session (the PC had 0.9 GB of memory free at 23:22): board search, then recipes from photos, then whoever asks.
+- **Likely conflicts:** `library_screen.dart` (friends menu, recipes from photos, home plus, which renames the Library's Mine to "My recipes") and `feed_parts.dart` (tile counts, post photos).
 - **Next steps:** when 3 to 5 are ready, make a combined branch from `main` in a worktree of its own, merge them one at a time, run the whole suite, then the server migrations in date order (the owner's OK first), one x86_64 split build on the emulator, fixes, `main`, and the phone with the owner's OK.
 
 ## Status as of 2026-12-29, 21:00 (session "Phone install and Supabase update": the server is up to date and `main` is on the phone; waiting for the owner's try)
