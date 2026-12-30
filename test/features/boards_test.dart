@@ -193,7 +193,7 @@ void main() {
     expect(enabled(tester, postButton()), isTrue);
     await tapAndSettle(tester, find.text('Add a recipe'));
     await tapAndSettle(tester, find.text('Pancakes').last);
-    expect(find.textContaining('Only you can see'), findsNothing);
+    expect(find.textContaining('Only you can open'), findsNothing);
     await tapAndSettle(tester, postButton());
 
     final post = server.boards.posts.values.last;
@@ -224,9 +224,9 @@ void main() {
     await tapAndSettle(tester, find.byType(FloatingActionButton));
     await tapAndSettle(tester, find.text('Add a recipe'));
     await tapAndSettle(tester, find.text('Pancakes').last);
-    expect(find.textContaining('Only you can see'), findsOneWidget);
+    expect(find.textContaining('Only you can open'), findsOneWidget);
     await tapAndSettle(tester, find.text('Let everyone see it'));
-    expect(find.textContaining('Only you can see'), findsNothing);
+    expect(find.textContaining('Only you can open'), findsNothing);
     expect(
       await tester.runAsync(
         () => RecipeRepository(db).visibilityOf([pancakes]),

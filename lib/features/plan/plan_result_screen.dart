@@ -408,7 +408,11 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
               Expanded(
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Regenerate'),
+                  // One word: with a big text size it shrinks to fit.
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Regenerate'),
+                  ),
                   onPressed: _saving ? null : _regenerate,
                 ),
               ),

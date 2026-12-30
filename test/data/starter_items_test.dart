@@ -267,7 +267,7 @@ void main() {
       await foods.delete(apple.id);
       expect(await addStarterItemsOnce(foods, settings), 0);
       expect((await foods.all()).map((f) => f.name), isNot(contains('Apple')));
-      // The menu's "Add common single items" brings it back.
+      // The menu's "Add simple foods" brings it back.
       expect(await addStarterItems(foods), 1);
     });
 
