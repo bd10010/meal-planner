@@ -1,6 +1,6 @@
 # 5e: Home as a feed, and an Explore tab
 
-What was asked, decided and built. Decisions: D-310 to D-313, D-360. Lessons: L-320 to L-322.
+What was asked, decided and built. Decisions: D-310 to D-313, D-360, D-395. Lessons: L-320 to L-322.
 
 ## The owner (2026-12-29)
 - Home like Facebook's: recommended posts as you scroll, with likes and comments, and "people you may know" in between. A separate Explore tab to search everyone's recipes, with likes, comments and views, sorted and filtered like Mine.
@@ -24,6 +24,7 @@ B's migration needs A's. Both only add; builds from before keep working (`commen
 - Comments taken away go for good an hour later, the next time that person takes one away. A removed post stays an hour for Undo; at the next start the author's phone deletes its photo from the bucket (SQL can't) and then the post (`removed_posts`, `forget_posts`).
 
 - **Several photos (D-360):** `20261230300000_post_photos.sql` moves `posts.photo` into `posts.photos` (text array, up to ten, the order shown) and drops the old column. `add_post` has one more optional parameter, `p_photos`; `p_photo` still works, and the answers still have `photo`, the first one. Checked in `feed_rls.sql` (92 with it). An app with D-360 needs it: without it, posting fails.
+- **Someone's posts (D-395):** `person_posts` (`20261230600000_person_posts.sql`), for the Posts tab on a friend's page (`person_screen.dart`, `personPostsProvider`). The same rule and cards as Home's. Without it that tab says "Couldn't load this"; everything else works.
 
 ## On the phone
 - `lib/domain/sharing/explore.dart` sorts Explore; `feed.dart` (`buildFeed`) puts Home together. Both pure, on the phone, so ratings and cooking never leave it.

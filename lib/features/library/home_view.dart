@@ -181,7 +181,7 @@ class LibraryHomeView extends ConsumerWidget {
 
 /// Between two posts, on people's pages too.
 class FeedGap extends StatelessWidget {
-  const FeedGap();
+  const FeedGap({super.key});
 
   @override
   Widget build(BuildContext context) => ColoredBox(

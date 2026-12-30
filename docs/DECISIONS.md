@@ -2075,3 +2075,13 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 - The server keeps them in `posts.photos` in place of `posts.photo`. Builds from before this still send and read one photo.
 **Rejected:** a grid of small photos in the post (each would be too small to see the food on a phone).
 **Revisit if:** the owner wants another order, or a tap to see a photo full screen.
+
+## D-395 (2026-12-29) A friend's page has their posts: Recipes | Posts (5e; adds to D-306; server only, no schema change)
+**The owner:** "when i click on a friend, i want ability to see their posts. maybe new tab in the view that shows their recipe library?"
+- **Two tabs under the name:** Recipes (first, as before) and Posts: their "I made this" posts, newest first, as they look on Home, with likes, comments and photos. The tabs stay on screen while scrolling. The recipes' search and filters are kept while you look at the posts. Changing tabs is by a tap only: the filters and a post's photos scroll sideways.
+- **Only for friends and on My page,** as posts are for friends only (D-312). Anyone else's page has no tabs and looks as before.
+- **Claude's choices:** their new recipes aren't repeated under Posts, they're on the tab beside it. The name on a post there isn't a link, or the page would open over itself. Your own can be deleted from My page, with Undo. The latest 100.
+- **Server:** one more RPC, `person_posts`, because Home's `friend_posts` stops at the latest 60 of all your friends' together.
+**Rejected:** picking theirs out of Home's list on the phone (older posts would be missing without a word).
+**Not in it:** what they wrote on Boards. The owner's "posts" was read as Home's; ask if they miss it.
+**Revisit if:** someone has more than 100 posts.
