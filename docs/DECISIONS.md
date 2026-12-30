@@ -2273,3 +2273,14 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 - **The proposed plan:** Regenerate was an unlabelled ↻ at the top; it's a button with its name beside Save plan. Swapping a dish is ⇄ (it was the shuffle icon, which doesn't say that only this dish changes); ✨ suggests a dish where there's none.
 - **Empty Foods pages** have a button that adds the starter foods, which was only in ⋮. More → Progress has a line chart (it was a scale, but it's nutrition too). A food you added has the egg of Foods, not a person.
 **Rejected:** ⓘ on everything: a label that needs one gets a better name first.
+
+## D-425 (2026-12-30) No help cards above content that already works without them
+**The owner:** "not fan of the help bubbles like "nothing planned yet"...".
+**Decision:** three are gone, with nothing in their place:
+- Plan, a period with no meals: "Nothing planned yet. Tap Plan meals to fill the days…".
+- Plan → Shared, a shared plan with no dishes: "Nothing planned yet. Add dishes with +…".
+- Plan → Month, a day with nothing in it: "Nothing planned yet." / "Nothing logged. Tap + to add what you ate." (`DayTotals` shows only when something counts).
+The "+" on each empty meal and the Plan meals button are right there.
+**Claude's reading of "like":** a card of explanation over a screen that works without it. **Kept:** cards that hold the way forward (New shopping period, Plan together, Continue with Google), Home's "Other people can see your recipes too" (said once, then OK), and the message in the middle of a page that is otherwise blank (Shopping, Pantry, Leftovers, Timers).
+**From now on:** don't add a help card above content.
+**Revisit if:** the owner wants the blank pages' messages gone or shorter too.

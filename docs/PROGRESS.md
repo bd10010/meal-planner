@@ -38,6 +38,21 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **To ask the owner some time:** Home's "+" lies over a post's Comment button at some scroll positions; the Timer button next to Add to plan, now that the clock is there (D-385); recipe photos losing their place too (L-370); eaten leftovers in the day's calories (D-350).
 - **Next steps:** the owner's try, by the scenes in the sections below.
 
+## Status as of 2026-12-30, 17:20 (session "Help bubble placeholder text": three help cards gone; D-425)
+- **Where:** branch **`phase-1aj-no-help-cards`**, worktree **`B:\Personal\Meal-Plan_nohelp`**, from `main` at `1837131`. No schema or server change. **Not on the emulator or the phone.** The combining session merges it (D-330).
+- **What:** "Nothing planned yet" on Plan and Plan → Shared, and the empty day's card on Plan → Month, are removed.
+- **Tests:** plan, plan_week, shared_plans, calendar and app_smoke pass (65); `lib/features/plan` and `lib/features/calendar` analyze clean. **Full run still to do**, in the combined build.
+- **Conflict to expect:** `phase-1ah-clear-names` reworded `_Intro` and `_SharedIntro` in `plan_screen.dart`: take the deletion. It changes the same test files too.
+- **On the emulator:** a new shopping period with no meals: the first day is at the top, no card. Plan → Month, an empty day: its heading, Weight, then the meals. Light and dark.
+- **Merge message:**
+  ```
+  Merge phase-1aj-no-help-cards: no "Nothing planned yet" cards
+
+  The help cards on an empty plan, an empty shared plan and an empty day
+  in Month are gone; the "+" on each meal is enough. No schema change.
+  D-425.
+  ```
+
 ## Status as of 2026-12-29, late (session "Recipe timer button": the recipe page's clock button, menu names, copying a recipe as a version; D-385 to D-387)
 - **Where:** branch **`phase-1ag-recipe-menu`**, worktree **`B:\Personal\Meal-Plan_timercorner`**, from `main` at `3905417`. No schema or server change. **Not on the emulator or the phone.** The combining session merges it (D-330).
 - **What:** a clock button at the bottom right of an open recipe (D-385); ⋮ says Share, Make a post, Visibility (D-386); Add a version → Copy this recipe (D-387).
@@ -1691,7 +1706,7 @@ The owner said "continue with app"; 1b2 still hasn't been tried on the phone (no
 | `data/repositories/plan_repository.dart` | `savePlan(locked:)`; `changeRecipe` on leftovers makes them a meal of their own and `_shareServings` takes the source's extra servings back; `deleteMeal`/`restoreMeals` do the same for leftovers alone; `setPeople` (servings move with people); `watchMeal(id)`; `startingSettings()` is a `get()` query (L-036) and `startingSettingsOf(presets)`/`presetOrder` are static for providers. |
 | `features/plan/plan_providers.dart` | `clockProvider` (tests override it), `calendarProvider((from, to))`, `mealProvider(id)`, `plansProvider((from, to))`, `presetsProvider`, `startingSettingsProvider` (sync, from the presets), `recipeSearchProvider(query)`. |
 | `features/plan/plan_format.dart` | `shortDay` ("Tue 15 Dec"), `dayHeading` ("Today · …"), `dayChip`, `mealName` ("Thursday's dinner"), `periodRange`, `plural`, `shortWeekday`, `describeSettings` (the summary line). |
-| `features/plan/plan_screen.dart` | The calendar: `_Intro` card while nothing is planned, `_DaySection` (heading, `_Badge`s for people and shopping, "+"), `_MealTile`. Refreshes "today" on resume (`AppLifecycleListener`). |
+| `features/plan/plan_screen.dart` | The calendar: `_DaySection` (heading, `_Badge`s for people and shopping, "+"), `_MealTile`. Refreshes "today" on resume (`AppLifecycleListener`). |
 | `features/plan/meal_sheet.dart` | `showMealSheet`: live via `mealProvider`; status segments, people/servings `_Counter`s, Lock; Open / Another recipe / Move / Delete close it and run with the outer context. |
 | `features/plan/plan_pickers.dart` | `pickMealTime` (day chips for 14 days + meal chips → `MealKey`), `pickRecipe` (search sheet → `RecipeCard`). |
 | `features/plan/add_meal.dart` | `addMealInteractive`: used by a day's "+" and "Add to plan" on the recipe page (`recipe_screen.dart`). |

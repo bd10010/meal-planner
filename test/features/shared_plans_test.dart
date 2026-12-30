@@ -118,7 +118,9 @@ void main() {
     expect(find.text('Thu 7 – Wed 13 Jan'), findsOneWidget);
     expect(find.text('Just you so far'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Invite'), findsOneWidget);
-    expect(find.text('Nothing planned yet'), findsOneWidget);
+    // No help card above the days (D-425).
+    expect(find.text('Nothing planned yet'), findsNothing);
+    expect(find.byTooltip("Add today's dinner"), findsOneWidget);
     expect(server.rows('shared_plans').single['name'], 'Game night');
   });
 

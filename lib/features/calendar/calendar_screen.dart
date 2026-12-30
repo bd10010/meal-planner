@@ -355,8 +355,11 @@ class _DayPanel extends ConsumerWidget {
               fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 8),
-          DayTotals(log: log, targets: ref.watch(targetsProvider)),
+          // Nothing eaten or planned: no totals, and no card saying so (D-425).
+          if (log.counted > 0) ...[
+            const SizedBox(height: 8),
+            DayTotals(log: log, targets: ref.watch(targetsProvider)),
+          ],
           if (!log.day.isAfter(today)) DayWeight(day: log.day),
           const SizedBox(height: 8),
           for (final slot in MealSlot.values)
@@ -370,7 +373,8 @@ class _DayPanel extends ConsumerWidget {
   }
 }
 
-/// A day's totals: calories, then protein, fat and carbs, and cost.
+/// A day's totals: calories, then protein, fat and carbs, and cost. Only for
+/// a day with something in it.
 @visibleForTesting
 class DayTotals extends StatelessWidget {
   const DayTotals({super.key, required this.log, this.targets});
@@ -392,65 +396,54 @@ class DayTotals extends StatelessWidget {
       color: c.surfaceContainerHigh,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        child: log.counted == 0
-            ? Text(
-                log.future
-                    ? 'Nothing planned yet.'
-                    : 'Nothing logged. Tap + to add what you ate.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: c.onSurfaceVariant,
-                ),
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    what,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: c.onSurfaceVariant,
-                    ),
-                  ),
-                  Text(
-                    t.kcal == null
-                        ? 'No calories yet'
-                        : '≈ ${kcalText(t.kcal!)}',
-                    style: theme.textTheme.headlineSmall,
-                  ),
-                  Text(
-                    [
-                      if (t.protein != null) '${gramsText(t.protein!)} protein',
-                      if (t.fat != null) '${gramsText(t.fat!)} fat',
-                      if (t.carbs != null) '${gramsText(t.carbs!)} carbs',
-                    ].join(' · '),
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  if (t.cents case final cents? when cents > 0)
-                    Text(
-                      '${approxMoney(cents)} of food',
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  if (targets case final t?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        'Target ${targetsText(t)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: c.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  if (missing > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        '${plural(missing, 'item')} without calories',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: c.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              what,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: c.onSurfaceVariant,
               ),
+            ),
+            Text(
+              t.kcal == null ? 'No calories yet' : '≈ ${kcalText(t.kcal!)}',
+              style: theme.textTheme.headlineSmall,
+            ),
+            Text(
+              [
+                if (t.protein != null) '${gramsText(t.protein!)} protein',
+                if (t.fat != null) '${gramsText(t.fat!)} fat',
+                if (t.carbs != null) '${gramsText(t.carbs!)} carbs',
+              ].join(' · '),
+              style: theme.textTheme.bodyMedium,
+            ),
+            if (t.cents case final cents? when cents > 0)
+              Text(
+                '${approxMoney(cents)} of food',
+                style: theme.textTheme.bodyMedium,
+              ),
+            if (targets case final t?)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Target ${targetsText(t)}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: c.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            if (missing > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  '${plural(missing, 'item')} without calories',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: c.onSurfaceVariant,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

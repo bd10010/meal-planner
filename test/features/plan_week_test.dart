@@ -272,7 +272,7 @@ void main() {
     expect(find.byType(PlanResultScreen), findsOneWidget);
     await pressBack(tester);
     expect(find.byType(PlanResultScreen), findsNothing);
-    expect(find.text('Nothing planned yet'), findsOneWidget);
+    expect(find.text('Plan meals'), findsOneWidget);
     expect(await db.select(db.planPresets).get(), isEmpty);
     expect(await db.select(db.mealPlans).get(), isEmpty);
     expect(await db.select(db.shoppingPeriods).get(), hasLength(1));
