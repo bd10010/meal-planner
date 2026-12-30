@@ -9,6 +9,7 @@ import '../common/snack.dart';
 import '../library/social_parts.dart';
 import '../library/social_providers.dart';
 import '../plan/shared/shared_parts.dart' show SignInNote;
+import 'share_prices.dart';
 
 /// More → Account (5b, D-272, D-277): Continue with Google, who's signed
 /// in, Sign out. Shared plans (5c-1) use the account.
@@ -88,6 +89,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             ),
             const _UsernameTile(),
             const _PrivateSwitch(),
+            const SharePricesSwitch(),
             const SizedBox(height: 16),
             OutlinedButton(
               onPressed: _busy ? null : () => _run(repo.signOut),
@@ -108,7 +110,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           Text(
             'Your food log and weight always stay on this phone, and so do '
             'your plans and pantry unless you share them. Recipes set to '
-            'Only me stay here too.',
+            'Only me stay here too, and so do your receipts, apart from the '
+            'food prices above.',
             style: TextStyle(color: muted),
           ),
         ],

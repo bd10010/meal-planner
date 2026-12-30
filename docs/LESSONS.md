@@ -1099,3 +1099,13 @@ Rules written on ideal line positions passed at once. Real recognition then show
 **Root cause:** `late final _tabs = TabController(vsync: this, …)` is made on first use. Only a friend's page has tabs (D-395), so on other pages the first use was `_tabs.dispose()`, too late to ask for a ticker. The branch's own tests had never been run.
 **Fix:** made in `initState`, as `library_screen.dart` already did.
 **Rule:** anything that takes `vsync: this` or `context` is made in `initState`, never as a lazy `late final`.
+
+## L-410 (2026-12-30) An edited recipe kept showing its old numbers: two watched queries both said `SELECT 1`
+**Symptom:** with D-410's price watcher in, two older tests in `nutrition_test.dart` failed: the open recipe page never showed an edit.
+**Root cause:** `customSelect('SELECT 1', readsFrom: {…}).watch()` is used as "tell me when these tables change". Drift keeps one stream per query text and variables (`StreamKey`), and `readsFrom` isn't part of it. The recipe page's `SELECT 1` got the price watcher's stream, which only follows the receipt tables. `watchSideChoices` had the same text already, unnoticed.
+**Fix:** each has its own text: `SELECT 'recipe'`, `SELECT 'side choices'`, `SELECT 'food prices'`.
+**Rule:** a `customSelect` that only watches tables gets a text of its own that says what it's for, never `SELECT 1`.
+
+## L-411 (2026-12-30) The example promised to the owner was the one the rule threw out
+**Symptom:** the limit for a counted item's price was 2 times the built-in one, which sounded careful. The $1.29 pepper from the question to the owner is 2.3 times.
+**Rule:** the first test of a rule is the very example the owner was given, before the edge cases.

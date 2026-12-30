@@ -6,6 +6,7 @@ import '../../data/seed/starter_items.dart';
 import '../../domain/nutrition/food.dart';
 import '../../domain/nutrition/food_list.dart';
 import '../../domain/nutrition/own_food.dart';
+import '../../domain/nutrition/receipt_prices.dart';
 import '../common/money.dart';
 import '../common/settings_parts.dart';
 import '../common/snack.dart';
@@ -202,20 +203,26 @@ String tableFoodSummary(Food f) {
       '${n(f.fat)}\u00a0g fat · ${n(f.carbs)}\u00a0g carbs';
 }
 
-/// "1 cup = 140 g · 1 = 227 g · ≈ $0.91 per 100 g"; null with neither.
-String? tableFoodMeasures(Food f) {
+/// "1 cup = 140 g · 1 = 227 g · ≈ $0.91 per 100 g"; null with neither. A
+/// price from receipts says whose (D-410): "… from your receipts".
+String? tableFoodMeasures(Food f, {PriceSource? source}) {
   String g(double v) => '${v.round()}\u00a0g';
   final cents = (f.centsPerKg / 10).round();
   final parts = [
     if (f.gramsPerCup case final c?) '1 cup = ${g(c)}',
     if (f.gramsEach case final e?) '1 = ${g(e)}',
-    if (f.priced && cents > 0) '≈\u00a0${formatCents(cents)} per 100\u00a0g',
+    if (f.priced && cents > 0)
+      '≈\u00a0${formatCents(cents)} per 100\u00a0g${switch (source) {
+        PriceSource.yours => ' from your receipts',
+        PriceSource.others => ' from people’s receipts',
+        null => '',
+      }}',
   ];
   return parts.isEmpty ? null : parts.join(' · ');
 }
 
 /// One of the app's foods (D-250): tap to make the owner's own copy.
-class _TableFoodTile extends StatelessWidget {
+class _TableFoodTile extends ConsumerWidget {
   const _TableFoodTile({required this.hit, required this.onCopied});
 
   final TableFoodHit hit;
@@ -224,15 +231,16 @@ class _TableFoodTile extends StatelessWidget {
   final VoidCallback onCopied;
 
   @override
-  Widget build(BuildContext context) {
-    final f = hit.food;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final price = ref.watch(pricesNowProvider).value?[hit.food.id];
+    final f = price == null ? hit.food : hit.food.withPrice(price.centsPerKg);
     return ListTile(
       title: Text(foodName(f.id)),
       subtitle: Text(
         [
           if (hit.via case final via?) 'Also for “$via”',
           tableFoodSummary(f),
-          ?tableFoodMeasures(f),
+          ?tableFoodMeasures(f, source: price?.source),
         ].join('\n'),
       ),
       onTap: () async {

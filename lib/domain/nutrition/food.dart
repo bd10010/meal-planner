@@ -108,6 +108,29 @@ class Food {
     hasNumbers: hasNumbers,
   );
 
+  /// This food at another price, as bought (D-410). A price from receipts
+  /// is one somebody paid, not a guess.
+  Food withPrice(double centsPerKg) => Food(
+    id,
+    match: match,
+    kcal: kcal,
+    protein: protein,
+    fat: fat,
+    carbs: carbs,
+    gramsPerCup: gramsPerCup,
+    gramsEach: gramsEach,
+    sizes: sizes,
+    units: units,
+    trim: trim,
+    centsPerKg: centsPerKg,
+    buyEach: buyEach,
+    packageGrams: packageGrams,
+    cooked: cooked,
+    canned: canned,
+    priced: priced,
+    hasNumbers: hasNumbers,
+  );
+
   /// This food with [other]'s nutrition, for an own food with none typed
   /// in whose name is [other]'s (D-241): an own "Banana" with only a price
   /// counts as the table's banana. Its measures, price and links stay its

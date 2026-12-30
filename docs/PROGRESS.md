@@ -6,6 +6,33 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-30, evening (session "Crowd-updated food nutrition and prices": receipts set food prices, and share them; D-410; server NOT applied; waiting for the combined build)
+- **The owner:** when a receipt is scanned, update the default price by itself, for everyone. What and why: D-410.
+- **Where:** branch **`phase-5k-receipt-prices`**, worktree **`B:\Personal\Meal-Plan_prices`**. **No schema change.** Numbers: D-410, L-410, L-411.
+- **Code:** `lib/domain/nutrition/receipt_prices.dart` (the rules), `lib/data/repositories/price_repository.dart`, `usePrices` in `food_match.dart`, `lib/features/account/share_prices.dart` (the switch and the note), `_startOwnFoods` in `app.dart`.
+- **Server: not applied.** `supabase/migrations/20261231000000_food_prices.sql` with `supabase/checks/food_prices_rls.sql`: tried on the real server and rolled back (L-312), all 24 checks passed, nothing left behind. The app works without it: only your own receipts count then.
+- **Also fixed:** the "Goes with" sheet and a recipe page could share one stream (L-410).
+- **Tests:** 25 new; every file it touches passes, analyze and format clean. **Full run still to do** (it waits for its turn).
+- **Not on the emulator or the phone.** To look at there:
+  1. Scan (or type in by a test receipt) "BELL PEPPER 1.29". Open a recipe with a bell pepper: its cost goes up. More → Foods → search "bell": "from your receipts". Undo the receipt: both go back.
+  2. More → Account → "Share my food prices", light and dark; the note on a receipt's review, gone with the switch off.
+  3. A recipe open, edit it, save: the page shows the new numbers (L-410).
+  4. More → Foods → Banana keeps a typed price after a receipt with bananas.
+  5. With the server part: two accounts with the same food, seen by a third. The phone and the emulator are only two, so the third is a test in `test/features/receipt_prices_test.dart`.
+- **Conflicts to expect:** `phase-1ah-clear-names` changes wording in `receipt_screen.dart` and `own_foods_screen.dart`; here they got one line and one tile.
+- **Next steps:** the combining session merges it, asks the owner about the server part and applies it. Then the owner's try: scan the next grocery receipt, and look at a recipe that uses something from it.
+- **Merge message:**
+  ```
+  Merge phase-5k-receipt-prices: receipts set what food costs
+
+  A scanned receipt's prices replace the built-in ones in recipes, plans
+  and the shopping list, by themselves. While signed in they also help set
+  everyone's default, without a name, once two other people bought the
+  food. A switch on Account turns that off. Needs the server's
+  20261231000000_food_prices.sql for the shared part; still schema v26.
+  D-410, L-410, L-411.
+  ```
+
 ## Status as of 2026-12-30, 10:30 (session "Resume merging and building changes": rounds 1 and 2 of the combined build are in `main` and on the phone; D-330)
 - **This is the combining session.** Everything finished so far is merged. **The sections below that call these branches "waiting" or their server part "not applied" are out of date.**
 - **Round 2 is in `main`** (`affb8e6`; **schema v26**, **1411 tests**, all passed on `ba3e67b`, the same code): post photos, plan invites, leftovers, board photos, person posts, recipe menu.
