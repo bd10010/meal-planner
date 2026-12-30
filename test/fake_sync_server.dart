@@ -231,7 +231,9 @@ class FakeSyncServer {
             (canBrowse(user, r) || _canReadRecipe(user, r)),
       ) ||
       posts.values.any(
-        (t) => t['photo'] == path && _canSeePost(t, _profileOf(user)),
+        (t) =>
+            (t['photos']! as List).contains(path) &&
+            _canSeePost(t, _profileOf(user)),
       );
 
   // Posts (5e part B).
@@ -267,7 +269,7 @@ class FakeSyncServer {
       'recipe_id': open || t['author_id'] == me ? t['recipe_id'] : null,
       'recipe': open ? _recipeCard(r, me) : null,
       'text': t['body'],
-      'photo': t['photo'],
+      'photos': t['photos'],
       'created_at': t['created_at'],
       'comments': comments.values
           .where((c) => c['post_id'] == t['id'] && c['deleted_at'] == null)
@@ -280,7 +282,7 @@ class FakeSyncServer {
     'id': t['id'],
     'title': t['recipe_title'],
     'mine': t['author_id'] == me,
-    'photo': t['photo'],
+    'photo': (t['photos']! as List).firstOrNull,
   };
 
   /// The owner of what a comment is on.
@@ -578,10 +580,11 @@ class FakeSyncServer {
         if (refusePosts) throw const SyncRejected('error', 'refused');
         final title = (p['p_title'] as String? ?? '').trim();
         final text = (p['p_text'] as String? ?? '').trim();
-        final photo = p['p_photo'] as String?;
+        final photos = [...(p['p_photos'] as List? ?? const [])];
         if (title.isEmpty ||
             text.length > 1000 ||
-            (photo != null && !photo.startsWith('$user/'))) {
+            photos.length > 10 ||
+            photos.any((x) => !'$x'.startsWith('$user/'))) {
           throw const SyncRejected('bad_post');
         }
         final original = tables['recipes']![p['p_original']];
@@ -603,7 +606,7 @@ class FakeSyncServer {
               : null,
           'recipe_title': title,
           'body': text.isEmpty ? null : text,
-          'photo': photo,
+          'photos': photos,
           'created_at': old?['created_at'] ?? _stamp(),
           'deleted_at': null,
         };
@@ -622,7 +625,7 @@ class FakeSyncServer {
         return [
           for (final t in posts.values)
             if (oldRemoval && t['author_id'] == me && t['deleted_at'] != null)
-              {'id': t['id'], 'photo': t['photo']},
+              {'id': t['id'], 'photos': t['photos']},
         ];
       case 'forget_posts':
         posts.removeWhere(

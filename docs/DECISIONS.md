@@ -2028,7 +2028,7 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 - **For friends only**, on a public account too: what you cook has been private until now. The card about being seen says "unless you share it".
 - **Whose recipe:** a post about a copy you saved leads to the original while you can open it (`recipes.copied_from`, schema v25, on this phone only). Copies saved before v25 lead to your copy.
 - **An Only me recipe:** friends see its name and can't open it; the sheet says so.
-- A photo is optional; without one the recipe's own is shown. No editing: delete it and post again.
+- A photo is optional (several since D-360); without one the recipe's own is shown. No editing: delete it and post again.
 **Rejected:** posting on Made (the owner chose "posts you choose to share").
 
 ## D-313 (2026-12-29) People you may know (5e)
@@ -2085,6 +2085,7 @@ The owner: "there needs to be a search in boards. i forsee there being a lot of 
 **Rejected:** an emulator per session (memory); merging straight into `main` before the test (`main` has to stay fit for the phone).
 **Cost:** a bug can be harder to trace to its feature, and layout problems, which tests mostly miss, show up later.
 **Revisit if:** the combined test keeps finding so much that fixing it takes longer than the separate checks did. A session working alone checks on the emulator as before.
+
 ## D-340 (2026-12-29) Friends: codes and My page are in a ⋮ menu, not under the people (amends D-306; no server or schema change)
 The owner: "the type a code, send my code, my page things are just tacked at the bottom of friends in library. could we add an optins icon or something that when clicked lets us see these things".
 - **The ⋮ is at the top right on Friends,** where Mine has its own: Type a code, Send my code (with the code under it), Make a new code (it was a small icon on that row; still asks first), My page. Not there when signed out.
@@ -2120,6 +2121,15 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 - **Named in the notice over the editor,** at most three: "These were hard to read: “4 tsp salt”, “A cup milk”." They are four teaspoons or more, a cup or tablespoon amount like 12 or 14 (1½, 1¼), a letter for a number, and a measure without a number. A right one now and then ("12 tbsp butter") is named too: it costs a glance.
 **Rejected:** guessing ¼ for "4 tsp": a wrong guess looks checked.
 **Revisit if:** the owner's own books bring other slips (`files/recipes/`), or the notice names right amounts too often.
+
+## D-360 (2026-12-29) Several photos in an "I made this" post (5e; amends D-312)
+**The owner:** "when posting, i want ability to include multiple photos in a post".
+- Pick several at once from the gallery, or take them one by one. They stand in a row in the sheet, each with ×; the button to add more stays beside them.
+- On Home and on the post's page you swipe through them, with "2/3" in the corner and dots. A tap still opens the recipe. The first one picked shows first, and in the bell.
+- **Claude's choices:** ten at most (`maxPostPhotos`, and `add_post` on the server); no changing their order: take one out and add it again.
+- The server keeps them in `posts.photos` in place of `posts.photo`. Builds from before this still send and read one photo.
+**Rejected:** a grid of small photos in the post (each would be too small to see the food on a phone).
+**Revisit if:** the owner wants another order, or a tap to see a photo full screen.
 
 ## D-365 (2026-12-29) "+" is each Library tab's own, and Mine is called My recipes (amends D-311)
 **The owner:** "the plus button should only add recipe in mine tab (also, mine tab should be renamed to something more intuitive, like my recipes or something). plus button should add a post in home".

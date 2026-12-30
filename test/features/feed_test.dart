@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
@@ -85,7 +86,9 @@ void main() {
       tester,
       friends: true,
       overrides: [
-        postPhotoPickerProvider.overrideWithValue((_) async => photo),
+        postPhotoPickerProvider.overrideWithValue(
+          (_, {required max}) async => [photo],
+        ),
       ],
     );
     await noNote(tester);
@@ -96,11 +99,11 @@ void main() {
     expect(find.text('Share what you made'), findsOneWidget);
     expect(find.text('Only your friends see this.'), findsOneWidget);
     expect(find.textContaining('Only me'), findsNothing);
-    await tester.tap(find.text('Add a photo'));
+    await tester.tap(find.text('Add photos'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Choose from gallery'));
     await tester.pumpAndSettle();
-    expect(find.text('Add a photo'), findsNothing);
+    expect(find.text('Add photos'), findsNothing);
     await tester.enterText(fieldWithHint('How did it'), 'fluffy');
 
     // Offline, what was typed stays.
@@ -172,6 +175,74 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('several photos: × takes one out, no more than ten, and the '
+      'post swipes through them', (tester) async {
+    final asked = <int>[];
+    var picked = 3;
+    PostPhoto one() =>
+        (bytes: Uint8List.fromList(photo.bytes), extension: '.png');
+    final app = await SocialApp.pump(
+      tester,
+      friends: true,
+      overrides: [
+        postPhotoPickerProvider.overrideWithValue((_, {required max}) async {
+          asked.add(max);
+          return [for (var i = 0; i < picked; i++) one()];
+        }),
+      ],
+    );
+    Future<void> add(Finder button) async {
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose from gallery'));
+      await tester.pumpAndSettle();
+    }
+
+    final photos = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(ListView),
+    );
+    final more = find.bySemanticsLabel('Add more photos');
+    await noNote(tester);
+    await tester.tap(find.text('What did you make?'));
+    await settle(tester);
+    await tester.tap(find.text('Pancakes'));
+    await settle(tester);
+    await add(find.text('Add photos'));
+    await tester.tap(find.byTooltip('Remove photo 1'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Remove photo 2'), findsOneWidget);
+    expect(find.byTooltip('Remove photo 3'), findsNothing);
+
+    // A gallery that doesn't keep to the limit.
+    picked = 12;
+    await add(more);
+    expect(asked, [10, 8]);
+    expect(find.textContaining('up to 10 photos'), findsOneWidget);
+    await tester.drag(photos, const Offset(-3000, 0));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Remove photo 10'), findsOneWidget);
+    expect(more, findsNothing);
+    for (var i = 10; i > 3; i--) {
+      await tester.tap(find.byTooltip('Remove photo $i'));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.text('Post'));
+    await settle(tester);
+    expect(app.server.photos, hasLength(3));
+    expect(app.server.posts.values.single['photos'], hasLength(3));
+    expect(find.text('1/3'), findsOneWidget);
+    await tester.drag(find.byType(PageView).last, const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('2/3'), findsOneWidget);
+    // Still the way to the recipe.
+    await tester.tap(find.byType(PageView).last);
+    await settle(tester);
+    expect(find.text('2/3'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('closing the sheet after a failed Post leaves no photo behind', (
     tester,
   ) async {
@@ -179,7 +250,9 @@ void main() {
       tester,
       friends: true,
       overrides: [
-        postPhotoPickerProvider.overrideWithValue((_) async => photo),
+        postPhotoPickerProvider.overrideWithValue(
+          (_, {required max}) async => [photo],
+        ),
       ],
     );
     await noNote(tester);
@@ -187,7 +260,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Pancakes'));
     await settle(tester);
-    await tester.tap(find.text('Add a photo'));
+    await tester.tap(find.text('Add photos'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Choose from gallery'));
     await tester.pumpAndSettle();

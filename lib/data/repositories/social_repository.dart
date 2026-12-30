@@ -39,15 +39,14 @@ typedef BellPage = ({List<Activity> lines, DateTime? newest, bool anyNew});
 typedef PostPhoto = ({Uint8List bytes, String extension});
 
 /// An "I made this" post being written. Sending it again after a lost
-/// answer uses the same id and photo, so it's never there twice.
+/// answer uses the same id and photos, so it's never there twice.
 class PostDraft {
   PostDraft() : id = newId();
 
   final String id;
 
-  /// The photo that went up for it, and where it is in the bucket.
-  PostPhoto? _photo;
-  String? _remote;
+  /// The photos that went up for it, and where each is in the bucket.
+  final _sent = <PostPhoto, String>{};
 
   /// Whether the server may have it already.
   bool _maybeSent = false;
@@ -159,34 +158,41 @@ class SocialRepository {
 
   /// Shows your friends that you made [recipeId]. A saved copy's post leads
   /// to the recipe it was copied from, while you can open that one.
+  /// [photos]: at most [maxPostPhotos], in the order they're shown.
   Future<MadePost> sendPost(
     PostDraft draft, {
     required String recipeId,
     String text = '',
-    PostPhoto? photo,
+    List<PostPhoto> photos = const [],
   }) async {
     final recipe = await (_db.select(
       _db.recipes,
     )..where((r) => r.id.equals(recipeId))).getSingleOrNull();
     if (recipe == null) throw const SocialException('This recipe is gone.');
     try {
-      if (photo != draft._photo) await _dropPhoto(draft);
-      if (photo != null && draft._remote == null) {
+      await _dropPhotos(draft, keep: photos);
+      if (photos.any((p) => !draft._sent.containsKey(p))) {
         final folder = await _myUserId();
-        final remote = '$folder/${newId()}${photo.extension}';
-        await _backend.uploadPhoto(
-          remote,
-          photo.bytes,
-          contentType: SyncService.photoContentType(remote),
-        );
-        draft
-          .._photo = photo
-          .._remote = remote;
+        if (folder == null) {
+          throw const SocialException('Sign in to send photos.');
+        }
+        // Side by side, and all of them awaited even when one fails, so
+        // [draft] knows every photo that did go up.
+        await Future.wait([
+          for (final (i, p) in photos.indexed)
+            if (!draft._sent.containsKey(p))
+              _sendPhoto(
+                draft,
+                p,
+                folder,
+                number: photos.length > 1 ? i + 1 : null,
+              ),
+        ]);
       }
     } on SyncOffline {
       throw _offline;
     } on SyncRejected {
-      throw const SocialException("This photo can't be sent. Try another.");
+      throw const SocialException('Something went wrong. Try again.');
     }
     draft._maybeSent = true;
     try {
@@ -198,7 +204,7 @@ class SocialRepository {
             'p_recipe': recipeId,
             'p_original': recipe.copiedFrom,
             'p_text': text.trim(),
-            'p_photo': draft._remote,
+            'p_photos': [for (final p in photos) draft._sent[p]!],
           }),
         ),
       );
@@ -206,6 +212,29 @@ class SocialRepository {
       if (!e.offline) draft._maybeSent = false;
       rethrow;
     }
+  }
+
+  /// [number]: which of several it is, to say so.
+  Future<void> _sendPhoto(
+    PostDraft draft,
+    PostPhoto photo,
+    String folder, {
+    int? number,
+  }) async {
+    final remote = '$folder/${newId()}${photo.extension}';
+    try {
+      await _backend.uploadPhoto(
+        remote,
+        photo.bytes,
+        contentType: SyncService.photoContentType(remote),
+      );
+    } on SyncRejected {
+      throw SocialException(
+        "${number == null ? 'This photo' : 'Photo $number'} can't be sent. "
+        'Try another.',
+      );
+    }
+    draft._sent[photo] = remote;
   }
 
   /// [draft] wasn't posted after all: what went up for it goes again.
@@ -218,19 +247,24 @@ class SocialRepository {
           test: (e) => e is SocialException && !e.offline,
         );
       }
-      await _dropPhoto(draft);
+      await _dropPhotos(draft);
     } on Object catch (e) {
-      debugPrint("Post: its photo couldn't be removed: $e");
+      debugPrint("Post: its photos couldn't be removed: $e");
     }
   }
 
-  Future<void> _dropPhoto(PostDraft draft) async {
-    final remote = draft._remote;
-    if (remote == null) return;
-    await _backend.deletePhotos([remote]);
-    draft
-      .._photo = null
-      .._remote = null;
+  /// Takes the photos that went up for [draft] away again, except [keep].
+  Future<void> _dropPhotos(
+    PostDraft draft, {
+    List<PostPhoto> keep = const [],
+  }) async {
+    final gone = {
+      for (final MapEntry(:key, :value) in draft._sent.entries)
+        if (!keep.contains(key)) key: value,
+    };
+    if (gone.isEmpty) return;
+    await _backend.deletePhotos([...gone.values]);
+    gone.keys.forEach(draft._sent.remove);
   }
 
   Future<void> removePost(String id) => _call('remove_post', {'p_id': id});
@@ -251,7 +285,7 @@ class SocialRepository {
       if (gone.isEmpty) return;
       final photos = [
         for (final p in gone)
-          if (p['photo'] case final String photo) photo,
+          ...(p['photos'] as List? ?? const []).cast<String>(),
       ];
       if (photos.isNotEmpty) await _backend.deletePhotos(photos);
       await _call('forget_posts', {
