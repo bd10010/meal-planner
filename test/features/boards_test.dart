@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +8,7 @@ import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/boards/boards.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 import 'package:meal_planner/features/boards/board_parts.dart';
+import 'package:meal_planner/features/library/post_photos.dart';
 
 import '../fake_account_backend.dart';
 import '../fake_boards.dart';
@@ -24,6 +27,11 @@ void main() {
   late AppDatabase db;
   late String pancakes;
 
+  /// How many photos the gallery gives, whatever it's asked for, and the
+  /// limits it was asked to keep to.
+  late int picked;
+  late List<int> limits;
+
   /// How far the phone's clock is ahead.
   late Duration later;
 
@@ -34,6 +42,8 @@ void main() {
     bool post = true,
   }) async {
     later = Duration.zero;
+    picked = 1;
+    limits = [];
     server = FakeSyncServer()
       ..addProfile('p-sam', 'user-sam', 'Sam Lee')
       ..addProfile('p-ben', 'user-ben', 'Ben Ito')
@@ -64,6 +74,13 @@ void main() {
         accountBackendProvider.overrideWithValue(account),
         syncBackendProvider.overrideWithValue(server.as('user-sam')),
         clockProvider.overrideWithValue(() => DateTime.now().add(later)),
+        postPhotoPickerProvider.overrideWithValue((_, {required max}) async {
+          limits.add(max);
+          return [
+            for (var i = 0; i < picked; i++)
+              (bytes: Uint8List.fromList(_dot), extension: '.png'),
+          ];
+        }),
       ],
     );
     await settle(tester);
@@ -239,6 +256,124 @@ void main() {
     await tapAndSettle(tester, find.byType(FloatingActionButton));
     expect(find.text('Best pan?'), findsNothing);
     expect(server.boards.posts, hasLength(1));
+  });
+
+  Future<void> addPhotos(WidgetTester tester, Finder button) async {
+    await tester.ensureVisible(button);
+    await tapAndSettle(tester, button);
+    await tapAndSettle(tester, find.text('Choose from gallery'));
+  }
+
+  Finder pickedPhotos() => find.byType(PickedPhoto);
+
+  testWidgets('photos: up to four, one taken out again; on the post you '
+      'swipe through them and a tap shows one whole', (tester) async {
+    await pumpSam(tester);
+    await tapAndSettle(tester, find.byType(FloatingActionButton));
+    await tester.enterText(fieldLabelled('Title'), 'Is this done?');
+    picked = 3;
+    await addPhotos(tester, find.text('Add photos'));
+    await tapAndSettle(tester, find.byTooltip('Remove photo 1'));
+    await tester.drag(pickedPhotos().last, const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    // A gallery that gives more than was asked for.
+    await addPhotos(tester, find.bySemanticsLabel('Add more photos'));
+    expect(limits, [4, 2]);
+    expect(find.textContaining('the rest were left out'), findsOneWidget);
+    expect(find.bySemanticsLabel('Add more photos'), findsNothing);
+    expect(server.photoUploads, isEmpty);
+    await tapAndSettle(tester, postButton());
+
+    final post = server.boards.posts.values.last;
+    expect(post['photos'], hasLength(4));
+    expect(server.photos.keys, unorderedEquals(post['photos']! as List));
+    expect(find.text('1/4'), findsOneWidget);
+    await tester.drag(find.byType(PostPhotos), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('2/4'), findsOneWidget);
+    await tester.tap(find.byType(PostPhotos));
+    // Its wheel turns while the photo comes: nothing settles.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('2 of 4'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('2/4'), findsOneWidget);
+    await pressBack(tester);
+    await settle(tester);
+    // In the list: the first one, and how many.
+    expect(find.bySemanticsLabel(RegExp('4 photos')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('offline, the photos stay with the post; thrown away, those '
+      'that went up are deleted', (tester) async {
+    await pumpSam(tester);
+    await tapAndSettle(tester, find.byType(FloatingActionButton));
+    await addPhotos(tester, find.text('Add photos'));
+    // A photo alone is worth keeping.
+    await pressBack(tester);
+    expect(find.text('Your post is kept'), findsOneWidget);
+    await tapAndSettle(tester, find.byType(FloatingActionButton));
+    expect(pickedPhotos(), findsOneWidget);
+
+    await tester.enterText(fieldLabelled('Title'), 'Is this done?');
+    await tester.pumpAndSettle();
+    server.offline = true;
+    await tapAndSettle(tester, postButton());
+    expect(find.textContaining("You're offline."), findsOneWidget);
+    expect(pickedPhotos(), findsOneWidget);
+    server.offline = false;
+    // The board went meanwhile: the photo is up, the post isn't.
+    server.boards.boards[FakeBoards.questions]!['deleted_by'] = 'p-ben';
+    await tapAndSettle(tester, postButton());
+    expect(find.textContaining('This board is gone.'), findsOneWidget);
+    expect(server.photos, hasLength(1));
+    await pressBack(tester);
+    await tapAndSettle(tester, find.text('Throw away'));
+    expect(server.photos, isEmpty);
+    expect(server.boards.posts, hasLength(1));
+  });
+
+  testWidgets('editing: the photos are there, one goes, and nothing is asked '
+      'when nothing changed', (tester) async {
+    await pumpSam(tester, post: false);
+    final mine =
+        await BoardRepository(
+          server.as('user-sam'),
+          userId: () async => 'user-sam',
+        ).addPost(
+          'mine',
+          boardId: FakeBoards.general,
+          title: 'Bread',
+          photos: [
+            for (var i = 0; i < 2; i++)
+              BoardPhoto.picked((
+                bytes: Uint8List.fromList(_dot),
+                extension: '.png',
+              )),
+          ],
+        );
+    await tapAndSettle(tester, chip('General'));
+    await tapAndSettle(tester, find.text('Bread'));
+    Future<void> edit() async {
+      await tapAndSettle(tester, find.byType(PopupMenuButton<VoidCallback>));
+      await tapAndSettle(tester, find.text('Edit'));
+    }
+
+    await edit();
+    expect(find.byTooltip('Remove photo 2'), findsOneWidget);
+    await pressBack(tester);
+    expect(find.text('Your changes are kept'), findsNothing);
+    await edit();
+    await tapAndSettle(tester, find.byTooltip('Remove photo 1'));
+    await tapAndSettle(tester, find.widgetWithText(FilledButton, 'Save'));
+    expect(server.boards.posts['mine']!['photos'], [mine.photos.last]);
+    expect(server.photos.keys, [mine.photos.last]);
+    // One left: no number on it.
+    expect(find.byType(PostPhotos), findsOneWidget);
+    expect(find.text('1/2'), findsNothing);
   });
 
   testWidgets('replies: best first, one under the other; yours goes under '
@@ -753,3 +888,9 @@ void main() {
     expect(find.byType(VoteButtons), findsWidgets);
   });
 }
+
+/// A 1×1 picture.
+final _dot = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGA'
+  'WjR9awAAAABJRU5ErkJggg==',
+);

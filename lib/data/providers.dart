@@ -375,7 +375,13 @@ final socialRepositoryProvider = Provider<SocialRepository?>((ref) {
 /// Discussion boards (5f): null while signed out.
 final boardRepositoryProvider = Provider<BoardRepository?>((ref) {
   if (ref.watch(syncServiceProvider) == null) return null;
-  return BoardRepository(ref.watch(syncBackendProvider));
+  final db = ref.watch(databaseProvider);
+  return BoardRepository(
+    ref.watch(syncBackendProvider),
+    userId: () async => (await (db.select(
+      db.profiles,
+    )..where((p) => p.isMe.equals(true))).getSingleOrNull())?.userId,
+  );
 });
 
 /// Other people's photos, for the tiles (5d).

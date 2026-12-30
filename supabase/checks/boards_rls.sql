@@ -1,4 +1,5 @@
--- Check for discussion boards (5f, 20261230200000_boards.sql). Run it with:
+-- Check for discussion boards (5f, 20261230200000_boards.sql,
+-- 20261230500000_board_photos.sql). Run it with:
 --   supabase db query --remote --yes -f supabase/checks/boards_rls.sql
 -- Like friends_rls.sql it is ONE statement that always ends in an error,
 -- so Postgres rolls back everything it wrote (L-285). Success is the error
@@ -29,6 +30,10 @@ declare
   rec_all constant uuid := '88888888-5f00-4000-8000-000000000001';
   rec_friends constant uuid := '88888888-5f00-4000-8000-000000000002';
   rec_me constant uuid := '88888888-5f00-4000-8000-000000000003';
+  p5 constant uuid := 'ffffffff-5f00-4000-8000-000000000005';
+  photo_1 constant text := ub || '/12345678-5f00-4000-8000-000000000001.jpg';
+  photo_2 constant text := ub || '/12345678-5f00-4000-8000-000000000002.png';
+  photo_c constant text := uc || '/12345678-5f00-4000-8000-000000000003.jpg';
   as_a constant text :=
     json_build_object('sub', ua, 'role', 'authenticated')::text;
   as_b constant text :=
@@ -445,6 +450,119 @@ begin
     raise exception 'FAIL the first boards';
   end if;
   checks := checks + 1;
+
+  -- Photos (D-370): B's post with two, in B's order.
+  perform set_config('role', 'postgres', true);
+  insert into storage.objects (bucket_id, name)
+  values ('photos', photo_1), ('photos', photo_2), ('photos', photo_c);
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', as_b, true);
+  answer := public.add_board_post(p5, bo, 'Rls5f photos', '',
+    p_photos => array[photo_2, photo_1]);
+  if answer -> 'photos' <> jsonb_build_array(photo_2, photo_1)
+    or public.board_thread(p1) #> '{post,photos}' <> '[]'::jsonb then
+    raise exception 'FAIL a post with photos: %', answer;
+  end if;
+  -- A build that doesn't know photos edits the words: the photos stay.
+  answer := public.edit_board_post(p5, 'Rls5f photos', 'more', null);
+  if answer -> 'photos' <> jsonb_build_array(photo_2, photo_1) then
+    raise exception 'FAIL an older build took the photos off: %', answer;
+  end if;
+  checks := checks + 2;
+  foreach one in array array[
+    -- Someone else's, a way round to it, no path at all, one of nothing,
+    -- an array of arrays, too many.
+    format('array[%L]', photo_c),
+    format('array[%L, %L]', photo_1, photo_c),
+    format('array[%L]', ub || '/../' || photo_c),
+    'array[''x.jpg'']',
+    format('array[%L, null]', photo_1),
+    format('array[array[%L]]', photo_1),
+    format('array_fill(%L::text, array[5])', photo_1)
+  ] loop
+    begin
+      execute format('select public.add_board_post(%L, %L, ''x'', '
+        'p_photos => %s)', p4, bo, one);
+      raise exception 'FAIL B posted with %', one;
+    exception when raise_exception then
+      if sqlerrm <> 'bad_post' then raise; end if;
+    end;
+    begin
+      execute format('select public.edit_board_post(%L, ''x'', '''', null, '
+        '%s)', p5, one);
+      raise exception 'FAIL B changed it to %', one;
+    exception when raise_exception then
+      if sqlerrm <> 'bad_post' then raise; end if;
+    end;
+    checks := checks + 2;
+  end loop;
+  -- C, a stranger to B's private account, sees them; signed out, nobody.
+  perform set_config('request.jwt.claims', as_c, true);
+  select count(*) into n from storage.objects
+  where name in (photo_1, photo_2);
+  if n <> 2 then raise exception 'FAIL C sees % of 2 photos', n; end if;
+  if public.board_feed(bo, 'new') #>> '{posts,0,photos,0}' <> photo_2 then
+    raise exception 'FAIL the list has no photo';
+  end if;
+  begin
+    perform private.check_board_photos('{}');
+    raise exception 'FAIL C ran a helper';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('role', 'anon', true);
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  select count(*) into n from storage.objects
+  where name in (photo_1, photo_2);
+  if n <> 0 then raise exception 'FAIL anon sees photos'; end if;
+  checks := checks + 4;
+  -- One taken off is nobody's but B's from then on.
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', as_b, true);
+  answer := public.edit_board_post(p5, 'Rls5f photos', 'more', null,
+    array[photo_1]);
+  if answer -> 'photos' <> jsonb_build_array(photo_1) then
+    raise exception 'FAIL taking a photo off: %', answer;
+  end if;
+  perform set_config('request.jwt.claims', as_c, true);
+  select count(*) into n from storage.objects
+  where name in (photo_1, photo_2);
+  if n <> 1 then raise exception 'FAIL C sees a photo taken off'; end if;
+  -- Taken down: C sees none. Nothing to clear away for a day.
+  perform set_config('request.jwt.claims', as_b, true);
+  perform public.remove_board_post(p5);
+  if public.removed_board_photos() <> '[]'::jsonb then
+    raise exception 'FAIL cleared away too soon';
+  end if;
+  perform public.forget_board_photos(array[p5]);
+  perform public.restore_board_post(p5);
+  if public.board_thread(p5) #> '{post,photos}'
+    <> jsonb_build_array(photo_1) then
+    raise exception 'FAIL Undo lost the photo';
+  end if;
+  perform public.remove_board_post(p5);
+  perform set_config('request.jwt.claims', as_c, true);
+  select count(*) into n from storage.objects where name = photo_1;
+  if n <> 0 then raise exception 'FAIL C sees a deleted post''s photo'; end if;
+  perform set_config('role', 'postgres', true);
+  update public.board_posts set deleted_at = now() - interval '2 days'
+    where id = p5;
+  perform set_config('role', 'authenticated', true);
+  -- Only B is told, and only B can say they're gone.
+  if public.removed_board_photos() <> '[]'::jsonb then
+    raise exception 'FAIL C is told of B''s photos';
+  end if;
+  perform public.forget_board_photos(array[p5]);
+  perform set_config('request.jwt.claims', as_b, true);
+  if public.removed_board_photos()
+    <> jsonb_build_array(jsonb_build_object(
+      'id', p5, 'photos', jsonb_build_array(photo_1))) then
+    raise exception 'FAIL B isn''t told: %', public.removed_board_photos();
+  end if;
+  perform public.forget_board_photos(array[p5]);
+  if public.removed_board_photos() <> '[]'::jsonb then
+    raise exception 'FAIL told twice';
+  end if;
+  checks := checks + 7;
 
   raise exception 'ROLLED BACK: all % checks passed', checks;
 end

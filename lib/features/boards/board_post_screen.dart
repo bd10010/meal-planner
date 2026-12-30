@@ -7,6 +7,7 @@ import '../../data/providers.dart';
 import '../../domain/boards/boards.dart';
 import '../../domain/boards/reply_tree.dart';
 import '../common/snack.dart';
+import '../library/post_photos.dart';
 import '../library/social_parts.dart';
 import '../library/social_providers.dart';
 import '../plan/plan_format.dart' show plural;
@@ -174,6 +175,22 @@ class _BoardPostScreenState extends ConsumerState<BoardPostScreen> {
             if (post.text.isNotEmpty) ...[
               const SizedBox(height: 8),
               PostText(post.text, people: people),
+            ],
+            if (post.photos.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: AspectRatio(
+                  aspectRatio: 4 / 3,
+                  child: PostPhotos(
+                    // From the first again when they changed.
+                    key: ValueKey(post.photos.join(' ')),
+                    photos: post.photos,
+                    title: post.title,
+                    onTap: (i) => showPhotos(context, post.photos, first: i),
+                  ),
+                ),
+              ),
             ],
             if (post.recipe case final recipe?) ...[
               const SizedBox(height: 12),

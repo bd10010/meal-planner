@@ -12,6 +12,10 @@ const boardAboutLength = 200;
 const postTitleLength = 200;
 const postTextLength = 5000;
 
+/// The most photos a post has (D-370): the server's rule too
+/// (`private.check_board_photos`).
+const maxBoardPhotos = 4;
+
 /// How the posts are sorted.
 enum BoardSort {
   /// The latest post or reply first.
@@ -207,6 +211,7 @@ class BoardPost {
     required this.createdAt,
     this.author,
     this.text = '',
+    this.photos = const [],
     this.recipe,
     this.recipeId,
     this.edited = false,
@@ -224,6 +229,7 @@ class BoardPost {
     createdAt: _time(j['created_at']),
     author: BoardAuthor.fromJson(j['author']),
     text: j['body'] as String? ?? '',
+    photos: [...(j['photos'] as List? ?? const []).whereType<String>()],
     recipe: PostRecipe.fromJson(j['recipe']),
     recipeId: j['recipe_id'] as String?,
     edited: j['edited'] == true,
@@ -242,6 +248,9 @@ class BoardPost {
 
   /// All of it on the post's page; its start in a list.
   final String text;
+
+  /// In the bucket, in the order they're shown.
+  final List<String> photos;
   final PostRecipe? recipe;
 
   /// Only on your own: which recipe it is, for editing.

@@ -13,6 +13,7 @@ import '../plan/shared/shared_parts.dart' show PersonAvatar;
 import '../plan/shared/shared_providers.dart' show meIdProvider;
 import 'comments_sheet.dart';
 import 'social_format.dart';
+import 'post_photos.dart';
 import 'social_parts.dart';
 import 'social_providers.dart';
 
@@ -152,7 +153,7 @@ class _PostFrame extends ConsumerWidget {
               AspectRatio(
                 aspectRatio: photos.isEmpty ? 3 : 4 / 3,
                 child: photos.length > 1
-                    ? _PostPhotos(
+                    ? PostPhotos(
                         key: ValueKey(place.id),
                         photos: photos,
                         title: photoTitle,
@@ -221,115 +222,6 @@ class _PostFrame extends ConsumerWidget {
               ),
               if (save case final r?) Expanded(child: _SaveButton(recipe: r)),
             ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// A post's photos, one at a time (D-360): swipe for the next, with "2/4"
-/// in the corner. A tap goes to what's around it.
-class _PostPhotos extends StatefulWidget {
-  const _PostPhotos({
-    super.key,
-    required this.photos,
-    required this.title,
-    this.colorKey,
-  });
-
-  /// Two or more.
-  final List<String> photos;
-  final String title;
-  final String? colorKey;
-
-  @override
-  State<_PostPhotos> createState() => _PostPhotosState();
-}
-
-class _PostPhotosState extends State<_PostPhotos> {
-  // Scrolled far away and back, it starts at the first again, as `_at` does.
-  final _controller = PageController(keepPage: false);
-  int _at = 0;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final count = widget.photos.length;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        PageView.builder(
-          controller: _controller,
-          // Fetches the next one too, so a swipe finds it there.
-          allowImplicitScrolling: true,
-          onPageChanged: (i) => setState(() => _at = i),
-          itemCount: count,
-          itemBuilder: (_, i) => Semantics(
-            image: true,
-            label: 'Photo ${i + 1} of $count',
-            child: RemotePhoto(
-              remote: widget.photos[i],
-              title: widget.title,
-              colorKey: widget.colorKey,
-            ),
-          ),
-        ),
-        // White on dark in both themes: it lies on a photo.
-        Positioned(
-          top: 8,
-          right: 8,
-          child: IgnorePointer(
-            child: ExcludeSemantics(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  child: Text(
-                    '${_at + 1}/$count',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelMedium?.copyWith(color: Colors.white),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 8,
-          child: IgnorePointer(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < count; i++)
-                  Container(
-                    width: 6,
-                    height: 6,
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: i == _at ? Colors.white : Colors.white54,
-                      boxShadow: const [
-                        BoxShadow(color: Colors.black45, blurRadius: 3),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
           ),
         ),
       ],

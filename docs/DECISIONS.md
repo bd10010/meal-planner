@@ -2163,6 +2163,17 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 - **Claude's choices:** the box at the top of Home stays; no "+" on Home while signed out, where there's nothing to post with; the name shrinks to fit with a big text size. The Plan tab's Mine | Shared keeps its names.
 - Older entries and plans that say Library → Mine mean My recipes. In code it's still `LibraryTab.mine`.
 
+## D-370 (2026-12-29) Photos in board posts (5f part B, item 2; amends D-322)
+**The owner:** "i want ability to include pictures in posts on boards".
+- **Up to four** (`maxBoardPhotos`, and `private.check_board_photos` on the server), as in the plan they approved. "Add photos" stands beside "Add a recipe"; the row of picked ones, with × on each, is the one Home's posts have (D-360).
+- **On the post's page** they stand between the text and the recipe: swipe, "1/3" in the corner, and a tap shows one whole on a black page (pinch or double tap to look closer). In the list a post has its first photo at the right, with how many there are.
+- **Everyone in the app sees them,** like the rest of the post, until the post or its board goes. Editing can add photos and take them off.
+- **Kept with the draft** while the app runs, as the words are. A photo alone counts as something to keep.
+- **Files:** one taken off is deleted at once; those of a post that went, a day later, at the writer's next look at Boards.
+- **What a camera writes into a photo** (place, date, phone) is taken out before it goes up, in Home's posts too (L-370).
+**Left out:** photos in replies (the owner said posts); changing their order (take one out and add it again).
+**Revisit if:** the owner wants photos in replies.
+
 ## D-375 (2026-12-29) More has one "Foods" row, with the tabs My foods | Restaurant & store (the owner's request; amends D-104, D-180)
 **The owner:** "i want my foods and restaurant and store food to be combined in more -- one clickable option in more that when opened has tabs up top that allow switching between".
 - **More → Foods** (`foods_screen.dart`, route `/foods`; `/my-ingredients` and `/bought-food` are gone). The title is "Foods", the tabs are under it, as Shopping's List | Pantry (D-321). The two screens stay two screens, each with its own search, + and ⋮.

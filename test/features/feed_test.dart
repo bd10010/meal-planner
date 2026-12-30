@@ -8,7 +8,7 @@ import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
-import 'package:meal_planner/features/library/share_made_sheet.dart';
+import 'package:meal_planner/features/library/post_photos.dart';
 
 import '../helpers.dart';
 import '../social_app.dart';

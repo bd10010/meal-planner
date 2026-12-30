@@ -23,6 +23,9 @@ class FakeSyncServer {
   /// While true, every call fails as offline.
   bool offline = false;
 
+  /// The next call of this RPC is done, but its answer gets lost.
+  String? loseAnswerTo;
+
   /// The `photos` bucket (`20261228000000_photos_bucket.sql`): path →
   /// bytes. Every upload, as (user id, path), in [photoUploads].
   final photos = <String, Uint8List>{};
@@ -234,11 +237,17 @@ class FakeSyncServer {
                 tables['profiles']![r['owner_id']]!['user_id'] &&
             (canBrowse(user, r) || _canReadRecipe(user, r)),
       ) ||
+      _onABoard(user, path) ||
       posts.values.any(
         (t) =>
             (t['photos']! as List).contains(path) &&
             _canSeePost(t, _profileOf(user)),
       );
+
+  /// In a board post of its owner's: for everyone with an account.
+  bool _onABoard(String user, String path) =>
+      _profileOf(user) != null &&
+      boards.shows(path, _profileOf(path.split('/').first));
 
   // Posts (5e part B).
 
@@ -1268,6 +1277,10 @@ class FakeSyncBackend implements SyncBackend {
   Future<Object?> rpc(String name, Map<String, Object?> params) async {
     _online();
     final out = server._rpc(userId, name, params);
+    if (server.loseAnswerTo == name) {
+      server.loseAnswerTo = null;
+      throw const SyncOffline();
+    }
     return out is ServerRow ? _copy(out) : out;
   }
 

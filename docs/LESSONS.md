@@ -1082,6 +1082,12 @@ Rules written on ideal line positions passed at once. Real recognition then show
 **Root cause:** as L-308, with another file: each part copies its compiled code to the same place in `build/test_cache/`, and two did it at the same moment. With the PC busy, 12 s apart isn't always enough. The part then hangs until its limit instead of ending.
 **Rule:** a minute into a full run, look at the first lines of `scratch/tests/part*.txt`; with a `PathExistsException` there, stop that run and start again. The script already says NOT PASSED: a part that didn't finish counts as not tested.
 
+## L-370 (2026-12-29) A photo from the picker still says where it was taken
+**Found** by reading, before anything went live: `image_picker` makes the photo smaller but copies its Exif data over (`ExifDataCopier.java`), GPS position, date and phone included. From the gallery Android usually takes the position out; from the camera, with "Location tags" on, it doesn't. A board post shows its photos to everyone, so it could have said where the owner lives.
+**Fix:** `withoutPhotoDetails` (`lib/domain/photos/photo_details.dart`) in `postPhotoPickerProvider`. It keeps the picture, its colors and which way up it goes (without that, photos lie on their side).
+**Not covered:** photos of **recipes** still go up as they are (`SyncService._sendPhoto`), and friends or everyone can see those. The owner has been told; the same function would do it there. Photos that are in the bucket already would need sending again.
+**Rule:** any photo other people can see goes through `withoutPhotoDetails` first.
+
 ## L-390 (2026-12-29) A "+" that did nothing: a disabled FloatingActionButton looks just like a working one
 **Symptom:** the owner tapped "+" on the shopping list and nothing happened, no message either.
 **Root cause:** `ShoppingFab` passed `onPressed: null` whenever there was no list to show, meant for loading, but also true with no shopping period. Material doesn't gray out a disabled floating button. The test for "no shopping period" never tapped it.

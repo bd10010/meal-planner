@@ -24,6 +24,24 @@ enough on their own: you shouldn't need an earlier session's transcript.
   1. The phone, with the owner's OK and the phone plugged in. Then their try, by the scenes in the sections below.
   2. Round 2 on a new combined branch from `main`: finish the unfinished four, merge, one full run, trial the migrations, ask the owner, then the emulator, `main` and the phone.
 
+## Status as of 2026-12-29, late (session "Image attachments in board posts": photos in board posts; server NOT applied; waiting for the combined build; D-370)
+- **The owner:** "i want ability to include pictures in posts on boards". What and why: D-370. **Phone schema unchanged: v25.**
+- **Where:** branch **`phase-5f-board-photos`**, worktree **`B:\Personal\Meal-Plan_boardphotos`**. It contains `phase-5f-board-search` (`3d1c5ba`) and `phase-5e-post-photos` (`ebdd8e8`): **merge it after those two.** Home's photo row and swiping moved from `share_made_sheet.dart` and `feed_parts.dart` into `lib/features/library/post_photos.dart`.
+- **Server: not applied.** `supabase/migrations/20261230500000_board_photos.sql`, **after** `20261230300000_post_photos.sql` (it replaces `private.can_see_photo` starting from that one). Both together tried on the real server and rolled back (L-312) with every file in `supabase/checks/`: 447 passed (boards 122, feed 92, explore 59, friends 64, photos 7, pantries 29, plans 36, usernames 38). The build on the phone keeps working with it: it shows no photos, and editing a post from it leaves them. **A build with this needs the migration first:** without it, posting on Boards fails.
+- **Tests:** TESTS_HERE
+- **Seen only as pictures from a widget test** (light and dark). **Not on the emulator or the phone;** pinching and the real camera and gallery haven't been tried.
+- **To look at on the emulator:** Boards → + Post → a title, three photos at once, × one, Post; swipe, tap one, pinch and double tap, close with × and with back; the list's small photo; the second account sees them; Edit → take one off, add one from the camera, Save; delete the post, Undo. Home's "Share what you made" row as before.
+- **Next steps:** the combined build (D-330), the owner's OK for the server, `main`, the phone. The owner's try (scene): Boards → + Post "Is this done?" in Questions, take a photo of dinner, Post, tap it. **Ask the owner** whether recipe photos should lose their place too (L-370).
+- **Merge message:**
+  ```
+  Merge phase-5f-board-photos: photos in board posts
+
+  A board post can have up to four photos: swipe through them, tap one to
+  see it whole, and the list shows the first. Photos in posts, on Home
+  too, no longer say where they were taken. Needs the server's
+  20261230500000_board_photos.sql; still schema v25. D-370, L-370.
+  ```
+
 ## Status as of 2026-12-29, late (session "Recipes from photos": 2c built; not on a device; D-355)
 - **The owner:** "do recipes from a photo". Built as D-355: Library → "+" → From a photo, and Add a version → From a photo.
 - **Where:** branch **`phase-2c-photo-recipes`**, worktree **`B:\Personal\Meal-Plan_photo`**, from `main` at `99d591c`. **No schema or server change, no new package.** Numbers: D-355, L-355, L-356.
