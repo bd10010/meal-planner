@@ -174,7 +174,7 @@ begin
     or answer::text ~ '(example\.invalid|0000-4000-8000-0000000005d)'
     or (select string_agg(k, ',' order by k)
         from jsonb_object_keys(answer -> 0) k)
-      <> 'id,is_private,name,status' then
+      <> 'id,is_private,name,status,username' then
     raise exception 'FAIL people: %', answer;
   end if;
   if jsonb_array_length(public.search_people('5D%A')) <> 0 then

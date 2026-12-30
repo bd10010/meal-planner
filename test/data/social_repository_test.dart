@@ -123,6 +123,48 @@ void main() {
     expect((await ben.social.myFriends()).friends, hasLength(1));
   });
 
+  test('people with one name have their own usernames; search finds them by '
+      'it, and the exact one comes first (D-305)', () async {
+    server
+      ..addProfile('p-jo2', 'user-jo2', 'Jo Park')
+      ..addProfile('p-ann', 'user-ann', 'Ann Jopark');
+    List<String?> names(List<Person> found) => [
+      for (final p in found) p.username,
+    ];
+    expect(names(await sam.social.searchPeople('jo park')), [
+      'jopark',
+      'jopark2',
+    ]);
+    expect(names(await sam.social.searchPeople('jopark2')), ['jopark2']);
+    expect(names(await sam.social.searchPeople('@JoPark')), [
+      'jopark',
+      'jopark2',
+      'annjopark',
+    ]);
+    // "@" is for usernames alone.
+    expect(await sam.social.searchPeople('@jo park'), isEmpty);
+    expect((await sam.social.personPage('p-jo2')).person.username, 'jopark2');
+  });
+
+  test('changing your username: a taken or bad one says why and changes '
+      'nothing; the old one is free again (D-305)', () async {
+    expect((await sam.social.myFriends()).username, 'samlee');
+    await expectLater(
+      sam.social.setUsername('benito'),
+      says('Someone else has that one.'),
+    );
+    await expectLater(
+      sam.social.setUsername('2sam'),
+      says('Use 3 to 20 letters and numbers, a letter first.'),
+    );
+    expect((await sam.social.myFriends()).username, 'samlee');
+    expect(await sam.social.setUsername('sammy'), 'sammy');
+    expect((await sam.social.myFriends()).username, 'sammy');
+    expect((await ben.social.searchPeople('@sammy')).single.name, 'Sam Lee');
+    expect(await ben.social.searchPeople('@samlee'), isEmpty);
+    expect(await jo.social.setUsername('samlee'), 'samlee');
+  });
+
   test('a request waits for a yes; asking back is a yes; No, taking it back '
       'and unfriending end it for both', () async {
     expect((await jo.social.request('p-ben')).status, FriendStatus.sent);
@@ -208,7 +250,7 @@ void main() {
   });
 
   test(
-    "search finds names and ingredients; a friend's come from Friends",
+    "search finds names and ingredients; a person's page has theirs alone",
     () async {
       await ben.recipe('Chili', lines: ['beef']);
       await sam.recipe('Tofu bowl', lines: ['tofu']);
@@ -222,7 +264,10 @@ void main() {
       expect(await find('zzz'), isEmpty);
       await befriend(sam, jo);
       expect(
-        [for (final r in await jo.social.fromFriends()) r.title],
+        [
+          for (final r in (await jo.social.personPage(sam.profileId)).recipes)
+            r.title,
+        ],
         ['Tofu bowl'],
       );
     },

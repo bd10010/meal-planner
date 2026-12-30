@@ -26,6 +26,7 @@ class Person {
   const Person({
     required this.id,
     required this.name,
+    this.username,
     this.isPrivate = false,
     this.status = FriendStatus.none,
   });
@@ -33,12 +34,16 @@ class Person {
   factory Person.fromJson(Map<String, Object?> j) => Person(
     id: j['id']! as String,
     name: (j['name'] as String? ?? '').trim(),
+    username: j['username'] as String?,
     isPrivate: j['is_private'] == true,
     status: FriendStatus.byName(j['status']),
   );
 
   final String id;
   final String name;
+
+  /// Nobody else has it (D-305); without the @.
+  final String? username;
 
   /// Only their friends see their recipes.
   final bool isPrivate;
@@ -47,24 +52,63 @@ class Person {
   /// Whether you can look at their recipes.
   bool get canLook =>
       !isPrivate || status == FriendStatus.friend || status == FriendStatus.me;
+
+  /// Whether typing [typed] in the search finds them, as the server does
+  /// it: by name or username, "@sam" by username alone.
+  bool matches(String typed) {
+    final text = typed.trim().toLowerCase();
+    final words = searchWords(text);
+    if (words.isEmpty) return false;
+    return (username?.contains(words) ?? false) ||
+        (!text.startsWith('@') && name.toLowerCase().contains(words));
+  }
 }
 
-/// Your friend code, your account's switch, and everyone you're friends
+/// What's searched for when [typed] is: without the @ of a username.
+String searchWords(String typed) =>
+    typed.trim().replaceFirst(RegExp('^@+'), '').trim();
+
+/// The longest a username can be.
+const usernameLength = 20;
+
+/// What the username box shows for what was typed or pasted: small
+/// letters, digits and _, at most [usernameLength].
+String typedUsername(String text) {
+  final kept = text.toLowerCase().replaceAll(RegExp('[^a-z0-9_]'), '');
+  return kept.length > usernameLength
+      ? kept.substring(0, usernameLength)
+      : kept;
+}
+
+/// Why [username] (as [typedUsername] leaves it) can't be one, or null.
+/// The server has the same rule (`20261229230000_usernames.sql`).
+String? usernameProblem(String username) {
+  if (!RegExp('^[a-z]').hasMatch(username)) return 'Start with a letter.';
+  if (username.length < 3) return 'Use 3 letters or more.';
+  return null;
+}
+
+/// Your friend code, username and account's switch, and everyone you're friends
 /// with or have a request with, by name.
 class MyFriends {
   const MyFriends({
     required this.code,
+    this.username,
     required this.isPrivate,
     required this.people,
   });
 
   factory MyFriends.fromJson(Map<String, Object?> j) => MyFriends(
     code: j['code'] as String? ?? '',
+    username: j['username'] as String?,
     isPrivate: j['is_private'] == true,
     people: [for (final p in _maps(j['people'])) Person.fromJson(p)],
   );
 
   final String code;
+
+  /// Yours, without the @.
+  final String? username;
   final bool isPrivate;
   final List<Person> people;
 
@@ -75,7 +119,6 @@ class MyFriends {
 
   List<Person> get friends => _with(FriendStatus.friend);
   List<Person> get requests => _with(FriendStatus.received);
-  List<Person> get asked => _with(FriendStatus.sent);
 }
 
 /// How many people like a recipe, and whether you do.
@@ -115,6 +158,7 @@ class OtherRecipe {
     this.minutes,
     this.cuisine,
     this.tags = const {},
+    this.tagNames = const {},
     this.ingredients = const {},
     this.likes = const RecipeLikes(),
   });
@@ -124,10 +168,14 @@ class OtherRecipe {
     final prep = minutes('prep_minutes'), cook = minutes('cook_minutes');
     String? cuisine;
     final tags = <String>{};
+    final tagNames = <TagKind, Set<String>>{};
     for (final t in _maps(j['tags'])) {
       final name = t['name'];
       if (name is! String || name.trim().isEmpty) continue;
       if (t['kind'] == TagKind.cuisine.name) cuisine ??= name;
+      if (TagKind.values.asNameMap()['${t['kind']}'] case final kind?) {
+        (tagNames[kind] ??= {}).add(name.trim());
+      }
       tags.add(tasteTag('${t['kind']}', name));
     }
     return OtherRecipe(
@@ -142,6 +190,7 @@ class OtherRecipe {
           (prep == null && cook == null ? null : (prep ?? 0) + (cook ?? 0)),
       cuisine: cuisine,
       tags: tags,
+      tagNames: tagNames,
       ingredients: {
         if (j['ingredients'] case final List names)
           for (final n in names)
@@ -168,23 +217,30 @@ class OtherRecipe {
   /// For [recommend]: [tasteTag]s and [tasteIngredient]s.
   final Set<String> tags;
   final Set<String> ingredients;
+
+  /// The tags as their owner wrote them, to pick from.
+  final Map<TagKind, Set<String>> tagNames;
   final DateTime createdAt;
   final RecipeLikes likes;
 }
 
 /// Someone's page.
 class PersonPage {
-  const PersonPage({required this.person, required this.recipes});
+  const PersonPage({required this.person, required this.all});
 
   factory PersonPage.fromJson(Map<String, Object?> j) => PersonPage(
     person: Person.fromJson(j),
-    recipes: oncePerName([
-      for (final r in _maps(j['recipes'])) OtherRecipe.fromJson(r),
-    ]),
+    all: [for (final r in _maps(j['recipes'])) OtherRecipe.fromJson(r)],
   );
 
   final Person person;
-  final List<OtherRecipe> recipes;
+
+  /// Every one, two versions of a dish with one name too: a filter looks
+  /// through these, so it finds the version that matches.
+  final List<OtherRecipe> all;
+
+  /// As tiles.
+  List<OtherRecipe> get recipes => oncePerName(all);
 }
 
 /// One tile per name and person, the first: versions of a dish may share

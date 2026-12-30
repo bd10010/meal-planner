@@ -6,7 +6,8 @@ import 'package:meal_planner/data/sync/sync_backend.dart';
 /// The server for sync tests (5c-1): the tables of
 /// `supabase/migrations/20261227230000_shared_plans.sql` and
 /// `20261228220000_shared_pantries.sql` (5c-3), and the friends and
-/// browsing of `20261229200000_friends.sql` (5d), with the same
+/// browsing of `20261229200000_friends.sql` (5d), and
+/// `20261229230000_usernames.sql` (D-305), with the same
 /// row-level security and RPCs, in memory. Each phone talks to it through
 /// [as], acting as one account. `server_updated_at` comes from a clock
 /// that moves 1 ms per write, so the 5 s overlap re-reads rows (as it
@@ -31,6 +32,9 @@ class FakeSyncServer {
   /// `friend_codes`, by profile id.
   final friendCodes = <String, String>{};
 
+  /// `usernames`, by profile id.
+  final usernames = <String, String>{};
+
   /// `recipe_likes`, as (recipe id, profile id).
   final likes = <(String, String)>{};
 
@@ -41,8 +45,17 @@ class FakeSyncServer {
 
   /// What signing in does (`AccountRepository.link`): the account's
   /// profile on the server.
-  void addProfile(String id, String userId, String name) =>
-      _write('profiles', {'id': id, 'user_id': userId, 'display_name': name});
+  void addProfile(String id, String userId, String name) {
+    _write('profiles', {'id': id, 'user_id': userId, 'display_name': name});
+    // `private.make_username`, for plain names: samlee, samlee2, ...
+    if (usernames.containsKey(id)) return;
+    final base = name.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
+    var made = base;
+    for (var n = 2; usernames.containsValue(made); n++) {
+      made = '$base$n';
+    }
+    usernames[id] = made;
+  }
 
   ServerRow? row(String table, String id) => tables[table]![id];
 
@@ -210,6 +223,7 @@ class FakeSyncServer {
     return {
       'id': p['id'],
       'name': p['display_name'],
+      'username': usernames[person],
       'is_private': p['is_private'] == true,
       'status': person == me
           ? 'me'
@@ -238,6 +252,7 @@ class FakeSyncServer {
     'accept_friend',
     'remove_friend',
     'set_account_private',
+    'set_username',
   };
 
   Object? _socialRpc(String user, String name, Map<String, Object?> p) {
@@ -323,19 +338,37 @@ class FakeSyncServer {
         ]..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
         return {
           'code': friendCodes[me] ??= _nextCode(),
+          'username': usernames[me],
           'is_private': tables['profiles']![me]!['is_private'] == true,
           'people': people,
         };
       case 'new_friend_code':
         return friendCodes[me] = _nextCode();
       case 'search_people':
-        final q = p['p_query']! as String;
-        return [
+        final typed = (p['p_query']! as String).trim();
+        final q = typed.replaceFirst(RegExp('^@+'), '').trim();
+        final found = [
           if (q.length >= 2)
             for (final r in rows('profiles'))
-              if (r['id'] != me && has(r['display_name'], q))
+              if (r['id'] != me &&
+                  (has(usernames[r['id']], q) ||
+                      (!typed.startsWith('@') && has(r['display_name'], q))))
                 _personCard(r['id'], me),
         ];
+        bool exact(Map<String, Object?> c) => c['username'] == q.toLowerCase();
+        return [...found.where(exact), ...found.where((c) => !exact(c))];
+      case 'set_username':
+        final wanted = (p['p_username']! as String)
+            .trim()
+            .replaceFirst(RegExp('^@+'), '')
+            .toLowerCase();
+        if (!RegExp(r'^[a-z][a-z0-9_]{2,19}$').hasMatch(wanted)) {
+          throw const SyncRejected('bad_username');
+        }
+        if (usernames.entries.any((e) => e.value == wanted && e.key != me)) {
+          throw const SyncRejected('username_taken');
+        }
+        return usernames[me] = wanted;
       case 'add_friend_by_code':
         final code = (p['p_code']! as String)
             .replaceAll(RegExp('[^A-Za-z0-9]'), '')

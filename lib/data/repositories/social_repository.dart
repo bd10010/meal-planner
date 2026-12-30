@@ -48,10 +48,6 @@ class SocialRepository {
     now: _now(),
   );
 
-  /// Your friends' recipes, newest first.
-  Future<List<OtherRecipe>> fromFriends() async =>
-      oncePerName(_recipes(await _call('browse_recipes', {'p_friends': true})));
-
   /// Everyone's recipes with [query] in the name or an ingredient.
   Future<List<OtherRecipe>> searchRecipes(String query) async => oncePerName(
     _recipes(await _call('search_recipes', {'p_query': query.trim()})),
@@ -94,7 +90,12 @@ class SocialRepository {
   /// A new friend code; the old one stops working.
   Future<void> newCode() => _call('new_friend_code', const {});
 
-  /// People with [query] in their name, private accounts too.
+  /// Changes your username; returns it as the server has it (D-305).
+  Future<String> setUsername(String username) async =>
+      '${await _call('set_username', {'p_username': username})}';
+
+  /// People with [query] in their name or username ("@sam": usernames
+  /// alone), private accounts too.
   Future<List<Person>> searchPeople(String query) async => [
     for (final p in _list(
       await _call('search_people', {'p_query': query.trim()}),
@@ -185,6 +186,8 @@ class SocialRepository {
     'no_recipe' => "You can't see this recipe any more.",
     'no_person' => 'This person is gone.',
     'no_friend_code' => 'Nobody has that friend code.',
+    'username_taken' => 'Someone else has that one.',
+    'bad_username' => 'Use 3 to 20 letters and numbers, a letter first.',
     'own_code' => "That's your own code. Send it to a friend.",
     _ => "Something went wrong (${e.key}). Try again.",
   };
