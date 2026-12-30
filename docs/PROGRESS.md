@@ -6,6 +6,27 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, late (session "Recipes from photos": 2c built; not on a device; D-355)
+- **The owner:** "do recipes from a photo". Built as D-355: Library → "+" → From a photo, and Add a version → From a photo.
+- **Where:** branch **`phase-2c-photo-recipes`**, worktree **`B:\Personal\Meal-Plan_photo`**, from `main` at `99d591c`. **No schema or server change, no new package.** Numbers: D-355, L-355, L-356.
+- **Code:** `lib/importers/recipe_page_text.dart` (reading order), `photo_recipe_parser.dart`, `lib/features/import/photo_recipe_screen.dart`; small changes in `text_recipe_parser.dart` (`RecipeSection`, `recipeSectionOf`, `photo:`), `router.dart`, `library_screen.dart` (the "+" sheet), `versions_parts.dart`, `import_screen.dart`, `receipt_providers.dart`.
+- **Tests:** all **1317** pass at `19fa106`, with `main` at `3905417` in it (`python tool/run_tests.py`); 19 are new (14 for the reader, 5 for the screens). Analyze (in pieces, L-310) and format clean. No mutation check.
+- **Read so far:** five drawn layouts, through Windows' text recognition. **Not through ML Kit, and no real cookbook page.** Not seen on a device.
+- **Next steps:**
+  1. The combining session (D-330) merges it. `library_screen.dart` also changes on `phase-5g-friends-menu`.
+  2. On the emulator: put the test pages in its gallery (`B:\Personal\Meal-Plan_photo\scratch\pages\*.jpg`; `python tool/recipe_photos/draw_pages.py` after `mkdir -p scratch/pages` draws them again), then "+" → From a photo → the gallery. What should come out is in `test/importers/photo_recipe_parser_test.dart`, "whole pages". ragu1 and ragu2 are two pages of one recipe.
+  3. Pull what ML Kit read (`/sdcard/Android/data/com.personal.meal_planner/files/recipes/`), put it next to the fixtures as `<name>_mlkit.json`, and fix the rules on it.
+  4. The owner's try: a page from a cookbook of theirs, and a screenshot of a recipe. If one comes out wrong, that file (with their OK) is what to fix it on.
+- **Merge message:**
+  ```
+  Merge phase-2c-photo-recipes: recipes from a photo
+
+  "+" -> From a photo scans a cookbook page, a card or a screenshot (up to
+  5 pages), reads it on the phone and fills in the editor to check. Takes
+  columns apart and joins wrapped lines. Also under Add a version. No
+  schema change. D-355.
+  ```
+
 ## Status as of 2026-12-29, late (session "Single shared emulator for testing sessions": one combined emulator test instead of one per session, D-330)
 - **The owner** agreed to D-330. This session is the combining one. The sessions below were messaged: no emulator, say when ready to merge.
 - **Waiting for** (nothing merged yet; all from `main` at `99d591c` or just before it):
@@ -930,7 +951,6 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **On the phone since 2026-12-20 18:30:41, through the calendar build:** the calendar session installed `phase-3b-month-calendar` at `341c51a` (which merges `65d61c8`; schema **v8**, the owner agreed). **The phone is on schema v8 now: never install a build of `phase-2b-receipts` alone (v7) there;** to try anything on the phone, build from `phase-3b-month-calendar` or merge into it first. The calendar session ("Calendar functionality requirements recap", worktree `B:\Personal\Meal-Plan_3b`) was told the fix is on `phase-2b-receipts` and will merge it before its v8 install on the phone.
 - **Next:** the owner tries it on the phone (already installed) with the ringer on vibrate, and on silent (it should ring at alarm volume until Stop; opening the shade no longer stops it). If it still only vibrates: `adb logcat -s TimerRing` and `dumpsys activity services com.personal.meal_planner` while it should ring (D-100's "Revisit if").
 
-
 **Session 32: the owner's first real receipts, and the Pantry's chips, search and one row per food (D-088, D-089, L-099), on `phase-2b-receipts`; committed and pushed as `c4cdc54`; on the phone since 2026-12-20 17:36:03, not seen on the emulator.** The owner asked for the pantry to be "searchable by category" (place and food group) and why a Kroger receipt's "KROGER 2% RF MILK" became "rf milk", and what happens to brands ("multiple entries, even though it is essentially the same milk"). They answered (AskUserQuestion): the same food bought twice is **one row**, and **yes, copy the receipts' text** (pulled over USB to `B:\Personal\MealPlanner_Receipts\receipts\`: a Lowe's hardware receipt, 10 Oct, and a Kroger one, 18 items, 18 Dec; the owner then unplugged the phone).
 - **Receipts (D-088, L-099):** the real Kroger receipt had lost 3 of 18 items (the tax letter B read as 8), both weights (Kroger's "0.56 (0.57) lb @ 0.99 /1b") and most names. Now all 18 items and their weights are read, and the names come out as 2% milk, mozzarella cheese, shredded cheese, 80/20 beef patties, spreadable butter, yellow onion, chives, asparagus, eggs, potatoes, white hamburger buns. Brands the lists don't know are dropped from the front when the rest is a known food. Lowe's and Home Depot lines start as Not food. Still asked about: the two horseradishes and "fries".
 - **Pantry (D-089):** chips for Fridge, Freezer and Cupboard and for the food groups present (the shopping aisles; "Cans, jars & dry", "Spices & baking"); a search button in the title bar; "Nothing like that at home" / Show everything; the same name in the same place is one row ("2 gallons", "Keeps until about Sat 19 · first of 2"); a swipe takes the first, a tap lists each. No schema change.
@@ -1824,7 +1844,6 @@ The owner opened a new session with "do step 5 of h" (it started in `b:\Personal
 5. ✅ (session 31: installed 2026-12-18 09:18:11, `firstInstallTime` 2026-12-15 00:26:57 kept; signer checked) **The phone** (schema **v7**: tell the owner an older version can't go back on afterwards; their data stays; ask before installing, Auto Blocker off, L-013). **Then the new app icon (D-087, `a762709`, same code otherwise) went on at 2026-12-18 09:23:31.** Then tell them what to try, as scenes: after a shop, Pantry → + → Scan a receipt, hold the phone over the receipt (a long one in several photos, top to bottom), fix what it got wrong, Add to the pantry. And that **what the app read is kept as text on the phone** (not the photo) so Claude can improve the reading: scan every receipt they have, even ones that read badly, and back out of those if they like.
 6. ⏳ (session 32: the first two, a Lowe's and a Kroger, read and fixed, D-088; keep going as more come) **Calibrate on their receipts** (L-040, L-042), with the owner's OK to copy them: `adb -s R5GL40DL5CR pull /sdcard/Android/data/com.personal.meal_planner/files/receipts/` into `B:\Personal\MealPlanner_Receipts\` (outside the repo: receipts carry card digits, addresses and member numbers). A throwaway test reads every file through `rowsOfPages`, `RuleReceiptParser` and `guessItem` and prints each line; compare with the photo's lines as the owner sees them (or ask for a photo of a hard one). Fix the rules; add each real receipt as a test with its personal lines removed. Diff the output of every file before and after each rule change.
 7. **Merge** after the owner's OK, after `phase-2a-pantry` (§0 step 10): `git merge --no-ff phase-2b-receipts -F scratch/merge_msg.txt` (L-003).
-
 
 ### 1. Next: the combined build on the phone, the owner's try, then `main` fast-forwards (D-059)
 **Since session 28 the phone has the pantry build (schema v6, `phase-2a-pantry`), so no build of `combined-1c4-1f-1h` alone may go on it any more.** The fast-forward of `main` itself is unaffected (it's only git); the owner's OK for it is still open.

@@ -7,6 +7,7 @@ import '../features/boards/board_post_screen.dart';
 import '../features/boards/write_post_screen.dart';
 import '../features/calendar/meal_times_screen.dart';
 import '../features/import/import_screen.dart';
+import '../features/import/photo_recipe_screen.dart';
 import '../features/import/received_recipe_screen.dart';
 import '../features/library/activity_screen.dart';
 import '../features/library/for_you_screen.dart';
@@ -84,6 +85,12 @@ abstract final class Paths {
 
   /// Push with the `ImportedRecipe` as `extra`.
   static const pasteRecipe = '/recipe/paste';
+
+  /// Photos of a recipe to read (D-355); push with their paths as `extra`.
+  static String photoRecipe({String? versionOf}) => Uri(
+    path: '/recipe/photo',
+    queryParameters: versionOf == null ? null : {'versionOf': versionOf},
+  ).toString();
 
   /// A recipe file from another phone (D-275); push with a `ReceivedFile`
   /// as `extra`.
@@ -250,6 +257,13 @@ GoRouter buildRouter() => GoRouter(
       path: Paths.pasteRecipe,
       builder: (context, state) => PastedRecipeScreen(
         recipe: state.extra as ImportedRecipe?,
+        versionOf: state.uri.queryParameters['versionOf'],
+      ),
+    ),
+    GoRoute(
+      path: '/recipe/photo',
+      builder: (context, state) => PhotoRecipeScreen(
+        photos: state.extra as List<String>? ?? const [],
         versionOf: state.uri.queryParameters['versionOf'],
       ),
     ),

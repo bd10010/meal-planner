@@ -27,9 +27,15 @@ class TextRecipeParser {
   /// ingredients, two steps, or one of each. Otherwise all of [text] goes
   /// into the notes, for the owner to sort out. [link] is the page the text
   /// came from (by default, the first link in it). [subject] is the share's
-  /// subject, usually the page's title.
-  ImportedRecipe parse(String text, {Uri? link, String? subject}) {
-    link ??= firstWebLink(text);
+  /// subject, usually the page's title. [photo]: the text is a photographed
+  /// page's (D-355), where a printed web address isn't the recipe's source.
+  ImportedRecipe parse(
+    String text, {
+    Uri? link,
+    String? subject,
+    bool photo = false,
+  }) {
+    if (!photo) link ??= firstWebLink(text);
     final lines = _lines(text);
     final facts = _Facts();
     final head = <String>[];
@@ -38,49 +44,51 @@ class TextRecipeParser {
     final notes = <String>[];
     final tools = <String>[];
     final description = <String>[];
-    var section = _Section.head;
+    var section = RecipeSection.head;
     var sawIngredients = false;
 
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
-      final heading = _headingOf(line);
+      final heading = recipeSectionOf(line);
       if (heading != null) {
         section = heading;
-        if (heading == _Section.ingredients) sawIngredients = true;
+        if (heading == RecipeSection.ingredients) sawIngredients = true;
         // "Storage & Reheating" says what the notes below it are about.
-        if (heading == _Section.notes && !_plainNotes.contains(_key(line))) {
+        if (heading == RecipeSection.notes &&
+            !_plainNotes.contains(_key(line))) {
           notes.add(line);
         }
         continue;
       }
-      if (section != _Section.notes) {
+      if (section != RecipeSection.notes) {
         final strict =
-            section == _Section.ingredients || section == _Section.steps;
+            section == RecipeSection.ingredients ||
+            section == RecipeSection.steps;
         if (facts.read(line, strict: strict)) continue;
       }
-      if (_isNoise(line, strict: section != _Section.notes)) continue;
+      if (_isNoise(line, strict: section != RecipeSection.notes)) continue;
       switch (section) {
-        case _Section.head:
+        case RecipeSection.head:
           head.add(line);
-        case _Section.ingredients:
+        case RecipeSection.ingredients:
           // Steps right after the ingredients, without their own heading.
           final next = i + 1 < lines.length ? lines[i + 1] : '';
           if (ingredientLines.isNotEmpty &&
               (_numbered(line) || (_sentence(line) && _sentence(next)))) {
-            section = _Section.steps;
+            section = RecipeSection.steps;
             stepLines.add(line);
           } else {
             ingredientLines.add(line);
           }
-        case _Section.steps:
+        case RecipeSection.steps:
           stepLines.add(line);
-        case _Section.notes:
+        case RecipeSection.notes:
           notes.add(line);
-        case _Section.tools:
+        case RecipeSection.tools:
           if (_words(line) <= 6) tools.add(_unbullet(line));
-        case _Section.description:
+        case RecipeSection.description:
           description.add(line);
-        case _Section.skip:
+        case RecipeSection.skip:
           break;
       }
     }
@@ -105,7 +113,12 @@ class TextRecipeParser {
         steps.length >= 2 ||
         (ingredients.isNotEmpty && steps.isNotEmpty);
 
-    final aboutText = [...description, ...?loose?.description].join('\n');
+    final aboutText = [
+      ...description,
+      ...?loose?.description,
+      // A page's introduction. (On copied text it's a blog post's.)
+      if (photo && sawIngredients) ...head.where(_sentence),
+    ].join('\n');
     final computed = effectiveTotalMinutes(null, facts.prep, facts.cook);
     final fromSubject = _subjectTitle(subject, link);
     final fromLink = link == null ? null : titleFromLink(link);
@@ -122,7 +135,11 @@ class TextRecipeParser {
         totalMinutes: facts.total != null && facts.total != computed
             ? facts.total
             : null,
-        sourceType: link == null ? RecipeSource.manual : RecipeSource.url,
+        sourceType: photo
+            ? RecipeSource.photo
+            : link == null
+            ? RecipeSource.manual
+            : RecipeSource.url,
         sourceUrl: link?.toString(),
         notes: complete
             ? (notes.isEmpty ? null : notes.join('\n'))
@@ -200,7 +217,8 @@ class TextRecipeParser {
   }
 }
 
-enum _Section { head, ingredients, steps, notes, tools, description, skip }
+/// The parts of a recipe that headings start.
+enum RecipeSection { head, ingredients, steps, notes, tools, description, skip }
 
 /// The text's non-blank lines, tidied. Links are left out (they're the
 /// source, not the recipe), and so are the quotes Chrome puts around a
@@ -230,7 +248,7 @@ String _key(String line) => line
     .replaceAll(RegExp(r'\s+'), ' ');
 
 /// The section a heading line starts, or null when it isn't one.
-_Section? _headingOf(String line) {
+RecipeSection? recipeSectionOf(String line) {
   if (line.length > 40) return null;
   final key = _key(
     line
@@ -248,7 +266,7 @@ _Section? _headingOf(String line) {
     "what you'll need" ||
     "you'll need" ||
     'you will need' ||
-    'what you need' => _Section.ingredients,
+    'what you need' => RecipeSection.ingredients,
     'instructions' ||
     'directions' ||
     'method' ||
@@ -258,7 +276,7 @@ _Section? _headingOf(String line) {
     'how to make it' ||
     'how to make' ||
     'cooking instructions' ||
-    'recipe instructions' => _Section.steps,
+    'recipe instructions' => RecipeSection.steps,
     'notes' ||
     'recipe notes' ||
     "cook's notes" ||
@@ -271,12 +289,12 @@ _Section? _headingOf(String line) {
     'storage and reheating' ||
     'make ahead' ||
     'variations' ||
-    'substitutions' => _Section.notes,
+    'substitutions' => RecipeSection.notes,
     'equipment' ||
     'tools' ||
     'equipment needed' ||
-    'kitchen tools' => _Section.tools,
-    'description' || 'about this recipe' => _Section.description,
+    'kitchen tools' => RecipeSection.tools,
+    'description' || 'about this recipe' => RecipeSection.description,
     'nutrition' ||
     'nutrition facts' ||
     'nutrition information' ||
@@ -286,7 +304,7 @@ _Section? _headingOf(String line) {
     'reviews' ||
     'related recipes' ||
     'more recipes' ||
-    'you may also like' => _Section.skip,
+    'you may also like' => RecipeSection.skip,
     _ => null,
   };
 }
