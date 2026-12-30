@@ -50,7 +50,7 @@ Entry format:
 ## D-006 (2026-12-14) Stack: Drift, Riverpod, go_router, Material 3
 **Decision:**
 - Database: `drift` + `drift_flutter` (reactive queries, migrations). *(The FTS5 full-text search first planned here is superseded by D-019.)*
-- State: `flutter_riverpod`. Navigation: `go_router`, with bottom tabs Plan · Library · Shopping · Pantry · More.
+- State: `flutter_riverpod`. Navigation: `go_router`, with bottom tabs Plan · Library · Shopping · Pantry · More. *(Boards takes Pantry's place, and Pantry is a tab in Shopping: D-321.)*
 - UI: Material 3 with the wallpaper colors through `dynamic_color`, **pinned to 1.8.1** (L-008), and `table_calendar`.
 **Why:** The app has many related tables and live-updating screens (plan, shopping list, pantry), which Drift's reactive queries and Riverpod handle well.
 **Rejected:** a plain ChangeNotifier store as in Reminders (D-016 there). Fine for a prototype, but this app's data is bigger and more relational from the start.
@@ -1996,3 +1996,30 @@ The owner, after opening it on the phone: "before i select a freind, it shows a 
 - **Claude's choices:** "Liked" in place of Favorites, which are for your own recipes; only the tags that person's recipes have, so no choice is a dead end; a kind of tag none of them has gets no chip. The filter works on the phone, on what the page fetched. My page has it too, without Liked.
 **Rejected:** a filter for friends' recipes on Home (not asked for).
 **Revisit if:** the owner misses seeing friends' newest recipes in one place, or someone has so many recipes that their page loads slowly (it fetches all of them).
+
+## D-320 (2026-12-29) Boards, a place to talk about cooking (5f): the owner's answers
+"i am thinking of adding reddit-style discussion boards, where people can post questions and just talk about cooking and stuff in threads".
+- **Everyone in the app sees every post.** People make their own boards. Up and down votes.
+- **Boards has its own button in the bottom bar, in Pantry's place**; Pantry goes inside Shopping (D-321). It opens on posts from every board.
+- **Whoever made a board, and the owner on any board,** can take a post down.
+- **A post can have** a recipe, photos, web links, "whatever we may be forgetting lol". Claude added, and the owner approved with the plan: search, editing, @names, polls, "This helped". Photos, polls, "This helped" and the bell are part B (`docs/PLAN_5f.md`).
+**Rejected:** friends only; Pantry under More; upvotes only.
+**Revisit if:** people the owner doesn't know can sign in: then boards need reporting, blocking and a posting limit first.
+
+## D-321 (2026-12-29) Pantry is a tab inside Shopping (the owner's choice; amends D-006)
+- **Shopping has List | Pantry** under its title. The tab picked is remembered while the app runs. "+" is the shown tab's own. Back goes to Plan from both.
+- **"Shop for these" and the plan's cart open List,** whichever tab was open last. Going to Pantry ends picking items to send (D-284).
+- The two screens stay two screens; `ShoppingTabScreen` shows one.
+
+## D-322 (2026-12-29) Boards as built (Claude's choices, approved with the plan; `docs/PLAN_5f.md`; no schema change)
+- **Online only:** nothing of it is kept in the phone's database. What you're writing is kept while the app runs: after a failed send, after going back ("Your post is kept", Throw away) and after a reply's sheet is swiped away.
+- **Questions and General exist from day one.** Anyone can make more; names are unique, ignoring capitals and spaces.
+- **Posts show @usernames.** A private account's posts are still seen by everyone; the app says so once, before the first post or reply.
+- **An attached recipe follows its own "Who can see it"** (D-301). Someone who can't open it sees "A recipe you can't open", without its name. The write page warns, and offers to show it to everyone.
+- **Replies:** best score first, then the oldest; 4 steps of indent, deeper ones say who they answer; −4 or lower starts folded, never your own. A deleted reply with answers under it stays as "Deleted", without text or name.
+- **No voting on your own.** A vote shows at once and is put back if the server says no; the order stays until the next refresh, so nothing jumps.
+- **Undo** only for whoever took it down: a writer can't put back what a board's maker removed.
+- **Asked again** by pulling down, and when the tab is opened or the app comes back after five minutes. No live connection.
+- **Hiding a board** leaves it out of your All; "All boards" brings it back.
+**Left out for now:** joining boards, private boards, direct messages.
+**Revisit if:** a post gets hundreds of replies (`board_thread` sends them all).

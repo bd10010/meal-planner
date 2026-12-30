@@ -1023,3 +1023,8 @@ There's no local database (no Docker), and `db push --dry-run` only lists the fi
 **Root cause:** `--total-shards` splits by test, not by file: each shard loaded over 90 of the 103 test files, about 1,280 s of loading per shard. With little memory free that no longer fits. Next to another session's run it's worse.
 **Fix:** `python tool/run_tests.py`: every file in exactly one of three parts, balanced by the last run's times. The same tests took 214 s; 1198 with 1ac 295 s.
 **Rule:** run the full suite with `python tool/run_tests.py`, one session at a time (ask the others first), and count it as passed only on "ALL PASSED". A time limit is not a pass and not a failure: look in the log (`scratch/tests/part*.json`) at which tests have no end.
+
+## L-330 (2026-12-29) An id made on the phone stops double posts, but swallowed the changed words
+**Symptom (found by reading, before anyone hit it):** a post reaches the server, the answer gets lost, the app says "You're offline". The writer changes a word and sends again. `on conflict (id) do nothing` keeps the first words, and the app drops the draft: the change is gone without a word.
+**Fix:** `BoardRepository.addPost` and `addReply` compare what comes back with what was sent, and send an edit when it differs.
+**Rule:** with "send it again, same id", ask what happens when the content changed between the two tries, and test it.

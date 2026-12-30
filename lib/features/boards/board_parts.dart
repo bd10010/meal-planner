@@ -84,7 +84,8 @@ class _VoteButtonsState extends ConsumerState<VoteButtons> {
     );
     if (widget.mine) {
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        // As tall as the buttons others have here.
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
