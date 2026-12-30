@@ -261,6 +261,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 if (ref.watch(socialRepositoryProvider) != null)
                   const ActivityBell(),
                 if (tab == LibraryTab.mine) const _LibraryMenu(),
+                if (tab == LibraryTab.friends &&
+                    ref.watch(socialRepositoryProvider) != null)
+                  const FriendsMenu(),
               ],
               bottom: _tabBar(),
             )

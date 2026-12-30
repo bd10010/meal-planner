@@ -1991,7 +1991,7 @@ The owner asked whether names are unique "so can search for people and distingui
 
 ## D-306 (2026-12-29) Friends is a list of people, and someone's page can be sifted like Mine (replaces D-301's side panel; no server or schema change)
 The owner, after opening it on the phone: "before i select a freind, it shows a bunch of recipes... i think freinds view should have search bar and list of people below, and when person clicked on, opens their recipes (if not private), has option to sift through their recipes like sifting through your own".
-- **Friends tab:** a search box, then the people: requests, friends, waiting; then Type a code, Send my code, My page. Typing finds friends at once and everyone else by name or @username. The side panel, its app bar button and the mixed grid of friends' newest recipes are gone. Home still has friends' recipes among everyone's.
+- **Friends tab:** a search box, then the people: requests, friends, waiting; then Type a code, Send my code, My page *(in the ⋮ menu now: D-340)*. Typing finds friends at once and everyone else by name or @username. The side panel, its app bar button and the mixed grid of friends' newest recipes are gone. Home still has friends' recipes among everyone's.
 - **Someone's page:** the search (names and ingredients) and Mine's chips, by the same rules (`BrowseFilter`, `lib/domain/sharing/browse_filter.dart`). They stay on screen while scrolling. Someone private who isn't a friend: "Ben's account is private", no search.
 - **Claude's choices:** "Liked" in place of Favorites, which are for your own recipes; only the tags that person's recipes have, so no choice is a dead end; a kind of tag none of them has gets no chip. The filter works on the phone, on what the page fetched. My page has it too, without Liked.
 **Rejected:** a filter for friends' recipes on Home (not asked for).
@@ -2051,3 +2051,10 @@ The owner's answers: friends' names on likes, everyone else counted; new comment
 - **Hiding a board** leaves it out of your All; "All boards" brings it back.
 **Left out for now:** joining boards, private boards, direct messages.
 **Revisit if:** a post gets hundreds of replies (`board_thread` sends them all).
+
+## D-340 (2026-12-29) Friends: codes and My page are in a ⋮ menu, not under the people (amends D-306; no server or schema change)
+The owner: "the type a code, send my code, my page things are just tacked at the bottom of friends in library. could we add an optins icon or something that when clicked lets us see these things".
+- **The ⋮ is at the top right on Friends,** where Mine has its own: Type a code, Send my code (with the code under it), Make a new code (it was a small icon on that row; still asks first), My page. Not there when signed out.
+- **Claude's choice:** with nobody on the list yet, Send my code and Type a code are also buttons under "Add your first friend", as that's all there is to do there.
+- The text sent with a code now says "Library → Friends → ⋮ → Type a code".
+**Revisit if:** the owner looks for My page somewhere else, such as under More.
