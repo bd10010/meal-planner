@@ -349,6 +349,47 @@ void main() {
       }
     });
 
+    test('two parts that need the same dish can\'t be filled, nor can two '
+        'versions of a dish fill a part', () {
+      MealFormula of(List<FormulaPart> parts) =>
+          MealFormula(id: 'f', name: 'f', meals: lunch, parts: parts);
+      PlannerRecipe version(String id, int order) => PlannerRecipe(
+        id: id,
+        title: 'Slaw',
+        dishId: 'slaw',
+        versionOrder: order,
+        isSide: true,
+        sideOnly: true,
+        tagIds: const {'slaw'},
+      );
+      final recipes = [...sandwiches, noodles, sides.first];
+      const sandwich = FormulaPart(tagIds: ['sandwich']);
+      const any = FormulaPart(anySide: true);
+      bool comesUp(List<PlannerRecipe> recipes, List<FormulaPart> parts) => [
+        for (var seed = 0; seed < 40; seed++)
+          plan(
+            recipes,
+            [of(parts)],
+            settings: settingsFor(lunch),
+            seed: seed,
+          ).meals.first.formulaId,
+      ].any((id) => id != null);
+
+      expect(comesUp(recipes, [sandwich, any]), isTrue);
+      expect(comesUp(recipes, [sandwich, any, any]), isFalse);
+      expect(comesUp([...recipes, sides[1]], [sandwich, any, any]), isTrue);
+      expect(
+        comesUp(
+          [...recipes, version('a', 0), version('b', 1)],
+          [
+            sandwich,
+            const FormulaPart(count: 2, tagIds: ['slaw']),
+          ],
+        ),
+        isFalse,
+      );
+    });
+
     test('not with "Simple foods", nor where Must include has a recipe', () {
       for (var seed = 0; seed < 30; seed++) {
         final items = plan(

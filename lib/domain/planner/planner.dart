@@ -1282,6 +1282,8 @@ PlanResult generatePlan({
     final varies = f.parts.indexed.any(
       (e) => choices[e.$1].length > e.$2.count,
     );
+    // The dishes that fit each of the meal's places.
+    final places = <Set<String>>[];
     for (final (i, p) in f.parts.indexed) {
       final main = i == 0;
       final fits = candidates(
@@ -1294,9 +1296,11 @@ PlanResult generatePlan({
         eatenOn: main ? asked : null,
         daysAfterShop: afterShop(day),
       );
-      if (fits.length < p.count) return false;
+      final dishes = {for (final (r, _) in fits) r.dishKey};
+      if (dishes.length < p.count) return false;
+      places.addAll([for (var n = 0; n < p.count; n++) dishes]);
     }
-    return true;
+    return _eachItsOwn(places);
   }
 
   /// The formula for the meal at [key], or null for a recipe as always.
@@ -2376,6 +2380,28 @@ List<double> _weights(
           (fit?.call(r) ?? 1) /
           (versions[r.dishId] ?? 1),
   ];
+}
+
+/// Whether every place can have a dish of its own, each from its set: two
+/// parts that share their only dish can't both be filled (D-415).
+bool _eachItsOwn(List<Set<String>> places) {
+  final placeOf = <String, int>{};
+  // Gives [place] a dish, moving others along to make room.
+  bool seat(int place, Set<String> tried) {
+    for (final dish in places[place]) {
+      if (!tried.add(dish)) continue;
+      final taken = placeOf[dish];
+      if (taken == null || seat(taken, tried)) {
+        placeOf[dish] = place;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  return [
+    for (var i = 0; i < places.length; i++) seat(i, {}),
+  ].every((ok) => ok);
 }
 
 /// What [r] is in a meal made from a formula (D-415): its first part
