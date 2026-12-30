@@ -2118,3 +2118,11 @@ The owner: "the type a code, send my code, my page things are just tacked at the
 **Why:** the owner's words, for the second time (D-024). Nothing else used the screen.
 **Rejected:** only hiding the menu entry (a screen nobody can reach still has to be kept working).
 **Revisit if:** the owner asks for bigger text while cooking. Make the recipe page's text bigger then; the old screen is in git before this branch.
+
+## D-390 (2026-12-29) "+" on the shopping list works without a shopping period (amends D-036, D-300)
+**The owner:** "hitting the plus button in shopping does nothing right now". With no period from today on, no chosen recipes and no shared plan's list, the button had no list to add to and was switched off, without looking it.
+- **"+" then starts your own list**, the one chosen recipes already had (D-300): now `ShoppingTrip.own`, titled **"Your list"** instead of "Chosen recipes", as it holds both.
+- **Items never bought from a period that ended** show there too. Until now they were hidden till the next period was made.
+- The next period takes over what isn't ticked, as any earlier trip's items carry over (D-036). A ticked item stays, struck through, for the rest of that day. A shared plan's own list carries these items itself, so there's no second list next to it.
+- No schema change: an item is stored under today's date.
+**Rejected:** asking for a period first (a bottle of milk needs no plan).

@@ -88,6 +88,62 @@ void main() {
     expect(visibleTitle('Meal plan'), findsOneWidget);
   });
 
+  testWidgets('no shopping period: + still adds, to a list of its own; a '
+      'period made later takes it over', (tester) async {
+    final db = await pumpShopping(tester, periods: false);
+    Future<void> add(String text) async {
+      await tester.tap(find.byTooltip('Add an item'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), text);
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+    }
+
+    await add('Paper towels');
+    expect(find.text('Your list'), findsOneWidget);
+    expect(find.text('No shopping period yet · 1 to buy'), findsOneWidget);
+    expect(find.text('No meals planned for these days yet.'), findsNothing);
+    // Undo of the only one: back to the way to make a period.
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Paper towels'), findsNothing);
+    expect(find.text('Go to the plan'), findsOneWidget);
+
+    await add('Paper towels');
+    await add('2 lemons');
+    // Ticked, it stays, struck through.
+    await tester.tap(find.text('2 lemons'));
+    await tester.pumpAndSettle();
+    expect(ticked(tester, '2 lemons'), isTrue);
+    expect(find.text('No shopping period yet · 1 to buy'), findsOneWidget);
+
+    await tester.tap(navTab('Plan'));
+    await tester.pumpAndSettle();
+    await addPeriods(db, [(21, 27)]);
+    await tester.pumpAndSettle();
+    await tester.tap(navTab('Shopping'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Your list'), findsNothing);
+    expect(find.text('Mon 21 – Sun 27'), findsOneWidget);
+    expect(ticked(tester, 'Paper towels'), isFalse);
+  });
+
+  testWidgets('no shopping period: what was never bought from the last one '
+      'is still on the list', (tester) async {
+    final db = await pumpApp(tester, overrides: [clock]);
+    await addPeriods(db, [(7, 13)]);
+    final shop = ShoppingRepository(db);
+    await shop.addItem(Day(2026, 12, 13), 'Paper towels');
+    final bought = await shop.addItem(Day(2026, 12, 13), 'Batteries');
+    await shop.setItemTicked(bought!, true);
+    await tester.tap(navTab('Shopping'));
+    await tester.pumpAndSettle();
+    expect(find.text('No shopping period yet · 1 to buy'), findsOneWidget);
+    expect(find.text('Paper towels'), findsOneWidget);
+    expect(find.text('Batteries'), findsNothing);
+  });
+
   testWidgets('nothing planned: both periods offered, the next one shown, '
       'and a way to the plan', (tester) async {
     await pumpShopping(tester);
