@@ -174,6 +174,8 @@ String describeSettings(PlanSettings s) {
     if (s.perDay && (s.days.values.any(special) || s.dates.values.any(special)))
       'custom day settings',
     if (left > 0) '$left left out',
+    if (s.useHome == UseHome.off) 'ignores food you have',
+    if (s.useHome == UseHome.most) 'as much food you have as possible',
   ];
   return parts.join(' · ');
 }

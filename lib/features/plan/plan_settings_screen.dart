@@ -16,6 +16,7 @@ import '../common/sheets.dart';
 import '../common/snack.dart';
 import '../common/tag_picker.dart';
 import '../weight/weight_providers.dart';
+import 'home_food_parts.dart';
 import 'plan_format.dart';
 import 'plan_pickers.dart';
 import 'plan_providers.dart';
@@ -447,6 +448,10 @@ class _PlanSettingsScreenState extends ConsumerState<PlanSettingsScreen> {
           if (_leftoversNow(s.leftovers, eachDay ? null : s.meals)
               case final now?)
             note(now),
+          HomeFoodSetting(
+            value: s.useHome,
+            onChanged: (v) => _set(s.copyWith(useHome: v)),
+          ),
           heading('Variety', info: _varietyInfo),
           Padding(
             padding: const EdgeInsets.only(bottom: 8),

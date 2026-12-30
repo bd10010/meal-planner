@@ -16,6 +16,7 @@ import '../../domain/planner/planner.dart';
 import '../common/money.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
+import 'home_food_parts.dart';
 import 'plan_format.dart';
 import 'plan_pickers.dart';
 import 'plan_week.dart';
@@ -114,6 +115,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
     final draft = _e.dishAt(dish);
     final several = _e.dishesAt(key).length > 1;
     final formula = _e.formulaOf(draft);
+    final home = _e.homeUse();
     final details = [
       shortDay(key.$1),
       key.$2.label,
@@ -148,7 +150,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                 ),
               ),
               for (final line in storageSentences(
-                _e.storageAt(dish),
+                toBuyOnly(_e.storageAt(dish), home.enough[dish] ?? const []),
                 day: key.$1,
                 today: today,
               ))
@@ -310,6 +312,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
     final today = Day.of(ref.watch(clockProvider)());
     final theme = Theme.of(context);
     final slots = _e.slots;
+    final home = _e.homeUse();
     final days = [
       for (final d in _e.period.days)
         if (slots.any((s) => s.$1 == d) || _e.kept.any((k) => k.day == d)) d,
@@ -333,6 +336,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(holdUnits(line), style: theme.textTheme.bodyMedium),
             ),
+          HomeFoodSummary(use: home, editor: _e, today: today),
           if (_e.warnings.isNotEmpty)
             Card.filled(
               color: theme.colorScheme.tertiaryContainer,
@@ -385,7 +389,7 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                   // A thin line between one meal and the next.
                   for (final (i, rows) in [
                     for (final slot in MealSlot.values)
-                      if (_rows(day, slot, slots, today) case final r
+                      if (_rows(day, slot, slots, today, home) case final r
                           when r.isNotEmpty)
                         r,
                   ].indexed) ...[
@@ -433,7 +437,13 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
 
   /// The rows of one meal: meals already on the calendar (dimmed), then
   /// the proposed one, or an empty row.
-  List<Widget> _rows(Day day, MealSlot slot, List<MealKey> slots, Day today) {
+  List<Widget> _rows(
+    Day day,
+    MealSlot slot,
+    List<MealKey> slots,
+    Day today,
+    HomeFoodUse home,
+  ) {
     final key = (day, slot);
     return [
       for (final k in _e.kept)
@@ -457,7 +467,15 @@ class _PlanResultScreenState extends ConsumerState<PlanResultScreen> {
                   .firstOrNull
                   ?.name,
               locked: _e.isLocked(key),
-              storage: storageHints(_e.storageAt(draft.dish)),
+              hints: [
+                ?usesText(home.uses[draft.dish] ?? const []),
+                ...storageHints(
+                  toBuyOnly(
+                    _e.storageAt(draft.dish),
+                    home.enough[draft.dish] ?? const [],
+                  ),
+                ),
+              ],
               onTap: () => _mealSheet(draft.dish, today),
               onLock: () => setState(() => _e.toggleLock(key)),
               onAnother: () => _another(draft.dish, today),
@@ -524,7 +542,7 @@ class _DraftRow extends StatelessWidget {
     required this.title,
     required this.variant,
     required this.locked,
-    this.storage = const [],
+    this.hints = const [],
     required this.onTap,
     required this.onLock,
     required this.onAnother,
@@ -538,8 +556,9 @@ class _DraftRow extends StatelessWidget {
   final String? variant;
   final bool locked;
 
-  /// What to freeze, what may not keep ([storageHints]), each on a line.
-  final List<String> storage;
+  /// What it uses from home ([usesText]), what to freeze, what may not
+  /// keep ([storageHints]), each on a line.
+  final List<String> hints;
   final VoidCallback onTap;
   final VoidCallback onLock;
   final VoidCallback onAnother;
@@ -551,7 +570,8 @@ class _DraftRow extends StatelessWidget {
       draft.slot.label,
       ?formula,
       if (draft.course != DishCourse.main) draft.course.label,
-      if (leftovers) 'Leftovers',
+      if (leftovers)
+        draft.madeMealId == null ? 'Leftovers' : 'Leftovers you have',
       ?variant,
       if (!leftovers && draft.servings != draft.people)
         plural(draft.servings, 'serving'),
@@ -560,7 +580,7 @@ class _DraftRow extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsets.only(left: 16, right: 4),
       title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text([details.join(' · '), ...storage].join('\n')),
+      subtitle: Text([details.join(' · '), ...hints].join('\n')),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

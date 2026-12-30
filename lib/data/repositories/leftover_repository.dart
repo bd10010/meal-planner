@@ -25,58 +25,63 @@ class LeftoverRepository {
   Day get _today => Day.of(_now());
 
   /// What's there now, each with the meals still planned from it.
-  Stream<List<LeftoverDish>> watch() {
+  Stream<List<LeftoverDish>> watch() => _dishes().watch().map(_dishesOf);
+
+  Future<List<LeftoverDish>> dishes() async => _dishesOf(await _dishes().get());
+
+  JoinedSelectStatement<HasResultSet, dynamic> _dishes() {
     final d = _db.leftovers, m = _db.plannedMeals;
-    final q =
-        _db.select(d).join([
-            leftOuterJoin(
-              m,
-              m.leftoverOfId.equalsExp(d.mealId) &
-                  m.deletedAt.isNull() &
-                  m.mode.equalsValue(MealMode.leftovers) &
-                  m.status.equalsValue(MealStatus.planned),
-            ),
-          ])
-          ..where(d.deletedAt.isNull() & d.goneAt.isNull())
-          ..orderBy([
-            OrderingTerm.asc(d.createdAt),
-            OrderingTerm.asc(d.rowId),
-            OrderingTerm.asc(m.day),
-          ]);
-    return q.watch().map((rows) {
-      final dishes = <String, LeftoverRow>{};
-      final planned = <String, List<PlannedLeftover>>{};
-      for (final r in rows) {
-        final row = r.readTable(d);
-        dishes[row.id] = row;
-        if (r.readTableOrNull(m) case final meal?) {
-          planned.putIfAbsent(row.id, () => []).add((
-            mealId: meal.id,
-            day: meal.day,
-            slot: meal.slot,
-            servings: _eaten(meal),
-          ));
-        }
+    return _db.select(d).join([
+        leftOuterJoin(
+          m,
+          m.leftoverOfId.equalsExp(d.mealId) &
+              m.deletedAt.isNull() &
+              m.mode.equalsValue(MealMode.leftovers) &
+              m.status.equalsValue(MealStatus.planned),
+        ),
+      ])
+      ..where(d.deletedAt.isNull() & d.goneAt.isNull())
+      ..orderBy([
+        OrderingTerm.asc(d.createdAt),
+        OrderingTerm.asc(d.rowId),
+        OrderingTerm.asc(m.day),
+      ]);
+  }
+
+  List<LeftoverDish> _dishesOf(List<TypedResult> rows) {
+    final d = _db.leftovers, m = _db.plannedMeals;
+    final dishes = <String, LeftoverRow>{};
+    final planned = <String, List<PlannedLeftover>>{};
+    for (final r in rows) {
+      final row = r.readTable(d);
+      dishes[row.id] = row;
+      if (r.readTableOrNull(m) case final meal?) {
+        planned.putIfAbsent(row.id, () => []).add((
+          mealId: meal.id,
+          day: meal.day,
+          slot: meal.slot,
+          servings: _eaten(meal),
+        ));
       }
-      return [
-        for (final row in dishes.values)
-          LeftoverDish(
-            id: row.id,
-            title: row.title,
-            recipeId: row.recipeId,
-            mealId: row.mealId,
-            left: row.servingsLeft,
-            madeOn: row.madeOn,
-            place: row.place,
-            expiresOn: row.expiresOn,
-            plannedFor: (planned[row.id] ?? [])
-              ..sort((a, b) {
-                final c = a.day.compareTo(b.day);
-                return c != 0 ? c : a.slot.index - b.slot.index;
-              }),
-          ),
-      ];
-    });
+    }
+    return [
+      for (final row in dishes.values)
+        LeftoverDish(
+          id: row.id,
+          title: row.title,
+          recipeId: row.recipeId,
+          mealId: row.mealId,
+          left: row.servingsLeft,
+          madeOn: row.madeOn,
+          place: row.place,
+          expiresOn: row.expiresOn,
+          plannedFor: (planned[row.id] ?? [])
+            ..sort((a, b) {
+              final c = a.day.compareTo(b.day);
+              return c != 0 ? c : a.slot.index - b.slot.index;
+            }),
+        ),
+    ];
   }
 
   /// The servings left of the cooked meal [mealId], for its sheet: 0 when

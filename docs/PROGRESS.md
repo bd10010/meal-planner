@@ -36,6 +36,31 @@ enough on their own: you shouldn't need an earlier session's transcript.
   Schema v27, no server change. D-415, L-415.
   ```
 
+## Status as of 2026-12-30, evening (session "Meal planning from existing food": plans use the pantry and the leftovers; D-420)
+- **The owner:** "implement planning around food that we already have". They haven't seen or tried it.
+- **Where:** branch **`phase-2d-plan-home-food`** (pushed), worktree **`B:\Personal\Meal-Plan_homefood`**, from `main` at `1837131`, with round 3 merged in (`combined-2026-12-30b`, `d83d65a`: clear names, no help cards, receipt prices, the new look). **No schema or server change.** Not on a device; the combining session merges it (D-330).
+- **What:** Plan settings → **Food you have** (Off · Prefer · As much as possible; Prefer unless changed). Recipes that use the pantry come up more, food close to its date most; dishes on the leftovers list go on the plan first; the proposed plan says what it uses and what won't keep. All of it, and what's not in it: D-420.
+- **Code:** `lib/domain/planner/home_food.dart` (`HomeFood`: what each recipe would use, worked out once; `HomePool`: what's left as the plan grows; `homeWeight`), `generatePlan(home:)` with `homeFit` around every pick's `fit`, and the block after Must include that fills `eatUp`; `PlannedMealDraft.madeMealId`; `PlanRepository.homeFood(period)`; `PlanEditor.homeUse()`; `lib/features/plan/home_food_parts.dart` (all the new screen parts).
+- **When merging:** it goes in after `phase-1ai-meal-formulas` (round 4).
+  - `phase-1ai-meal-formulas` changes `planner.dart` as well. Its picks (`pickFormula`) call `_pick` with a `fit:`: make that `fit: homeFit(key, …)`, or formulas ignore the pantry. If a formula meal takes a branch of its own in the main loop, its dishes must go through `add()`, which takes their food from what's at home.
+- **Tests:** 37 new ones. Before round 3 was merged in: every test file of the plan, pantry, shopping, leftovers and shared plan code passed (732 tests). With round 3 in: the planner, plan, leftovers and new test files passed (214), analyze is clean on the whole project (in parts, L-310). **The full suite hasn't been run on this branch.**
+- **Speed:** 500 recipes that all use something at home, two weeks of lunches and dinners: about half a second to get ready and half a second a plan, on the PC in debug mode with other sessions running. Not measured on the phone.
+- **Seen only as pictures from a widget test** (light and dark), before the new look (D-430). Not on the emulator or the phone.
+- **To look at on the emulator:**
+  1. Shopping → Pantry → "+": spinach, chicken thighs, milk, with dates in the next days. Plan meals → Generate: "Uses … you have", "Uses your …" on the dishes, the "Won't keep" line; Regenerate, Swap (⇄) and Remove change them.
+  2. Mark a dinner with extra servings Made. Plan meals: it's the first dinner (or lunch, with lunches planned), "Leftovers you have". Save. Shopping → Leftovers says "Planned for …". Mark that meal Made: the servings come off.
+  3. Plan settings → Food you have: the ⓘ, the three choices, Off changes the plan back; dark mode.
+- **The owner's try (scene):** put what's in the fridge in Shopping → Pantry with its dates, then Plan meals → Generate and see whether the first days use what goes off first. If the plan feels samey, Off; if food still goes to waste, As much as possible.
+- **Next steps:** the merge, the full test run, the emulator, the phone with the owner's OK.
+- **Merge message:**
+  ```
+  Merge phase-2d-plan-home-food: plans use the food at home
+
+  Plan settings has "Food you have": recipes that use the pantry come up
+  more often, what goes off first most of all, and dishes on the
+  leftovers list go on the plan before anything is cooked. The proposed
+  plan says what it uses and what won't keep. No schema change. D-420.
+
 ## Status as of 2026-12-30, evening (session "UI styling and color scheme refresh": a new look in four colors, with the old one a tap away; D-430)
 - **The owner:** "make the ui slightly more stylish and trendy in the way it looks and color scheme ... make sure it can be undone in case i dont like".
 - **Where:** branch **`phase-1ak-new-look`**, worktree **`B:\Personal\Meal-Plan_look`**, from `main` at `c7f5dc9`. No schema or server change, no new package; two fonts in `assets/fonts/` (0.5 MB). For the combined build (D-330). Not on a device.

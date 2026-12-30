@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 import '../../domain/leftovers/leftovers.dart';
 import '../../domain/nutrition/estimate.dart';
 import '../../domain/nutrition/own_food.dart';
+import '../../domain/pantry/pantry.dart';
 import '../../domain/planner/day.dart';
 import '../../domain/planner/periods.dart';
 import '../../domain/planner/plan_enums.dart';
@@ -13,6 +14,7 @@ import '../../domain/planner/plan_settings.dart';
 import '../../domain/planner/planner.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../../domain/recipes/recipe_enums.dart';
+import '../../domain/shopping/shopping_list.dart';
 import '../../domain/storage/shelf_life.dart';
 import '../db/database.dart';
 import '../sharing/shared_meals.dart';
@@ -374,6 +376,100 @@ class PlanRepository {
         ),
   ];
 
+  /// The food at home for a new plan of [period] (D-420): what's in the
+  /// pantry your own meals use, less what the meals from today to the
+  /// plan's end that it won't replace still take (the shared dishes you
+  /// said you'd make that use the same pantry too), and the leftovers no
+  /// other meal is planned to eat.
+  Future<HomeFood> homeFood(PlanPeriod period) async {
+    final today = Day.of(_now());
+    final replaced = {
+      for (final m in await _liveIn(period.start, period.end))
+        if (!_kept(m)) m.id,
+    };
+
+    final picks = await _pantry.choices();
+    var items = [
+      for (final i in await _pantry.items())
+        if (picks.own.has(i)) i,
+    ];
+    final shopping = ShoppingRepository(_db);
+    if (items.isNotEmpty && !period.end.isBefore(today)) {
+      items = withoutUses(items, [
+        for (final s in await shopping.sources(PlanPeriod(today, period.end)))
+          if (!replaced.contains(s.mealId) &&
+              picks.forPlan(s.sharedPlanId) == picks.own)
+            s,
+      ]);
+    }
+
+    final recipes = <String, HomeRecipe>{};
+    if (items.isNotEmpty) {
+      final i = _db.recipeIngredients, r = _db.recipes;
+      final rows =
+          await (_db.select(i).join([
+                  innerJoin(r, r.id.equalsExp(i.recipeId), useColumns: false),
+                ])
+                ..addColumns([r.servings])
+                ..where(
+                  r.deletedAt.isNull() & r.ownerId.isInQuery(meQuery(_db)),
+                )
+                ..orderBy([
+                  OrderingTerm.asc(i.recipeId),
+                  OrderingTerm.asc(i.position),
+                ]))
+              .get();
+      for (final row in rows) {
+        final line = row.readTable(i);
+        recipes
+            .putIfAbsent(
+              line.recipeId,
+              () => (servings: row.read(r.servings)!, lines: []),
+            )
+            .lines
+            .add(ingredientDraftOf(line));
+      }
+    }
+
+    // Only dishes from the calendar: a meal eating them points at the meal
+    // they're from, which is how marking it Made takes them off the list.
+    final dishes = [
+      for (final d in await _leftovers.dishes())
+        if (d.mealId != null && d.recipeId != null) d,
+    ];
+    final cooked = {
+      for (final m in await (_db.select(
+        _db.plannedMeals,
+      )..where((m) => m.id.isIn([for (final d in dishes) d.mealId!]))).get())
+        m.id: m,
+    };
+    final leftovers = [
+      for (final d in dishes)
+        if (cooked[d.mealId] case final meal? when meal.deletedAt == null)
+          HomeLeftover(
+            mealId: meal.id,
+            recipeId: d.recipeId!,
+            servings: d.plannedFor
+                .where(
+                  (p) => !p.day.isBefore(today) && !replaced.contains(p.mealId),
+                )
+                .fold(d.left, (left, p) => left - p.servings),
+            cookedOn: meal.day,
+            cookedFor: meal.slot,
+            until: d.expiresOn,
+            frozen: d.place == PantryPlace.freezer,
+          ),
+    ]..sort(HomeLeftover.byDate);
+
+    final prefs = await shopping.prefs();
+    return HomeFood.of(
+      items: items,
+      recipes: recipes,
+      isStaple: (key) => prefs[key]?.staple ?? defaultStaples.contains(key),
+      leftovers: leftovers,
+    );
+  }
+
   bool _kept(PlannedMeal m) =>
       m.sharedPlanId != null ||
       m.locked ||
@@ -480,7 +576,8 @@ class PlanRepository {
             locked: Value(locked.contains(m.key)),
             leftoverOfId: Value(switch (m.leftoverOf) {
               (final day, final slot) => ids[(day, slot, m.position)],
-              null => null,
+              // What's at home already (D-420), or a cooked dish.
+              null => m.madeMealId,
             }),
             planId: Value(plan.id),
             createdAt: Value(now),

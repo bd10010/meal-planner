@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../recipes/recipe_enums.dart';
 import '../storage/shelf_life.dart';
+import '../pantry/pantry.dart';
 import 'day.dart';
 import 'plan_enums.dart';
 import 'plan_settings.dart';
@@ -40,6 +41,7 @@ class PlanEditor {
     this.shoppingDay,
     this.targets,
     this.formulas = const [],
+    this.home,
     DateTime Function()? now,
     required int seed,
   }) : _now = now,
@@ -71,6 +73,10 @@ class PlanEditor {
 
   /// The owner's meal formulas (D-415).
   final List<MealFormula> formulas;
+
+  /// The food at home (D-420), without what the calendar's other meals
+  /// take of it; null: not looked at.
+  final HomeFood? home;
 
   /// The app's clock: a recipe that needs prep ahead goes only on a meal
   /// whose prep can still start (D-051). Null: no check.
@@ -156,6 +162,50 @@ class PlanEditor {
     return storageFor(r.perishables, m.day.difference(_shop));
   }
 
+  /// [home] without what [others], the plan's other dishes, use of it.
+  HomeFood? _homeBeside(Iterable<PlannedMealDraft> others) => home?.without(
+    cooked: [
+      for (final m in others)
+        if (m.mode == MealMode.cook && m.recipeId != null)
+          (m.recipeId!, m.servings, m.day),
+    ],
+    eaten: [
+      for (final m in others)
+        if (m.madeMealId case final id?) (id, eaters(m.people, m.portion)),
+    ],
+  );
+
+  /// What the plan as it is does with the food at home (D-420). Empty with
+  /// [UseHome.off].
+  HomeFoodUse homeUse() {
+    final home = settings.useHome == UseHome.off ? null : this.home;
+    if (home == null) return const HomeFoodUse();
+    final pool = HomePool(home);
+    final uses = <DishKey, List<PantryItem>>{};
+    final enough = <DishKey, List<PantryItem>>{};
+    for (final m in _meals) {
+      final id = m.recipeId;
+      if (m.mode != MealMode.cook || id == null) continue;
+      final use = pool.take(id, m.servings, m.day);
+      if (use.items.isNotEmpty) uses[m.dish] = use.items;
+      if (use.enough.isNotEmpty) enough[m.dish] = use.enough;
+    }
+    return HomeFoodUse(
+      uses: uses,
+      enough: enough,
+      unused: pool.unused(period.start, period.end),
+      uneaten: [
+        for (final l in _homeBeside(_meals)!.leftovers)
+          if (l.until case final until?
+              when l.servings >= 1 - 1e-9 &&
+                  !until.isBefore(period.start) &&
+                  !until.isAfter(period.end) &&
+                  _byId.containsKey(l.recipeId))
+            l,
+      ],
+    );
+  }
+
   /// New picks for every meal that isn't locked or removed.
   void regenerate(int seed) {
     _seed = seed;
@@ -185,6 +235,7 @@ class PlanEditor {
       now: _now?.call(),
       targets: targets,
       formulas: formulas,
+      home: _homeBeside(keep),
       seed: seed,
     );
     _meals = settleServings([...keep, ...result.meals]..sort(_byTime));
@@ -249,6 +300,15 @@ class PlanEditor {
               .firstOrNull
               ?.recipeId
         : null;
+
+    final beside = _homeBeside([
+      for (final m in _meals)
+        if (m.dish != dish &&
+            !(m.leftoverOf == key && m.position == position) &&
+            // The main goes in again below.
+            !(main != null && m.key == key && m.recipeId == main))
+          m,
+    ]);
 
     // That one dish, cooked, with the meal's limits and what it leaves
     // out: a rule for that day's meal, which applies only with day rules
@@ -321,6 +381,7 @@ class PlanEditor {
             ? null
             : targets,
         formulas: [?part],
+        home: beside,
         kept: [
           if (targets != null)
             for (final m in _meals)
@@ -394,6 +455,7 @@ class PlanEditor {
             ),
       ],
       formulas: formulas,
+      home: _homeBeside(_meals),
       seed: seed,
     ).meals;
     if (picked.isEmpty) return false;
@@ -602,6 +664,7 @@ class PlanEditor {
                 dishesAt(k).any(
                   (d) =>
                       d.course == DishCourse.item ||
+                      d.madeMealId != null ||
                       (recipe(d.recipeId)?.eatenOut ?? false),
                 ),
             people: draftAt(k)?.people ?? 1,
@@ -696,10 +759,16 @@ class PlanEditor {
     }
     final i = _meals.indexOf(current);
     if (current.mode == MealMode.leftovers) {
-      // Its own recipe: the whole meal is cooked now, each dish fresh.
+      // Its own recipe: the whole meal is cooked now, each dish fresh. A
+      // dish that's at home already stays leftovers (D-420).
       for (final m in dishesAt(key)) {
+        if (m.madeMealId != null && m.position != position) continue;
         final j = _meals.indexOf(m);
-        _meals[j] = m.copyWith(mode: MealMode.cook, leftoverOf: () => null);
+        _meals[j] = m.copyWith(
+          mode: MealMode.cook,
+          leftoverOf: () => null,
+          madeMealId: () => null,
+        );
       }
       _locked.remove(key);
       _meals[i] = _meals[i].copyWith(
