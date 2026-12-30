@@ -1106,3 +1106,9 @@ Rules written on ideal line positions passed at once. Real recognition then show
 **Fix:** `FittedBox(fit: BoxFit.scaleDown)` round the longest tab's label (as "My recipes" already had) and round a one-word button label; the "+" sheet scrolls.
 **Rule:** after renaming a tab or a button, look at a picture of it at text size 1.5 and 2, not only at the test result.
 **What cost time:** scripted multi-line replacements found nothing at first: the checked-out files have CRLF. Read with `newline=''`, compare on `\n`, write the file's own ending back.
+
+## L-415 (2026-12-30) A test's formula never fitted: two tags had the same name
+**Symptom:** "No meal formula fits lunch" in a widget test, while the same formula worked in a test of the planner and the database alone.
+**Root cause:** the test added its own tag "Sandwich" (kind Other) and then looked the tag up by name. The app starts with a course tag "Sandwich", which came first and had no recipes.
+**Rule:** look a tag up by kind and name, or keep the id `addTag` returns. When a feature fails in the app but its parts pass alone, compare the data going in before reading the code again.
+**What cost time:** the first `build_runner` in a new worktree takes 5 minutes (it writes all 776 outputs), and `drift_dev schema dump` 3 to 4 more when memory is short. Start them in the background right after the table is written, and write the tests meanwhile.

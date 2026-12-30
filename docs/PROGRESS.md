@@ -6,6 +6,27 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-30, evening (session "Meal formulas": meals built from parts, which plans fill in; D-415, L-415)
+- **The owner:** "implement meal formulas" (D-105's plan, not built until now).
+- **Where:** branch **`phase-1ai-meal-formulas`**, worktree **`B:\Personal\Meal-Plan_formulas`**, from `main` at `e6aff3e`. It contains `phase-1ah-clear-names` (`bd4ad78`): **merge it after that one.** The combining session merges it (D-330).
+- **Phone schema v27** (table `meal_formulas`). **No server change.** Once it's installed, no v26 build can go back on.
+- **What:** More → Meal formulas; the planner mixes them in; Plan settings → a meal → Main dish → Meal formulas; swaps on the proposed plan stay within a part. All of it in D-415.
+- **Code:** `lib/domain/planner/formulas.dart`, `chooseFormula` and the formula block in `planner.dart`, `mixAgain` in `plan_editor.dart`, `formula_repository.dart`, `lib/features/formulas/`.
+- **Tests:** TESTCOUNT_FORMULAS
+- **Seen as pictures from widget tests** at 384×832 dp: light, dark, and text size 1.5. **Not on the emulator or the phone.**
+- **Conflicts to expect:** `phase-2d-plan-home-food` changes `generatePlan` too. It wraps `fit:` inside `pickMain` and `pickExtras`; a formula's dishes go through those two, so they're covered. It adds a parameter next to `formulas:` in `PlanEditor` and `makePlan`, and has no schema step (v27 is this one). `phase-1aj-no-help-cards` and the new look touch `more_screen.dart` and the plan screens.
+- **To look at on the emulator:** v26 → v27 on its data. More → Meal formulas → New meal formula: Main dish → Any Sandwich, Add a dish → 3 × Any side, Lunch, Save. Plan meals → Settings → Lunch → Main dish → Meal formulas → Generate: a sandwich and 3 different sides every lunch. ⇄ on a side; tap the sandwich → Swap all dishes → Undo; Save plan; the shopping list has it all. Swipe the formula away, Undo. The search in the dish sheet with the keyboard up. Light and dark.
+- **Next steps:** the combined build, `main`, the phone with the owner's OK. **Ask the owner** after their try: are formulas planned often enough, and should Swap on a saved plan stay within the part (needs a server migration)?
+- **Merge message:**
+  ```
+  Merge phase-1ai-meal-formulas: meals built from parts
+
+  A meal formula is a meal with parts to fill in, like any sandwich and
+  3 sides. Plans mix them in with recipes, or use only formulas for a
+  meal. Swaps stay within a part, and a whole meal can be picked again.
+  Schema v27, no server change. D-415, L-415.
+  ```
+
 ## Status as of 2026-12-30, evening (session "Clearer labels": new names and shorter texts across the app; D-405, D-406, L-405)
 - **The owner:** "library should say recipes instead … my foods implies i own all them … go through the app and see where labels can be made more [intuitive] … long descriptive text, consider either shortening or maybe better putting in a help button", and "if there are any visual elements that might be made more intuitive, feel free to do that as well".
 - **Where:** branch **`phase-1ah-clear-names`**, worktree **`B:\Personal\Meal-Plan_names`**, from `main` at `f243738`. **No schema or server change (v26).** Not on the emulator or the phone. The combining session merges it (D-330), **before** `phase-1aj-no-help-cards` (built on it), `phase-1ai-meal-formulas` and `phase-5k-receipt-prices`.

@@ -172,8 +172,12 @@ class _FormulaEditorScreenState extends ConsumerState<FormulaEditorScreen> {
       child: Scaffold(
         appBar: AppBar(
           leading: const CloseButton(),
-          title: Text(
-            widget.formulaId == null ? 'New meal formula' : 'Meal formula',
+          // Smaller rather than cut off at large text (L-405).
+          title: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              widget.formulaId == null ? 'New meal formula' : 'Meal formula',
+            ),
           ),
           actions: [
             if (widget.formulaId != null && ready)
@@ -257,13 +261,12 @@ class _FormulaEditorScreenState extends ConsumerState<FormulaEditorScreen> {
               ),
           ],
         ),
-        const SectionHeading('Name'),
+        const SectionHeading('Name (optional)'),
         const SizedBox(height: 8),
         TextField(
           controller: _name,
           textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(
-            labelText: 'Name (optional)',
             hintText: _parts.isEmpty ? 'Sandwich lunch' : _defaultName(choices),
             border: const OutlineInputBorder(),
           ),
