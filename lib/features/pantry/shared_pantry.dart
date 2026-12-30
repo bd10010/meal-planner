@@ -22,8 +22,8 @@ const myPantryName = 'My pantry';
 /// What Invite sends: the code comes last, so pasting the whole message
 /// into the code box works.
 String pantryInviteText(SharedPantryRow p) =>
-    'Share my pantry "${p.name}" in Meal Planner: Pantry → ⋮ → Join with a '
-    'code: ${codeText(p.inviteCode)}';
+    'Share my pantry "${p.name}" in Meal Planner: Shopping → Pantry → ⋮ → '
+    'Join with a code: ${codeText(p.inviteCode)}';
 
 /// "Apartment", "My pantry" or "None".
 String pantryName(PantryChoice c, List<SharedPantryRow> shared) => c.isNone

@@ -694,6 +694,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       // The list of what that day's shop buys (D-038).
       onShopping: () {
         ref.read(pickedTripProvider.notifier).pick(day);
+        ref.read(shoppingTabProvider.notifier).set(ShoppingTab.list);
         StatefulNavigationShell.of(context).goBranch(2);
       },
       onAdd: () => addMealInteractive(

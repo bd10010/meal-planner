@@ -75,13 +75,24 @@ class BoardRepository {
     required String title,
     String text = '',
     String? recipeId,
-  }) => _post('add_board_post', {
-    'p_id': id,
-    'p_board': boardId,
-    'p_title': title,
-    'p_body': text,
-    'p_recipe': recipeId,
-  });
+  }) async {
+    final post = await _post('add_board_post', {
+      'p_id': id,
+      'p_board': boardId,
+      'p_title': title,
+      'p_body': text,
+      'p_recipe': recipeId,
+    });
+    final same =
+        post.title == title.trim().replaceAll(RegExp(r'\s+'), ' ') &&
+        post.text == text.trim() &&
+        post.recipeId == recipeId;
+    // It was there from a try whose answer got lost, and has been changed
+    // since: these are the words that count.
+    return same
+        ? post
+        : editPost(id, title: title, text: text, recipeId: recipeId);
+  }
 
   Future<BoardPost> editPost(
     String id, {
@@ -109,12 +120,16 @@ class BoardRepository {
     required String postId,
     String? parentId,
     required String text,
-  }) => _reply('add_board_reply', {
-    'p_id': id,
-    'p_post': postId,
-    'p_parent': parentId,
-    'p_body': text,
-  });
+  }) async {
+    final reply = await _reply('add_board_reply', {
+      'p_id': id,
+      'p_post': postId,
+      'p_parent': parentId,
+      'p_body': text,
+    });
+    // As [addPost].
+    return reply.text == text.trim() ? reply : editReply(id, text);
+  }
 
   Future<BoardReply> editReply(String id, String text) =>
       _reply('edit_board_reply', {'p_id': id, 'p_body': text});

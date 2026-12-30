@@ -37,6 +37,32 @@ void main() {
         .having((e) => e.offline, 'offline', offline),
   );
 
+  test('sent again with other words after the answer got lost, the new '
+      'words count', () async {
+    await bens.addPost('p1', boardId: FakeBoards.questions, title: 'Rice');
+    final post = await bens.addPost(
+      'p1',
+      boardId: FakeBoards.questions,
+      title: 'Mushy rice?',
+      text: 'Help ',
+    );
+    expect((post.title, post.text), ('Mushy rice?', 'Help'));
+    await bens.addReply('r1', postId: 'p1', text: 'Rinse');
+    final reply = await bens.addReply('r1', postId: 'p1', text: 'Rinse it');
+    expect(reply.text, 'Rinse it');
+    final thread = await sams.thread('p1');
+    expect(thread.post.title, 'Mushy rice?');
+    expect(thread.replies.single.text, 'Rinse it');
+    // The same words again change nothing.
+    await bens.addPost('p2', boardId: FakeBoards.questions, title: ' A  b ');
+    final same = await bens.addPost(
+      'p2',
+      boardId: FakeBoards.questions,
+      title: ' A  b ',
+    );
+    expect((same.title, same.edited), ('A b', false));
+  });
+
   test('a post and its answers, as the other one sees them', () async {
     await bens.addPost(
       'p1',
@@ -49,6 +75,7 @@ void main() {
       'p1',
       boardId: FakeBoards.questions,
       title: 'Mushy rice?',
+      text: 'Help',
     );
     final page = await sams.feed();
     expect(page.posts, hasLength(1));

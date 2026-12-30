@@ -150,6 +150,8 @@ void main() {
     expect(find.byType(Checkbox), findsNWidgets(4));
 
     // The next period has nothing yet.
+    await tester.ensureVisible(find.text('Mon 21 – Sun 27'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Mon 21 – Sun 27'));
     await tester.pumpAndSettle();
     expect(find.text('Nothing to buy yet'), findsOneWidget);
@@ -532,6 +534,8 @@ void main() {
 
       await startPicking(tester);
       await tapText(tester, 'Onion');
+      await tester.ensureVisible(find.text('Mon 21 – Sun 27'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Mon 21 – Sun 27'));
       await tester.pumpAndSettle();
       expect(visibleTitle('Shopping list'), findsOneWidget);

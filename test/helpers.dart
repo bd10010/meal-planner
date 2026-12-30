@@ -13,6 +13,7 @@ import 'package:meal_planner/domain/nutrition/food_match.dart' show useOwnFoods;
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
 import 'package:meal_planner/features/plan/plan_providers.dart' show PlanView;
+import 'package:meal_planner/features/shopping/shopping_tab_bar.dart';
 
 /// An in-memory database. Its query streams close at once when nobody
 /// listens, instead of on a timer, so widget tests don't end with "A Timer
@@ -147,11 +148,37 @@ Future<void> openMonth(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// The visible tab's app bar title. Tabs left in the background stay in the
-/// tree (IndexedStack) but aren't hit-testable.
-Finder visibleTitle(String title) => find
-    .descendant(of: find.byType(AppBar), matching: find.text(title))
+/// Shopping → Pantry (D-321).
+Future<void> openPantry(WidgetTester tester) async {
+  await tester.tap(navTab('Shopping'));
+  await tester.pumpAndSettle();
+  await tester.tap(shoppingTab('Pantry'));
+  await tester.pumpAndSettle();
+}
+
+/// Shopping → List (D-321), from wherever the app is.
+Future<void> openShoppingList(WidgetTester tester) async {
+  await tester.tap(navTab('Shopping'));
+  await tester.pumpAndSettle();
+  await tester.tap(shoppingTab('List'));
+  await tester.pumpAndSettle();
+}
+
+/// List or Pantry, under the Shopping tab's title.
+Finder shoppingTab(String label) => find
+    .descendant(of: find.byType(ShoppingTabBar), matching: find.text(label))
     .hitTestable();
+
+/// The visible tab's app bar title, not a tab's label under it. Tabs left
+/// in the background stay in the tree (IndexedStack) but aren't
+/// hit-testable.
+Finder visibleTitle(String title) => find.byElementPredicate((e) {
+  final w = e.widget;
+  return w is Text &&
+      w.data == title &&
+      e.findAncestorWidgetOfExactType<AppBar>() != null &&
+      e.findAncestorWidgetOfExactType<TabBar>() == null;
+}, description: 'app bar title "$title"').hitTestable();
 
 /// A text box by its hint.
 Finder fieldWithHint(String hintStart) => find.byWidgetPredicate(

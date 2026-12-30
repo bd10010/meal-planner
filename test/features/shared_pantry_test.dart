@@ -76,8 +76,7 @@ void main() {
       ],
     );
     await settle(tester);
-    await tester.tap(navTab('Pantry'));
-    await tester.pumpAndSettle();
+    await openPantry(tester);
     return (db: db, pantry: pantry, flat: id);
   }
 
@@ -321,8 +320,7 @@ void main() {
       servings: 4,
       people: 1,
     );
-    await tester.tap(navTab('Shopping'));
-    await tester.pumpAndSettle();
+    await openShoppingList(tester);
     // My pantry is empty; the eggs are in Apartment.
     expect(find.text('Eggs'), findsOneWidget);
     expect(find.textContaining('You probably have'), findsNothing);
@@ -388,8 +386,7 @@ void main() {
       );
       await settle(tester);
       expect(tester.takeException(), isNull);
-      await tester.tap(navTab('Pantry'));
-      await tester.pumpAndSettle();
+      await openPantry(tester);
       expect(tester.takeException(), isNull);
       expect(visibleTitle('Flat $tab'), findsOneWidget);
       expect(find.text('Butter $tab'), findsOneWidget);
@@ -404,8 +401,7 @@ void main() {
       });
     });
     await settle(tester);
-    await tester.tap(navTab('Pantry'));
-    await tester.pumpAndSettle();
+    await openPantry(tester);
     expect(tester.takeException(), isNull);
     expect(visibleTitle('Pantry'), findsOneWidget);
     expect(find.text('Rice'), findsOneWidget);
@@ -441,8 +437,7 @@ void main() {
     }
 
     await sheetSays(findsNothing);
-    await tester.tap(navTab('Shopping'));
-    await tester.pumpAndSettle();
+    await openShoppingList(tester);
     expect(find.text('Eggs'), findsOneWidget);
     expect(find.textContaining('You probably have'), findsNothing);
     await tester.tap(find.byTooltip('More options'));
@@ -459,8 +454,7 @@ void main() {
     // Changed while Shopping is in the background (L-305).
     await w.pantry.pick(null, PantryChoice.mine);
     await tester.pumpAndSettle();
-    await tester.tap(navTab('Shopping'));
-    await tester.pumpAndSettle();
+    await openShoppingList(tester);
     expect(tester.takeException(), isNull);
     expect(find.textContaining('You probably have'), findsNothing);
   });

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../data/providers.dart';
+import '../features/boards/board_providers.dart';
+import '../features/boards/boards_screen.dart';
 import '../features/library/library_screen.dart';
 import '../features/library/social_providers.dart';
 import '../features/pantry/pantry_add.dart';
@@ -12,10 +15,10 @@ import '../features/shopping/shopping_providers.dart';
 import '../features/shopping/shopping_screen.dart';
 import '../features/timers/timer_widgets.dart';
 
-/// Bottom navigation around the five tabs (D-006). The Plan tab is home:
+/// Bottom navigation around the five tabs (D-006, D-321). The Plan tab is home:
 /// back on any other tab returns to Plan instead of closing the app (D-017),
 /// except that back on the Library, Plan or Shopping tab first ends a
-/// selection (D-024, D-040, D-284).
+/// selection (D-024, D-040, D-284), and on Boards its search (D-322).
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key, required this.shell});
 
@@ -38,9 +41,9 @@ class HomeShell extends ConsumerWidget {
       label: 'Shopping',
     ),
     NavigationDestination(
-      icon: Icon(Icons.kitchen_outlined),
-      selectedIcon: Icon(Icons.kitchen),
-      label: 'Pantry',
+      icon: Icon(Icons.forum_outlined),
+      selectedIcon: Icon(Icons.forum),
+      label: 'Boards',
     ),
     NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
   ];
@@ -55,6 +58,8 @@ class HomeShell extends ConsumerWidget {
         onHomeTab && ref.watch(planSelectionProvider).isNotEmpty;
     final shoppingPicking =
         shell.currentIndex == 2 && ref.watch(shoppingPickProvider) != null;
+    final boardSearching =
+        shell.currentIndex == 3 && ref.watch(boardSearchProvider);
     final planDragging = onHomeTab && ref.watch(planDraggingProvider);
     final planMonth =
         onHomeTab && ref.watch(planViewProvider) == PlanView.month;
@@ -73,6 +78,8 @@ class HomeShell extends ConsumerWidget {
           ref.read(planSelectionProvider.notifier).clear();
         } else if (shoppingPicking) {
           ref.read(shoppingPickProvider.notifier).stop();
+        } else if (boardSearching) {
+          ref.read(boardSearchProvider.notifier).set(false);
         } else {
           shell.goBranch(0);
         }
@@ -104,8 +111,11 @@ class HomeShell extends ConsumerWidget {
           // Not over the Friends tab: adding a recipe isn't for there.
           1 when !selecting && libraryTabOf(ref) != LibraryTab.friends =>
             const LibraryFab(),
+          2 when ref.watch(shoppingTabProvider) == ShoppingTab.pantry =>
+            const PantryFab(),
           2 when !shoppingPicking => const ShoppingFab(),
-          3 => const PantryFab(),
+          3 when ref.watch(boardRepositoryProvider) != null =>
+            const BoardsFab(),
           _ => null,
         },
         bottomNavigationBar: Column(
@@ -118,8 +128,11 @@ class HomeShell extends ConsumerWidget {
               selectedIndex: shell.currentIndex,
               // Tapping the current tab again goes back to that tab's first
               // page.
-              onDestinationSelected: (i) =>
-                  shell.goBranch(i, initialLocation: i == shell.currentIndex),
+              onDestinationSelected: (i) {
+                // Someone may have answered since (5f).
+                if (i == 3) refreshBoardsIfOld(ref);
+                shell.goBranch(i, initialLocation: i == shell.currentIndex);
+              },
               destinations: destinations,
             ),
           ],

@@ -227,12 +227,6 @@ void main() {
   });
 }
 
-/// Opens the Pantry tab.
-Future<void> openPantry(WidgetTester tester) async {
-  await tester.tap(navTab('Pantry'));
-  await tester.pumpAndSettle();
-}
-
 /// The pantry's rows as the database has them, live or gone.
 Future<PantryItemRow> itemRow(AppDatabase db, String id) =>
     (db.select(db.pantryItems)..where((p) => p.id.equals(id))).getSingle();
@@ -488,8 +482,7 @@ void pantryTabTests() {
 
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    await tester.tap(navTab('Shopping'));
-    await tester.pumpAndSettle();
+    await openShoppingList(tester);
     // The beef is back on the list; the onion is ticked, the garlic home.
     expect(find.text('Shopping day was Mon 14 · 1 to buy'), findsOneWidget);
     expect(rowWith('Ground beef', 'Chili · Freeze it'), findsOneWidget);
