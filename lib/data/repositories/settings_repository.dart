@@ -101,6 +101,23 @@ class SettingsRepository {
 
   Future<void> setSeenByOthersRead() => _set(seenByOthersRead, 'yes');
 
+  /// People taken off "People you may know" (D-313), by profile id.
+  static const hiddenPeople = 'hidden_people';
+
+  Stream<Set<String>> watchHiddenPeople() => _watch(hiddenPeople).map(_idsOf);
+
+  Future<void> setPersonHidden(String profileId, bool hidden) =>
+      _db.transaction(() async {
+        final ids = _idsOf(await _get(hiddenPeople));
+        hidden ? ids.add(profileId) : ids.remove(profileId);
+        await _set(hiddenPeople, ids.join(','));
+      });
+
+  static Set<String> _idsOf(String? saved) => {
+    for (final id in (saved ?? '').split(','))
+      if (id.isNotEmpty) id,
+  };
+
   /// "Everyone can read this" was said before the first post (5f, D-322).
   static const boardsNoteRead = 'boards_note_read';
 

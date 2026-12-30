@@ -2,6 +2,9 @@
 /// them (5d, D-301, D-302). None of it is kept in the phone's database.
 library;
 
+import '../nutrition/display.dart';
+import '../nutrition/estimate.dart';
+import '../recipes/recipe_draft.dart';
 import '../recipes/recipe_enums.dart';
 import '../recipes/recipe_names.dart';
 
@@ -121,33 +124,277 @@ class MyFriends {
   List<Person> get requests => _with(FriendStatus.received);
 }
 
-/// How many people like a recipe, and whether you do.
+/// How many people like a recipe, whether you do, and which of your
+/// friends (D-310).
 class RecipeLikes {
-  const RecipeLikes({this.count = 0, this.mine = false});
+  const RecipeLikes({
+    this.count = 0,
+    this.mine = false,
+    this.friends = const [],
+  });
 
   factory RecipeLikes.fromJson(Map<String, Object?> j) => RecipeLikes(
-    count: (j['likes'] as num?)?.toInt() ?? 0,
+    count: _count(j['likes']),
     mine: j['liked'] == true,
+    friends: [
+      for (final f in _maps(j['liked_by']))
+        if (f['name'] case final String name when name.trim().isNotEmpty)
+          name.trim(),
+    ],
   );
 
   final int count;
   final bool mine;
 
+  /// The latest few friends' names. Anyone else is only counted.
+  final List<String> friends;
+
   /// As it will be once you tap the heart.
-  RecipeLikes get toggled =>
-      RecipeLikes(count: mine ? count - 1 : count + 1, mine: !mine);
+  RecipeLikes get toggled => RecipeLikes(
+    count: mine ? count - 1 : count + 1,
+    mine: !mine,
+    friends: friends,
+  );
 
   @override
   bool operator ==(Object other) =>
-      other is RecipeLikes && other.count == count && other.mine == mine;
+      other is RecipeLikes &&
+      other.count == count &&
+      other.mine == mine &&
+      other.friends.join('\n') == friends.join('\n');
 
   @override
-  int get hashCode => Object.hash(count, mine);
+  int get hashCode => Object.hash(count, mine, friends.join('\n'));
+}
+
+/// The numbers on a recipe's page.
+class RecipeSocial {
+  const RecipeSocial({required this.likes, this.comments = 0, this.views = 0});
+
+  factory RecipeSocial.fromJson(Map<String, Object?> j) => RecipeSocial(
+    likes: RecipeLikes.fromJson(j),
+    comments: _count(j['comments']),
+    views: _count(j['views']),
+  );
+
+  final RecipeLikes likes;
+  final int comments;
+
+  /// How many people opened it, each once, never its owner.
+  final int views;
+}
+
+/// Where likes and comments are: a recipe, or someone's "I made this" post.
+typedef SocialPlace = ({String id, bool isPost});
+
+/// "I made this" (5e, D-312): something a friend, or you, chose to share.
+class MadePost {
+  const MadePost({
+    required this.id,
+    required this.authorId,
+    required this.authorName,
+    required this.recipeTitle,
+    required this.createdAt,
+    this.mine = false,
+    this.recipeId,
+    this.recipe,
+    this.text = '',
+    this.photo,
+    this.likes = const RecipeLikes(),
+    this.comments = 0,
+  });
+
+  factory MadePost.fromJson(Map<String, Object?> j) => MadePost(
+    id: j['id']! as String,
+    authorId: j['author_id']! as String,
+    authorName: (j['author_name'] as String? ?? '').trim(),
+    mine: j['mine'] == true,
+    recipeTitle: j['recipe_title'] as String? ?? '',
+    recipeId: j['recipe_id'] as String?,
+    recipe: switch (j['recipe']) {
+      final Map r => OtherRecipe.fromJson(Map<String, Object?>.from(r)),
+      _ => null,
+    },
+    text: (j['text'] as String? ?? '').trim(),
+    photo: j['photo'] as String?,
+    createdAt: _time(j['created_at']),
+    likes: RecipeLikes.fromJson(j),
+    comments: _count(j['comments']),
+  );
+
+  final String id;
+  final String authorId;
+  final String authorName;
+  final bool mine;
+
+  /// What was made, as its author has it: there even when you can't open
+  /// the recipe.
+  final String recipeTitle;
+
+  /// The recipe, when you can open it.
+  final String? recipeId;
+
+  /// It as others see it; null too for an Only me recipe of your own.
+  final OtherRecipe? recipe;
+  final String text;
+
+  /// The post's own photo, in the bucket.
+  final String? photo;
+  final DateTime createdAt;
+  final RecipeLikes likes;
+  final int comments;
+
+  SocialPlace get place => (id: id, isPost: true);
+}
+
+/// Someone you may know (5e, D-313).
+class MaybeFriend {
+  const MaybeFriend({
+    required this.person,
+    this.inCommon = 0,
+    this.recipes = 0,
+  });
+
+  factory MaybeFriend.fromJson(Map<String, Object?> j) => MaybeFriend(
+    person: Person.fromJson(j),
+    inCommon: _count(j['friends_in_common']),
+    recipes: _count(j['recipes']),
+  );
+
+  final Person person;
+
+  /// How many friends you share; never who.
+  final int inCommon;
+
+  /// How many of their recipes you can see.
+  final int recipes;
+}
+
+/// The most a comment holds: the server's rule too (`social_comments`). A
+/// post's text as well.
+const maxCommentLength = 1000;
+
+/// A comment others can see. (The recipe page's own notes, `Comments` in
+/// the phone's database, are never sent.)
+class SocialComment {
+  const SocialComment({
+    required this.id,
+    required this.authorId,
+    required this.authorName,
+    required this.body,
+    required this.createdAt,
+    this.mine = false,
+    this.canDelete = false,
+  });
+
+  factory SocialComment.fromJson(Map<String, Object?> j) => SocialComment(
+    id: j['id']! as String,
+    authorId: j['author_id']! as String,
+    authorName: (j['author_name'] as String? ?? '').trim(),
+    body: j['body'] as String? ?? '',
+    createdAt: _time(j['created_at']),
+    mine: j['mine'] == true,
+    canDelete: j['can_delete'] == true,
+  );
+
+  final String id;
+  final String authorId;
+  final String authorName;
+  final String body;
+  final DateTime createdAt;
+  final bool mine;
+
+  /// Yours, or on a recipe of yours.
+  final bool canDelete;
+}
+
+/// What a line of the bell is about.
+enum ActivityKind {
+  /// On a recipe of yours, or after yours on someone else's.
+  comment,
+
+  /// Everyone who likes one of your recipes, in one line.
+  likes,
+
+  /// Someone asks to be friends.
+  request,
+
+  /// They said yes, or typed your code.
+  friends,
+
+  /// A friend shared that they made one of your recipes (D-312).
+  made,
+}
+
+/// One line of the bell.
+class Activity {
+  const Activity({
+    required this.kind,
+    required this.id,
+    required this.at,
+    this.isNew = false,
+    this.personId,
+    this.personName = '',
+    this.recipeId,
+    this.recipeTitle = '',
+    this.recipeCover,
+    this.recipeMine = false,
+    this.postId,
+    this.text = '',
+    this.likes = const RecipeLikes(),
+  });
+
+  /// Null for a kind a newer server knows and this app doesn't.
+  static Activity? tryJson(Map<String, Object?> j) {
+    final kind = ActivityKind.values.asNameMap()[j['kind']];
+    final id = j['id'];
+    if (kind == null || id is! String) return null;
+    final person = _map(j['person']), post = _map(j['post']);
+    // About a post: what was made stands in for the recipe.
+    final recipe = post.isEmpty ? _map(j['recipe']) : post;
+    return Activity(
+      kind: kind,
+      id: id,
+      at: _time(j['at']),
+      isNew: j['new'] == true,
+      personId: person['id'] as String?,
+      personName: (person['name'] as String? ?? '').trim(),
+      postId: post['id'] as String?,
+      recipeId: post.isEmpty ? recipe['id'] as String? : null,
+      recipeTitle: recipe['title'] as String? ?? '',
+      recipeCover: (post.isEmpty ? recipe['cover'] : post['photo']) as String?,
+      recipeMine: recipe['mine'] == true,
+      text: j['text'] as String? ?? '',
+      likes: RecipeLikes.fromJson(_map(j['likes'])),
+    );
+  }
+
+  final ActivityKind kind;
+  final String id;
+  final DateTime at;
+
+  /// Not looked at yet.
+  final bool isNew;
+  final String? personId;
+  final String personName;
+  final String? recipeId;
+  final String recipeTitle;
+  final String? recipeCover;
+
+  /// The recipe is yours; or the post, when it's about one.
+  final bool recipeMine;
+
+  /// The post it's about, instead of a recipe.
+  final String? postId;
+
+  /// The start of a comment.
+  final String text;
+  final RecipeLikes likes;
 }
 
 /// Someone else's recipe as a tile (or yours, as others see it).
 class OtherRecipe {
-  const OtherRecipe({
+  OtherRecipe({
     required this.id,
     required this.ownerId,
     required this.ownerName,
@@ -161,6 +408,12 @@ class OtherRecipe {
     this.tagNames = const {},
     this.ingredients = const {},
     this.likes = const RecipeLikes(),
+    this.comments = 0,
+    this.views = 0,
+    this.weekLikes = 0,
+    this.servings = 1,
+    this.ownCents,
+    this.lines = const [],
   });
 
   factory OtherRecipe.fromJson(Map<String, Object?> j) {
@@ -196,10 +449,27 @@ class OtherRecipe {
           for (final n in names)
             if (n is String && n.trim().isNotEmpty) tasteIngredient(n),
       },
-      createdAt:
-          DateTime.tryParse(j['created_at'] as String? ?? '') ??
-          DateTime.utc(2000),
+      createdAt: _time(j['created_at']),
       likes: RecipeLikes.fromJson(j),
+      comments: _count(j['comments']),
+      views: _count(j['views']),
+      weekLikes: _count(j['week_likes']),
+      servings: minutes('servings') ?? 1,
+      ownCents: minutes('cost_cents'),
+      lines: [
+        for (final l in _maps(j['lines']))
+          if (l['name'] case final String name)
+            IngredientDraft(
+              id: '',
+              rawText: name,
+              name: name,
+              quantity: (l['quantity'] as num?)?.toDouble(),
+              quantityMax: (l['quantityMax'] as num?)?.toDouble(),
+              unit: l['unit'] as String?,
+              note: l['note'] as String?,
+              optional: l['optional'] == true,
+            ),
+      ],
     );
   }
 
@@ -222,6 +492,31 @@ class OtherRecipe {
   final Map<TagKind, Set<String>> tagNames;
   final DateTime createdAt;
   final RecipeLikes likes;
+  final int comments;
+
+  /// How many people opened it, each once.
+  final int views;
+
+  /// Likes given in the last seven days.
+  final int weekLikes;
+  final int servings;
+
+  /// What its owner typed in as the cost per serving, in cents.
+  final int? ownCents;
+
+  /// Names and amounts, for [cost].
+  final List<IngredientDraft> lines;
+
+  /// The cost per serving in cents, as on the recipe's own page: its
+  /// owner's number, else the estimate to 10 cents (D-082); null when
+  /// neither is known. Worked out when first asked for.
+  late final ({int cents, bool estimated})? cost = switch (ownCents) {
+    final c? => (cents: c, estimated: false),
+    null => switch (estimateRecipe(lines, servings).cents) {
+      final c when c > 0 => (cents: roundCents(c), estimated: true),
+      _ => null,
+    },
+  };
 }
 
 /// Someone's page.
@@ -258,6 +553,14 @@ List<OtherRecipe> oncePerName(List<OtherRecipe> recipes) {
 String tasteTag(String kind, String name) =>
     '$kind:${name.trim().toLowerCase()}';
 String tasteIngredient(String name) => name.trim().toLowerCase();
+
+int _count(Object? n) => (n as num?)?.toInt() ?? 0;
+
+DateTime _time(Object? at) =>
+    DateTime.tryParse(at as String? ?? '') ?? DateTime.utc(2000);
+
+Map<String, Object?> _map(Object? json) =>
+    json is Map ? Map<String, Object?>.from(json) : const {};
 
 /// What the server sent as a list of objects; anything else is left out.
 List<Map<String, Object?>> _maps(Object? list) => [

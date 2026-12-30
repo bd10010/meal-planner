@@ -321,7 +321,7 @@ void main() {
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -4000));
     await tester.pumpAndSettle();
     expect(
-      tester.getRect(fieldWithHint('Add a comment')).bottom,
+      tester.getRect(fieldWithHint('Add a note')).bottom,
       lessThanOrEqualTo(tester.getRect(find.byType(TimerBar)).top),
     );
   });

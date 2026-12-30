@@ -1024,6 +1024,22 @@ There's no local database (no Docker), and `db push --dry-run` only lists the fi
 **Fix:** `python tool/run_tests.py`: every file in exactly one of three parts, balanced by the last run's times. The same tests took 214 s; 1198 with 1ac 295 s.
 **Rule:** run the full suite with `python tool/run_tests.py`, one session at a time (ask the others first), and count it as passed only on "ALL PASSED". A time limit is not a pass and not a failure: look in the log (`scratch/tests/part*.json`) at which tests have no end.
 
+## L-320 (2026-12-29) "setState() called during build" on signing in, from a number on the Library icon
+**Symptom:** `account_test` failed once `HomeShell` watched `activityCountProvider`.
+**Root cause:** L-305 again, one level up. Signing in happens on a page above the tabs, so everything the tabs watch sleeps. `socialRepositoryProvider` then recomputed only when the Account page asked for it, in the middle of its build, and woke the number.
+**Fix:** `app.dart` listens to `socialRepositoryProvider` from the start, as it does to `syncServiceProvider`: nothing sleeps there, so it changes between frames.
+**Rule:** a derived provider that many others watch is listened to in `app.dart`. Test a new thing watched by `HomeShell` or a tab with signing out and in while it's open behind (`explore_test.dart`).
+
+## L-321 (2026-12-29) SQL: `me in (a, b, c)` is null, not false, when one of them is null
+**Symptom:** `can_delete` came back as null for someone who may not delete. The app read that as false, so nobody would have seen it; the server check did.
+**Root cause:** `x in (list)` with no match and a null in the list is null. In a plain `if` that acts like false, but `not (…)`, and a value sent to the phone, go wrong.
+**Rule:** wrap it in `coalesce(…, false)` when any item can be null, and let the check compare the value itself (`<> 'true,false'`), not only whether it's true.
+
+## L-322 (2026-12-29) A widget test hung for minutes: a database transaction inside `tester.runAsync`
+**Symptom:** `flutter test` never ended, with no output.
+**Most likely cause** (the same calls outside `runAsync` pass): `PeriodRepository.addPeriod` and `PlanRepository.addMeal` ran in `runAsync` while the app was mounted. The transaction waits for the app's own database work, which stands still until `runAsync` returns.
+**Rule:** with the app mounted, call repositories straight from the test (`await repo.addMeal(…)`), as `plan_test.dart` does; `runAsync` is for reading a stream or another phone's database. Run a new widget test file under `timeout 100` the first time.
+
 ## L-330 (2026-12-29) An id made on the phone stops double posts, but swallowed the changed words
 **Symptom (found by reading, before anyone hit it):** a post reaches the server, the answer gets lost, the app says "You're offline". The writer changes a word and sends again. `on conflict (id) do nothing` keeps the first words, and the app drops the draft: the change is gone without a word.
 **Fix:** `BoardRepository.addPost` and `addReply` compare what comes back with what was sent, and send an edit when it differs.

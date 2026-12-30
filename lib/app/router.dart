@@ -8,8 +8,12 @@ import '../features/boards/write_post_screen.dart';
 import '../features/calendar/meal_times_screen.dart';
 import '../features/import/import_screen.dart';
 import '../features/import/received_recipe_screen.dart';
+import '../features/library/activity_screen.dart';
+import '../features/library/for_you_screen.dart';
 import '../features/library/library_screen.dart';
+import '../features/library/people_screen.dart';
 import '../features/library/person_screen.dart';
+import '../features/library/post_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/plan/plan_result_screen.dart';
 import '../features/plan/plan_screen.dart';
@@ -90,6 +94,16 @@ abstract final class Paths {
 
   /// Someone else's recipe, fetched first (5d).
   static String browse(String id) => '/browse/$id';
+
+  /// The Library's bell: comments, likes, friend requests (5e).
+  static const activity = '/activity';
+
+  /// An "I made this" post with its comments (5e).
+  static String post(String id) => '/post/$id';
+
+  /// Home's rows in full: recipes for you, and people you may know (5e).
+  static const forYou = '/for-you';
+  static const peopleYouMayKnow = '/people-you-may-know';
 
   /// Someone's page with their recipes, by profile id (5d).
   static String person(String id) => '/person/$id';
@@ -175,6 +189,22 @@ GoRouter buildRouter() => GoRouter(
       path: '/browse/:id',
       builder: (context, state) =>
           BrowsedRecipeScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: Paths.activity,
+      builder: (context, state) => const ActivityScreen(),
+    ),
+    GoRoute(
+      path: '/post/:id',
+      builder: (context, state) => PostScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: Paths.forYou,
+      builder: (context, state) => const ForYouScreen(),
+    ),
+    GoRoute(
+      path: Paths.peopleYouMayKnow,
+      builder: (context, state) => const PeopleScreen(),
     ),
     GoRoute(
       path: '/person/:id',

@@ -314,7 +314,7 @@ class SyncService {
       await _backend.uploadPhoto(
         remote,
         file.readAsBytesSync(),
-        contentType: _contentType(local),
+        contentType: photoContentType(local),
       );
     } on SyncRejected catch (e) {
       debugPrint('Sync: the server refused photo $remote: $e');
@@ -327,7 +327,7 @@ class SyncService {
         );
   }
 
-  static String _contentType(String path) =>
+  static String photoContentType(String path) =>
       switch (path.split('.').last.toLowerCase()) {
         'png' => 'image/png',
         'webp' => 'image/webp',

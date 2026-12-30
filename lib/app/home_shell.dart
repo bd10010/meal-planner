@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../data/providers.dart';
 import '../features/boards/board_providers.dart';
 import '../features/boards/boards_screen.dart';
+import '../features/library/activity_screen.dart';
 import '../features/library/library_screen.dart';
 import '../features/library/social_providers.dart';
 import '../features/pantry/pantry_add.dart';
@@ -24,33 +25,36 @@ class HomeShell extends ConsumerWidget {
 
   final StatefulNavigationShell shell;
 
-  static const destinations = [
-    NavigationDestination(
+  /// [news]: the bell's number, on Library, since the app opens on Plan
+  /// (5e, D-310).
+  static List<Widget> _destinations(int news) => [
+    const NavigationDestination(
       icon: Icon(Icons.calendar_month_outlined),
       selectedIcon: Icon(Icons.calendar_month),
       label: 'Plan',
     ),
     NavigationDestination(
-      icon: Icon(Icons.menu_book_outlined),
-      selectedIcon: Icon(Icons.menu_book),
+      icon: NewsBadge(count: news, child: const Icon(Icons.menu_book_outlined)),
+      selectedIcon: NewsBadge(count: news, child: const Icon(Icons.menu_book)),
       label: 'Library',
     ),
-    NavigationDestination(
+    const NavigationDestination(
       icon: Icon(Icons.shopping_cart_outlined),
       selectedIcon: Icon(Icons.shopping_cart),
       label: 'Shopping',
     ),
-    NavigationDestination(
+    const NavigationDestination(
       icon: Icon(Icons.forum_outlined),
       selectedIcon: Icon(Icons.forum),
       label: 'Boards',
     ),
-    NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
+    const NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
   ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final onHomeTab = shell.currentIndex == 0;
+    final news = ref.watch(activityCountProvider).value ?? 0;
     final selecting =
         shell.currentIndex == 1 &&
         ref.watch(librarySelectionProvider).isNotEmpty;
@@ -108,8 +112,13 @@ class HomeShell extends ConsumerWidget {
           // right edge, where this button would cover them (D-101).
           0 when !planSelecting && !planDragging && !planMonth && !planShared =>
             const PlanFab(),
-          // Not over the Friends tab: adding a recipe isn't for there.
-          1 when !selecting && libraryTabOf(ref) != LibraryTab.friends =>
+          // Not over Explore or Friends: adding a recipe isn't for there.
+          1
+              when !selecting &&
+                  const {
+                    LibraryTab.home,
+                    LibraryTab.mine,
+                  }.contains(libraryTabOf(ref)) =>
             const LibraryFab(),
           2 when ref.watch(shoppingTabProvider) == ShoppingTab.pantry =>
             const PantryFab(),
@@ -133,7 +142,7 @@ class HomeShell extends ConsumerWidget {
                 if (i == 3) refreshBoardsIfOld(ref);
                 shell.goBranch(i, initialLocation: i == shell.currentIndex);
               },
-              destinations: destinations,
+              destinations: _destinations(news),
             ),
           ],
         ),

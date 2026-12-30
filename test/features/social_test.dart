@@ -6,9 +6,9 @@ import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/recipes/recipe_enums.dart';
 import 'package:meal_planner/features/library/friends_view.dart';
 
-import '../fake_account_backend.dart';
 import '../fake_sync_server.dart';
 import '../helpers.dart';
+import '../social_app.dart';
 import '../sync_phone.dart';
 
 /// Library → Home and Friends, people's pages and Who can see it (5d,
@@ -26,47 +26,18 @@ void main() {
     bool signedIn = true,
     bool friends = false,
   }) async {
-    server = FakeSyncServer()..addProfile('p-sam', 'user-sam', 'Sam Lee');
-    final account = FakeAccountBackend(next: sam)
-      ..profiles['user-sam'] = const RemoteProfile(
-        id: 'p-sam',
-        userId: 'user-sam',
-        displayName: 'Sam Lee',
-      );
-    ben = Phone(server, profileId: 'p-ben', userId: 'user-ben');
-    jo = Phone(server, profileId: 'p-jo', userId: 'user-jo');
-    addTearDown(() => ben.close());
-    addTearDown(() => jo.close());
-    await ben.signIn('Ben Ito');
-    await jo.signIn('Jo Park');
-    await ben.recipe('Chili', lines: ['1 lb beef']);
-    await ben.recipe('Tacos', lines: ['tortillas']);
-    await ben.sync.syncNow();
-    if (friends) await _befriend(server, ben);
-
-    final db = testDatabase();
-    await addRecipe(db, 'Pancakes');
-    if (signedIn) await AccountRepository(db, account).signIn();
-    await pumpApp(
+    final app = await SocialApp.pump(
       tester,
-      db: db,
-      overrides: [
-        accountBackendProvider.overrideWithValue(account),
-        syncBackendProvider.overrideWithValue(server.as('user-sam')),
-      ],
+      signedIn: signedIn,
+      friends: friends,
     );
-    await settle(tester);
-    await openLibrary(tester);
-    await settle(tester);
-    return db;
+    server = app.server;
+    ben = app.ben;
+    jo = app.jo;
+    return app.db;
   }
 
-  Future<void> tab(WidgetTester tester, String name) async {
-    await tester.tap(
-      find.descendant(of: find.byType(TabBar), matching: find.text(name)),
-    );
-    await settle(tester);
-  }
+  const tab = libraryTab;
 
   testWidgets('signed out, the Library opens on Mine; Home says what it is '
       'and what signing in shows; then it has recipes', (tester) async {
@@ -79,7 +50,7 @@ void main() {
     expect(find.textContaining('everyone who uses the app'), findsOneWidget);
     await tester.tap(find.text('Continue with Google'));
     await settle(tester);
-    expect(find.text('Chili'), findsOneWidget);
+    await homeDownTo(tester, find.text('Chili'));
     // Sam's own recipe went up, for everyone.
     expect(
       server.rows('recipes').map((r) => (r['title'], r['visibility'])),
@@ -90,18 +61,17 @@ void main() {
   testWidgets('signed in it opens on Home: a tile saves with one tap, and '
       'the note about being seen goes for good', (tester) async {
     final db = await pumpSam(tester);
-    expect(find.text('For you'), findsOneWidget);
-    expect(find.text('Chili'), findsOneWidget);
+    expect(find.text('Suggested for you'), findsWidgets);
     expect(find.text('Pancakes'), findsNothing);
     expect(find.text('Other people can see your recipes too'), findsOneWidget);
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(find.text('Other people can see your recipes too'), findsNothing);
 
-    await tester.tap(find.byTooltip('Save to my recipes').first);
+    await tester.tap(find.text('Save').first);
     await settle(tester);
     expect(find.text('Saved to your recipes'), findsOneWidget);
-    expect(find.byTooltip('In your recipes'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
     await tab(tester, 'Mine');
     final own = await tester.runAsync(
       () => RecipeRepository(db).watchLibrary(const LibraryFilter()).first,
@@ -114,6 +84,7 @@ void main() {
     await pumpSam(tester);
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
+    await homeDownTo(tester, find.text('Chili'));
     await tester.tap(find.text('Chili'));
     await settle(tester);
     expect(find.text("Ben's recipe"), findsOneWidget);
@@ -133,7 +104,7 @@ void main() {
     await tester.tap(find.text("Ben's recipe"));
     await settle(tester);
     expect(find.text('2 recipes'), findsOneWidget);
-    expect(find.text('♥ 1'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('1 like')), findsOneWidget);
     await tester.tap(find.text('Add friend'));
     await settle(tester);
     expect(find.text('Cancel request'), findsOneWidget);
@@ -143,10 +114,12 @@ void main() {
       accepted: false,
     ));
 
-    // Back on Home, the tile has the like too.
+    // Back on Home, the post has the like too.
     await pressBack(tester);
     await pressBack(tester);
-    expect(find.text('♥ 1'), findsOneWidget);
+    await homeDownTo(tester, find.text('Chili'));
+    expect(find.text('Liked'), findsOneWidget);
+    expect(find.text('You'), findsOneWidget);
   });
 
   testWidgets("saved from its page, the button says it's yours", (
@@ -155,6 +128,7 @@ void main() {
     await pumpSam(tester);
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
+    await homeDownTo(tester, find.text('Chili'));
     await tester.tap(find.text('Chili'));
     await settle(tester);
     expect(find.text('In your recipes'), findsNothing);
@@ -164,9 +138,10 @@ void main() {
     expect(find.text('Save to my recipes'), findsNothing);
   });
 
-  testWidgets('search on Home finds by ingredient, and says when nothing '
+  testWidgets('search on Explore finds by ingredient, and says when nothing '
       'matches', (tester) async {
     await pumpSam(tester);
+    await tab(tester, 'Explore');
     await tester.enterText(fieldWithHint("Search everyone's"), 'beef');
     await settle(tester);
     expect(find.text('Chili'), findsOneWidget);
@@ -176,18 +151,22 @@ void main() {
     expect(find.text('No recipes match "zzz"'), findsOneWidget);
     await tester.tap(find.byTooltip('Clear search'));
     await settle(tester);
-    expect(find.text('For you'), findsOneWidget);
+    expect(find.text('Tacos'), findsOneWidget);
   });
 
-  testWidgets('offline, Home says so, and My recipes and Try again work', (
-    tester,
-  ) async {
+  testWidgets('offline, Home keeps what it had; a search says so, and Try '
+      'again works', (tester) async {
     await pumpSam(tester);
     server.offline = true;
-    await tester.fling(find.text('For you'), const Offset(0, 400), 1000);
+    await tester.fling(
+      find.text('What did you make?'),
+      const Offset(0, 400),
+      1000,
+    );
     await settle(tester);
     // What was there stays.
-    expect(find.text('Chili'), findsOneWidget);
+    await homeDownTo(tester, find.text('Chili'));
+    await tab(tester, 'Explore');
     await tester.enterText(fieldWithHint("Search everyone's"), 'chili');
     await settle(tester);
     expect(find.text("You're offline"), findsOneWidget);
@@ -281,7 +260,7 @@ void main() {
     await settle(tester);
     expect(find.text('Wants to be friends'), findsOneWidget);
     expect(
-      find.descendant(of: find.byType(Badge), matching: find.text('1')),
+      find.descendant(of: find.byType(TabBar), matching: find.text('1')),
       findsOneWidget,
     );
     // Light on the dark button, not the ListTile's own color.
@@ -333,7 +312,7 @@ void main() {
     }
     await settle(tester);
     expect(
-      find.descendant(of: find.byType(Badge), matching: find.text('1')),
+      find.descendant(of: find.byType(TabBar), matching: find.text('1')),
       findsOneWidget,
     );
   });
@@ -729,6 +708,7 @@ void main() {
     await pumpSam(tester);
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
+    await homeDownTo(tester, find.text('Chili'));
     await tester.tap(find.text('Chili'));
     await settle(tester);
     server.offline = true;
@@ -746,15 +726,15 @@ void main() {
     await tab(tester, 'Home');
     await tester.tap(navTab('Shopping'));
     await settle(tester);
-    // A recipe called Chili of Sam's own: Home's tile is one Sam has now.
+    // A recipe called Chili of Sam's own: Home's post is one Sam has now.
     await addRecipe(db, 'Chili');
     await settle(tester);
     await openLibrary(tester);
     await settle(tester);
     expect(tester.takeException(), isNull);
-    expect(find.byTooltip('In your recipes'), findsOneWidget);
     // Still on Home, the tab picked last.
-    expect(find.text('For you').hitTestable(), findsOneWidget);
+    expect(find.text('What did you make?').hitTestable(), findsOneWidget);
+    await homeDownTo(tester, find.text('Saved'));
     await tab(tester, 'Friends');
     expect(tester.takeException(), isNull);
     expect(find.text('Ben Ito'), findsOneWidget);
@@ -763,9 +743,4 @@ void main() {
   test('what Send my code sends', () {
     expect(friendCodeText('K7QM4X2P'), endsWith('Type a code: K7QM-4X2P'));
   });
-}
-
-Future<void> _befriend(FakeSyncServer server, Phone ben) async {
-  final code = (await ben.social.myFriends()).code;
-  await server.as('user-sam').rpc('add_friend_by_code', {'p_code': code});
 }

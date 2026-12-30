@@ -721,11 +721,14 @@ class RecipeRepository {
   ///
   /// [visibility]: who can see a new recipe (D-301). A single item is
   /// always Only me; an edit keeps what it had ([setVisibility]).
+  ///
+  /// [copiedFrom]: the recipe a new one is a copy of (D-312).
   Future<String> saveRecipe(
     RecipeDraft d, {
     String? ownFoodId,
     String? versionOf,
     RecipeVisibility visibility = RecipeVisibility.public,
+    String? copiedFrom,
   }) => _db.transaction(() async {
     if (ownFoodId == null) {
       if (await sameNameAs(d.title, exceptId: d.id, versionOf: versionOf)
@@ -740,6 +743,7 @@ class RecipeRepository {
       isNew: d.id == null,
       ownFoodId: ownFoodId,
       visibility: ownFoodId == null ? visibility : RecipeVisibility.private,
+      copiedFrom: copiedFrom,
     );
     if (versionOf != null) await _join(id, versionOf);
     return id;
@@ -778,6 +782,7 @@ class RecipeRepository {
     String? ownFoodId,
     String? ownerId,
     RecipeVisibility visibility = RecipeVisibility.private,
+    String? copiedFrom,
     Value<DateTime?> deletedAt = const Value.absent(),
   }) async {
     final now = DateTime.now();
@@ -827,6 +832,7 @@ class RecipeRepository {
               id: Value(id),
               ownerId: Value(ownerId ?? await meId()),
               visibility: Value(visibility),
+              copiedFrom: Value(copiedFrom),
               createdAt: Value(now),
             ),
           );

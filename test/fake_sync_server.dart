@@ -37,8 +37,27 @@ class FakeSyncServer {
   /// `usernames`, by profile id.
   final usernames = <String, String>{};
 
-  /// `recipe_likes`, as (recipe id, profile id).
+  /// `recipe_likes`, as (recipe id, profile id), the latest last.
   final likes = <(String, String)>{};
+
+  /// `recipe_views`, as (recipe id, profile id), and `social_comments` by
+  /// id (`20261230000000_explore.sql`, 5e).
+  final views = <(String, String)>{};
+  final comments = <String, Map<String, Object?>>{};
+
+  /// `posts` by id, and `post_likes` as (post id, profile id)
+  /// (`20261230100000_feed.sql`, 5e). [oldRemoval]: removed posts count as
+  /// removed over an hour ago.
+  final posts = <String, Map<String, Object?>>{};
+  final postLikes = <(String, String)>{};
+  bool oldRemoval = false;
+
+  /// While true, a post fails for a reason of the server's own.
+  bool refusePosts = false;
+
+  /// `activity_seen`, by profile id; when each like was given.
+  final activitySeen = <String, String>{};
+  final _likedAt = <(String, String), String>{};
 
   /// Discussion boards (`20261230200000_boards.sql`).
   late final boards = FakeBoards(
@@ -210,12 +229,202 @@ class FakeSyncServer {
             path.split('/').first ==
                 tables['profiles']![r['owner_id']]!['user_id'] &&
             (canBrowse(user, r) || _canReadRecipe(user, r)),
+      ) ||
+      posts.values.any(
+        (t) => t['photo'] == path && _canSeePost(t, _profileOf(user)),
       );
+
+  // Posts (5e part B).
+
+  bool _canSeePost(Map<String, Object?>? t, String? me) =>
+      t != null &&
+      me != null &&
+      t['deleted_at'] == null &&
+      (t['author_id'] == me || _areFriends(t['author_id'], me));
+
+  Map<String, Object?> _postLikesOf(Object? post, String me) => {
+    'likes': postLikes.where((l) => l.$1 == post).length,
+    'liked': postLikes.contains((post, me)),
+    'liked_by': [
+      for (final l in [...postLikes].reversed)
+        if (l.$1 == post && l.$2 != me && _areFriends(l.$2, me)) _named(l.$2),
+    ].take(3).toList(),
+  };
+
+  Map<String, Object?> _postCard(
+    String user,
+    Map<String, Object?> t,
+    String me,
+  ) {
+    final r = tables['recipes']![t['recipe_id']];
+    final open = r != null && canBrowse(user, r);
+    return {
+      'id': t['id'],
+      'author_id': t['author_id'],
+      'author_name': _named(t['author_id'])['name'],
+      'mine': t['author_id'] == me,
+      'recipe_title': t['recipe_title'],
+      'recipe_id': open || t['author_id'] == me ? t['recipe_id'] : null,
+      'recipe': open ? _recipeCard(r, me) : null,
+      'text': t['body'],
+      'photo': t['photo'],
+      'created_at': t['created_at'],
+      'comments': comments.values
+          .where((c) => c['post_id'] == t['id'] && c['deleted_at'] == null)
+          .length,
+      ..._postLikesOf(t['id'], me),
+    };
+  }
+
+  Map<String, Object?> _postLine(Map<String, Object?> t, String me) => {
+    'id': t['id'],
+    'title': t['recipe_title'],
+    'mine': t['author_id'] == me,
+    'photo': t['photo'],
+  };
+
+  /// The owner of what a comment is on.
+  Object? _ownerOfPlace(Map<String, Object?>? c) =>
+      posts[c?['post_id']]?['author_id'] ??
+      tables['recipes']![c?['recipe_id']]?['owner_id'];
 
   Map<String, Object?> _likesOf(Object? recipe, String me) => {
     'likes': likes.where((l) => l.$1 == recipe).length,
     'liked': likes.contains((recipe, me)),
+    'liked_by': [
+      for (final l in [...likes].reversed)
+        if (l.$1 == recipe && l.$2 != me && _areFriends(l.$2, me)) _named(l.$2),
+    ].take(3).toList(),
   };
+
+  Map<String, Object?> _named(Object? person) => {
+    'id': person,
+    'name': tables['profiles']![person]!['display_name'],
+  };
+
+  int _commentsOn(Object? recipe) => comments.values
+      .where((c) => c['recipe_id'] == recipe && c['deleted_at'] == null)
+      .length;
+
+  Map<String, Object?> _countsOf(Object? recipe, String me) => {
+    ..._likesOf(recipe, me),
+    'comments': _commentsOn(recipe),
+    'views': views.where((v) => v.$1 == recipe).length,
+  };
+
+  Map<String, Object?> _commentCard(Map<String, Object?> c, String me) => {
+    'id': c['id'],
+    'author_id': c['author_id'],
+    'author_name': tables['profiles']![c['author_id']]!['display_name'],
+    'body': c['body'],
+    'created_at': c['created_at'],
+    'mine': c['author_id'] == me,
+    'can_delete': c['author_id'] == me || _ownerOfPlace(c) == me,
+  };
+
+  /// `private.activity_of`, newest first.
+  List<Map<String, Object?>> _activityOf(String user, String me) {
+    Map<String, Object?> about(ServerRow r) => {
+      'id': r['id'],
+      'title': r['title'],
+      'mine': r['owner_id'] == me,
+      'cover': _recipeOf(r)['coverPhoto'],
+    };
+    final out = <Map<String, Object?>>[];
+    for (final c in comments.values) {
+      if (c['deleted_at'] != null || c['author_id'] == me) continue;
+      final post = posts[c['post_id']];
+      final r = tables['recipes']![c['recipe_id']];
+      final after = comments.values.any(
+        (b) =>
+            b['recipe_id'] == c['recipe_id'] &&
+            b['post_id'] == c['post_id'] &&
+            b['author_id'] == me &&
+            b['deleted_at'] == null &&
+            '${b['created_at']}'.compareTo('${c['created_at']}') < 0,
+      );
+      final seen = post == null ? canBrowse(user, r!) : _canSeePost(post, me);
+      if (!seen || (_ownerOfPlace(c) != me && !after)) continue;
+      out.add({
+        'kind': 'comment',
+        'id': c['id'],
+        'at': c['created_at'],
+        'person': _named(c['author_id']),
+        if (post != null) 'post': _postLine(post, me) else 'recipe': about(r!),
+        'text': c['body'],
+      });
+    }
+    for (final t in posts.values) {
+      if (!_canSeePost(t, me)) continue;
+      final at = [
+        for (final l in postLikes)
+          if (l.$1 == t['id']) _likedAt[l]!,
+      ]..sort();
+      final r = tables['recipes']![t['recipe_id']];
+      if (t['author_id'] == me) {
+        if (at.isEmpty) continue;
+        out.add({
+          'kind': 'likes',
+          'id': t['id'],
+          'at': at.last,
+          'post': _postLine(t, me),
+          'likes': _postLikesOf(t['id'], me),
+        });
+      } else if (r != null && r['owner_id'] == me && canBrowse(user, r)) {
+        out.add({
+          'kind': 'made',
+          'id': t['id'],
+          'at': t['created_at'],
+          'person': _named(t['author_id']),
+          'post': _postLine(t, me),
+        });
+      }
+    }
+    for (final r in rows('recipes')) {
+      if (r['owner_id'] != me || !canBrowse(user, r)) continue;
+      final at = [
+        for (final l in likes)
+          if (l.$1 == r['id']) _likedAt[l]!,
+      ]..sort();
+      if (at.isEmpty) continue;
+      out.add({
+        'kind': 'likes',
+        'id': r['id'],
+        'at': at.last,
+        'recipe': about(r),
+        'likes': _likesOf(r['id'], me),
+      });
+    }
+    for (final l in friendLinks) {
+      final made = _linkedAt[_pairKey(l.from, l.to)]!;
+      if (l.to == me && !l.accepted) {
+        out.add({
+          'kind': 'request',
+          'id': 'link-${l.from}',
+          'at': made.$1,
+          'person': _named(l.from),
+        });
+      } else if (l.accepted &&
+          ((l.from == me && made.$2 != made.$1) ||
+              (l.to == me && made.$2 == made.$1))) {
+        out.add({
+          'kind': 'friends',
+          'id': 'link-${l.from}-${l.to}',
+          'at': made.$2,
+          'person': _named(l.from == me ? l.to : l.from),
+        });
+      }
+    }
+    final seen = activitySeen[me] ?? '';
+    return [
+      for (final e in out) {...e, 'new': '${e['at']}'.compareTo(seen) > 0},
+    ]..sort((a, b) => '${b['at']}'.compareTo('${a['at']}'));
+  }
+
+  static String _pairKey(String a, String b) => ([a, b]..sort()).join('|');
+
+  /// When two people's link was made, and accepted.
+  final _linkedAt = <String, (String, String?)>{};
 
   Map<String, Object?> _recipeCard(ServerRow r, String me) {
     final d = _recipeOf(r);
@@ -234,8 +443,25 @@ class FakeSyncServer {
         for (final i in d['ingredients'] as List? ?? const [])
           (i as Map)['name'],
       ],
+      'servings': d['servings'],
+      'cost_cents': d['costPerServingCents'],
+      'lines': [
+        for (final i in d['ingredients'] as List? ?? const [])
+          {
+            for (final key in const [
+              'name',
+              'quantity',
+              'quantityMax',
+              'unit',
+              'note',
+              'optional',
+            ])
+              if ((i as Map)[key] != null) key: i[key],
+          },
+      ],
       'created_at': r['created_at'],
-      ..._likesOf(r['id'], me),
+      'week_likes': likes.where((l) => l.$1 == r['id']).length,
+      ..._countsOf(r['id'], me),
     };
   }
 
@@ -265,6 +491,14 @@ class FakeSyncServer {
     'person_page',
     'open_recipe',
     'recipe_likes_of',
+    'recipe_social',
+    'comments_of',
+    'add_comment',
+    'remove_comment',
+    'restore_comment',
+    'my_activity',
+    'activity_count',
+    'mark_activity_seen',
     'like_recipe',
     'my_friends',
     'new_friend_code',
@@ -275,6 +509,15 @@ class FakeSyncServer {
     'remove_friend',
     'set_account_private',
     'set_username',
+    'friend_posts',
+    'open_post',
+    'add_post',
+    'remove_post',
+    'restore_post',
+    'removed_posts',
+    'forget_posts',
+    'like_post',
+    'people_you_may_know',
   };
 
   Object? _socialRpc(String user, String name, Map<String, Object?> p) {
@@ -299,16 +542,137 @@ class FakeSyncServer {
 
     void link(String other, {required bool accept}) {
       final at = friendLinks.indexWhere((l) => _pair(l, me, other));
+      final key = _pairKey(me, other);
       if (at < 0) {
         friendLinks.add((from: me, to: other, accepted: accept));
+        final now = _stamp();
+        _linkedAt[key] = (now, accept ? now : null);
       } else if (accept || friendLinks[at].to == me) {
         final l = friendLinks[at];
         friendLinks[at] = (from: l.from, to: l.to, accepted: true);
+        if (!l.accepted) _linkedAt[key] = (_linkedAt[key]!.$1, _stamp());
       }
     }
 
+    Map<String, Object?> post(Object? id) {
+      final t = posts[id];
+      if (!_canSeePost(t, me)) throw const SyncRejected('no_post');
+      return t!;
+    }
+
+    /// Where a comment is: `private.can_see_place`.
+    Map<String, Object?> place() => p['p_post'] == null
+        ? {'recipe_id': recipe()['id'], 'post_id': null}
+        : {'recipe_id': null, 'post_id': post(p['p_post'])['id']};
+
     final other = p['p_profile'] as String?;
     switch (name) {
+      case 'friend_posts':
+        return [
+          for (final t in posts.values)
+            if (_canSeePost(t, me)) _postCard(user, t, me),
+        ]..sort((a, b) => '${b['created_at']}'.compareTo('${a['created_at']}'));
+      case 'open_post':
+        return _postCard(user, post(p['p_post']), me);
+      case 'add_post':
+        if (refusePosts) throw const SyncRejected('error', 'refused');
+        final title = (p['p_title'] as String? ?? '').trim();
+        final text = (p['p_text'] as String? ?? '').trim();
+        final photo = p['p_photo'] as String?;
+        if (title.isEmpty ||
+            text.length > 1000 ||
+            (photo != null && !photo.startsWith('$user/'))) {
+          throw const SyncRejected('bad_post');
+        }
+        final original = tables['recipes']![p['p_original']];
+        final mine = tables['recipes']![p['p_recipe']];
+        final id = p['p_id']! as String;
+        final old = posts[id];
+        if (old != null &&
+            (old['author_id'] != me || old['deleted_at'] != null)) {
+          throw const SyncRejected('no_post');
+        }
+        final t = posts[id] = {
+          'id': id,
+          'author_id': me,
+          'recipe_id': original != null && canBrowse(user, original)
+              ? original['id']
+              : mine != null &&
+                    (mine['owner_id'] == me || canBrowse(user, mine))
+              ? mine['id']
+              : null,
+          'recipe_title': title,
+          'body': text.isEmpty ? null : text,
+          'photo': photo,
+          'created_at': old?['created_at'] ?? _stamp(),
+          'deleted_at': null,
+        };
+        return _postCard(user, t, me);
+      case 'remove_post' || 'restore_post':
+        final t = posts[p['p_id']];
+        final remove = name == 'remove_post';
+        if (t == null ||
+            t['author_id'] != me ||
+            (t['deleted_at'] == null) != remove) {
+          throw const SyncRejected('no_post');
+        }
+        t['deleted_at'] = remove ? _stamp() : null;
+        return null;
+      case 'removed_posts':
+        return [
+          for (final t in posts.values)
+            if (oldRemoval && t['author_id'] == me && t['deleted_at'] != null)
+              {'id': t['id'], 'photo': t['photo']},
+        ];
+      case 'forget_posts':
+        posts.removeWhere(
+          (id, t) =>
+              oldRemoval &&
+              (p['p_ids']! as List).contains(id) &&
+              t['author_id'] == me &&
+              t['deleted_at'] != null,
+        );
+        return null;
+      case 'like_post':
+        final t = post(p['p_post']);
+        if (t['author_id'] == me) throw const SyncRejected('own_post');
+        final like = (t['id']! as String, me);
+        if (p['p_on'] == true) {
+          if (postLikes.add(like)) _likedAt[like] = _stamp();
+        } else {
+          postLikes.remove(like);
+        }
+        return _postLikesOf(t['id'], me);
+      case 'people_you_may_know':
+        final friends = [
+          for (final l in friendLinks)
+            if (l.accepted && (l.from == me || l.to == me))
+              l.from == me ? l.to : l.from,
+        ];
+        return [
+            for (final r in rows('profiles'))
+              if (r['id'] != me &&
+                  !friendLinks.any((l) => _pair(l, me, r['id'])))
+                {
+                  ..._personCard(r['id'], me),
+                  'friends_in_common': friends
+                      .where((f) => _areFriends(f, r['id']))
+                      .length,
+                  'recipes': newest((x) => x['owner_id'] == r['id']).length,
+                },
+          ]
+          ..removeWhere(
+            (c) => c['is_private'] == true && c['friends_in_common'] == 0,
+          )
+          ..sort((a, b) {
+            int by(String key) => (b[key]! as int).compareTo(a[key]! as int);
+            final common = by('friends_in_common');
+            if (common != 0) return common;
+            final recipes = by('recipes');
+            return recipes != 0
+                ? recipes
+                : '${a['name']}'.compareTo('${b['name']}');
+          });
       case 'browse_recipes':
         return cards(
           newest(
@@ -340,6 +704,7 @@ class FakeSyncServer {
         };
       case 'open_recipe':
         final r = recipe();
+        if (r['owner_id'] != me) views.add((r['id']! as String, me));
         return {
           'recipe': {...r},
           'owner_name': tables['profiles']![r['owner_id']]!['display_name'],
@@ -350,8 +715,74 @@ class FakeSyncServer {
         final r = recipe();
         if (r['owner_id'] == me) throw const SyncRejected('own_recipe');
         final like = (r['id']! as String, me);
-        p['p_on'] == true ? likes.add(like) : likes.remove(like);
+        if (p['p_on'] == true) {
+          if (likes.add(like)) _likedAt[like] = _stamp();
+        } else {
+          likes.remove(like);
+        }
         return _likesOf(r['id'], me);
+      case 'recipe_social':
+        return _countsOf(recipe()['id'], me);
+      case 'comments_of':
+        final at = place();
+        return [
+          for (final c in comments.values)
+            if (c['recipe_id'] == at['recipe_id'] &&
+                c['post_id'] == at['post_id'] &&
+                c['deleted_at'] == null)
+              _commentCard(c, me),
+        ]..sort((a, b) => '${a['created_at']}'.compareTo('${b['created_at']}'));
+      case 'add_comment':
+        final at = place();
+        final body = (p['p_body'] as String? ?? '').trim();
+        if (body.isEmpty || body.length > 1000) {
+          throw const SyncRejected('bad_comment');
+        }
+        final c = comments.putIfAbsent(
+          p['p_id']! as String,
+          () => {
+            'id': p['p_id'],
+            ...at,
+            'author_id': me,
+            'body': body,
+            'created_at': _stamp(),
+            'deleted_at': null,
+          },
+        );
+        if (c['author_id'] != me ||
+            c['recipe_id'] != at['recipe_id'] ||
+            c['post_id'] != at['post_id']) {
+          throw const SyncRejected('no_comment');
+        }
+        return _commentCard(c, me);
+      case 'remove_comment':
+        final c = comments[p['p_id']];
+        final owner = _ownerOfPlace(c);
+        if (c == null ||
+            c['deleted_at'] != null ||
+            (c['author_id'] != me && owner != me)) {
+          throw const SyncRejected('no_comment');
+        }
+        c['deleted_at'] = _stamp();
+        c['deleted_by'] = me;
+        return null;
+      case 'restore_comment':
+        final c = comments[p['p_id']];
+        if (c == null || c['deleted_at'] == null || c['deleted_by'] != me) {
+          throw const SyncRejected('no_comment');
+        }
+        c['deleted_at'] = c['deleted_by'] = null;
+        return null;
+      case 'my_activity':
+        return _activityOf(user, me);
+      case 'activity_count':
+        return _activityOf(user, me).where((e) => e['new'] == true).length;
+      case 'mark_activity_seen':
+        final until = p['p_until']! as String;
+        if (until.compareTo(activitySeen[me] ?? '') > 0) {
+          activitySeen[me] = until;
+        }
+        return null;
       case 'my_friends':
         final people = [
           for (final l in friendLinks)

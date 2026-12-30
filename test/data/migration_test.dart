@@ -37,6 +37,7 @@ import '../generated_migrations/schema_v20.dart' as v20;
 import '../generated_migrations/schema_v21.dart' as v21;
 import '../generated_migrations/schema_v22.dart' as v22;
 import '../generated_migrations/schema_v23.dart' as v23;
+import '../generated_migrations/schema_v24.dart' as v24;
 import 'sync_trigger_checks.dart';
 
 /// Schema upgrades, checked against the snapshots in `drift_schemas/`.
@@ -1145,12 +1146,17 @@ void main() {
     expect(tick.read<String>('item_key'), 'onion');
     expect(tick.readNullable<String>('checked_at'), isNotNull);
 
-    final chosen = ChosenRecipeRepository(db);
+    await db.close();
+
+    // The repository reads recipes with today's columns (L-125).
+    final today = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(today, today.schemaVersion);
+    final chosen = ChosenRecipeRepository(today);
     await chosen.choose({'r1': null});
     final chili = (await chosen.watch().first).single;
     expect((chili.title, chili.servings), ('Chili', 6));
     expect(chili.bought, isEmpty);
-    await db.close();
+    await today.close();
   });
 
   test('v23 → v24: your recipes become Everyone and wait to go up; single '
@@ -1204,6 +1210,33 @@ void main() {
     await db.customStatement("DELETE FROM recipes WHERE id = 'samsR'");
     await db.customStatement("DELETE FROM profiles WHERE id = 'sam'");
     await checkSyncTriggers(db);
+    await db.close();
+  });
+
+  test('v24 → v25: recipes stay as they were, with no original; nothing '
+      'waits to go up, and the triggers work (5e, D-312)', () async {
+    final schema = await verifier.schemaAt(24);
+    final old = v24.DatabaseAtV24(schema.newConnection());
+    const at = "'2026-12-29T12:00:00.000'";
+    Future<void> sql(String s) => old.customStatement(s);
+    await sql(
+      'INSERT INTO profiles (id, created_at, updated_at, display_name, is_me) '
+      "VALUES ('me', $at, $at, 'Ben', 1)",
+    );
+    await sql(
+      'INSERT INTO recipes (id, created_at, updated_at, owner_id, title, '
+      "visibility, rating) VALUES ('r1', $at, $at, 'me', 'Chili', "
+      "'private', 5)",
+    );
+    await sql('DELETE FROM sync_outbox');
+    await old.close();
+
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 25);
+    final r = await db.select(db.recipes).getSingle();
+    expect((r.title, r.rating, r.copiedFrom), ('Chili', 5, null));
+    expect(await outbox(db), isEmpty);
+    await checkRecipeTriggers(db);
     await db.close();
   });
 }

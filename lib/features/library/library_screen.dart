@@ -18,6 +18,8 @@ import '../common/snack.dart';
 import '../common/tag_picker.dart';
 import '../import/import_screen.dart';
 import '../shopping/chosen_recipes.dart';
+import 'activity_screen.dart';
+import 'explore_view.dart';
 import '../shopping/shopping_providers.dart';
 import 'filter_parts.dart';
 import 'friends_view.dart';
@@ -45,7 +47,8 @@ class LibrarySelection extends Notifier<Set<String>> {
   }
 }
 
-/// The Library tab (5d, D-301): Home, other people's recipes; Mine, every
+/// The Library tab (5d, D-301): Home, other people's recipes picked for
+/// you; Explore, all of them with search and sorting (5e); Mine, every
 /// recipe of yours in a photo grid, with search and filters; Friends.
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -56,7 +59,7 @@ class LibraryScreen extends ConsumerStatefulWidget {
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen>
     with SingleTickerProviderStateMixin {
-  /// Home | Mine | Friends, by a tap, as the Plan tab's.
+  /// Home | Explore | Mine | Friends, by a tap, as the Plan tab's.
   late final TabController _tabs;
 
   // Made in initState, not as a lazy `late final`: an empty library never
@@ -188,8 +191,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       height: 40,
       child: TabBar(
         controller: _tabs,
+        // Four side by side, with bigger text too.
+        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
         tabs: const [
           Tab(height: 40, text: 'Home'),
+          Tab(height: 40, text: 'Explore'),
           Tab(height: 40, text: 'Mine'),
           Tab(height: 40, child: _FriendsTabLabel()),
         ],
@@ -251,12 +257,17 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       appBar: selection.isEmpty
           ? AppBar(
               title: const Text('Recipes'),
-              actions: [if (tab == LibraryTab.mine) const _LibraryMenu()],
+              actions: [
+                if (ref.watch(socialRepositoryProvider) != null)
+                  const ActivityBell(),
+                if (tab == LibraryTab.mine) const _LibraryMenu(),
+              ],
               bottom: _tabBar(),
             )
           : _selectionBar(selection, library.value ?? const []),
       body: switch (tab) {
         LibraryTab.home => const LibraryHomeView(),
+        LibraryTab.explore => const LibraryExploreView(),
         LibraryTab.mine => body,
         LibraryTab.friends => const LibraryFriendsView(),
       },
