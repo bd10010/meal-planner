@@ -6,6 +6,31 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-29, night (session "Home tab and Explore feed design": 5e built, both parts; server NOT applied; waiting for the owner's OK; D-310 to D-313)
+- **What:** Library is Home | Explore | Mine | Friends. Home is a feed, Explore searches everyone's recipes, plus comments, views, friends' names on likes, a bell and "I made this" posts. All of it: `docs/PLAN_5e.md`.
+- **Where:** worktree **`B:\Personal\Meal-Plan_feed`**. **`phase-5e-explore`** (part A, v24) and on top of it **`phase-5e-feed`** (part B, **schema v25**), both pushed. They contain `phase-5d-people-list` at `466ab76` (Friends as a list, usernames, 5d, 1ac). `phase-5e-feed` is the one to build.
+- **Server: neither migration is applied.** `20261230000000_explore.sql`, then `20261230100000_feed.sql`. Tried on the real server and rolled back, both together with each check: explore 59, feed 87, friends 64, usernames 38, plans 36, pantries 29, photos 7. A read-only look afterwards: nothing stayed. **A build of 5e needs them:** without them Home says something went wrong.
+- **Tests:** 1224 on part A, **1248** on part B (`python tool/run_tests.py`). Analyze (in pieces) and format clean. Eight rules broken on purpose, all caught.
+- **Seen only as pictures from a widget test** (light and dark; no recipe photos in them). **Not on the emulator or the phone; no photo has gone up from a real phone.**
+- **Next steps:**
+  1. The owner's OK, then `supabase db push --dry-run`, then for real; then every file in `supabase/checks/` as it is (no trial wrapper) and `db advisors`.
+  2. The emulator with the second account (x86_64 split build; message the other sessions first): a post with a photo, like, comment, the bell, Undo, Explore's filters; light and dark. Remove the test data after.
+  3. With the owner's OK, the phone (arm64 split, L-284). **After v25 no v24 build can go back on**, so builds of other branches must contain this one.
+  4. The owner's try (scene): Sam comments on your chili → the number on Library → the bell → answer; cook the chili → Made → Share what you made.
+  5. When they say it works: merge `phase-5d-people-list` first if it isn't yet, then `phase-5e-feed` (part A comes with it).
+- **Other sessions:** Boards (5f, D-320 on, L-330 on) also changes `private.can_see_photo` and `activity_of`, `home_shell.dart` and `router.dart`; it knows ours.
+- **Small thing to ask about:** Home's "+" (add a recipe) can lie over a post's Save button.
+- **Merge message:**
+  ```
+  Merge phase-5e-feed: Home is a feed, and Explore
+
+  Library is Home | Explore | Mine | Friends. Home shows friends' new
+  recipes and "I made this" posts, recipes for you, people you may know
+  and what's popular. Explore searches, filters and sorts everyone's
+  recipes. Comments, views, friends' names on likes, and a bell with a
+  number. Private notes are "My notes". Schema v25. D-310 to D-313.
+  ```
+
 ## Status as of 2026-12-29, evening (session "Recipes friends view redesign": Friends is a list of people; the one build with everything; waiting for the owner's OK to install; D-306)
 - **The owner**, after opening 5d on the phone: Friends should be a search bar with the list of people under it; a tap opens their recipes (if not private), to sift through like your own.
 - **Where:** branch **`phase-5d-people-list`** (pushed), worktree **`B:\Personal\Meal-Plan_people`**. It contains `phase-5d-usernames` and `main` at `47023e7` (5d, 1ac). **Schema v24, no server change.**

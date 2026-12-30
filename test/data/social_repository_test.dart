@@ -236,7 +236,7 @@ void main() {
       await jo.social.like(id, on: true),
       const RecipeLikes(count: 1, mine: true),
     );
-    expect(await sam.social.likesOf(id), const RecipeLikes(count: 1));
+    expect((await sam.social.socialOf(id)).likes, const RecipeLikes(count: 1));
     expect((await forYou(sam)).first, 'Chili');
     expect(await jo.social.like(id, on: false), const RecipeLikes());
     // Your own page shows you the likes.

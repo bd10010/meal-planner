@@ -129,6 +129,13 @@ class Recipes extends Table with SyncedRow {
   /// The order versions were added: their letters, among those not
   /// deleted (D-230).
   IntColumn get versionOrder => integer().withDefault(const Constant(0))();
+
+  // Added in schema v25 (5e, D-312).
+
+  /// The recipe this one was saved from ("Save to my recipes"), so what you
+  /// share about cooking it can lead there. A plain key, as [dishId]: that
+  /// recipe may be gone from this phone. Kept on this phone only.
+  TextColumn get copiedFrom => text().nullable()();
 }
 
 class Tags extends Table with SyncedRow {

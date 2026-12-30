@@ -1,13 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
-import '../../domain/format/durations.dart';
-import '../../domain/recipes/recipe_enums.dart';
 import '../../domain/sharing/browse_filter.dart';
 import '../../domain/sharing/social.dart';
-import '../common/sheets.dart';
 import '../plan/plan_format.dart' show plural;
 import '../plan/shared/shared_format.dart';
 import '../plan/shared/shared_parts.dart';
@@ -134,7 +130,7 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
           ]);
     return [
       PinnedHeaderSliver(
-        child: _AlwaysOnScreen(
+        child: AlwaysOnScreen(
           child: Material(
             color: Theme.of(context).scaffoldBackgroundColor,
             child: Column(
@@ -147,7 +143,12 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
                     onChanged: (text) => _set(_filter.copyWith(search: text)),
                   ),
                 ),
-                _chips(page, me: me),
+                BrowseFilterChips(
+                  filter: _filter,
+                  recipes: page.all,
+                  showLiked: !me,
+                  onChanged: _set,
+                ),
                 if (!_filter.isEmpty)
                   ResultsLine(count: found.length, onClear: _clear),
               ],
@@ -164,116 +165,6 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
         OtherRecipeGrid(recipes: found, showOwner: false, mine: me),
     ];
   }
-
-  /// Mine's chips, with the ones you like in place of your favorites, and
-  /// only the tags these recipes have.
-  Widget _chips(PersonPage page, {required bool me}) => SizedBox(
-    height: 48,
-    child: ListView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      children: [
-        if (!me) ...[
-          FilterChip(
-            avatar: Icon(
-              _filter.likedOnly ? Icons.favorite : Icons.favorite_border,
-            ),
-            showCheckmark: false,
-            label: const Text('Liked'),
-            selected: _filter.likedOnly,
-            onSelected: (on) => _set(_filter.copyWith(likedOnly: on)),
-          ),
-          const SizedBox(width: 8),
-        ],
-        FilterMenuChip(
-          label: switch (_filter.maxMinutes) {
-            null => 'Time',
-            final m => 'Less than ${formatMinutes(m)}',
-          },
-          selected: _filter.maxMinutes != null,
-          onTap: () => showAppSheet<void>(
-            context,
-            builder: (ctx) => ReadyInSheet(
-              current: _filter.maxMinutes,
-              onPick: (m) => _set(_filter.copyWith(maxMinutes: () => m)),
-            ),
-          ),
-        ),
-        for (final kind in const [
-          TagKind.cuisine,
-          TagKind.method,
-          TagKind.mealType,
-        ])
-          if (tagChoices(page.all, kind) case final choices
-              when choices.isNotEmpty) ...[
-            const SizedBox(width: 8),
-            FilterMenuChip(
-              label: switch (_filter.tags[kind]?.length ?? 0) {
-                0 => kind.label,
-                final n => '${kind.label} · $n',
-              },
-              selected: _filter.tags[kind]?.isNotEmpty ?? false,
-              onTap: () => _pickTags(kind, choices),
-            ),
-          ],
-      ],
-    ),
-  );
-
-  Future<void> _pickTags(
-    TagKind kind,
-    List<({String key, String name})> choices,
-  ) => showAppSheet<void>(
-    context,
-    scrollControlled: true,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setSheet) => SheetScaffold(
-        title: kind.label,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Done'),
-          ),
-        ],
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final c in choices)
-              FilterChip(
-                label: Text(c.name),
-                selected: _filter.hasTag(kind, c.key),
-                onSelected: (_) {
-                  _set(_filter.toggleTag(kind, c.key));
-                  setSheet(() {});
-                },
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// For a pinned header with a text box: a tap in the box asks to scroll it
-/// into view, and the list would jump to where the header started (L-313).
-/// Pinned, it's in view already.
-class _AlwaysOnScreen extends SingleChildRenderObjectWidget {
-  const _AlwaysOnScreen({super.child});
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderAlwaysOnScreen();
-}
-
-class _RenderAlwaysOnScreen extends RenderProxyBox {
-  @override
-  void showOnScreen({
-    RenderObject? descendant,
-    Rect? rect,
-    Duration duration = Duration.zero,
-    Curve curve = Curves.ease,
-  }) {}
 }
 
 class _Header extends StatelessWidget {

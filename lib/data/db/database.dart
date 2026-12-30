@@ -71,7 +71,7 @@ class AppDatabase extends _$AppDatabase {
   /// Bump this with every schema change, add a migration step and test it
   /// (see CLAUDE.md, "Hazards").
   @override
-  int get schemaVersion => 24;
+  int get schemaVersion => 25;
 
   /// v19's step (D-241): `own_foods` again with `kcal`, `protein`, `fat`
   /// and `carbs` nullable, every other column as it was; a food whose four
@@ -406,6 +406,9 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(sql);
         }
       }
+
+      // v25 (5e, D-312): the recipe a saved copy came from.
+      if (step(25)) await m.addColumn(recipes, recipes.copiedFrom);
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

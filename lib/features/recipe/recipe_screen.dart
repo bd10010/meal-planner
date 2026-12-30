@@ -17,6 +17,7 @@ import '../common/recipe_photo.dart';
 import '../common/screen_awake.dart';
 import '../common/snack.dart';
 import '../ingredients/own_food_sheet.dart';
+import '../library/share_made_sheet.dart';
 import '../library/social_parts.dart';
 import '../library/social_providers.dart';
 import '../library/who_can_see.dart';
@@ -217,7 +218,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
             actions: [
               if (theirs)
                 LikeButton(
-                  recipeId: r.id,
+                  place: (id: r.id, isPost: false),
                   color: overPhoto ? Colors.white : null,
                 )
               else ...[
@@ -237,6 +238,9 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                   onEdit: () => context.push(Paths.editRecipe(r.id)),
                   onCook: () => _cook(d, variant?.id, servings),
                   onSend: () => _send(r.id, r.title),
+                  onShareMade: ref.watch(socialRepositoryProvider) == null
+                      ? null
+                      : () => showShareMade(context, recipeId: r.id),
                   onAddVersion: () => showAddVersionSheet(context, ref, r.id),
                   onVersionOf: () => makeVersionOf(context, ref, r.id),
                   onOwnRecipe: () => leaveVersions(context, ref, r.id),
@@ -311,6 +315,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     onChanged: (v) => repo.setRating(r.id, v),
                   ),
                 ],
+                RecipeSocialRow(recipeId: r.id),
                 if (d.tags.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Wrap(
@@ -457,6 +462,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
           SliverList.list(
             children: [
               ..._moreSections(d),
+              SocialCommentsSection(place: (id: r.id, isPost: false)),
               const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -468,7 +474,7 @@ class _RecipeScreenState extends ConsumerState<RecipeScreen> {
                     await repo.deleteComment(c.id);
                     showSnackOn(
                       messenger,
-                      'Comment deleted',
+                      'Note deleted',
                       actionLabel: 'Undo',
                       onAction: () => repo.restoreComment(c.id),
                     );
@@ -591,6 +597,7 @@ enum _MenuAction {
   edit,
   cook,
   send,
+  shareMade,
   whoCanSee,
   addVersion,
   versionOf,
@@ -606,6 +613,7 @@ class _RecipeMenu extends StatelessWidget {
     required this.onEdit,
     required this.onCook,
     required this.onSend,
+    required this.onShareMade,
     required this.onAddVersion,
     required this.onVersionOf,
     required this.onOwnRecipe,
@@ -622,6 +630,9 @@ class _RecipeMenu extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onCook;
   final VoidCallback onSend;
+
+  /// "I made this" for your friends (D-312); null signed out.
+  final VoidCallback? onShareMade;
   final VoidCallback onAddVersion;
   final VoidCallback onVersionOf;
   final VoidCallback onOwnRecipe;
@@ -634,6 +645,7 @@ class _RecipeMenu extends StatelessWidget {
         _MenuAction.edit => onEdit(),
         _MenuAction.cook => onCook(),
         _MenuAction.send => onSend(),
+        _MenuAction.shareMade => onShareMade?.call(),
         _MenuAction.whoCanSee => onWhoCanSee(),
         _MenuAction.addVersion => onAddVersion(),
         _MenuAction.versionOf => onVersionOf(),
@@ -656,6 +668,14 @@ class _RecipeMenu extends StatelessWidget {
           value: _MenuAction.send,
           child: ListTile(leading: Icon(Icons.send), title: Text('Send')),
         ),
+        if (onShareMade != null)
+          const PopupMenuItem(
+            value: _MenuAction.shareMade,
+            child: ListTile(
+              leading: Icon(Icons.celebration_outlined),
+              title: Text('Share that you made it'),
+            ),
+          ),
         PopupMenuItem(
           value: _MenuAction.whoCanSee,
           child: ListTile(

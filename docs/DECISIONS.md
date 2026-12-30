@@ -1996,3 +1996,31 @@ The owner, after opening it on the phone: "before i select a freind, it shows a 
 - **Claude's choices:** "Liked" in place of Favorites, which are for your own recipes; only the tags that person's recipes have, so no choice is a dead end; a kind of tag none of them has gets no chip. The filter works on the phone, on what the page fetched. My page has it too, without Liked.
 **Rejected:** a filter for friends' recipes on Home (not asked for).
 **Revisit if:** the owner misses seeing friends' newest recipes in one place, or someone has so many recipes that their page loads slowly (it fetches all of them).
+
+## D-310 (2026-12-29) Comments, views and names on likes (5e; amends D-302's "never who")
+The owner's answers: friends' names on likes, everyone else counted; new comments told when the app is opened.
+- **Likes:** "You, Sam and 3 others". Only friends of yours are named, two at most; anyone else is a number.
+- **Comments:** anyone who can see a recipe or post can comment, with their name, up to 1,000 characters. You delete your own, and any on what's yours, with Undo by whoever deleted it.
+- **Views:** each person counts once, you never on your own. Nobody is told who.
+- **The bell** in the Library's bar, with a number, also on the Library icon as the app opens on Plan: comments on what's yours (or after yours), likes, friend requests and yeses, and a friend who made your recipe. No phone notifications.
+- The recipe page's old private comments are now **"My notes · Only you see these"**. They never go online.
+**Rejected:** phone notifications (the owner chose the bell); saying who viewed.
+**Revisit if:** strangers use the app: comments then need blocking and reporting.
+
+## D-311 (2026-12-29) Library: Home | Explore | Mine | Friends; Home is a feed (5e)
+- **Explore** has the search, the filters (cuisine, method, meal, time, cost) and the sorting (for you, most liked, most viewed, newest, cheapest, quickest). Home has no search.
+- **Home:** friends' news by time, then recipes you may like as full posts, with sideways rows in between, each with See more: **For you** (its own page, not a fifth tab), **People you may know**, **Popular this week** (opens Explore, most liked first). Empty rows are left out.
+- **Claude's choices** (`buildFeed`): three or more recipes by one person on one day are one post; a friend's recipe is news for 60 days; a recipe shows once; Popular picks before For you, or the most liked would always be in the other row; your own like alone makes nothing popular; half the picks are in the row and half are posts, or a small circle's Home would end at once.
+
+## D-312 (2026-12-29) "I made this" posts (5e, schema v25)
+- **Never by itself.** You press Post: from Home's "What did you make?", a cooked meal's sheet once it's Made, or a recipe's menu. A meal counted as made for you (D-065) offers it, no more.
+- **For friends only**, on a public account too: what you cook has been private until now. The card about being seen says "unless you share it".
+- **Whose recipe:** a post about a copy you saved leads to the original while you can open it (`recipes.copied_from`, schema v25, on this phone only). Copies saved before v25 lead to your copy.
+- **An Only me recipe:** friends see its name and can't open it; the sheet says so.
+- A photo is optional; without one the recipe's own is shown. No editing: delete it and post again.
+**Rejected:** posting on Made (the owner chose "posts you choose to share").
+
+## D-313 (2026-12-29) People you may know (5e)
+- Friends of your friends first, by how many you share, then open accounts by how many recipes they show. A **private account only with a friend in common**. "2 friends in common" is a number; it never says who.
+- Not people you've asked or who've asked you: they're under Friends. × takes someone off for good (on this phone only), with Undo.
+**Revisit if:** many strangers join: open accounts with nothing in common may then need leaving out.

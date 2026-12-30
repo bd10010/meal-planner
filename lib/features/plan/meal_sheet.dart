@@ -13,6 +13,7 @@ import '../calendar/calendar_providers.dart' show rangeLogProvider;
 import '../common/amount_parts.dart';
 import '../common/sheets.dart';
 import '../common/snack.dart';
+import '../library/share_made_sheet.dart';
 import '../recipe/versions_parts.dart';
 import 'plan_format.dart';
 import 'plan_pickers.dart';
@@ -20,7 +21,7 @@ import 'plan_providers.dart';
 import 'shared/shared_meal_sheet.dart';
 import 'shared/shared_providers.dart';
 
-enum _MealAction { open, another, move, delete }
+enum _MealAction { open, shareMade, another, move, delete }
 
 /// A planned dish as the log has it ([log], its day's, D-240): how much
 /// the owner eats of it, its numbers and its row. While the log loads, or
@@ -143,6 +144,10 @@ Future<void> showMealSheet(
   switch (action) {
     case _MealAction.open:
       if (view.recipe case final r?) context.push(Paths.recipe(r.id));
+    case _MealAction.shareMade:
+      if (view.recipe case final r?) {
+        await showShareMade(context, recipeId: r.id);
+      }
     case _MealAction.another:
       final card = await pickRecipe(
         context,
@@ -295,6 +300,8 @@ class _MealSheet extends ConsumerWidget {
             selected: {meal.status},
             onSelectionChanged: (s) => repo.setStatus(meal.id, s.single),
           ),
+          if (canShareMade(ref, view))
+            ShareMadeTile(onTap: () => close(_MealAction.shareMade)),
           const SizedBox(height: 8),
           MealCounter(
             label: 'People eating',
@@ -369,6 +376,31 @@ class _MealSheet extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Whether a dish can be shared as made (5e, D-312): cooked, from a
+/// recipe that isn't a single item, and signed in. Only offered: nothing
+/// is posted by itself, a meal counted as made for you least of all.
+bool canShareMade(WidgetRef ref, MealView view) =>
+    view.meal.status == MealStatus.made &&
+    view.meal.mode == MealMode.cook &&
+    view.recipe != null &&
+    view.recipe!.ownFoodId == null &&
+    ref.watch(socialRepositoryProvider) != null;
+
+class ShareMadeTile extends StatelessWidget {
+  const ShareMadeTile({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: const Icon(Icons.celebration_outlined),
+    title: const Text('Share what you made'),
+    subtitle: const Text('With your friends, on Home'),
+    onTap: onTap,
+  );
 }
 
 /// "How much you eat: ½ bag (227 g)" (D-260): opens the dish's How much.

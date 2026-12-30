@@ -147,6 +147,14 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
     _startOwnFoods();
     // Shared plans sync while signed in (5c-1): keep the service alive.
     ref.listenManual(syncServiceProvider, (_, _) {}, fireImmediately: true);
+    // And what friends, comments and the bell ask: signing in happens on a
+    // page above the tabs, whose own watching sleeps then, so without this
+    // it would change in the middle of that page's build (L-320).
+    ref.listenManual(
+      socialRepositoryProvider,
+      (_, _) {},
+      fireImmediately: true,
+    );
     // The app was started by a tap on a timer's notification.
     if (ref.read(openTimersRequestProvider) > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openTimers());
