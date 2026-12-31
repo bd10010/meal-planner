@@ -6,7 +6,8 @@ import '../../../data/providers.dart';
 import '../../../domain/planner/day.dart';
 import '../../../domain/planner/plan_enums.dart';
 import '../../../domain/sharing/social.dart' show PlanInvite;
-import '../../calendar/calendar_providers.dart' show Month;
+import '../../calendar/calendar_providers.dart'
+    show Month, sharedPickedDayProvider, sharedShownMonthProvider;
 import '../../common/recipe_photo.dart';
 import '../../common/snack.dart';
 import '../../library/social_providers.dart' show activityCountProvider;
@@ -402,24 +403,16 @@ class PeopleStrip extends ConsumerWidget {
 /// Shared → Month: a month of every shared plan, a dot per dish (no
 /// calories: those are each person's own), and the picked day's dishes
 /// by meal under it.
-class SharedMonthView extends ConsumerStatefulWidget {
+class SharedMonthView extends ConsumerWidget {
   const SharedMonthView({super.key});
 
   @override
-  ConsumerState<SharedMonthView> createState() => _SharedMonthViewState();
-}
-
-class _SharedMonthViewState extends ConsumerState<SharedMonthView> {
-  Day? _picked;
-  Month? _month;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final today = Day.of(ref.watch(clockProvider)());
-    final picked = _picked ?? today;
-    final month = _month ?? Month.of(picked);
+    final picked = ref.watch(sharedPickedDayProvider) ?? today;
+    final month = ref.watch(sharedShownMonthProvider) ?? Month.of(picked);
     final grid = month.grid;
     final meals =
         ref.watch(sharedRangeProvider((grid.first, grid.last))).value ??
@@ -434,10 +427,12 @@ class _SharedMonthViewState extends ConsumerState<SharedMonthView> {
     bool inPlan(Day d) =>
         plans.any((p) => !d.isBefore(p.startDay) && !d.isAfter(p.endDay));
 
-    void showMonth(Month m) => setState(() {
-      _month = m;
-      _picked = m.contains(today) ? today : Day(m.year, m.month, 1);
-    });
+    void showMonth(Month m) {
+      ref.read(sharedShownMonthProvider.notifier).set(m);
+      ref
+          .read(sharedPickedDayProvider.notifier)
+          .set(m.contains(today) ? today : Day(m.year, m.month, 1));
+    }
 
     final dayMeals = byDay[picked] ?? const <MealView>[];
     final planName = {for (final p in plans) p.id: p.name};
@@ -509,10 +504,14 @@ class _SharedMonthViewState extends ConsumerState<SharedMonthView> {
                             inPlan: inPlan(d),
                             today: d == today,
                             picked: d == picked,
-                            onTap: () => setState(() {
-                              _picked = d;
-                              if (!month.contains(d)) _month = Month.of(d);
-                            }),
+                            onTap: () {
+                              ref.read(sharedPickedDayProvider.notifier).set(d);
+                              if (!month.contains(d)) {
+                                ref
+                                    .read(sharedShownMonthProvider.notifier)
+                                    .set(Month.of(d));
+                              }
+                            },
                           ),
                         ),
                     ],

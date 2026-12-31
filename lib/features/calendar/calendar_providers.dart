@@ -63,6 +63,13 @@ class ShownMonth extends Notifier<Month?> {
   void set(Month? month) => state = month;
 }
 
+/// The same two for Shared → Month, which keeps its own place.
+final sharedPickedDayProvider = NotifierProvider.autoDispose<PickedDay, Day?>(
+  PickedDay.new,
+);
+final sharedShownMonthProvider =
+    NotifierProvider.autoDispose<ShownMonth, Month?>(ShownMonth.new);
+
 final _planFoodsProvider = StreamProvider.autoDispose
     .family<List<PlanFood>, (Day, Day)>(
       (ref, range) => ref

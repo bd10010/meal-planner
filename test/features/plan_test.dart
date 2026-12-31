@@ -206,6 +206,85 @@ void main() {
     expect(find.text('Today · Tue 15 Dec'), findsOneWidget);
   });
 
+  testWidgets('"Today" is in the bar only while today is off the screen '
+      '(D-465): scrolled down, scrolled up, or in another period', (
+    tester,
+  ) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 5, 24);
+    await addPeriod(db, 25, 31);
+    await tester.pumpAndSettle();
+    final button = find.widgetWithText(TextButton, 'Today');
+    final list = find.byType(CustomScrollView);
+    final heading = find.text('Today · Tue 15 Dec');
+    final top = tester.getTopLeft(heading).dy;
+    expect(button, findsNothing);
+
+    // A little down or up: today is still there.
+    for (final by in [-40.0, 200.0]) {
+      await tester.drag(list, Offset(0, by));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(heading).dy, isNot(top));
+      expect(button, findsNothing);
+    }
+
+    await tester.drag(list, const Offset(0, -1200));
+    await tester.pumpAndSettle();
+    expect(heading, findsNothing);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(heading).dy, top);
+    expect(button, findsNothing);
+
+    // Up, in the days before.
+    await tester.drag(list, const Offset(0, 1200));
+    await tester.pumpAndSettle();
+    expect(heading, findsNothing);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(heading).dy, top);
+    expect(button, findsNothing);
+
+    // Scrolled away and then on to the next period: back to today's, at
+    // today.
+    await tester.drag(list, const Offset(0, -1200));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Next period'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fri 25 – Thu 31'), findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('Sat 5 – Thu 24'), findsOneWidget);
+    expect(tester.getTopLeft(heading).dy, top);
+    expect(button, findsNothing);
+
+    // Away, to Month and back: the list starts at today again.
+    await tester.drag(list, const Offset(0, -1200));
+    await tester.pumpAndSettle();
+    expect(button, findsOneWidget);
+    await openMonth(tester);
+    expect(button, findsNothing);
+    await tester.tap(planView('List'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(heading).dy, top);
+    expect(button, findsNothing);
+  });
+
+  testWidgets('no "Today" in the bar when no period has today', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 1, 7);
+    await addPeriod(db, 20, 26);
+    await tester.pumpAndSettle();
+    expect(find.text('Sun 20 – Sat 26'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Today'), findsNothing);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -1200));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextButton, 'Today'), findsNothing);
+    await tester.tap(find.byTooltip('Previous period'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextButton, 'Today'), findsNothing);
+  });
+
   testWidgets("a period's options: change dates (meals outside go, with "
       'Undo), an overlap is refused, clear all meals, delete the period', (
     tester,

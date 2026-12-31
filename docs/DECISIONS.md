@@ -2428,3 +2428,15 @@ The dish picker (D-121) listed recipes, takeout and the owner's saved simple foo
 **Claude's choices:** all of the above but the button itself.
 **Rejected:** a list to check first (a tap more; Undo and the pantry's swipes do the same); the button at the top (it would push the list down under a finger at the first tick); a schema column for "put away".
 **Revisit if:** the owner doesn't find it at the bottom of a long list, wants to pick items first, or non-food gets in.
+
+## D-465 (2026-12-31) "Today" in all four views of the Plan tab (extends D-101, D-450; no schema change)
+**The owner:** "can we make a go to today ("today") button in mealplan calendar?"
+My plan → Month had one already (D-101), but only there, and only after leaving the current day or month. List, where the days are scrolled and the periods switched, had none, nor did Shared.
+- **"Today" sits left of the List | Month switch,** the same word in the same place in My plan and Shared, List and Month. It's there only while today isn't what's shown.
+- **In List** it shows once today is scrolled off the screen, down or up (less than about a heading of it left), and scrolls back so today is at the top. In another period (or shared plan) it goes to the one that has today, at today.
+- **When no period has today, List has no "Today":** there's no such day to go to. Month has it always.
+- **At large text** the word grows only as far as the bar's title does (1.34), so both fit beside the switch and ⋮.
+**Code:** `TodayButton` and `CalendarTodayButton` (`calendar_screen.dart`); `_todayButton`, `_daysMoved` in `plan_screen.dart`. Shared → Month's day and month are providers now (`sharedPickedDayProvider`, `sharedShownMonthProvider`), since the bar needs them.
+**Claude's choices:** all of it but the button itself.
+**Rejected:** always showing it (it would do nothing most of the time, in a full bar); a floating button (it would sit by "Plan meals", over the days).
+**Revisit if:** the owner looks for it while today is on the screen, or wants it to do something when no period has today.

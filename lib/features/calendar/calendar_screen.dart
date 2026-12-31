@@ -88,26 +88,45 @@ class CalendarView extends ConsumerWidget {
   }
 }
 
-/// "Today" in the app bar while the calendar shows another day or month.
+/// "Today" in the app bar while the calendar shows another day or month;
+/// [shared]: the Shared tab's calendar.
 class CalendarTodayButton extends ConsumerWidget {
-  const CalendarTodayButton({super.key});
+  const CalendarTodayButton({super.key, this.shared = false});
+
+  final bool shared;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final pickedDay = shared ? sharedPickedDayProvider : pickedDayProvider;
+    final shownMonth = shared ? sharedShownMonthProvider : shownMonthProvider;
     final today = ref.watch(logTodayProvider);
-    final picked = ref.watch(pickedDayProvider) ?? today;
-    final month = ref.watch(shownMonthProvider) ?? Month.of(picked);
+    final picked = ref.watch(pickedDay) ?? today;
+    final month = ref.watch(shownMonth) ?? Month.of(picked);
     if (picked == today && month == Month.of(today)) {
       return const SizedBox.shrink();
     }
-    return TextButton(
+    return TodayButton(
       onPressed: () {
-        ref.read(pickedDayProvider.notifier).set(null);
-        ref.read(shownMonthProvider.notifier).set(null);
+        ref.read(pickedDay.notifier).set(null);
+        ref.read(shownMonth.notifier).set(null);
       },
-      child: const Text('Today'),
     );
   }
+}
+
+/// The Plan tab's "Today", in its app bar while today isn't what's shown
+/// (D-465).
+class TodayButton extends StatelessWidget {
+  const TodayButton({super.key, required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    // As the app bar does to its title: at large text both still fit.
+    maxScaleFactor: 1.34,
+    child: TextButton(onPressed: onPressed, child: const Text('Today')),
+  );
 }
 
 class _MonthBar extends StatelessWidget {

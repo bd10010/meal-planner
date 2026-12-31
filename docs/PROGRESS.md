@@ -6,6 +6,24 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-31 (session "Mealplan calendar today button": "Today" in all of Plan's views; D-465)
+- **The owner:** "can we make a go to today ("today") button in mealplan calendar?"
+- **Where:** branch **`phase-1ap-today-button`**, worktree **`B:\Personal\Meal-Plan_today`**, from `main` at `007c084`. **No schema or server change** (v27). Doc numbers D-465 to D-469 and L-465 to L-469 (only D-465 used).
+- **What:** D-465. Code: `lib/features/plan/plan_screen.dart`, `lib/features/calendar/calendar_screen.dart`.
+- **Tests:** all **1574** passed. One of the three parts hung at its start (L-365); it was stopped and its 45 files run again on their own, with the other two still going. That saves starting over. Format clean; analyze clean in pieces (one crashed, clean when halved, L-310).
+- **Seen as pictures from a widget test:** List scrolled away and back, and Month, in Matcha light, dark and at text sizes 1.5 and 2.
+- **Not on the emulator or the phone yet** (2026-12-31).
+- **To look at on a device:** Plan: scroll down a few days, tap Today; scroll up into the days before, Today; the next period, Today. The same on Shared.
+- **Next steps:** the phone with the owner's OK (split build, v27), the owner's try, the merge into `main`.
+- **Merge message:**
+  ```
+  Merge phase-1ap-today-button: "Today" in all of Plan's views
+
+  The list gets the "Today" button the month calendar had: it shows once
+  today is off the screen, and goes back to it, from another period too.
+  Shared has it as well. No schema change. D-465.
+  ```
+
 ## Status as of 2026-12-30, 20:56 (session "Merging pending changes", the combining session: ticked items to the pantry is in `main` and on the phone; D-330)
 - **In `main` now: `phase-2e-ticked-to-pantry`** (D-460; built and tested as `189f8dd` on `combined-2026-12-30f`). Still **schema v27**, no server change.
 - **Tests:** all **1571** passed (335 s); format clean; analyze clean in pieces (one piece crashed, clean when halved, L-310).

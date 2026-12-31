@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meal_planner/data/providers.dart';
 import 'package:meal_planner/domain/planner/day.dart';
@@ -335,6 +336,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chili'), findsOneWidget);
     expect(find.text('Game night · for 2 · Needs a cook'), findsOneWidget);
+  });
+
+  testWidgets('Shared has "Today" too (D-465): in Month, and in List to the '
+      'plan that has today', (tester) async {
+    await pumpSam(tester, joined: true);
+    await openShared(tester);
+    final button = find.widgetWithText(TextButton, 'Today');
+    // Game night is on the 9th, and no plan has today (the 7th).
+    expect(find.text('Game night'), findsOneWidget);
+    expect(button, findsNothing);
+
+    await openMonth(tester);
+    expect(button, findsNothing);
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    expect(find.text('February 2027'), findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('January 2027'), findsOneWidget);
+    expect(find.text('Today · Thu 7 Jan'), findsOneWidget);
+    expect(button, findsNothing);
+    await tester.tap(find.text('9'));
+    await tester.pumpAndSettle();
+    expect(button, findsOneWidget);
+
+    // A plan from the 6th to the 12th is now the one shown first.
+    await tester.tap(planView('List'));
+    await tester.pumpAndSettle();
+    final app = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    );
+    await app
+        .read(sharedPlanRepositoryProvider)!
+        .create(
+          name: 'Ski trip',
+          start: Day(2027, 1, 6),
+          end: Day(2027, 1, 12),
+        );
+    await settle(tester);
+    expect(find.text('Ski trip'), findsOneWidget);
+    expect(button, findsNothing);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -1200));
+    await tester.pumpAndSettle();
+    expect(find.text('Today · Thu 7 Jan'), findsNothing);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('Today · Thu 7 Jan'), findsOneWidget);
+    expect(button, findsNothing);
+
+    await tester.tap(find.byTooltip('Next shared plan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Game night'), findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('Ski trip'), findsOneWidget);
   });
 
   testWidgets('People: who\'s in it and who owns it; Leave plan keeps a copy '

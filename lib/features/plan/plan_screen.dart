@@ -91,6 +91,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     _tabs.dispose();
     _dragTicker.dispose();
     _landing.dispose();
+    _offToday.dispose();
     super.dispose();
   }
 
@@ -121,6 +122,59 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   static const _edge = 48.0;
   static const _slowest = 150.0;
   static const _fastest = 1200.0;
+
+  // "Today" in the list's bar (D-465). The list shown, by its key: while
+  // two fade into each other, the old one may still be scrolling.
+  Key? _daysKey;
+  ScrollableState? _daysList;
+
+  /// Today's section, as last built; unmounted once it's far away.
+  BuildContext? _todayContext;
+
+  /// Whether the list is scrolled to where today can't be seen.
+  final _offToday = ValueNotifier<bool>(false);
+
+  /// About a day's heading: less than this of today showing isn't today.
+  static const _headingHeight = 48.0;
+
+  /// The list starts at today (offset 0), the days before it above.
+  void _daysMoved(BuildContext listContext) {
+    final list = listContext.findAncestorStateOfType<ScrollableState>();
+    if (list == null) return;
+    _daysList = list;
+    final at = list.position.pixels;
+    final box = switch (_todayContext) {
+      final c? when c.mounted => c.findRenderObject() as RenderBox?,
+      _ => null,
+    };
+    final height = box != null && box.hasSize ? box.size.height : 0.0;
+    _offToday.value = at > 0
+        ? at > height - _headingHeight
+        : -at > list.position.viewportDimension - _headingHeight;
+  }
+
+  void _scrollToToday() {
+    final list = _daysList;
+    if (list == null || !list.mounted) return;
+    list.position.animateTo(
+      0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  /// "Today" in the list's bar, only while today can't be seen. [here]:
+  /// the days shown have it, a scroll away. If not, [back] shows the days
+  /// that do; null when there are none.
+  Widget? _todayButton({required bool here, required VoidCallback? back}) {
+    if (!here) return back == null ? null : TodayButton(onPressed: back);
+    return ValueListenableBuilder(
+      valueListenable: _offToday,
+      builder: (_, off, _) => off
+          ? TodayButton(onPressed: _scrollToToday)
+          : const SizedBox.shrink(),
+    );
+  }
 
   void _dragStarted(MealView view, BuildContext tileContext) {
     _dragged = view;
@@ -404,7 +458,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       (PlanTab.shared, true) => Scaffold(
         appBar: AppBar(
           title: const Text('Meal plan'),
-          actions: _actions(),
+          actions: _actions(before: const CalendarTodayButton(shared: true)),
           bottom: _bottom(null),
         ),
         body: const PlanInvitesAbove(child: SharedMonthView()),
@@ -469,6 +523,13 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           : AppBar(
               title: const Text('Meal plan'),
               actions: _actions(
+                before: _todayButton(
+                  here: shown?.contains(today) ?? false,
+                  // None picked: today's period.
+                  back: (periods ?? const []).any((p) => p.contains(today))
+                      ? () => ref.read(pickedPeriodProvider.notifier).pick(null)
+                      : null,
+                ),
                 menu: shown == null
                     ? null
                     : PopupMenuButton<void>(
@@ -528,6 +589,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         if (selection.contains(m.meal.id)) m.meal.id,
     };
 
+    bool hasToday(SharedPlanRow p) =>
+        PlanPeriod(p.startDay, p.endDay).contains(today);
+
     SharedPlanRow? step(int by) {
       if (plans == null || shown == null) return null;
       final i = plans.indexWhere((p) => p.id == shown.id) + by;
@@ -553,6 +617,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           : AppBar(
               title: const Text('Meal plan'),
               actions: _actions(
+                before: _todayButton(
+                  here: shown != null && hasToday(shown),
+                  // None picked: the first that isn't over, so today's.
+                  back: (plans ?? const []).any(hasToday)
+                      ? () => ref
+                            .read(pickedSharedPlanProvider.notifier)
+                            .pick(null)
+                      : null,
+                ),
                 menu: shown == null || repo == null
                     ? null
                     : SharedPlanMenu(
@@ -764,6 +837,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     final earlier = days.sublist(0, split).reversed.toList();
     final later = days.sublist(split);
     const center = ValueKey('from-today');
+    _daysKey = key;
     final list = CustomScrollView(
       key: key,
       // Pull down to sync works even when the days fit on the screen.
@@ -785,7 +859,16 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           sliver: SliverList.list(
             children: [
               ...top,
-              for (final day in later) section(day),
+              for (final day in later)
+                if (day == today)
+                  Builder(
+                    builder: (context) {
+                      _todayContext = context;
+                      return section(day);
+                    },
+                  )
+                else
+                  section(day),
               // Room at the bottom for the "Plan meals" button. A dish
               // let go there goes to the last day: held at the bottom
               // edge, the list scrolls to its end and the finger ends up
@@ -810,7 +893,20 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       // These come before the dragged dish hears of them (L-051).
       onPointerUp: (e) => _finger = e.position,
       onPointerCancel: (_) => _cancelled = true,
-      child: list,
+      child: NotificationListener<Notification>(
+        onNotification: (n) {
+          if (key != _daysKey) return false;
+          // The second comes when the list is first laid out, and when
+          // its days grow or shrink.
+          if (n is ScrollUpdateNotification && n.depth == 0) {
+            if (n.context case final context?) _daysMoved(context);
+          } else if (n is ScrollMetricsNotification && n.depth == 0) {
+            _daysMoved(n.context);
+          }
+          return false;
+        },
+        child: list,
+      ),
     );
   }
 
