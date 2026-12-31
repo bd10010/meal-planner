@@ -6,6 +6,23 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-30, night (session "List/month toggle on plan screen": the switch is two icons at the right; D-450)
+- **Where:** branch **`phase-1an-plan-view`**, worktree **`B:\Personal\Meal-Plan_planview`**, from `main` at `0a89e8e`. **No schema or server change** (v27). Doc numbers D-450 to D-454 and L-450 to L-454 (only D-450 used). 445 to 449 were left for `phase-1am-add-any-food`.
+- **What:** D-450. Code: `PlanViewSwitch` and `_actions` in `lib/features/plan/plan_screen.dart`.
+- **Tests:** all 1537 passed (`python tool/run_tests.py`, 484 s with another session testing too). Analyze and format clean on the changed files.
+- **Seen as pictures from a widget test:** Matcha light, dark and at text size 1.5; Original light and dark. **Not on the emulator or the phone.**
+- **When merging:** tests that tapped `SegmentedButton<PlanView>` or `find.text('List')` on Plan now use `planView('List')` from `test/helpers.dart`.
+- **To look at on the emulator:** Plan: tap the calendar icon, then the same spot again. Month → › → Today. Shared, both views. Hold a dish: the selection bar covers the switch, as before.
+- **Next steps:** the merge into `main`, the phone with the owner's OK (split build, v27), the owner's try.
+- **Merge message:**
+  ```
+  Merge phase-1an-plan-view: Plan's List | Month switch at the right
+
+  The switch beside the title is now two icons in a light pill at the
+  right of the bar, before the menu. Tapping the same spot goes back and
+  forth. No schema change. D-450.
+  ```
+
 ## Status as of 2026-12-30, night (session "Save button dropdown for recipe versions": Save has an arrow with "Save as a version of…"; D-440)
 - **In `main`** (`d1af65d`, 2026-12-30, the owner said to merge). **Not on the phone or the emulator yet.** Branch `phase-1al-save-menu`, worktree **`B:\Personal\Meal-Plan_savemenu`**, from `main` at `e455f46`. **No schema or server change** (v27). Doc numbers D-440 to D-444 and L-440 to L-444 (only D-440 used).
 - **What:** D-440. Code: `SaveButton` in `lib/features/recipe_edit/editor_parts.dart`, `_saveAsVersionOf` in `recipe_editor_screen.dart`.

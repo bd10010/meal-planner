@@ -1184,6 +1184,7 @@ Entry format:
 **Revisit if:** it still only vibrates on the phone (then: is the service started? `adb logcat -s TimerRing`, `dumpsys activity services com.personal.meal_planner`); the owner wants another sound, a volume, or a full-screen alarm over the lock screen.
 
 ## D-101 (2026-12-20) The month calendar is a view of the Plan tab: Period | Month
+**The switch's look and place superseded by D-450** (2026-12-30): two icons at the right of the bar, not words beside the title. The rest stands.
 **The owner** (session "Calendar view in plan", the evening 3b went on the phone): "add calendar as selectable view in plan". This reverses D-090's placement (a page from More, "a switch on the Plan tab" rejected); the owner asked for it, so no question was needed.
 **Decision** (built on `phase-3b-month-calendar`, in the worktree `B:\Personal\Meal-Plan_3b`):
 - The Plan tab's app bar reads **"Meal plan [Period | Month]"**: a `SegmentedButton<PlanView>` right after the title (`_PlanTitle`, `plan_screen.dart`), so it stays in the same place whatever sits on the right (⋮ in Period, "Today" in Month).
@@ -2374,3 +2375,14 @@ The "+" on each empty meal and the Plan meals button are right there.
 - **The arrow is only on a new recipe that isn't a version yet:** not when editing a saved one, and not from Add a version.
 - **Unchanged:** the card "You already have Chili. Add this as its version B?" when the name matches.
 **Claude's choices:** saving on the pick, and the case with nothing filled in.
+
+## D-450 (2026-12-30) Plan's List | Month switch is two icons in a pill at the right (amends D-101; no schema change)
+**The owner:** "the list/month toggle is sitting in an awkward place at the top of plan screen... not visually appealing. can we fix? either move, or a different kind of toggle or switch or something?"
+- **The bar reads "Meal plan ... [list icon | calendar icon] ⋮".** The title stands alone; the switch is at the right, before ⋮. The shown view has the bottom bar's soft color and a filled icon. Holding one says "List" or "Month" (and so does TalkBack).
+- **In Month there's no ⋮**, so the switch sits at the edge, with "Today" to its left. List then lands about where Month was tapped, so a second tap on the same spot goes back.
+- **The same on My plan and Shared.** What each view shows, and that the choice is kept while the app runs, is unchanged (D-101).
+- **Code:** `PlanViewSwitch` and `_actions` in `plan_screen.dart`. In tests: `planView('List')` and `openMonth` in `test/helpers.dart`.
+- Meal times' ⓘ says "tap the calendar at the top of Plan", as "Month" is no longer a word on the screen.
+**Claude's choices:** all of it; the owner left it open.
+**Rejected:** the same button moved to the right (its solid green half was the heaviest thing on the screen); one icon that changes (it shows where you'd go, not where you are); words in the pill (with "Today" they don't fit beside the title at large text); a row of its own (48 dp less for the days).
+**Revisit if:** the owner misses the words, or the two icons aren't clear enough.

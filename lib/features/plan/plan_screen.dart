@@ -42,7 +42,7 @@ import 'shared/shared_view.dart';
 /// The Plan tab: one shopping period at a time (D-040). A bar under the
 /// app bar switches periods; each day shows its dishes by meal, how many
 /// people it feeds, and the shopping day (the period's first). The app
-/// bar's Period | Month switch shows the month calendar instead (D-101).
+/// bar's List | Month switch shows the month calendar instead (D-101).
 class PlanScreen extends ConsumerStatefulWidget {
   const PlanScreen({super.key});
 
@@ -374,6 +374,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     ),
   );
 
+  /// The right side of the bar: [before], the List | Month switch, then
+  /// the ⋮ [menu]. Without a menu the switch moves to the edge, so List
+  /// lands about where Month was tapped: the same spot goes back (D-450).
+  List<Widget> _actions({Widget? before, Widget? menu}) => [
+    ?before,
+    const PlanViewSwitch(),
+    menu ?? const SizedBox(width: 12),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final tab = ref.watch(planTabProvider);
@@ -386,14 +395,18 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     final Widget page = switch ((tab, month)) {
       (PlanTab.mine, true) => Scaffold(
         appBar: AppBar(
-          title: const _PlanTitle(),
-          actions: const [CalendarTodayButton(), SizedBox(width: 8)],
+          title: const Text('Meal plan'),
+          actions: _actions(before: const CalendarTodayButton()),
           bottom: _bottom(null),
         ),
         body: const CalendarView(),
       ),
       (PlanTab.shared, true) => Scaffold(
-        appBar: AppBar(title: const _PlanTitle(), bottom: _bottom(null)),
+        appBar: AppBar(
+          title: const Text('Meal plan'),
+          actions: _actions(),
+          bottom: _bottom(null),
+        ),
         body: const PlanInvitesAbove(child: SharedMonthView()),
       ),
       (PlanTab.mine, false) => _minePage(),
@@ -454,33 +467,35 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       appBar: selection.isNotEmpty && meals != null
           ? _selectionBar(picked, meals, bottom)
           : AppBar(
-              title: const _PlanTitle(),
-              actions: [
-                if (shown != null)
-                  PopupMenuButton<void>(
-                    tooltip: 'Period options',
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        onTap: () => _changeDates(shown, own),
-                        child: const Text('Change dates'),
+              title: const Text('Meal plan'),
+              actions: _actions(
+                menu: shown == null
+                    ? null
+                    : PopupMenuButton<void>(
+                        tooltip: 'Period options',
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            onTap: () => _changeDates(shown, own),
+                            child: const Text('Change dates'),
+                          ),
+                          PopupMenuItem(
+                            enabled: own.isNotEmpty,
+                            onTap: () => _clearMeals(shown, own),
+                            child: const Text('Clear all meals'),
+                          ),
+                          if (shared != null)
+                            PopupMenuItem(
+                              onTap: () =>
+                                  _shareDays(shared, shown, own.length),
+                              child: const Text('Share these days…'),
+                            ),
+                          PopupMenuItem(
+                            onTap: () => _deletePeriod(shown, shown: true),
+                            child: const Text('Delete period'),
+                          ),
+                        ],
                       ),
-                      PopupMenuItem(
-                        enabled: own.isNotEmpty,
-                        onTap: () => _clearMeals(shown, own),
-                        child: const Text('Clear all meals'),
-                      ),
-                      if (shared != null)
-                        PopupMenuItem(
-                          onTap: () => _shareDays(shared, shown, own.length),
-                          child: const Text('Share these days…'),
-                        ),
-                      PopupMenuItem(
-                        onTap: () => _deletePeriod(shown, shown: true),
-                        child: const Text('Delete period'),
-                      ),
-                    ],
-                  ),
-              ],
+              ),
               bottom: bottom,
             ),
       body: periods == null
@@ -536,21 +551,22 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       appBar: selection.isNotEmpty && meals != null
           ? _selectionBar(picked, meals, bottom, shared: true)
           : AppBar(
-              title: const _PlanTitle(),
-              actions: [
-                if (shown != null && repo != null)
-                  SharedPlanMenu(
-                    plan: shown,
-                    tooltip: 'Shared plan options',
-                    onPicked: (action) => runSharedPlanAction(
-                      context,
-                      action,
-                      repo: repo,
-                      plan: shown,
-                      today: today,
-                    ),
-                  ),
-              ],
+              title: const Text('Meal plan'),
+              actions: _actions(
+                menu: shown == null || repo == null
+                    ? null
+                    : SharedPlanMenu(
+                        plan: shown,
+                        tooltip: 'Shared plan options',
+                        onPicked: (action) => runSharedPlanAction(
+                          context,
+                          action,
+                          repo: repo,
+                          plan: shown,
+                          today: today,
+                        ),
+                      ),
+              ),
               bottom: bottom,
             ),
       body: PlanInvitesAbove(
@@ -1056,58 +1072,100 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   }
 }
 
-/// ‹ "Sun 20 – Sat 26" ›: the arrows go to the period before or after;
-/// the dates list every period (and "New shopping period").
-/// "Meal plan" and the Period | Month switch next to it, so the switch
-/// stays put whatever the bar shows on its right (D-101).
-class _PlanTitle extends ConsumerWidget {
-  const _PlanTitle();
+/// List | Month (D-101) as two icons in a pill at the right of the bar
+/// (D-450): the shown one sits on the bottom bar's soft color. Each half
+/// is a full 48 dp high to tap, taller than the pill.
+class PlanViewSwitch extends ConsumerWidget {
+  const PlanViewSwitch({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).colorScheme;
     final view = ref.watch(planViewProvider);
-    return Row(
-      children: [
-        const Flexible(
-          child: Text(
-            'Meal plan',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+
+    Widget half(PlanView value, String name, IconData icon, IconData filled) {
+      final shown = view == value;
+      return Semantics(
+        button: true,
+        selected: shown,
+        inMutuallyExclusiveGroup: true,
+        label: name,
+        child: Tooltip(
+          message: name,
+          excludeFromSemantics: true,
+          child: InkResponse(
+            radius: 24,
+            onTap: () {
+              // Selected dishes are only on the period's days.
+              ref.read(planSelectionProvider.notifier).clear();
+              ref.read(planViewProvider.notifier).set(value);
+            },
+            child: SizedBox(
+              width: 45,
+              height: 48,
+              child: Center(
+                child: Container(
+                  width: 40,
+                  height: 32,
+                  decoration: ShapeDecoration(
+                    color: shown ? colors.secondaryContainer : null,
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Icon(
+                    shown ? filled : icon,
+                    size: 20,
+                    color: shown
+                        ? colors.onSecondaryContainer
+                        : colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
-        const SizedBox(width: 12),
-        SegmentedButton<PlanView>(
-          segments: const [
-            ButtonSegment(
-              value: PlanView.period,
-              label: Text('List'),
-              tooltip: 'One shopping period, day by day',
-            ),
-            ButtonSegment(
-              value: PlanView.month,
-              label: Text('Month'),
-              tooltip: 'The month: what you ate and will eat',
-            ),
-          ],
-          selected: {view},
-          showSelectedIcon: false,
-          style: const ButtonStyle(
-            visualDensity: VisualDensity.compact,
-            padding: WidgetStatePropertyAll(
-              EdgeInsets.symmetric(horizontal: 10),
+      );
+    }
+
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Positioned.fill(
+          top: 5,
+          bottom: 5,
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              color: colors.surfaceContainerHigh,
+              shape: const StadiumBorder(),
             ),
           ),
-          onSelectionChanged: (picked) {
-            // Selected dishes are only on the period's days.
-            ref.read(planSelectionProvider.notifier).clear();
-            ref.read(planViewProvider.notifier).set(picked.single);
-          },
+        ),
+        Material(
+          type: MaterialType.transparency,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              half(
+                PlanView.period,
+                'List',
+                Icons.view_agenda_outlined,
+                Icons.view_agenda,
+              ),
+              half(
+                PlanView.month,
+                'Month',
+                Icons.calendar_month_outlined,
+                Icons.calendar_month,
+              ),
+            ],
+          ),
         ),
       ],
     );
   }
 }
 
+/// ‹ "Sun 20 – Sat 26" ›: the arrows go to the period before or after;
+/// the dates list every period (and "New shopping period").
 class _PeriodBar extends StatelessWidget {
   const _PeriodBar({
     required this.shown,
