@@ -320,6 +320,7 @@ Entry format:
 
 ## D-036 (2026-12-15) The shopping list (1d): what it covers, staples, live updates
 **Superseded in part by D-040:** trips are the owner's shopping periods; the weekly trips from the default shopping weekday are gone.
+**Superseded in part by D-455:** a meal already made needs nothing from the list any more.
 **The owner's answers** (session 7, each the recommended option):
 - **Staples** (salt, pepper, oil, water) are **out of the way**: a folded "You probably have" section at the bottom of the list. The owner can change which items count as staples.
 - **The list updates by itself** when the plan changes. Ticks and hand-added items stay.
@@ -1184,6 +1185,7 @@ Entry format:
 **Revisit if:** it still only vibrates on the phone (then: is the service started? `adb logcat -s TimerRing`, `dumpsys activity services com.personal.meal_planner`); the owner wants another sound, a volume, or a full-screen alarm over the lock screen.
 
 ## D-101 (2026-12-20) The month calendar is a view of the Plan tab: Period | Month
+**The switch's look and place superseded by D-450** (2026-12-30): two icons at the right of the bar, not words beside the title. The rest stands.
 **The owner** (session "Calendar view in plan", the evening 3b went on the phone): "add calendar as selectable view in plan". This reverses D-090's placement (a page from More, "a switch on the Plan tab" rejected); the owner asked for it, so no question was needed.
 **Decision** (built on `phase-3b-month-calendar`, in the worktree `B:\Personal\Meal-Plan_3b`):
 - The Plan tab's app bar reads **"Meal plan [Period | Month]"**: a `SegmentedButton<PlanView>` right after the title (`_PlanTitle`, `plan_screen.dart`), so it stays in the same place whatever sits on the right (⋮ in Period, "Today" in Month).
@@ -1871,7 +1873,7 @@ Entry format:
 
 ## D-282 (2026-12-27) 5c-1 as built: the details the plan left open
 **Decision** (Claude's, while building D-280/D-281 on `phase-5c-shared-plans`; the owner hasn't tried it yet). Where these differ from `docs/PLAN_5c1.md`, this wins.
-- **The owner can't leave** (the server refuses: `owner_cannot_leave`), so the owner's menus show Delete plan instead of Leave plan; to leave, they make someone else the owner first (People → ⋮ → Make owner, which asks).
+- *(Since D-435 the owner has Leave plan too, which hands the plan over on the way out.)* **The owner can't leave** (the server refuses: `owner_cannot_leave`), so the owner's menus show Delete plan instead of Leave plan; to leave, they make someone else the owner first (People → ⋮ → Make owner, which asks).
 - **Anyone in a plan can add, move, swap and delete its dishes** ("Delete for everyone", with Undo), not only the owner: it's a shared list among friends. Only the plan itself (name, dates, delete, owner) is the owner's.
 - **"+" on a shared day adds a recipe** (your own, from the picker); sides and single items aren't offered there yet. A shared plan is at most 31 days.
 - **Mine → List shows shopping-period days only**, as before, so a shared dish on a day no period covers appears on Mine → Month and on Shared, not on Mine → List.
@@ -2356,6 +2358,16 @@ The "+" on each empty meal and the Plan meals button are right there.
 **Rejected:** only a git revert as the way back (the owner would have to ask and wait for an install); wallpaper colors in the new style (they'd undo the picked color pairs; offer it if they miss their wallpaper's color); a new layout ("slightly").
 **Revisit if:** the owner settles on one (the others could go), wants their wallpaper's color in the new style, or never goes back to Original.
 
+## D-435 (2026-12-30) The owner of a shared plan can leave it, and every plan in the list has a ⋮ (amends D-282; no schema or server change)
+**The owner:** "what if i want to leave a shared plan (rather than just deleting it). i dont see optin for that", then "yes, add. also, if i click on shared plans dropdown, there should be a ⋮ symbol next to the plan that gives options for it, like leaving and people and stuff...". They saw only Delete plan, because the plan was theirs; making someone else the owner first (D-282) was too hidden.
+- **Leave plan is in the owner's menu too**, above Delete plan, once someone else is in the plan. With one other person it asks "Leave Game night?" and says they will own it. With more: "Who takes over?", and a tap on someone hands it over and leaves.
+- **Alone in your own plan** there is only Delete plan: nobody can take it over.
+- **What stays is as before** (D-273, D-280): the meals you were eating stay on your plan as copies, and what you said you'd make needs a cook again.
+- **Someone who isn't the owner still leaves at once**, without a question, as before.
+- **The list of plans** (▾ in the plan bar): each row has a ⋮ with the same menu as the Shared tab's own, for that plan, also when another is shown: Invite people, People, Pantry for this plan, Change name and dates (owner), Leave plan, Delete plan (owner). The list closes first, as the shopping periods' does (D-056).
+**As built:** two calls to the server, `make_plan_owner` and then `leave_shared_plan`, so no migration was needed. If the connection goes between them, the other person owns the plan and you're still in it; Leave plan again finishes it (`_handOver` lets `not_owner` pass).
+**Revisit if:** the owner wants an Undo or a question for everyone who leaves, or the plan handed over without asking who.
+
 ## D-440 (2026-12-30) "Save as a version of…" is in an arrow on the Save button (amends D-230; no schema change)
 **The owner:** "when saving a new recipe, the save button should have an arrow that when clicked opens a dropdown option for saving as version of, that way we can get rid of teh original out of place "save as version of" text".
 - **New recipe → Save ▾ → Save as a version of…**: pick the dish and it's saved as its next version, on the new version's page. The text button under the name is gone.
@@ -2364,3 +2376,27 @@ The "+" on each empty meal and the Plan meals button are right there.
 - **The arrow is only on a new recipe that isn't a version yet:** not when editing a saved one, and not from Add a version.
 - **Unchanged:** the card "You already have Chili. Add this as its version B?" when the name matches.
 **Claude's choices:** saving on the pick, and the case with nothing filled in.
+
+## D-450 (2026-12-30) Plan's List | Month switch is two icons in a pill at the right (amends D-101; no schema change)
+**The owner:** "the list/month toggle is sitting in an awkward place at the top of plan screen... not visually appealing. can we fix? either move, or a different kind of toggle or switch or something?"
+- **The bar reads "Meal plan ... [list icon | calendar icon] ⋮".** The title stands alone; the switch is at the right, before ⋮. The shown view has the bottom bar's soft color and a filled icon. Holding one says "List" or "Month" (and so does TalkBack).
+- **In Month there's no ⋮**, so the switch sits at the edge, with "Today" to its left. List then lands about where Month was tapped, so a second tap on the same spot goes back.
+- **The same on My plan and Shared.** What each view shows, and that the choice is kept while the app runs, is unchanged (D-101).
+- **Code:** `PlanViewSwitch` and `_actions` in `plan_screen.dart`. In tests: `planView('List')` and `openMonth` in `test/helpers.dart`.
+- Meal times' ⓘ says "tap the calendar at the top of Plan", as "Month" is no longer a word on the screen.
+**Claude's choices:** all of it; the owner left it open.
+**Rejected:** the same button moved to the right (its solid green half was the heaviest thing on the screen); one icon that changes (it shows where you'd go, not where you are); words in the pill (with "Today" they don't fit beside the title at large text); a row of its own (48 dp less for the days).
+**Revisit if:** the owner misses the words, or the two icons aren't clear enough.
+
+## D-455 (2026-12-30) A made meal needs nothing from the shop; a dish added after its meal is made at once (amends D-036, D-037; no schema change)
+**The owner:** "i added for example two hardboiled eggs to my plan because i ate them this morning. they had not previously been added to pantry, so plan automatically put them in my shopping list. how should i deal with this?", then "yes" to building both parts below.
+- **The shopping list leaves out what made meals need**, unless it's ticked: that was bought, so it stays, struck through. An item other meals need too stays for those, with their amount. The item's sheet still lists the made meal ("· made"). Un-marking Made brings it all back. This holds for every way of becoming Made, "Auto-mark meals as made" too.
+- **When every planned meal is made** the empty list says "Nothing to buy · Every meal planned for Mon 14 – Sun 20 is made."
+- **A dish added to a meal that's over is Made at once** (the plan's "+", and Add to plan on a recipe): an earlier day, or today an hour or more after the meal's time (More → Meal times, or that day's own time; "start cooking at" counts half an hour of cooking first). It comes off the pantry like any made meal. The message: "Added Boiled egg to today's breakfast as already eaten", with **Not yet** in place of Undo, which makes it an ordinary planned dish.
+- **Not for** dishes added to a shared plan (whoever cooks marks those), nor for what "Plan meals" makes, nor for a dish moved to an earlier meal.
+**Fixed with it, since dishes are now often Made before their amount is set** (Claude's choices):
+- **Changing how much of a made dish** (2 eggs, not 1) changes what came off the pantry too. If nothing came off when it was made, nothing does now, whatever was bought since. Another recipe for a made meal puts the first one's food back and takes the new one's.
+- **Deleting one made dish gives the pantry its food back** (a mistake), and Undo takes it again. Deleting several at once, or clearing or deleting a period, doesn't: that's tidying up.
+**Why:** nobody shops for what's been eaten, and the owner shouldn't need to know that Month's "+" logs food without planning it.
+**Rejected:** asking "Eaten already?" each time (a tap more on every add); taking planned meals of past days off the list too (they may just not have been marked; the owner has "Auto-mark meals as made" for that).
+**Revisit if:** dishes meant for a late meal get marked eaten too often (lengthen `mealOverAfter`, one hour).

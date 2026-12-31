@@ -10,6 +10,7 @@ import '../../common/sheets.dart';
 import '../../common/snack.dart';
 import '../../library/social_providers.dart'
     show askFriendsAgain, myFriendsProvider;
+import '../../pantry/shared_pantry.dart' show pickPantryFor;
 import '../period_sheets.dart' show DateRow;
 import '../plan_format.dart';
 import 'shared_format.dart';
@@ -42,8 +43,16 @@ class JoinSharedPlan extends SharedPlanChoice {
   const JoinSharedPlan();
 }
 
+/// A row's ⋮ (D-435).
+class SharedPlanOption extends SharedPlanChoice {
+  const SharedPlanOption(this.plan, this.action);
+  final SharedPlanRow plan;
+  final SharedPlanAction action;
+}
+
 /// Every shared plan you're in, then "New shared plan" and "Join with a
-/// code".
+/// code". Each row's ⋮ has the plan's options: the sheet closes first, so
+/// what they open and say isn't behind it.
 Future<SharedPlanChoice?> pickSharedPlan(
   BuildContext context, {
   required List<SharedPlanRow> plans,
@@ -65,6 +74,11 @@ Future<SharedPlanChoice?> pickSharedPlan(
             ),
             title: Text(p.name),
             subtitle: p.name == planDates(p) ? null : Text(planDates(p)),
+            trailing: SharedPlanMenu(
+              plan: p,
+              tooltip: 'Options for ${p.name}',
+              onPicked: (a) => Navigator.pop(ctx, SharedPlanOption(p, a)),
+            ),
             onTap: () => Navigator.pop(ctx, ShowSharedPlan(p.id)),
           ),
         if (plans.isNotEmpty) const Divider(height: 16),
@@ -84,6 +98,81 @@ Future<SharedPlanChoice?> pickSharedPlan(
     ),
   ),
 );
+
+// ---------------------------------------------------------------------
+// A plan's ⋮ menu.
+
+enum SharedPlanAction { invite, people, pantry, edit, leave, delete }
+
+/// What you can do with [plan]: the same menu on the Shared tab and on
+/// each row of the list of plans. The owner can leave too once someone
+/// else is in it (D-435).
+class SharedPlanMenu extends ConsumerWidget {
+  const SharedPlanMenu({
+    super.key,
+    required this.plan,
+    required this.tooltip,
+    required this.onPicked,
+  });
+
+  final SharedPlanRow plan;
+  final String tooltip;
+  final ValueChanged<SharedPlanAction> onPicked;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final owner = plan.ownerId == ref.watch(meIdProvider);
+    final people = ref.watch(sharedPeopleProvider(plan.id)).value ?? const [];
+    PopupMenuItem<SharedPlanAction> item(SharedPlanAction a, String text) =>
+        PopupMenuItem(value: a, child: Text(text));
+    return PopupMenuButton<SharedPlanAction>(
+      tooltip: tooltip,
+      onSelected: onPicked,
+      itemBuilder: (_) => [
+        item(SharedPlanAction.invite, 'Invite people'),
+        item(SharedPlanAction.people, 'People'),
+        item(SharedPlanAction.pantry, 'Pantry for this plan'),
+        if (owner) item(SharedPlanAction.edit, 'Change name and dates'),
+        if (!owner || people.length > 1)
+          item(SharedPlanAction.leave, 'Leave plan'),
+        if (owner) item(SharedPlanAction.delete, 'Delete plan'),
+      ],
+    );
+  }
+}
+
+/// Does what was picked in [plan]'s menu.
+Future<void> runSharedPlanAction(
+  BuildContext context,
+  SharedPlanAction action, {
+  required SharedPlanRepository repo,
+  required SharedPlanRow plan,
+  required Day today,
+}) => switch (action) {
+  SharedPlanAction.invite => invitePeople(context, plan),
+  SharedPlanAction.people => showPeopleSheet(context, repo: repo, plan: plan),
+  SharedPlanAction.pantry => pickPantryFor(
+    context,
+    sharedPlanId: plan.id,
+    planName: plan.name,
+  ),
+  SharedPlanAction.edit => editSharedPlanInteractive(
+    context,
+    repo: repo,
+    plan: plan,
+    today: today,
+  ),
+  SharedPlanAction.leave => leavePlanInteractive(
+    context,
+    repo: repo,
+    plan: plan,
+  ),
+  SharedPlanAction.delete => deletePlanInteractive(
+    context,
+    repo: repo,
+    plan: plan,
+  ),
+};
 
 // ---------------------------------------------------------------------
 // New shared plan, and Change name and dates.
@@ -610,23 +699,105 @@ Future<void> _sendCode(BuildContext context, SharedPlanRow plan) async {
 }
 
 /// Leaves [plan]; the dishes you were eating stay on your plan as copies.
-/// Says so, or why it couldn't.
+/// Its owner first says who takes over (D-435); with one other person in
+/// it, that's them, and it only asks if you're sure. Says it's done, or
+/// why it couldn't.
 Future<void> leavePlanInteractive(
   BuildContext context, {
   required SharedPlanRepository repo,
   required SharedPlanRow plan,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
+  // As it is now: its owner or people may have changed since the menu
+  // was drawn.
+  final people = await repo.people(plan.id);
+  final ownerId = (await repo.plan(plan.id) ?? plan).ownerId;
+  final others = [
+    for (final p in people)
+      if (!p.isMe) p,
+  ];
+  PlanPerson? next;
+  if (people.any((p) => p.isMe && p.profileId == ownerId) &&
+      others.isNotEmpty) {
+    if (!context.mounted) return;
+    next = others.length == 1
+        ? await _sureToLeave(context, plan, others.single)
+        : await _pickNextOwner(context, plan, others);
+    if (next == null) return;
+  }
   try {
-    await repo.leave(plan.id);
+    await repo.leave(plan.id, newOwner: next?.profileId);
     showSnackOn(
       messenger,
-      'Left ${plan.name}. What you were eating is on your plan.',
+      next == null
+          ? 'Left ${plan.name}. What you were eating is on your plan.'
+          : 'Left ${plan.name}. ${firstName(next.name)} owns it now.',
     );
   } on SharedPlanException catch (e) {
     showSnackOn(messenger, e.message);
   }
 }
+
+/// "Leave Game night?": [next], the only other one in it, will own it.
+/// Returns them; null when cancelled.
+Future<PlanPerson?> _sureToLeave(
+  BuildContext context,
+  SharedPlanRow plan,
+  PlanPerson next,
+) => showDialog<PlanPerson>(
+  context: context,
+  builder: (ctx) => AlertDialog(
+    title: Text('Leave ${plan.name}?'),
+    content: Text(
+      '${firstName(next.name)} will own it. What you were eating stays on '
+      'your plan.',
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(ctx),
+        child: const Text('Cancel'),
+      ),
+      TextButton(
+        onPressed: () => Navigator.pop(ctx, next),
+        child: const Text('Leave'),
+      ),
+    ],
+  ),
+);
+
+/// "Who takes over?": a tap on someone picks them, and you leave. Null
+/// when closed.
+Future<PlanPerson?> _pickNextOwner(
+  BuildContext context,
+  SharedPlanRow plan,
+  List<PlanPerson> others,
+) => showAppSheet<PlanPerson>(
+  context,
+  scrollControlled: true,
+  builder: (ctx) => SheetScaffold(
+    title: 'Who takes over?',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Tap who will own ${plan.name}, and you leave it. What you were '
+          'eating stays on your plan.',
+          style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+            color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 8),
+        for (final p in others)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: PersonAvatar(profileId: p.profileId, name: p.name),
+            title: Text(p.name.isEmpty ? 'Someone' : p.name),
+            onTap: () => Navigator.pop(ctx, p),
+          ),
+      ],
+    ),
+  ),
+);
 
 /// Asks "Delete Game night for everyone?", then deletes it, with Undo.
 Future<void> deletePlanInteractive(
@@ -678,7 +849,8 @@ Future<void> deletePlanInteractive(
 enum _PeopleAction { invite, leave, delete }
 
 /// The plan's people: avatar, name, Owner/You. The owner can hand the
-/// plan to someone else. Invite, then Leave plan or Delete plan.
+/// plan to someone else. Invite, then Leave plan (unless it's yours and
+/// you're alone in it) and, for the owner, Delete plan.
 Future<void> showPeopleSheet(
   BuildContext context, {
   required SharedPlanRepository repo,
@@ -792,6 +964,14 @@ class _PeopleSheet extends ConsumerWidget {
             subtitle: const Text('Your friends, or anyone with a code'),
             onTap: () => Navigator.pop(context, _PeopleAction.invite),
           ),
+          if (!owner || people.length > 1)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.logout),
+              title: const Text('Leave plan'),
+              subtitle: const Text('What you were eating stays on your plan'),
+              onTap: () => Navigator.pop(context, _PeopleAction.leave),
+            ),
           if (owner)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -799,14 +979,6 @@ class _PeopleSheet extends ConsumerWidget {
               title: const Text('Delete plan'),
               subtitle: const Text("Its meals go from everyone's plan"),
               onTap: () => Navigator.pop(context, _PeopleAction.delete),
-            )
-          else
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.logout),
-              title: const Text('Leave plan'),
-              subtitle: const Text('What you were eating stays on your plan'),
-              onTap: () => Navigator.pop(context, _PeopleAction.leave),
             ),
         ],
       ),

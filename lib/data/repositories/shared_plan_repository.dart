@@ -135,9 +135,17 @@ class SharedPlanRepository {
       _call('answer_plan_invite', {'p_invite': inviteId, 'p_yes': false});
 
   /// Leaves [planId]: the dishes you were eating stay on your own plan as
-  /// copies (D-273, D-280); the plan and the rest go from this phone.
-  Future<void> leave(String planId) async {
-    await _call('leave_shared_plan', {'p_plan': planId});
+  /// copies (D-273, D-280); the plan and the rest go from this phone. The
+  /// owner says who owns it from now on ([newOwner], D-435).
+  Future<void> leave(String planId, {String? newOwner}) async {
+    if (newOwner != null) await _handOver(planId, newOwner);
+    try {
+      await _call('leave_shared_plan', {'p_plan': planId});
+    } on SharedPlanException {
+      // Handed over but still in it: this phone should know whose it is.
+      if (newOwner != null) await _sync.syncNow();
+      rethrow;
+    }
     await _db.transaction(() async {
       await _copyMine(planId);
       await _sync.forgetPlan(planId);
@@ -158,9 +166,30 @@ class SharedPlanRepository {
 
   /// Hands [planId] to [profileId] (the owner only).
   Future<void> makeOwner(String planId, String profileId) async {
-    await _call('make_plan_owner', {'p_plan': planId, 'p_profile': profileId});
+    await _call('make_plan_owner', {
+      'p_plan': planId,
+      'p_profile': profileId,
+    }, say: _theyLeft);
     await _sync.syncNow();
   }
+
+  /// [makeOwner] on the way out. Not the owner any more is fine: an
+  /// earlier try got this far and then lost the connection.
+  Future<void> _handOver(String planId, String profileId) async {
+    try {
+      await _backend.rpc('make_plan_owner', {
+        'p_plan': planId,
+        'p_profile': profileId,
+      });
+    } on SyncOffline {
+      throw const SharedPlanException(offlineMessage);
+    } on SyncRejected catch (e) {
+      if (e.key != 'not_owner') throw _saidNo(e, _theyLeft);
+    }
+  }
+
+  /// Handing the plan over, "not a member" is about the other person.
+  static const _theyLeft = {'not_member': "They aren't on that plan any more."};
 
   /// A new name and dates (the owner only).
   Future<void> update(
@@ -204,18 +233,25 @@ class SharedPlanRepository {
           .getSingleOrNull();
 
   /// [planId]'s people, you first, then by name.
-  Stream<List<PlanPerson>> watchPeople(String planId) {
+  Stream<List<PlanPerson>> watchPeople(String planId) =>
+      _peopleQuery(planId).watch().map(_peopleIn);
+
+  Future<List<PlanPerson>> people(String planId) async =>
+      _peopleIn(await _peopleQuery(planId).get());
+
+  JoinedSelectStatement<HasResultSet, dynamic> _peopleQuery(String planId) {
     final m = _db.planMembers, p = _db.profiles;
-    final q = _db.select(m).join([
-      leftOuterJoin(p, p.id.equalsExp(m.profileId)),
-    ])..where(m.planId.equals(planId) & m.deletedAt.isNull());
-    return q.watch().map(
-      (rows) => peopleOf([
-        for (final row in rows)
-          (row.readTable(m).profileId, row.readTableOrNull(p)),
-      ]),
-    );
+    return _db.select(m).join([leftOuterJoin(p, p.id.equalsExp(m.profileId))])
+      ..where(m.planId.equals(planId) & m.deletedAt.isNull());
   }
+
+  List<PlanPerson> _peopleIn(List<TypedResult> rows) => peopleOf([
+    for (final row in rows)
+      (
+        row.readTable(_db.planMembers).profileId,
+        row.readTableOrNull(_db.profiles),
+      ),
+  ]);
 
   /// Who's tapped off each dish of [planId]: dish id → profile ids.
   Stream<Map<String, Set<String>>> watchOff(String planId) {
@@ -569,25 +605,37 @@ class SharedPlanRepository {
   }
 
   /// The server's answer, or the reason it said no in plain words.
-  Future<Object?> _call(String rpc, Map<String, Object?> params) async {
+  /// [say] has the words for this call's own reasons.
+  Future<Object?> _call(
+    String rpc,
+    Map<String, Object?> params, {
+    Map<String, String> say = const {},
+  }) async {
     try {
       return await _backend.rpc(rpc, params);
     } on SyncOffline {
       throw const SharedPlanException(offlineMessage);
     } on SyncRejected catch (e) {
-      throw SharedPlanException(switch (e.key) {
-        'no_plan' => 'No plan has that code.',
-        'no_invite' => "This invite doesn't count any more.",
-        'not_friends' => "You aren't friends any more. Send a code instead.",
-        'plan_deleted' => 'This plan was deleted.',
-        'not_owner' => 'Only the plan\'s owner can do that.',
-        'not_member' => "You're not in that plan any more.",
-        'owner_cannot_leave' =>
-          'Make someone else the owner first, or delete the plan.',
-        _ => sharingMessage(e),
-      });
+      throw _saidNo(e, say);
     }
   }
+
+  static SharedPlanException _saidNo(SyncRejected e, Map<String, String> say) =>
+      SharedPlanException(
+        say[e.key] ??
+            switch (e.key) {
+              'no_plan' => 'No plan has that code.',
+              'no_invite' => "This invite doesn't count any more.",
+              'not_friends' =>
+                "You aren't friends any more. Send a code instead.",
+              'plan_deleted' => 'This plan was deleted.',
+              'not_owner' => 'Only the plan\'s owner can do that.',
+              'not_member' => "You're not in that plan any more.",
+              'owner_cannot_leave' =>
+                'Make someone else the owner first, or delete the plan.',
+              _ => sharingMessage(e),
+            },
+      );
 
   /// "Sat 9 Jan" or "Sat 9 – Sun 10 Jan": the name when none is given.
   static String datesName(Day start, Day end) {

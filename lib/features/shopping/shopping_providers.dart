@@ -269,6 +269,9 @@ final shownTripProvider = Provider.autoDispose<ShoppingTrip?>((ref) {
 /// planned meals' tick is the list's, and each chosen recipe has its own
 /// (D-300). It's ticked once it's bought for all of them; till then the row
 /// asks only for what's missing.
+///
+/// A meal that's made needs nothing any more (D-455): an item only made
+/// meals needed is gone, unless it was ticked as bought.
 final shoppingRowsProvider = Provider.autoDispose
     .family<ShoppingRows?, ShoppingTrip>((ref, trip) {
       final planned = ref.watch(tripSourcesProvider(trip)).value;
@@ -322,22 +325,23 @@ final shoppingRowsProvider = Provider.autoDispose
       );
       return ShoppingRows([
         for (final line in lines)
-          ShoppingRow.planned(
-            line,
-            missing: [
-              for (final s in line.sources)
-                if (!has(line, s)) s,
-            ],
-            shoppingDay: trip.shoppingDay,
-            cover: cover[line.key] ?? PantryCover.nothing,
-          ),
+          if (ticks.contains(line.key) || line.sources.any((s) => !s.made))
+            ShoppingRow.planned(
+              line,
+              missing: [
+                for (final s in line.sources)
+                  if (!s.made && !has(line, s)) s,
+              ],
+              shoppingDay: trip.shoppingDay,
+              cover: cover[line.key] ?? PantryCover.nothing,
+            ),
         for (final i in items)
           if (i.name != null)
             ShoppingRow.added(
               i,
               aisle: prefs[i.itemKey]?.aisle ?? aisleFor(i.itemKey),
             ),
-      ]);
+      ], allMade: planned.isNotEmpty && planned.every((s) => s.made));
     });
 
 /// "Tue 15 – Sun 20" for a period's list, "Game night" for a shared
@@ -348,21 +352,36 @@ String tripTitle(ShoppingTrip trip) => trip.name ?? periodRange(trip.range);
 /// ([line]), or one the owner added by hand ([added]).
 class ShoppingRow {
   /// The row for [whole], still to buy for [missing] of its sources: none,
-  /// and it's ticked.
+  /// and it's ticked. Made meals are never missing any (D-455).
   factory ShoppingRow.planned(
     ShoppingLine whole, {
     required List<ShoppingSource> missing,
     required Day shoppingDay,
     PantryCover cover = PantryCover.nothing,
   }) => ShoppingRow._planned(
-    missing.isEmpty || missing.length == whole.sources.length
-        ? whole
-        : whole.only(missing),
+    _shownOf(whole, missing),
     whole: whole,
     ticked: missing.isEmpty,
     shoppingDay: shoppingDay,
     cover: cover,
   );
+
+  /// What the row asks for: what's [missing]; once that's nothing, all of
+  /// it but what made meals used, unless only they needed it.
+  static ShoppingLine _shownOf(
+    ShoppingLine whole,
+    List<ShoppingSource> missing,
+  ) {
+    final open = missing.isNotEmpty
+        ? missing
+        : [
+            for (final s in whole.sources)
+              if (!s.made) s,
+          ];
+    return open.isEmpty || open.length == whole.sources.length
+        ? whole
+        : whole.only(open);
+  }
 
   ShoppingRow._planned(
     ShoppingLine this.line, {
@@ -385,7 +404,7 @@ class ShoppingRow {
       cover = PantryCover.nothing,
       ticked = added.checkedAt != null;
 
-  /// What's still to buy; all of it once ticked.
+  /// What's still to buy; what was, once ticked.
   final ShoppingLine? line;
 
   /// Everything the item is for, bought already or not.
@@ -420,7 +439,7 @@ class ShoppingRow {
   }
 
   /// Whether planned meals need it: their tick is the list's.
-  bool get forMeals => whole?.sources.any((s) => s.chosenId == null) ?? false;
+  bool get forMeals => line?.sources.any((s) => s.chosenId == null) ?? false;
 
   /// The chosen recipes that need it (D-300).
   Set<String> get chosenIds => {
@@ -452,17 +471,8 @@ class ShoppingRow {
   /// Under "You probably have": a staple, or what the pantry has.
   bool get probablyHave => staple || atHome;
 
-  /// "3 cloves", "4 slices + 1 cup", or "". When the pantry has some, what
-  /// the meals not made yet need, to compare with it: a made meal took its
-  /// share already ("8" eggs next to "6" at home read as too few).
-  String get amount {
-    final l = line;
-    if (l == null) return '';
-    if (cover.kind == CoverKind.none || !l.sources.any((s) => s.made)) {
-      return l.amountText;
-    }
-    return addUpAmounts(l.sources.where((s) => !s.made)).join(' + ');
-  }
+  /// "3 cloves", "4 slices + 1 cup", or "".
+  String get amount => line?.amountText ?? '';
 
   /// "Chili, Tacos", "Optional · Chili", "Salmon · Freeze it", "Chili ·
   /// You have 1 cup", "In the fridge · 1 gal", "Added by you".
@@ -523,7 +533,7 @@ class ShoppingRow {
 /// Each sorted by aisle (store order), what's left to buy first, then by
 /// name.
 class ShoppingRows {
-  ShoppingRows(Iterable<ShoppingRow> rows) {
+  ShoppingRows(Iterable<ShoppingRow> rows, {this.allMade = false}) {
     final sorted = rows.toList()
       ..sort((a, b) {
         final c = a.aisle.index.compareTo(b.aisle.index);
@@ -542,6 +552,9 @@ class ShoppingRows {
     ];
   }
 
+  /// There are meals planned, and every one is made (D-455).
+  final bool allMade;
+
   late final List<ShoppingRow> toBuy;
 
   /// "You probably have": staples, and what the pantry has (D-065).
@@ -551,7 +564,9 @@ class ShoppingRows {
 
   /// Only items added by hand: no meals planned for the trip yet.
   bool get nothingPlanned =>
-      !toBuy.any((r) => r.planned) && !staples.any((r) => r.planned);
+      !allMade &&
+      !toBuy.any((r) => r.planned) &&
+      !staples.any((r) => r.planned);
 
   /// Everything the chosen recipe [id] needs is bought (staples aside).
   bool allBoughtFor(String id) => !toBuy.any(
