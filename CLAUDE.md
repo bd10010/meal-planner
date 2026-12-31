@@ -42,6 +42,8 @@ Short replies are just how the owner types. They don't mean impatience or unhapp
 - adb isn't on PATH: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"`. The phone's serial is `R5GL40DL5CR`.
 - Emulator, set up to match the phone: see "How to check screens" in `docs/PROGRESS.md`.
 
+- **iPhone (D-470):** `git push origin HEAD:ios-build` builds it on GitHub's Mac and walks through it (costs free minutes, so rarely), `git fetch origin ios-results` has the pictures. The family's Mac installs with `tool/ios/install.command`. iPhone builds use Flutter 3.50.4 (a copy for checks: `B:/Personal/MealPlanner_Tools/flutter_ios/bin`), Android stays on the PATH's. Never change the iPhone app id or its Apple account.
+
 ## Architecture rules
 - Layers: `lib/features/*` (screens) → Riverpod providers → `lib/data/repositories/` → Drift database. Screens never touch the DB directly.
 - `lib/domain/` is pure Dart with no Flutter imports, and fully unit-tested: the planner, ingredient-line parsing, units and scaling, shopping-list aggregation, timer math.

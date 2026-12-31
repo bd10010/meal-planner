@@ -6,6 +6,21 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-31 (session "App Store release requirements": an iPhone version for the owner's family; D-470)
+- **The owner:** wants the app on their family's iPhones soon, free, from the family's Mac, with the whole app working before they start. The app stores wait.
+- **Where:** branch **`phase-6a-iphone`**, worktree **`B:\Personal\Meal-Plan_iphone`**, from `main` at `c9c923f`. No schema or server change. Not merged. Doc numbers D-470 to D-474, L-470 to L-474 (only D-470 used).
+- **Built:** `ios/` (from Flutter 3.50.4's template), the icon (`tool/ios/make_icon.py`), start-up without Android, ordinary iPhone notifications for timers, meals and weigh-ins, the picture walk (`integration_test/walk.dart`), `.github/workflows/ios.yml`, `tool/ios/install.command`.
+- **Tests:** all 1579 passed on Flutter 3.38.7 (357 s) and on 3.50.4 (425 s, in a scratch copy, with `B:/Personal/MealPlanner_Tools/flutter_ios/bin` first on PATH). `test/iphone_walk_test.dart` walks 18 screens at three iPhone sizes.
+- **Never compiled for iOS yet**, and never on a simulated or real iPhone. `install.command` has only had its syntax checked.
+- **Waiting on the owner:** whether GitHub has a card on file, and their OK for the first run on GitHub's Mac; the Mac's model and macOS, and the iPhones' iOS versions.
+- **Next steps, in order:**
+  1. With that OK: `git push origin HEAD:ios-build` (never with force), then `git fetch origin ios-results` for the pictures, `log.txt` and `project-changes.patch` (commit what the first `pod install` changed in `ios/`).
+  2. A real iPhone early, with a small try of AlarmKit and a Safari share extension on the free account.
+  3. Google's iPhone client: `googleIosClientId` in `backend_config.dart`, its URL scheme in `Info.plist`, its id in Supabase; a nonce in code first.
+  4. The scanner (Apple's own, behind `ReceiptScanner`), sharing in and out (`ShareReceiver`), the ringing timer.
+  5. A Done key over the number keyboard (16 boxes), "share it from Chrome", the white launch screen in dark mode.
+- **Before merging:** the emulator, to see that Android is unchanged.
+
 ## Status as of 2026-12-30, 20:56 (session "Merging pending changes", the combining session: ticked items to the pantry is in `main` and on the phone; D-330)
 - **In `main` now: `phase-2e-ticked-to-pantry`** (D-460; built and tested as `189f8dd` on `combined-2026-12-30f`). Still **schema v27**, no server change.
 - **Tests:** all **1571** passed (335 s); format clean; analyze clean in pieces (one piece crashed, clean when halved, L-310).
