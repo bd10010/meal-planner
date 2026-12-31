@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -8,7 +10,6 @@ import 'package:meal_planner/domain/planner/day.dart';
 import 'package:meal_planner/domain/planner/plan_enums.dart';
 import 'package:meal_planner/features/calendar/calendar_screen.dart';
 import 'package:meal_planner/features/calendar/log_sheets.dart';
-import 'package:meal_planner/features/plan/plan_providers.dart';
 
 import '../helpers.dart';
 
@@ -442,18 +443,24 @@ void main() {
       PlanRepository(db),
     ).addPeriod(mon, Day(2026, 12, 27));
     await pumpApp(tester, db: db, overrides: [clock]);
-    SegmentedButton<PlanView> viewSwitch() =>
-        tester.widget<SegmentedButton<PlanView>>(
-          find.byType(SegmentedButton<PlanView>),
-        );
+    bool on(String view) =>
+        tester.getSemantics(planView(view)).flagsCollection.isSelected ==
+        Tristate.isTrue;
 
     // The app starts on the period: its bar, no month grid.
-    expect(viewSwitch().selected, {PlanView.period});
+    expect((on('List'), on('Month')), (true, false));
+    // The switch is at the right, off the title, each half easy to hit.
+    final title = tester.getRect(visibleTitle('Meal plan'));
+    final month = tester.getRect(planView('Month'));
+    expect(month.left, greaterThan(title.right + 60));
+    expect(month.height, greaterThanOrEqualTo(48));
     expect(find.byTooltip('Period options'), findsOneWidget);
     expect(find.byType(DayCell), findsNothing);
 
     await openMonth(tester);
-    expect(viewSwitch().selected, {PlanView.month});
+    expect((on('List'), on('Month')), (false, true));
+    // Another tap on the same spot goes back (D-450).
+    expect(tester.getRect(planView('List')).contains(month.center), isTrue);
     expect(find.text('December 2026'), findsOneWidget);
     expect(find.text('Today · Tue 22 Dec'), findsOneWidget);
     expect(find.byTooltip('Period options'), findsNothing);
@@ -475,7 +482,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(navTab('Plan'));
     await tester.pumpAndSettle();
-    expect(viewSwitch().selected, {PlanView.month});
+    expect((on('List'), on('Month')), (false, true));
     expect(find.text('December 2026'), findsOneWidget);
 
     // More no longer has its own Calendar row.
@@ -485,14 +492,9 @@ void main() {
     await tester.tap(navTab('Plan'));
     await tester.pumpAndSettle();
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(SegmentedButton<PlanView>),
-        matching: find.text('List'),
-      ),
-    );
+    await tester.tap(planView('List'));
     await tester.pumpAndSettle();
-    expect(viewSwitch().selected, {PlanView.period});
+    expect((on('List'), on('Month')), (true, false));
     expect(find.byTooltip('Period options'), findsOneWidget);
     expect(find.byType(DayCell), findsNothing);
     expect(find.text('Plan meals'), findsOneWidget);

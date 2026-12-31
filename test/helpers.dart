@@ -13,7 +13,8 @@ import 'package:meal_planner/domain/nutrition/food_match.dart'
     show useOwnFoods, usePrices;
 import 'package:meal_planner/domain/recipes/ingredient_text.dart';
 import 'package:meal_planner/domain/recipes/recipe_draft.dart';
-import 'package:meal_planner/features/plan/plan_providers.dart' show PlanView;
+import 'package:meal_planner/features/plan/plan_screen.dart'
+    show PlanViewSwitch;
 import 'package:meal_planner/features/shopping/shopping_tab_bar.dart';
 
 /// An in-memory database. Its query streams close at once when nobody
@@ -140,14 +141,16 @@ Finder richText(String text) => find.text(text, findRichText: true);
 Finder navTab(String label) =>
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
 
-/// The Plan tab's Period | Month switch, on Month (D-101).
+/// One half of the Plan tab's List | Month switch: icons, so found by the
+/// name it says when held (D-450).
+Finder planView(String name) => find.descendant(
+  of: find.byType(PlanViewSwitch),
+  matching: find.byTooltip(name),
+);
+
+/// The Plan tab's List | Month switch, on Month (D-101).
 Future<void> openMonth(WidgetTester tester) async {
-  await tester.tap(
-    find.descendant(
-      of: find.byType(SegmentedButton<PlanView>),
-      matching: find.text('Month'),
-    ),
-  );
+  await tester.tap(planView('Month'));
   await tester.pumpAndSettle();
 }
 

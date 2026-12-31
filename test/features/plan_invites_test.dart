@@ -188,7 +188,7 @@ void main() {
     expect(find.textContaining('invited you to'), findsNothing);
     expect(onSharedTab('1'), findsNothing);
     expect(app.server.planInvites, isEmpty);
-    await tester.tap(find.text('List'));
+    await tester.tap(planView('List'));
     await settle(tester);
     expect(find.text('Game night'), findsOneWidget);
     expect(find.text('You and Ben'), findsOneWidget);
