@@ -598,6 +598,74 @@ void main() {
     });
   });
 
+  testWidgets('a meal marked made needs nothing any more: what was not '
+      'bought goes, what was ticked stays, and other meals keep theirs '
+      '(D-455)', (tester) async {
+    final db = await pumpShopping(tester, day: thursday);
+    final plans = PlanRepository(db);
+    final eggs = await addRecipe(
+      db,
+      'Omelette',
+      ingredients: '2 eggs\n1 onion',
+      servings: 1,
+    );
+    final today = await plans.addMeal(
+      day: Day(2026, 12, 15),
+      slot: MealSlot.breakfast,
+      recipeId: eggs,
+      servings: 1,
+      people: 1,
+    );
+    await tester.pumpAndSettle();
+    Finder amount(String name, String text) =>
+        find.descendant(of: row(name), matching: find.text(text));
+    expect(find.text('Eggs'), findsOneWidget);
+    expect(amount('Onion', '2'), findsOneWidget);
+
+    await plans.setStatus(today, MealStatus.made);
+    await tester.pumpAndSettle();
+    expect(find.text('Eggs'), findsNothing);
+    expect(find.textContaining('3 to buy'), findsOneWidget);
+    // The chili still needs its onion; ticking it is for that one.
+    expect(amount('Onion', '1'), findsOneWidget);
+    await tapText(tester, 'Onion');
+    expect(ticked(tester, 'Onion'), isTrue);
+    expect(amount('Onion', '1'), findsOneWidget);
+
+    // Not made after all: back, and the eggs with it.
+    await plans.setStatus(today, MealStatus.planned);
+    await tester.pumpAndSettle();
+    expect(find.text('Eggs'), findsOneWidget);
+
+    // Bought, then made: it stays, ticked.
+    await tapText(tester, 'Eggs');
+    await plans.setStatus(today, MealStatus.made);
+    await tester.pumpAndSettle();
+    expect(ticked(tester, 'Eggs'), isTrue);
+  });
+
+  testWidgets('every meal made: nothing to buy, and it says why', (
+    tester,
+  ) async {
+    final db = await pumpShopping(tester, day: thursday);
+    final meal = (await db.select(db.plannedMeals).get()).single;
+    await PlanRepository(db).setStatus(meal.id, MealStatus.made);
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing to buy'), findsOneWidget);
+    expect(
+      find.text('Every meal planned for Mon 14 – Sun 20 is made.'),
+      findsOneWidget,
+    );
+    // An item added by hand: no "No meals planned" above it.
+    await tester.tap(find.byTooltip('Add an item'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Paper towels');
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(find.text('Paper towels'), findsOneWidget);
+    expect(find.text('No meals planned for these days yet.'), findsNothing);
+  });
+
   testWidgets('Untick all, then Undo', (tester) async {
     await pumpShopping(tester, day: thursday);
     await tester.tap(find.text('Garlic'));

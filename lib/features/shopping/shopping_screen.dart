@@ -191,7 +191,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
         if (rows == null)
           const SizedBox.shrink()
         else if (rows.isEmpty)
-          _Empty(trip: trip)
+          _Empty(trip: trip, allMade: rows.allMade)
         else ...[
           if (rows.nothingPlanned && !trip.isOwn) const _NoMeals(),
           for (final (aisle, list) in rows.byAisle)
@@ -512,11 +512,13 @@ String? costSummary(ShoppingRows rows) {
   ].join(' · ');
 }
 
-/// Nothing planned for the trip, and nothing added by hand.
+/// Nothing planned for the trip, or only meals made already ([allMade]),
+/// and nothing added by hand.
 class _Empty extends StatelessWidget {
-  const _Empty({required this.trip});
+  const _Empty({required this.trip, required this.allMade});
 
   final ShoppingTrip trip;
+  final bool allMade;
 
   @override
   Widget build(BuildContext context) {
@@ -528,11 +530,16 @@ class _Empty extends StatelessWidget {
         children: [
           Icon(Icons.shopping_cart_outlined, size: 48, color: muted),
           const SizedBox(height: 12),
-          Text('Nothing to buy yet', style: theme.textTheme.titleMedium),
+          Text(
+            allMade ? 'Nothing to buy' : 'Nothing to buy yet',
+            style: theme.textTheme.titleMedium,
+          ),
           const SizedBox(height: 4),
           Text(
             trip.isOwn
                 ? "The recipes you picked don't list any ingredients."
+                : allMade
+                ? 'Every meal planned for ${periodRange(trip.range)} is made.'
                 : 'Plan the meals for ${periodRange(trip.range)} and '
                       'everything they need shows up here, by aisle.',
             textAlign: TextAlign.center,

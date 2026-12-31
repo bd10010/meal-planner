@@ -6,6 +6,24 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-30, night (session "Eggs logged in plan auto-added to shopping list": made meals leave the shopping list; D-455)
+- **The owner** ate two eggs, added them to today's plan, and the list wanted to buy them. They said yes to both parts of D-455; they haven't tried them.
+- **Where:** branch **`phase-1ao-eaten-meals`**, worktree **`B:\Personal\Meal-Plan_eaten`**, from `main` at `25e36f4`. **No schema or server change** (v27). Doc numbers D-455 to D-459 and L-455 to L-459 (only D-455 used). Not merged, not on a device.
+- **What:** D-455. Code: `shoppingRowsProvider`, `ShoppingRow._shownOf` and `ShoppingRows.allMade` (`shopping_providers.dart`), `_markEaten` and `_sayEaten` (`add_meal.dart`), `mealIsOver` (`meal_reminders.dart`), `MealTimeRepository.isOver`, `PantryRepository.takeAgainFor` and `restoredFor`, `PlanRepository` (`changeRecipe`, `setServings`, `setPortion`, `deleteMeal`, `restoreMeals`).
+- **Tests:** all 1546 passed (`python tool/run_tests.py`, 342 s). Analyze (in pieces, L-310) and format clean. Two older breakfast tests in `plan_test.dart` now run at 8 am (`pumpPlanEarly`): at noon, what's added to breakfast is already eaten.
+- **When merging:** `phase-1am-add-any-food` changes `add_meal.dart` too: it adds the same `flutter_riverpod` import and a `ProviderScope.containerOf` read (keep one container, read both providers), and its Undo also deletes the foods it saved (`madeFoodId`). Keep that in the Undo branch; "Not yet" keeps the dishes, so it keeps those foods.
+- **To look at on the emulator:** after 9 am, Plan → today's breakfast "+" → a simple food → Done: "… as already eaten", the dish says Made, and Shopping doesn't have it. "Not yet": it's planned, and on the list. Then on a meal still to come: Made takes its items off the list, ticked ones stay. The message's length at text size 1.5.
+- **Next steps:** the merge, the emulator, the phone with the owner's OK, the owner's try.
+- **Merge message:**
+  ```
+  Merge phase-1ao-eaten-meals: made meals leave the shopping list
+
+  The list no longer buys for meals marked Made. A dish added to a meal
+  that's over is marked Made at once, with "Not yet" to plan it instead.
+  Changing or deleting a made dish keeps the pantry right. No schema
+  change. D-455.
+  ```
+
 ## Status as of 2026-12-30, night (session "Save button dropdown for recipe versions": Save has an arrow with "Save as a version of…"; D-440)
 - **In `main`** (`d1af65d`, 2026-12-30, the owner said to merge). **Not on the phone or the emulator yet.** Branch `phase-1al-save-menu`, worktree **`B:\Personal\Meal-Plan_savemenu`**, from `main` at `e455f46`. **No schema or server change** (v27). Doc numbers D-440 to D-444 and L-440 to L-444 (only D-440 used).
 - **What:** D-440. Code: `SaveButton` in `lib/features/recipe_edit/editor_parts.dart`, `_saveAsVersionOf` in `recipe_editor_screen.dart`.

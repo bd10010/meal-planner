@@ -159,4 +159,45 @@ void main() {
     expect(dishes.first.thaw, isEmpty, reason: 'fresh on the shopping day');
     expect(dishes.last.thaw, ['the salmon fillets']);
   });
+
+  group('a meal is over (D-455)', () {
+    Future<bool> over(int hour, int minute, Day day, MealSlot slot) =>
+        MealTimeRepository(
+          db,
+          now: () => DateTime(2026, 12, 21, hour, minute),
+        ).isOver(day, slot);
+
+    test('an hour after its usual time; earlier days are, later ones '
+        'aren\'t', () async {
+      expect(await over(8, 59, mon, MealSlot.breakfast), isFalse);
+      expect(await over(9, 0, mon, MealSlot.breakfast), isTrue);
+      expect(await over(19, 0, mon, MealSlot.dinner), isFalse);
+      expect(await over(19, 30, mon, MealSlot.dinner), isTrue);
+      expect(await over(0, 30, mon.add(-1), MealSlot.dinner), isTrue);
+      expect(await over(23, 59, mon.add(1), MealSlot.breakfast), isFalse);
+    });
+
+    test('by the owner\'s usual time, and a day\'s own before that', () async {
+      await times.setUsual(MealSlot.breakfast, 10 * 60);
+      expect(await over(10, 59, mon, MealSlot.breakfast), isFalse);
+      expect(await over(11, 0, mon, MealSlot.breakfast), isTrue);
+      await times.setTime(
+        mon,
+        MealSlot.breakfast,
+        kind: MealTimeKind.eatAt,
+        minutes: 12 * 60,
+      );
+      expect(await over(12, 59, mon, MealSlot.breakfast), isFalse);
+      expect(await over(13, 0, mon, MealSlot.breakfast), isTrue);
+      // Starting to cook at noon: half an hour more.
+      await times.setTime(
+        mon,
+        MealSlot.breakfast,
+        kind: MealTimeKind.startAt,
+        minutes: 12 * 60,
+      );
+      expect(await over(13, 29, mon, MealSlot.breakfast), isFalse);
+      expect(await over(13, 30, mon, MealSlot.breakfast), isTrue);
+    });
+  });
 }

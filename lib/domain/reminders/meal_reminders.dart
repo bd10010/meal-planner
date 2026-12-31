@@ -43,6 +43,17 @@ class MealTime {
   final bool usual;
 }
 
+/// How long after its time a meal still counts as to come: dinner at 6:30
+/// can still be on the stove at 7 (D-455).
+const mealOverAfter = Duration(hours: 1);
+
+/// Whether the meal on [day] at [time] is over by [now], so a dish added to
+/// it is one already eaten (D-455).
+bool mealIsOver(DateTime now, Day day, MealTime time) {
+  final cooking = time.kind == MealTimeKind.startAt ? usualCookMinutes : 0;
+  return !now.isBefore(_at(day, time.minutes + cooking).add(mealOverAfter));
+}
+
 /// "6:30 pm", "8:00 am", "12:30 pm".
 String clockText(int minutes) {
   final h = minutes ~/ 60 % 24, m = minutes % 60;

@@ -320,6 +320,7 @@ Entry format:
 
 ## D-036 (2026-12-15) The shopping list (1d): what it covers, staples, live updates
 **Superseded in part by D-040:** trips are the owner's shopping periods; the weekly trips from the default shopping weekday are gone.
+**Superseded in part by D-455:** a meal already made needs nothing from the list any more.
 **The owner's answers** (session 7, each the recommended option):
 - **Staples** (salt, pepper, oil, water) are **out of the way**: a folded "You probably have" section at the bottom of the list. The owner can change which items count as staples.
 - **The list updates by itself** when the plan changes. Ticks and hand-added items stay.
@@ -2364,3 +2365,16 @@ The "+" on each empty meal and the Plan meals button are right there.
 - **The arrow is only on a new recipe that isn't a version yet:** not when editing a saved one, and not from Add a version.
 - **Unchanged:** the card "You already have Chili. Add this as its version B?" when the name matches.
 **Claude's choices:** saving on the pick, and the case with nothing filled in.
+
+## D-455 (2026-12-30) A made meal needs nothing from the shop; a dish added after its meal is made at once (amends D-036, D-037; no schema change)
+**The owner:** "i added for example two hardboiled eggs to my plan because i ate them this morning. they had not previously been added to pantry, so plan automatically put them in my shopping list. how should i deal with this?", then "yes" to building both parts below.
+- **The shopping list leaves out what made meals need**, unless it's ticked: that was bought, so it stays, struck through. An item other meals need too stays for those, with their amount. The item's sheet still lists the made meal ("· made"). Un-marking Made brings it all back. This holds for every way of becoming Made, "Auto-mark meals as made" too.
+- **When every planned meal is made** the empty list says "Nothing to buy · Every meal planned for Mon 14 – Sun 20 is made."
+- **A dish added to a meal that's over is Made at once** (the plan's "+", and Add to plan on a recipe): an earlier day, or today an hour or more after the meal's time (More → Meal times, or that day's own time; "start cooking at" counts half an hour of cooking first). It comes off the pantry like any made meal. The message: "Added Boiled egg to today's breakfast as already eaten", with **Not yet** in place of Undo, which makes it an ordinary planned dish.
+- **Not for** dishes added to a shared plan (whoever cooks marks those), nor for what "Plan meals" makes, nor for a dish moved to an earlier meal.
+**Fixed with it, since dishes are now often Made before their amount is set** (Claude's choices):
+- **Changing how much of a made dish** (2 eggs, not 1) changes what came off the pantry too. If nothing came off when it was made, nothing does now, whatever was bought since. Another recipe for a made meal puts the first one's food back and takes the new one's.
+- **Deleting one made dish gives the pantry its food back** (a mistake), and Undo takes it again. Deleting several at once, or clearing or deleting a period, doesn't: that's tidying up.
+**Why:** nobody shops for what's been eaten, and the owner shouldn't need to know that Month's "+" logs food without planning it.
+**Rejected:** asking "Eaten already?" each time (a tap more on every add); taking planned meals of past days off the list too (they may just not have been marked; the owner has "Auto-mark meals as made" for that).
+**Revisit if:** dishes meant for a late meal get marked eaten too often (lengthen `mealOverAfter`, one hour).
