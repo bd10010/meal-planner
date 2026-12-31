@@ -6,6 +6,23 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-30, night (session "Leaving a shared plan": the owner can leave, a ⋮ on every shared plan; D-435)
+- **Where:** branch **`phase-5l-leave-own-plan`** (pushed), worktree **`B:\Personal\Meal-Plan_leave`**, from `main` at `e455f46`. **No schema or server change.**
+- **What:** Leave plan for a plan's owner, who hands it over on the way out; Plan → Shared → ▾ has a ⋮ on each plan. All of it in D-435.
+- **Code:** `SharedPlanMenu`, `runSharedPlanAction` and `leavePlanInteractive` in `lib/features/plan/shared/shared_sheets.dart`; `SharedPlanRepository.leave(newOwner:)`.
+- **Tests:** the full suite passed (1540, 6 of them new), analyze is clean (in pieces, L-310), and the list, its menu and both questions were looked at as pictures from widget tests. **Not on the emulator or the phone.**
+- **To look at on a device:** ▾ on Shared, a ⋮ on a plan that isn't the one shown; leaving your own plan with one other person and with two (needs the real server and a second account).
+- **Next steps:** the combined build (D-330; `phase-1al-save-menu`, which only touches the recipe editor, is being built at the same time), `main`, the phone with the owner's OK.
+- **Doc numbers:** D-435 is used; D-436 to D-439 and L-435 to L-439 are this branch's and free. `phase-1al-save-menu` has 440 to 444 of both. **The next free ones are D-445 and L-445.**
+- **Merge message:**
+  ```
+  Merge phase-5l-leave-own-plan: the owner can leave a shared plan
+
+  Leave plan hands the plan to someone else on the way out. Each plan
+  in the list of shared plans has a menu with its options. No schema or
+  server change. D-435.
+  ```
+
 ## Status as of 2026-12-30, 18:30 (session "Resume merging and building changes", the combining session: rounds 3 and 4 are in `main` and on the phone; D-330)
 - **Round 4 is in `main`** (`70574e6`, **schema v27**, **1534 tests**, all passed on `601fc2d`, the same code): meal formulas (D-415) and plans that use the food at home (D-420). Round 3 (`7523b6d`, v26, 1457 tests) was before it: clear names, no help cards, receipt prices, the new look. The sections below that call these "waiting" are out of date; their names for screens are the new ones (D-405).
 - **Fixed while combining round 4:** Swap's suggested formula looks at the food at home too (`_suggestFormula` in `plan_editor.dart`), and leftovers are never planned into a meal whose main dish is formulas only (`takesLeftovers` in `planner.dart`). `test/domain/formulas_home_food_test.dart` covers both.
@@ -15,7 +32,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **On the phone since 2026-12-30 18:41, with the owner's OK:** rounds 3 and 4 (the build of `601fc2d`, SHA-1 `03c84745…fe37`, v27). It opens on the owner's data without errors. Only builds with v27 or later can go on now. The owner hasn't tried it yet.
 - **The emulator has the same build** (x86_64, code 4001, v27), with a test plan for Wed 30 to Sun 3, a leftover pad thai, and Plan settings changed by the test (Food you have: As much as possible).
 - **Server: everything is applied, `20261231000000_food_prices.sql` too** (2026-12-30, with the owner's OK, sharing on by default). Trial rolled back first (24 checks), then live: all 10 files in `supabase/checks/` pass (514 checks), `db advisors` shows only the usual kind of warning. Tried from the emulator: its test receipt's 6 prices arrived, and turning off Account → Share my food prices took them away again. It's left off there, so test prices don't count. Not seen yet: other people's prices in the app (needs two other people who bought the same food).
-- **Next free doc numbers: D-435 and L-435.** CLAUDE.md points here. Taken: everything up to D-306 and L-314 (L-311 is free), D-307 and L-315 to L-319 (tile counts), D-310 to D-319 and L-320 to L-329 (5e), D-320 to D-329 and L-330 to L-339 (Boards), D-330, and 340 to 434 for both, in the blocks in the table above and: clear names 405 to 409 (`phase-1ah-clear-names`, being built), receipt prices 410 to 414 (`phase-5k-receipt-prices`, being built), meal formulas 415 to 419 (`phase-1ai-meal-formulas`, being built), planning around food at home 420 to 424 (`phase-2d-plan-home-food`, being built), no help cards 425 to 429 (`phase-1aj-no-help-cards`, being built), new look 430 to 434 (`phase-1ak-new-look`, being built), friends menu 340 to 344, plan invites 345 to 349, leftovers 350 to 354, recipes from photos 355 to 359, post photos 360 to 364.
+- **Next free doc numbers: D-445 and L-445.** CLAUDE.md points here. Taken: everything up to D-306 and L-314 (L-311 is free), D-307 and L-315 to L-319 (tile counts), D-310 to D-319 and L-320 to L-329 (5e), D-320 to D-329 and L-330 to L-339 (Boards), D-330, and 340 to 434 for both, in the blocks in the table above and: clear names 405 to 409 (`phase-1ah-clear-names`, being built), receipt prices 410 to 414 (`phase-5k-receipt-prices`, being built), meal formulas 415 to 419 (`phase-1ai-meal-formulas`, being built), planning around food at home 420 to 424 (`phase-2d-plan-home-food`, being built), no help cards 425 to 429 (`phase-1aj-no-help-cards`, being built), new look 430 to 434 (`phase-1ak-new-look`, being built), friends menu 340 to 344, plan invites 345 to 349, leftovers 350 to 354, recipes from photos 355 to 359, post photos 360 to 364.
 
 ## Status as of 2026-12-30, evening (session "Meal formulas": meals built from parts, which plans fill in; D-415, L-415)
 - **The owner:** "implement meal formulas" (D-105's plan, not built until now).

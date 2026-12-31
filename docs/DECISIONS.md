@@ -1871,7 +1871,7 @@ Entry format:
 
 ## D-282 (2026-12-27) 5c-1 as built: the details the plan left open
 **Decision** (Claude's, while building D-280/D-281 on `phase-5c-shared-plans`; the owner hasn't tried it yet). Where these differ from `docs/PLAN_5c1.md`, this wins.
-- **The owner can't leave** (the server refuses: `owner_cannot_leave`), so the owner's menus show Delete plan instead of Leave plan; to leave, they make someone else the owner first (People → ⋮ → Make owner, which asks).
+- *(Since D-435 the owner has Leave plan too, which hands the plan over on the way out.)* **The owner can't leave** (the server refuses: `owner_cannot_leave`), so the owner's menus show Delete plan instead of Leave plan; to leave, they make someone else the owner first (People → ⋮ → Make owner, which asks).
 - **Anyone in a plan can add, move, swap and delete its dishes** ("Delete for everyone", with Undo), not only the owner: it's a shared list among friends. Only the plan itself (name, dates, delete, owner) is the owner's.
 - **"+" on a shared day adds a recipe** (your own, from the picker); sides and single items aren't offered there yet. A shared plan is at most 31 days.
 - **Mine → List shows shopping-period days only**, as before, so a shared dish on a day no period covers appears on Mine → Month and on Shared, not on Mine → List.
@@ -2355,3 +2355,13 @@ The "+" on each empty meal and the Plan meals button are right there.
 **Claude's choices:** the colors and their names, the fonts, and that the new look is on after the update (the owner asked for it; Original is there for not liking it).
 **Rejected:** only a git revert as the way back (the owner would have to ask and wait for an install); wallpaper colors in the new style (they'd undo the picked color pairs; offer it if they miss their wallpaper's color); a new layout ("slightly").
 **Revisit if:** the owner settles on one (the others could go), wants their wallpaper's color in the new style, or never goes back to Original.
+
+## D-435 (2026-12-30) The owner of a shared plan can leave it, and every plan in the list has a ⋮ (amends D-282; no schema or server change)
+**The owner:** "what if i want to leave a shared plan (rather than just deleting it). i dont see optin for that", then "yes, add. also, if i click on shared plans dropdown, there should be a ⋮ symbol next to the plan that gives options for it, like leaving and people and stuff...". They saw only Delete plan, because the plan was theirs; making someone else the owner first (D-282) was too hidden.
+- **Leave plan is in the owner's menu too**, above Delete plan, once someone else is in the plan. With one other person it asks "Leave Game night?" and says they will own it. With more: "Who takes over?", and a tap on someone hands it over and leaves.
+- **Alone in your own plan** there is only Delete plan: nobody can take it over.
+- **What stays is as before** (D-273, D-280): the meals you were eating stay on your plan as copies, and what you said you'd make needs a cook again.
+- **Someone who isn't the owner still leaves at once**, without a question, as before.
+- **The list of plans** (▾ in the plan bar): each row has a ⋮ with the same menu as the Shared tab's own, for that plan, also when another is shown: Invite people, People, Pantry for this plan, Change name and dates (owner), Leave plan, Delete plan (owner). The list closes first, as the shopping periods' does (D-056).
+**As built:** two calls to the server, `make_plan_owner` and then `leave_shared_plan`, so no migration was needed. If the connection goes between them, the other person owns the plan and you're still in it; Leave plan again finishes it (`_handOver` lets `not_owner` pass).
+**Revisit if:** the owner wants an Undo or a question for everyone who leaves, or the plan handed over without asking who.

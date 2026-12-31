@@ -362,4 +362,145 @@ void main() {
     )..where((m) => m.deletedAt.isNull())).get();
     expect(live.single.sharedPlanId, isNull);
   });
+
+  /// Sam's own plan for Fri 8, made on another phone; [others] join.
+  Future<String> samsPlan({
+    required String name,
+    List<String> others = const [],
+  }) async {
+    final plan = 'plan-$name';
+    final backend = server.as('user-sam');
+    final row =
+        await backend.rpc('create_shared_plan', {
+              'p_id': plan,
+              'p_name': name,
+              'p_start_day': '2027-01-08',
+              'p_end_day': '2027-01-08',
+            })
+            as Map;
+    for (final user in others) {
+      await server.as(user).rpc('join_shared_plan', {
+        'p_code': row['invite_code'],
+      });
+    }
+    return plan;
+  }
+
+  /// Opens the list of plans from the bar, then [name]'s ⋮.
+  Future<void> rowMenu(WidgetTester tester, String shown, String name) async {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SharedPlanBar),
+        matching: find.text(shown),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Shared plans'), findsOneWidget);
+    await tester.tap(find.byTooltip('Options for $name'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the list of plans has a ⋮ on each: the options of that plan, '
+      'also when another is shown (D-435)', (tester) async {
+    await pumpSam(tester, joined: true);
+    await samsPlan(name: 'Brunch');
+    await openShared(tester);
+    await settle(tester);
+    // Brunch, on Fri 8, comes first.
+    expect(find.text('Just you so far'), findsOneWidget);
+
+    // Your own, alone in it: nobody to hand it to.
+    await rowMenu(tester, 'Brunch', 'Brunch');
+    for (final text in [
+      'Invite people',
+      'People',
+      'Pantry for this plan',
+      'Change name and dates',
+      'Delete plan',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    expect(find.text('Leave plan'), findsNothing);
+    await tester.tap(find.text('People'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shared plans'), findsNothing);
+    expect(find.text('Sam Lee'), findsOneWidget);
+    expect(find.text('Leave plan'), findsNothing);
+    expect(find.text('Delete plan'), findsOneWidget);
+    await pressBack(tester);
+
+    // Ben's, not the one shown: left, and Brunch stays put.
+    await rowMenu(tester, 'Brunch', 'Game night');
+    expect(find.text('Change name and dates'), findsNothing);
+    expect(find.text('Delete plan'), findsNothing);
+    await tester.tap(find.text('Leave plan'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Left Game night'), findsOneWidget);
+    expect(find.text('Shared plans'), findsNothing);
+    expect(find.text('Brunch'), findsOneWidget);
+    expect(server.rows('shared_plans'), hasLength(2));
+  });
+
+  testWidgets('the owner leaves: with one other person it asks, and they own '
+      'it (D-435)', (tester) async {
+    await pumpSam(tester);
+    final plan = await samsPlan(name: 'Brunch', others: ['user-ben']);
+    await openShared(tester);
+    await settle(tester);
+
+    Future<void> leave() async {
+      await tester.tap(find.byTooltip('Shared plan options'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete plan'), findsOneWidget);
+      await tester.tap(find.text('Leave plan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Leave Brunch?'), findsOneWidget);
+      expect(find.textContaining('Ben will own it.'), findsOneWidget);
+    }
+
+    await leave();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(server.row('shared_plans', plan)!['owner_id'], 'p-sam');
+    expect(find.text('Brunch'), findsOneWidget);
+
+    await leave();
+    await tester.tap(find.widgetWithText(TextButton, 'Leave'));
+    await settle(tester);
+    expect(find.text('Left Brunch. Ben owns it now.'), findsOneWidget);
+    expect(find.text('Plan together'), findsOneWidget);
+    expect(server.row('shared_plans', plan)!['owner_id'], 'p-ben');
+    expect(server.row('shared_plans', plan)!['deleted_at'], isNull);
+  });
+
+  testWidgets('the owner leaves a plan with more people: "Who takes over?", '
+      'also from People (D-435)', (tester) async {
+    await pumpSam(tester);
+    server.addProfile('p-alex', 'user-alex', 'Alex Kim');
+    final plan = await samsPlan(
+      name: 'Brunch',
+      others: ['user-ben', 'user-alex'],
+    );
+    await openShared(tester);
+    await settle(tester);
+
+    await tester.tap(find.text('You, Alex and Ben'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leave plan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Who takes over?'), findsOneWidget);
+    expect(find.text('Sam Lee'), findsNothing);
+    // Closed without a pick: nothing happened.
+    await pressBack(tester);
+    expect(server.row('shared_plans', plan)!['owner_id'], 'p-sam');
+
+    await rowMenu(tester, 'Brunch', 'Brunch');
+    await tester.tap(find.text('Leave plan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alex Kim'));
+    await settle(tester);
+    expect(find.text('Left Brunch. Alex owns it now.'), findsOneWidget);
+    expect(find.text('Plan together'), findsOneWidget);
+    expect(server.row('shared_plans', plan)!['owner_id'], 'p-alex');
+  });
 }
