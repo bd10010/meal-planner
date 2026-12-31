@@ -6,6 +6,18 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-30, 19:55 (session "Merging pending changes", the combining session: round 5 is in `main`, not on the phone; D-330)
+- **Round 5 is in `main`** (built and tested as `4f446cf` on `combined-2026-12-30d`; still **schema v27**, no server change): the owner can leave a shared plan (D-435), Plan's List | Month switch as two icons (D-450), made meals leave the shopping list (D-455). Save's arrow (D-440) was in `main` already.
+- **Tests:** all **1552** passed (`python tool/run_tests.py`, 305 s); format clean; analyze clean in pieces (`dart analyze lib/features` as a whole crashed again, L-310: four pieces of it are clean).
+- **One conflict in code:** the Shared tab's app bar in `plan_screen.dart` now has `_actions(menu: SharedPlanMenu(…))`, the new switch with the new menu in it.
+- **Tried on the emulator** (light, Matcha): List and Month and back with taps on the same spot; ▾ on Shared, a plan's ⋮, Leave plan's question (cancelled); an egg added to today's breakfast in the evening ("as already eaten", not on the list), another with Not yet (on the list, 1); a bagel marked Made (5 to buy became 4); New recipe → Save ▾ shows "Save as a version of…". No errors in the log.
+- **Not tried on a device:** really leaving a plan (Test Plan 1 is shared with the owner's own account), "Who takes over?" with three people, picking a dish under Save ▾, dark mode and large text.
+- **The emulator has this build** (x86_64, code 4001, SHA-1 `78b39b5e…f801`). Left there by the test: two hard-boiled eggs and a made bagel in Wed 30's breakfast.
+- **The phone** still has rounds 3 and 4. The arm64 APK of this round is in `B:\Personal\Meal-Plan_combined\build\app\outputs\flutter-apk\` (`app-arm64-v8a-release.apk`): install it with the owner's OK.
+- **Seen, not fixed (older than this round):** the shopping list calls 2% milk "2 milk" (the % is lost from the name).
+- **Not in this round:** `phase-1am-add-any-food` (D-445, `B:\Personal\Meal-Plan_anyfood`), still uncommitted. It goes next; it changes `add_meal.dart` as D-455 does (how to merge: the section "Eggs logged in plan…").
+- The unmerged branches of Dec 21 and 22 (`phase-1n`, `1p`, `1u`, `1w`, `1x`, `1y`, `1aa`, `1ab`) differ from `main` only by old notes in the docs: nothing to merge.
+
 ## Status as of 2026-12-30, night (session "List/month toggle on plan screen": the switch is two icons at the right; D-450)
 - **Where:** branch **`phase-1an-plan-view`**, worktree **`B:\Personal\Meal-Plan_planview`**, from `main` at `0a89e8e`. **No schema or server change** (v27). Doc numbers D-450 to D-454 and L-450 to L-454 (only D-450 used). 445 to 449 were left for `phase-1am-add-any-food`.
 - **What:** D-450. Code: `PlanViewSwitch` and `_actions` in `lib/features/plan/plan_screen.dart`.
