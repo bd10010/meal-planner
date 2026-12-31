@@ -6,6 +6,15 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-30, 21:00 (session "Merging pending changes", the combining session: ticked items to the pantry is in `main`, not on the phone yet; D-330)
+- **In `main` now: `phase-2e-ticked-to-pantry`** (D-460; built and tested as `189f8dd` on `combined-2026-12-30f`). Still **schema v27**, no server change.
+- **Tests:** all **1571** passed (335 s); format clean; analyze clean in pieces (one piece crashed, clean when halved, L-310).
+- **Tried on the emulator:** three items ticked and a hand-added "Paper towels": "Add 3 ticked items to the pantry", the message ("left out Paper towels"), Undo, adding again; the pantry has them, "Freeze it" chicken in the freezer; one more tick offers 1, also seen in dark mode. No errors in the log.
+- **Not tried on a device:** a shared pantry, a list with chosen recipes, large text.
+- **The emulator has this build** (x86_64, code 4001, SHA-1 `47318565…57dd`). Left there by the test: Apple juice, Garlic and Chicken breasts in its pantry, four ticks and Paper towels on its list.
+- **The phone doesn't have it yet:** ask the owner. The APK is `B:\Personal\Meal-Plan_combined\build\app\outputs\flutter-apk\app-arm64-v8a-release.apk` (SHA-1 `1aecf06f…188e`), as long as no later build replaced it.
+- **Nothing else is waiting to be merged.**
+
 ## Status as of 2026-12-30, night (session "Shopping list to pantry button": the shopping list's ticked items go in the pantry with one button; D-460)
 - **The owner:** "can we make a button to add all checked items from shopping list to pantry (say someone lost their receipt)".
 - **Where:** branch **`phase-2e-ticked-to-pantry`**, worktree **`B:\Personal\Meal-Plan_ticked`**, from `main` at `d4e77c2`. **No schema or server change** (v27). Doc numbers D-460 to D-464 and L-460 to L-464 (only D-460 used). Not merged, not on a device.
@@ -23,9 +32,9 @@ enough on their own: you shouldn't need an earlier session's transcript.
   and what isn't food stays out. No schema change. D-460.
   ```
 
-## Status as of 2026-12-30, 20:20 (session "Merging pending changes", the combining session: "add any food" is in `main`; the phone has all of `main`; D-330)
+## Status as of 2026-12-30, 20:20 (session "Merging pending changes", the combining session: "add any food" is in `main`; on the phone; D-330)
 - **In `main` now: `phase-1am-add-any-food`** (D-445, tested as `1f4b1be`, the same files as `5057fd4` on `combined-2026-12-30e`), on top of round 5 (next section). Still **schema v27**, no server change.
-- **On the phone since 2026-12-30 20:14, with the owner's OK:** everything in `main` (round 5, Save's arrow D-440, D-445), arm64 split, code 2001, SHA-1 `ebd64dce…783a`. **Not opened there by us** (the owner was using the phone), and not tried by the owner yet.
+- **On the phone since 2026-12-30 20:14, with the owner's OK:** `main` as of `d4e77c2` (round 5, Save's arrow D-440, D-445), arm64 split, code 2001, SHA-1 `ebd64dce…783a`. **Not opened there by us** (the owner was using the phone), and not tried by the owner yet.
 - **The emulator has the same code** (x86_64, code 4001, SHA-1 `a77e536f…3e18`). Left there by tests, in Wed 30's breakfast: two hard-boiled eggs, a made bagel, Butter (2 tbsp) and "zorblax"; the last two are simple foods too.
 - **Tests:** all 1561 passed in the feature session's run. In the combining session's run one of the three parts hung at its start (`PathExistsException` on `build/test_cache/…cache.dill.track.dill`: two parts wrote it at once, as in L-308, though they start 12 s apart). Its 45 files were run again on their own; 4 tests there failed in their clean-up only, because their temp folders (`meal_planner_test_*`) were gone, cause not known. Those 4 files passed when run again (62 tests).
 - **Tried on the emulator** (light, keyboard up): "butter", "rice" (White rice's ⅓ is drawn right), a made-up food with "Add … as a new food"; "as already eaten"; 1 tbsp to 2 tbsp of butter; no errors in the log.
