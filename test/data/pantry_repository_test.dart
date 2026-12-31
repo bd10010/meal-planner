@@ -211,6 +211,71 @@ void main() {
       expect((await row(eggs)).goneReason, PantryGone.thrownOut);
     });
 
+    test('for more or fewer once made: the pantry follows (D-455)', () async {
+      final egg = await recipe('Boiled egg', '1 egg', servings: 1);
+      final eggs = (await pantry.add('12 eggs'))!;
+      final m = await meal(sat, egg, servings: 1);
+      await plans.setStatus(m, MealStatus.made);
+      expect((await row(eggs)).shareLeft, closeTo(11 / 12, 0.001));
+      await plans.setPortion(m, 2);
+      expect((await row(eggs)).shareLeft, closeTo(10 / 12, 0.001));
+      await plans.setServings(m, 4);
+      expect((await row(eggs)).shareLeft, closeTo(8 / 12, 0.001));
+      await plans.setPortion(m, 0.5); // 3 to cook
+      expect((await row(eggs)).shareLeft, closeTo(9 / 12, 0.001));
+      expect(await usesOf(m), hasLength(1));
+      await plans.setStatus(m, MealStatus.planned);
+      expect((await row(eggs)).shareLeft, closeTo(1, 0.001));
+      // Not made: changing it takes nothing.
+      await plans.setPortion(m, 2);
+      expect((await row(eggs)).shareLeft, closeTo(1, 0.001));
+    });
+
+    test('that took nothing still takes nothing when it changes, '
+        'whatever was bought since', () async {
+      final egg = await recipe('Boiled egg', '1 egg', servings: 1);
+      final m = await meal(sat, egg, servings: 1);
+      await plans.setStatus(m, MealStatus.made);
+      final eggs = (await pantry.add('12 eggs'))!;
+      await plans.setServings(m, 3);
+      expect((await row(eggs)).shareLeft, 1);
+      // Nor when it's deleted and brought back.
+      await plans.restoreMeals(await plans.deleteMeal(m));
+      expect((await row(eggs)).shareLeft, 1);
+      await plans.restoreMeals(await plans.deleteMeals([m]));
+      expect((await row(eggs)).shareLeft, 1);
+    });
+
+    test('another dish once made: its food comes off, and the first one\'s '
+        'goes back', () async {
+      final egg = await recipe('Boiled egg', '1 egg', servings: 1);
+      final rice = await recipe('Rice', '1 lb rice', servings: 1);
+      final eggs = (await pantry.add('12 eggs'))!;
+      final bag = (await pantry.add('2 lb rice'))!;
+      final m = await meal(sat, egg, servings: 1);
+      await plans.setStatus(m, MealStatus.made);
+      await plans.changeRecipe(m, rice);
+      expect((await row(eggs)).shareLeft, closeTo(1, 0.001));
+      expect((await row(bag)).shareLeft, closeTo(0.5, 0.001));
+    });
+
+    test('deleted on its own gives its food back, and Undo takes it again; '
+        'several at once keep it off', () async {
+      final egg = await recipe('Boiled egg', '1 egg', servings: 1);
+      final eggs = (await pantry.add('12 eggs'))!;
+      final m = await meal(sat, egg, servings: 1);
+      await plans.setStatus(m, MealStatus.made);
+      final ids = await plans.deleteMeal(m);
+      expect((await row(eggs)).shareLeft, closeTo(1, 0.001));
+      await plans.restoreMeals(ids);
+      expect((await row(eggs)).shareLeft, closeTo(11 / 12, 0.001));
+
+      final many = await plans.deleteMeals([m]);
+      expect((await row(eggs)).shareLeft, closeTo(11 / 12, 0.001));
+      await plans.restoreMeals(many);
+      expect((await row(eggs)).shareLeft, closeTo(11 / 12, 0.001));
+    });
+
     test('leftovers and eating out take nothing', () async {
       final chili = await recipe('Chili', '1 lb ground beef');
       final beef = (await pantry.add('2 lb ground beef'))!;

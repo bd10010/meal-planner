@@ -26,6 +26,13 @@ final clock = clockProvider.overrideWithValue(() => DateTime(2026, 12, 15, 12));
 Future<AppDatabase> pumpPlan(WidgetTester tester) =>
     pumpApp(tester, overrides: [clock]);
 
+/// The same at 8 am: breakfast isn't over yet, so what's added to it is
+/// still to be made (D-455).
+Future<AppDatabase> pumpPlanEarly(WidgetTester tester) => pumpApp(
+  tester,
+  overrides: [clockProvider.overrideWithValue(() => DateTime(2026, 12, 15, 8))],
+);
+
 /// Adds the shopping period [from]…[to] (days of December 2026).
 Future<ShoppingPeriod> addPeriod(AppDatabase db, int from, int to) =>
     PeriodRepository(
@@ -433,6 +440,60 @@ void main() {
     expect(find.text("Added Chili to today's dinner"), findsOneWidget);
   });
 
+  testWidgets("a dish added to today's breakfast at noon was eaten already: "
+      'made at once, off the pantry and not on the shopping list; "Not yet" '
+      'plans it instead (D-455)', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
+    await addRecipe(db, 'Boiled egg', ingredients: '1 egg', servings: 1);
+    final pantry = PantryRepository(db, now: () => DateTime(2026, 12, 15, 12));
+    await pantry.add('12 eggs');
+    Future<double> eggsLeft() async => (await pantry.items()).single.left;
+    await tester.pumpAndSettle();
+
+    Future<void> add(String meal) async {
+      final plus = find.descendant(
+        of: dayColumn('Today · Tue 15 Dec'),
+        matching: find.byTooltip("Add today's $meal"),
+      );
+      await tester.ensureVisible(plus);
+      await tester.pumpAndSettle();
+      await tester.tap(plus);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Boiled egg'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+    }
+
+    await add('breakfast');
+    expect(
+      find.text("Added Boiled egg to today's breakfast as already eaten"),
+      findsOneWidget,
+    );
+    expect((await liveMeals(db)).values.single.status, MealStatus.made);
+    expect(await eggsLeft(), closeTo(11 / 12, 0.001));
+
+    await tester.tap(find.text('Not yet'));
+    await tester.pumpAndSettle();
+    expect((await liveMeals(db)).values.single.status, MealStatus.planned);
+    expect(await eggsLeft(), closeTo(1, 0.001));
+
+    // Dinner is still to come.
+    await add('dinner');
+    expect(find.text("Added Boiled egg to today's dinner"), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
+    expect(
+      (await liveMeals(db)).values.every((m) => m.status == MealStatus.planned),
+      isTrue,
+    );
+  });
+
   testWidgets("a day's + adds a meal: the day and dinner are chosen, then the "
       'recipe; Undo takes it away', (tester) async {
     final db = await pumpPlan(tester);
@@ -483,7 +544,7 @@ void main() {
   testWidgets("a meal with a dish has a + for more (D-121): sides first, "
       'single items too; each tap adds, a second takes it out; Done, then '
       'Undo takes them all away', (tester) async {
-    final db = await pumpPlan(tester);
+    final db = await pumpPlanEarly(tester);
     await addPeriod(db, 14, 20);
     final side = await tagId(db, 'Side');
     final eggs = await addRecipe(db, 'Scrambled eggs');
@@ -824,7 +885,7 @@ void main() {
 
   testWidgets("the dish picker's search finds single items; an empty meal's "
       'list has no Sides heading (D-121)', (tester) async {
-    final db = await pumpPlan(tester);
+    final db = await pumpPlanEarly(tester);
     await addPeriod(db, 14, 20);
     await addRecipe(db, 'Toast', tagIds: {await tagId(db, 'Side')});
     await addRecipe(db, 'Chili');
@@ -899,7 +960,7 @@ void main() {
   testWidgets("the dish picker finds the app's own foods (D-445): a tap adds "
       'butter and keeps it as a simple food, a second takes both back, and so '
       'does Undo', (tester) async {
-    final db = await pumpPlan(tester);
+    final db = await pumpPlanEarly(tester);
     await addPeriod(db, 14, 20);
     await addRecipe(db, 'Butter chicken');
     final foods = OwnFoodRepository(db);
@@ -949,7 +1010,7 @@ void main() {
 
   testWidgets('the dish picker lists drinks too, and a food that is nowhere '
       'can be typed in (D-445)', (tester) async {
-    final db = await pumpPlan(tester);
+    final db = await pumpPlanEarly(tester);
     await addPeriod(db, 14, 20);
     await OwnFoodRepository(db).save(
       OwnFood(
@@ -991,6 +1052,26 @@ void main() {
       find.text("Added Orange juice and Zorblax stew to today's breakfast"),
       findsOneWidget,
     );
+  });
+
+  testWidgets('butter added after breakfast is already eaten (D-455); "Not '
+      'yet" plans it and keeps the simple food (D-445)', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
+    await tester.pumpAndSettle();
+    await searchBreakfast(tester, 'butter');
+    await tapInSheet(tester, find.byKey(const ValueKey('food-Butter')));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text("Added Butter to today's breakfast as already eaten"),
+      findsOneWidget,
+    );
+    expect((await liveMeals(db)).values.single.status, MealStatus.made);
+    await tester.tap(find.text('Not yet'));
+    await tester.pumpAndSettle();
+    expect((await liveMeals(db)).values.single.status, MealStatus.planned);
+    expect((await OwnFoodRepository(db).all()).single.name, 'Butter');
   });
 
   testWidgets("the dish picker: restaurant food's places as chips; a "

@@ -13,9 +13,11 @@ import 'plan_repository.dart';
 /// cooked meals to come.
 class MealTimeRepository {
   MealTimeRepository(this._db, {DateTime Function()? now})
-    : _plan = PlanRepository(_db, now: now);
+    : _now = now ?? DateTime.now,
+      _plan = PlanRepository(_db, now: now);
 
   final AppDatabase _db;
+  final DateTime Function() _now;
   final PlanRepository _plan;
 
   static String _key(MealSlot s) => 'meal_time_${s.name}';
@@ -27,13 +29,43 @@ class MealTimeRepository {
             (s) => s.name.isIn([for (final m in MealSlot.values) _key(m)]),
           ))
           .watch()
-          .map((rows) {
-            final set = {for (final r in rows) r.name: int.tryParse(r.value)};
-            return {
-              for (final m in MealSlot.values)
-                m: set[_key(m)] ?? defaultMealMinutes[m]!,
-            };
-          });
+          .map(_usualOf);
+
+  static Map<MealSlot, int> _usualOf(List<AppSettingRow> rows) {
+    final set = {for (final r in rows) r.name: int.tryParse(r.value)};
+    return {
+      for (final m in MealSlot.values)
+        m: set[_key(m)] ?? defaultMealMinutes[m]!,
+    };
+  }
+
+  /// Whether [slot] on [day] is over ([mealIsOver]): what's added to it now
+  /// was eaten already (D-455).
+  Future<bool> isOver(Day day, MealSlot slot) async {
+    final usual = _usualOf(
+      await (_db.select(
+        _db.appSettings,
+      )..where((s) => s.name.equals(_key(slot)))).get(),
+    );
+    final own =
+        await (_db.select(_db.mealTimes)
+              ..where(
+                (t) =>
+                    t.deletedAt.isNull() &
+                    t.day.equals(day.iso) &
+                    t.slot.equalsValue(slot),
+              )
+              ..orderBy([
+                (t) => OrderingTerm.asc(t.updatedAt),
+                (t) => OrderingTerm.asc(t.rowId),
+              ]))
+            .get();
+    return mealIsOver(
+      _now(),
+      day,
+      mealTimeOf(usual, {for (final r in own) (r.day, r.slot): r}, day, slot),
+    );
+  }
 
   Future<void> setUsual(MealSlot slot, int minutes) => _db
       .into(_db.appSettings)

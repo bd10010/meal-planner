@@ -67,7 +67,8 @@ class MealTimesScreen extends ConsumerWidget {
                   'You get a reminder ${headsUp.inMinutes} minutes before '
                   "it's time to start cooking, and to prep ahead, thaw and "
                   'preheat.\n'
-                  "To change one day's time, go to Plan → Month.",
+                  "To change one day's time, tap the calendar at the top of "
+                  'Plan.',
             ),
           ),
           if (!on)

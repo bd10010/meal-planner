@@ -457,6 +457,36 @@ class PantryRepository {
     }
   }
 
+  /// The meal [mealId] took its food already and is now for more or fewer:
+  /// takes what it uses now instead (D-455). One that took nothing (none
+  /// was at home then) still takes nothing.
+  Future<void> takeAgainFor(String mealId) async {
+    if (!await tookFor(mealId)) return;
+    await putBackFor(mealId);
+    await takeFor(mealId);
+  }
+
+  /// The made meal [mealId] was deleted and is back: takes its food again if
+  /// deleting it had put that back. One that never took any still doesn't,
+  /// whatever was bought since (D-455).
+  Future<void> restoredFor(String mealId) async {
+    if (await tookFor(mealId)) return;
+    final before =
+        await (_db.select(_db.pantryUses)
+              ..where((u) => u.mealId.equals(mealId))
+              ..limit(1))
+            .get();
+    if (before.isNotEmpty) await takeFor(mealId);
+  }
+
+  /// Whether what [mealId] used is off the pantry.
+  Future<bool> tookFor(String mealId) async =>
+      (await (_db.select(_db.pantryUses)
+                ..where((u) => u.mealId.equals(mealId) & u.deletedAt.isNull())
+                ..limit(1))
+              .get())
+          .isNotEmpty;
+
   /// Puts back what [takeFor] took for [mealId] (the meal is no longer
   /// made). An item it used up comes back, unless it was thrown out since.
   Future<void> putBackFor(String mealId) async {

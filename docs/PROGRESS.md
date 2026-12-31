@@ -8,12 +8,12 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ## Status as of 2026-12-30, night (session "Adding missing simple foods to meal plan": Plan's "+" finds any food; D-445, L-445)
 - **The owner:** "i dont see certain things from simple foods, like butter... i want ability to add everything i ate".
-- **Where:** branch **`phase-1am-add-any-food`**, worktree **`B:\Personal\Meal-Plan_anyfood`**, from `main` at `0a89e8e`. **No schema or server change** (v27). For round 5; the combining session merges it (D-330).
+- **Where:** branch **`phase-1am-add-any-food`**, worktree **`B:\Personal\Meal-Plan_anyfood`**, from `main` at `0a89e8e`, with round 5 (`fe3928a`) merged in. **No schema or server change** (v27). It goes in next; the combining session merges it (D-330).
 - **What:** D-445. Code: `lib/features/plan/dish_picker.dart`, `lib/domain/nutrition/usual_serving.dart`, `OwnFoodRepository.addBuiltIn`, `Food.boughtAs` (used in `useOwnFoods`).
-- **Tests:** @@TESTS@@
-- **Seen as pictures from a widget test:** @@PICS@@ **Not on the emulator or the phone.**
+- **Tests:** all **1561** passed with round 5 merged in (`python tool/run_tests.py`, 337 s). Format clean; analyze clean on `lib/features/plan`, `lib/domain`, `lib/data` and `test` (the whole of `lib/features` at once crashed again, L-310).
+- **Seen as pictures from a widget test:** the picker empty, with "butter", "rice" and a name that is nowhere, and the plan after, in Matcha light, dark and at text size 1.5. (⅓ is an empty box there: the test has no fallback font. Look at White rice on the emulator.) **Not on the emulator or the phone.**
 - **To look at on the emulator:** Plan → a meal's "+" → type "butter", tap it, Done: "1 tbsp (14 g) · 100 kcal" on the plan; tap it there, change the amount. Undo, then More → Foods: Butter isn't under the simple foods. "eggs", "rice", "milk". A made-up name → "Add … as a new food" → Save. The search with the keyboard up.
-- **Next steps:** round 5, the phone with the owner's OK, the owner's try.
+- **Next steps:** the merge, the phone with the owner's OK, the owner's try.
 - **Merge message:**
   ```
   Merge phase-1am-add-any-food: Plan's "+" finds any food
@@ -22,6 +22,53 @@ enough on their own: you shouldn't need an earlier session's transcript.
   each added at a usual serving with one tap, and drinks. A food that
   isn't there can be typed in on the spot. An own food without a price
   goes by the built-in food of the same name. No schema change. D-445.
+  ```
+
+## Status as of 2026-12-30, 19:55 (session "Merging pending changes", the combining session: round 5 is in `main`, not on the phone; D-330)
+- **Round 5 is in `main`** (built and tested as `4f446cf` on `combined-2026-12-30d`; still **schema v27**, no server change): the owner can leave a shared plan (D-435), Plan's List | Month switch as two icons (D-450), made meals leave the shopping list (D-455). Save's arrow (D-440) was in `main` already.
+- **Tests:** all **1552** passed (`python tool/run_tests.py`, 305 s); format clean; analyze clean in pieces (`dart analyze lib/features` as a whole crashed again, L-310: four pieces of it are clean).
+- **One conflict in code:** the Shared tab's app bar in `plan_screen.dart` now has `_actions(menu: SharedPlanMenu(…))`, the new switch with the new menu in it.
+- **Tried on the emulator** (light, Matcha): List and Month and back with taps on the same spot; ▾ on Shared, a plan's ⋮, Leave plan's question (cancelled); an egg added to today's breakfast in the evening ("as already eaten", not on the list), another with Not yet (on the list, 1); a bagel marked Made (5 to buy became 4); New recipe → Save ▾ shows "Save as a version of…". No errors in the log.
+- **Not tried on a device:** really leaving a plan (Test Plan 1 is shared with the owner's own account), "Who takes over?" with three people, picking a dish under Save ▾, dark mode and large text.
+- **The emulator has this build** (x86_64, code 4001, SHA-1 `78b39b5e…f801`). Left there by the test: two hard-boiled eggs and a made bagel in Wed 30's breakfast.
+- **The phone** still has rounds 3 and 4. The arm64 APK of this round is in `B:\Personal\Meal-Plan_combined\build\app\outputs\flutter-apk\` (`app-arm64-v8a-release.apk`): install it with the owner's OK.
+- **Seen, not fixed (older than this round):** the shopping list calls 2% milk "2 milk" (the % is lost from the name).
+- **Not in this round:** `phase-1am-add-any-food` (D-445, `B:\Personal\Meal-Plan_anyfood`), still uncommitted. It goes next; it changes `add_meal.dart` as D-455 does (how to merge: the section "Eggs logged in plan…").
+- The unmerged branches of Dec 21 and 22 (`phase-1n`, `1p`, `1u`, `1w`, `1x`, `1y`, `1aa`, `1ab`) differ from `main` only by old notes in the docs: nothing to merge.
+
+## Status as of 2026-12-30, night (session "List/month toggle on plan screen": the switch is two icons at the right; D-450)
+- **Where:** branch **`phase-1an-plan-view`**, worktree **`B:\Personal\Meal-Plan_planview`**, from `main` at `0a89e8e`. **No schema or server change** (v27). Doc numbers D-450 to D-454 and L-450 to L-454 (only D-450 used). 445 to 449 were left for `phase-1am-add-any-food`.
+- **What:** D-450. Code: `PlanViewSwitch` and `_actions` in `lib/features/plan/plan_screen.dart`.
+- **Tests:** all 1537 passed (`python tool/run_tests.py`, 484 s with another session testing too). Analyze and format clean on the changed files.
+- **Seen as pictures from a widget test:** Matcha light, dark and at text size 1.5; Original light and dark. **Not on the emulator or the phone.**
+- **When merging:** tests that tapped `SegmentedButton<PlanView>` or `find.text('List')` on Plan now use `planView('List')` from `test/helpers.dart`.
+- **To look at on the emulator:** Plan: tap the calendar icon, then the same spot again. Month → › → Today. Shared, both views. Hold a dish: the selection bar covers the switch, as before.
+- **Next steps:** the merge into `main`, the phone with the owner's OK (split build, v27), the owner's try.
+- **Merge message:**
+  ```
+  Merge phase-1an-plan-view: Plan's List | Month switch at the right
+
+  The switch beside the title is now two icons in a light pill at the
+  right of the bar, before the menu. Tapping the same spot goes back and
+  forth. No schema change. D-450.
+  ```
+
+## Status as of 2026-12-30, night (session "Eggs logged in plan auto-added to shopping list": made meals leave the shopping list; D-455)
+- **The owner** ate two eggs, added them to today's plan, and the list wanted to buy them. They said yes to both parts of D-455; they haven't tried them.
+- **Where:** branch **`phase-1ao-eaten-meals`**, worktree **`B:\Personal\Meal-Plan_eaten`**, from `main` at `25e36f4`. **No schema or server change** (v27). Doc numbers D-455 to D-459 and L-455 to L-459 (only D-455 used). Not merged, not on a device.
+- **What:** D-455. Code: `shoppingRowsProvider`, `ShoppingRow._shownOf` and `ShoppingRows.allMade` (`shopping_providers.dart`), `_markEaten` and `_sayEaten` (`add_meal.dart`), `mealIsOver` (`meal_reminders.dart`), `MealTimeRepository.isOver`, `PantryRepository.takeAgainFor` and `restoredFor`, `PlanRepository` (`changeRecipe`, `setServings`, `setPortion`, `deleteMeal`, `restoreMeals`).
+- **Tests:** all 1546 passed (`python tool/run_tests.py`, 342 s). Analyze (in pieces, L-310) and format clean. Two older breakfast tests in `plan_test.dart` now run at 8 am (`pumpPlanEarly`): at noon, what's added to breakfast is already eaten.
+- **When merging:** `phase-1am-add-any-food` changes `add_meal.dart` too: it adds the same `flutter_riverpod` import and a `ProviderScope.containerOf` read (keep one container, read both providers), and its Undo also deletes the foods it saved (`madeFoodId`). Keep that in the Undo branch; "Not yet" keeps the dishes, so it keeps those foods.
+- **To look at on the emulator:** after 9 am, Plan → today's breakfast "+" → a simple food → Done: "… as already eaten", the dish says Made, and Shopping doesn't have it. "Not yet": it's planned, and on the list. Then on a meal still to come: Made takes its items off the list, ticked ones stay. The message's length at text size 1.5.
+- **Next steps:** the merge, the emulator, the phone with the owner's OK, the owner's try.
+- **Merge message:**
+  ```
+  Merge phase-1ao-eaten-meals: made meals leave the shopping list
+
+  The list no longer buys for meals marked Made. A dish added to a meal
+  that's over is marked Made at once, with "Not yet" to plan it instead.
+  Changing or deleting a made dish keeps the pantry right. No schema
+  change. D-455.
   ```
 
 ## Status as of 2026-12-30, night (session "Save button dropdown for recipe versions": Save has an arrow with "Save as a version of…"; D-440)
@@ -40,6 +87,23 @@ enough on their own: you shouldn't need an earlier session's transcript.
   recipe as its next version. No schema change. D-440.
   ```
 
+## Status as of 2026-12-30, night (session "Leaving a shared plan": the owner can leave, a ⋮ on every shared plan; D-435)
+- **Where:** branch **`phase-5l-leave-own-plan`** (pushed), worktree **`B:\Personal\Meal-Plan_leave`**, from `main` at `e455f46`. **No schema or server change.**
+- **What:** Leave plan for a plan's owner, who hands it over on the way out; Plan → Shared → ▾ has a ⋮ on each plan. All of it in D-435.
+- **Code:** `SharedPlanMenu`, `runSharedPlanAction` and `leavePlanInteractive` in `lib/features/plan/shared/shared_sheets.dart`; `SharedPlanRepository.leave(newOwner:)`.
+- **Tests:** the full suite passed (1540, 6 of them new), analyze is clean (in pieces, L-310), and the list, its menu and both questions were looked at as pictures from widget tests. **Not on the emulator or the phone.**
+- **To look at on a device:** ▾ on Shared, a ⋮ on a plan that isn't the one shown; leaving your own plan with one other person and with two (needs the real server and a second account).
+- **Next steps:** the combined build (D-330; `phase-1al-save-menu`, which only touches the recipe editor, is being built at the same time), `main`, the phone with the owner's OK.
+- **Doc numbers:** D-435 is used; D-436 to D-439 and L-435 to L-439 are this branch's and free. `phase-1al-save-menu` has 440 to 444 of both. **The next free ones are D-445 and L-445.**
+- **Merge message:**
+  ```
+  Merge phase-5l-leave-own-plan: the owner can leave a shared plan
+
+  Leave plan hands the plan to someone else on the way out. Each plan
+  in the list of shared plans has a menu with its options. No schema or
+  server change. D-435.
+  ```
+
 ## Status as of 2026-12-30, 18:30 (session "Resume merging and building changes", the combining session: rounds 3 and 4 are in `main` and on the phone; D-330)
 - **Round 4 is in `main`** (`70574e6`, **schema v27**, **1534 tests**, all passed on `601fc2d`, the same code): meal formulas (D-415) and plans that use the food at home (D-420). Round 3 (`7523b6d`, v26, 1457 tests) was before it: clear names, no help cards, receipt prices, the new look. The sections below that call these "waiting" are out of date; their names for screens are the new ones (D-405).
 - **Fixed while combining round 4:** Swap's suggested formula looks at the food at home too (`_suggestFormula` in `plan_editor.dart`), and leftovers are never planned into a meal whose main dish is formulas only (`takesLeftovers` in `planner.dart`). `test/domain/formulas_home_food_test.dart` covers both.
@@ -49,7 +113,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **On the phone since 2026-12-30 18:41, with the owner's OK:** rounds 3 and 4 (the build of `601fc2d`, SHA-1 `03c84745…fe37`, v27). It opens on the owner's data without errors. Only builds with v27 or later can go on now. The owner hasn't tried it yet.
 - **The emulator has the same build** (x86_64, code 4001, v27), with a test plan for Wed 30 to Sun 3, a leftover pad thai, and Plan settings changed by the test (Food you have: As much as possible).
 - **Server: everything is applied, `20261231000000_food_prices.sql` too** (2026-12-30, with the owner's OK, sharing on by default). Trial rolled back first (24 checks), then live: all 10 files in `supabase/checks/` pass (514 checks), `db advisors` shows only the usual kind of warning. Tried from the emulator: its test receipt's 6 prices arrived, and turning off Account → Share my food prices took them away again. It's left off there, so test prices don't count. Not seen yet: other people's prices in the app (needs two other people who bought the same food).
-- **Next free doc numbers: D-445 and L-445** (435 to 439: leaving a shared plan, `phase-5l-leave-own-plan`; 440 to 444: Save's arrow). CLAUDE.md points here. Taken: everything up to D-306 and L-314 (L-311 is free), D-307 and L-315 to L-319 (tile counts), D-310 to D-319 and L-320 to L-329 (5e), D-320 to D-329 and L-330 to L-339 (Boards), D-330, and 340 to 434 for both, in the blocks in the table above and: clear names 405 to 409 (`phase-1ah-clear-names`, being built), receipt prices 410 to 414 (`phase-5k-receipt-prices`, being built), meal formulas 415 to 419 (`phase-1ai-meal-formulas`, being built), planning around food at home 420 to 424 (`phase-2d-plan-home-food`, being built), no help cards 425 to 429 (`phase-1aj-no-help-cards`, being built), new look 430 to 434 (`phase-1ak-new-look`, being built), friends menu 340 to 344, plan invites 345 to 349, leftovers 350 to 354, recipes from photos 355 to 359, post photos 360 to 364.
+- **Next free doc numbers: D-460 and L-460** (435 to 439: leaving a shared plan, `phase-5l-leave-own-plan`; 440 to 444: Save's arrow; 445 to 449: adding any food, `phase-1am-add-any-food`; 450 to 454: Plan's List | Month switch, `phase-1an-plan-view`; 455 to 459: made meals and the shopping list, `phase-1ao-eaten-meals`). CLAUDE.md points here. Taken: everything up to D-306 and L-314 (L-311 is free), D-307 and L-315 to L-319 (tile counts), D-310 to D-319 and L-320 to L-329 (5e), D-320 to D-329 and L-330 to L-339 (Boards), D-330, and 340 to 434 for both, in the blocks in the table above and: clear names 405 to 409 (`phase-1ah-clear-names`, being built), receipt prices 410 to 414 (`phase-5k-receipt-prices`, being built), meal formulas 415 to 419 (`phase-1ai-meal-formulas`, being built), planning around food at home 420 to 424 (`phase-2d-plan-home-food`, being built), no help cards 425 to 429 (`phase-1aj-no-help-cards`, being built), new look 430 to 434 (`phase-1ak-new-look`, being built), friends menu 340 to 344, plan invites 345 to 349, leftovers 350 to 354, recipes from photos 355 to 359, post photos 360 to 364.
 
 ## Status as of 2026-12-30, evening (session "Meal formulas": meals built from parts, which plans fill in; D-415, L-415)
 - **The owner:** "implement meal formulas" (D-105's plan, not built until now).
