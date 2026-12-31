@@ -1134,3 +1134,9 @@ Rules written on ideal line positions passed at once. Real recognition then show
 **Root cause:** `MaterialApp` blends the old theme into the new one. The styles from L-430's merge have `inherit: false`; a plain `ThemeData.textTheme`'s have `inherit: true`.
 **Fix:** `ThemeData.textTheme` gets the styles without the merge; only the parts' own styles get the merged ones.
 **Rule:** a theme that can be changed in the app is tested by changing it, through every look and back. Opening the app in each one doesn't show this.
+
+## L-445 (2026-12-30) Drinks couldn't be added to a meal by hand: a list made for one purpose was used for another
+**Symptom:** the Plan tab's "+" never showed milk, juice or any other drink, since drinks became single items (D-210). No test noticed.
+**Root cause:** the dish picker took its simple foods from `watchSideChoices`, the list for a recipe's suggested sides. When drinks were left out of sides, they went from the picker as well.
+**Fix:** the picker reads `itemFoodsProvider`, which has every own food.
+**Rule:** before narrowing a shared list, look up everything that uses it. "What can go with a recipe" and "what somebody can have eaten" are different lists.

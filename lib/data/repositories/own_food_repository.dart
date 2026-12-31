@@ -1,8 +1,10 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/nutrition/food.dart';
 import '../../domain/nutrition/food_match.dart';
 import '../../domain/nutrition/own_food.dart';
 import '../../domain/nutrition/serving_nutrition.dart';
+import '../../domain/nutrition/usual_serving.dart';
 import '../../domain/recipes/recipe_draft.dart';
 import '../db/database.dart';
 import 'recipe_repository.dart';
@@ -164,6 +166,25 @@ class OwnFoodRepository {
     await _db.into(_db.ownFoods).insertOnConflictUpdate(_row(food, id, _now()));
     await publish();
     return id;
+  }
+
+  /// One of the app's own foods, put on a meal (D-445): saved as a simple
+  /// food called [name] at its usual serving, unless there's one of that
+  /// name already. Returns its item recipe's id, and the new food's id
+  /// ([madeFoodId]; null when it was there), to take it back with.
+  Future<({String recipeId, String? madeFoodId})> addBuiltIn(
+    Food food, {
+    required String name,
+  }) async {
+    final key = sameNameKey(name);
+    final have = (await all())
+        .where((f) => !f.isRestaurant && sameNameKey(f.name) == key)
+        .firstOrNull;
+    final id = have?.id ?? await save(simpleFoodOf(food, name: name));
+    return (
+      recipeId: (await sideItemOf(id))!.id,
+      madeFoodId: have == null ? id : null,
+    );
   }
 
   /// Adds each of [foods] whose name isn't a saved one's (any case), all

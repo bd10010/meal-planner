@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
 import '../../domain/planner/day.dart';
@@ -40,6 +41,10 @@ Future<void> addMealInteractive(
       : (day!, slot);
   if (when == null || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
+  final foods = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(ownFoodRepositoryProvider);
   final meal = mealName(when.$1, when.$2, today);
   if (recipeId == null) {
     // As many dishes as the meal has: a main, sides, single items (D-121).
@@ -56,7 +61,11 @@ Future<void> addMealInteractive(
       messenger,
       addedText(added, meal),
       actionLabel: 'Undo',
-      onAction: () => repo.deleteMeals([for (final a in added) a.mealId]),
+      onAction: () async {
+        await repo.deleteMeals([for (final a in added) a.mealId]);
+        // And the simple foods it saved for them (D-445).
+        await foods.deleteAll([for (final a in added) ?a.madeFoodId]);
+      },
     );
     return;
   }

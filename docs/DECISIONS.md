@@ -2364,3 +2364,17 @@ The "+" on each empty meal and the Plan meals button are right there.
 - **The arrow is only on a new recipe that isn't a version yet:** not when editing a saved one, and not from Add a version.
 - **Unchanged:** the card "You already have Chili. Add this as its version B?" when the name matches.
 **Claude's choices:** saving on the pick, and the case with nothing filled in.
+
+## D-445 (2026-12-30) The Plan tab's "+" finds any food, not only recipes and saved simple foods (extends D-121, D-250; no schema or server change)
+**The owner:** "when i am adding food that i ate to lets say todays mealplan … i dont see certain things from simple foods, like butter... i want ability to add everything i ate".
+The dish picker (D-121) listed recipes, takeout and the owner's saved simple foods. The 625 foods built into the app were only in More → Foods and the Month view's "+", and drinks were in none of the picker's lists (it used the list for sides, which leaves them out, D-210).
+- **A search finds the app's own foods too**, under "More foods" ("Foods" when no simple food matches), between the simple foods and the recipes: the best 4, then "Show N more", so recipes stay in reach. Best first: the food called just that, then names that start with it, then shorter ones; the cooked form right after the raw one ("Rice", "Cooked rice"). "eggs" finds Egg. A food found by another name goes by that name ("Tilapia", not White fish).
+- **One tap adds it at a usual serving** ("1 tbsp (14 g) · 100 kcal"): `lib/domain/nutrition/usual_serving.dart`, a rule for each group of foods and a list of exceptions, all 625 read through. The amount is changed as for any simple food: tap it on the plan (D-260).
+- **It becomes a simple food** (an own food with its item recipe, D-108), so the plan, amounts, log and shopping list work as they do for the rest, and next time it's under Simple foods. Ticked for no meal, so plans never pick it. A second tap, or Undo, takes the new simple food back too.
+- **Drinks are listed** with the simple foods.
+- **"Add “…” as a new food"** at the end of every search: the food's page with the name filled in; once saved, it's on the meal. Calories can be left blank (D-241).
+- **An own food with no price, called exactly what a built-in food is called, now costs what that one costs** (`Food.boughtAs`; before, nothing, D-104). So a saved Butter doesn't make every recipe with butter free, and receipts still move its price (D-410). It takes the peel or bone share and the canned form as well, so recipes count as before.
+**Claude's choices:** all of the above; the owner asked for the ability, not the way.
+**Rejected:** putting all 625 in the list with nothing typed; food on the plan without a simple food behind it (a second path through the plan, shopping list and log).
+**Known effect:** food added for today goes on the shopping list if it isn't bought or at home, as any planned food does.
+**Revisit if:** the list of simple foods gets long from one-time foods; the owner wants to type "2 tbsp butter" here, as in the Month view; or wants this in Suggested sides and Meal formulas too.
