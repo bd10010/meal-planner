@@ -6,6 +6,22 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-30, night (session "Save button dropdown for recipe versions": Save has an arrow with "Save as a version of…"; D-440)
+- **Where:** branch **`phase-1al-save-menu`** (pushed), worktree **`B:\Personal\Meal-Plan_savemenu`**, from `main` at `e455f46`. **No schema or server change** (v27). Doc numbers D-440 to D-444 and L-440 to L-444 (only D-440 used).
+- **What:** D-440. Code: `SaveButton` in `lib/features/recipe_edit/editor_parts.dart`, `_saveAsVersionOf` in `recipe_editor_screen.dart`.
+- **Tests:** all 1537 passed (`python tool/run_tests.py`, 360 s). After that only the menu moved 8 dp down; the 7 test files that open the editor passed again (58 tests). Analyze and format clean on the changed files.
+- **Seen as pictures from a widget test:** Matcha light and dark, Original, text size 1.5 (the title "New recipe" is cut short there). **Not on the emulator or the phone.**
+- **To look at on the emulator:** Recipes → + → New recipe, type a name: Save ▾ → Save as a version of… → a dish → its page with the new version chosen. The same after importing a link. The arrow with the keyboard up.
+- **Next steps:** the merge (alone or in the next combined build, D-330), the phone with the owner's OK, the owner's try.
+- **Merge message:**
+  ```
+  Merge phase-1al-save-menu: Save as a version of… in the Save button
+
+  A new recipe's Save button has an arrow with "Save as a version of…",
+  in place of the text button under the name. Picking the dish saves the
+  recipe as its next version. No schema change. D-440.
+  ```
+
 ## Status as of 2026-12-30, 18:30 (session "Resume merging and building changes", the combining session: rounds 3 and 4 are in `main` and on the phone; D-330)
 - **Round 4 is in `main`** (`70574e6`, **schema v27**, **1534 tests**, all passed on `601fc2d`, the same code): meal formulas (D-415) and plans that use the food at home (D-420). Round 3 (`7523b6d`, v26, 1457 tests) was before it: clear names, no help cards, receipt prices, the new look. The sections below that call these "waiting" are out of date; their names for screens are the new ones (D-405).
 - **Fixed while combining round 4:** Swap's suggested formula looks at the food at home too (`_suggestFormula` in `plan_editor.dart`), and leftovers are never planned into a meal whose main dish is formulas only (`takesLeftovers` in `planner.dart`). `test/domain/formulas_home_food_test.dart` covers both.

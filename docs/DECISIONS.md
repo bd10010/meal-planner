@@ -2355,3 +2355,12 @@ The "+" on each empty meal and the Plan meals button are right there.
 **Claude's choices:** the colors and their names, the fonts, and that the new look is on after the update (the owner asked for it; Original is there for not liking it).
 **Rejected:** only a git revert as the way back (the owner would have to ask and wait for an install); wallpaper colors in the new style (they'd undo the picked color pairs; offer it if they miss their wallpaper's color); a new layout ("slightly").
 **Revisit if:** the owner settles on one (the others could go), wants their wallpaper's color in the new style, or never goes back to Original.
+
+## D-440 (2026-12-30) "Save as a version of…" is in an arrow on the Save button (amends D-230; no schema change)
+**The owner:** "when saving a new recipe, the save button should have an arrow that when clicked opens a dropdown option for saving as version of, that way we can get rid of teh original out of place "save as version of" text".
+- **New recipe → Save ▾ → Save as a version of…**: pick the dish and it's saved as its next version, on the new version's page. The text button under the name is gone.
+- **The pick saves** (before, it only marked the recipe and Save was a second tap). The wrong dish: ⋮ → Make it its own recipe.
+- **With nothing filled in yet** there's nothing to save: the recipe only becomes a version ("Version B of Chili", ✕ "Not a version"), and the editor stays open.
+- **The arrow is only on a new recipe that isn't a version yet:** not when editing a saved one, and not from Add a version.
+- **Unchanged:** the card "You already have Chili. Add this as its version B?" when the name matches.
+**Claude's choices:** saving on the pick, and the case with nothing filled in.

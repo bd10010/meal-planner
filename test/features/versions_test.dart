@@ -211,34 +211,98 @@ void main() {
     );
   });
 
-  testWidgets('"Save as a version of…" and Keep separate', (tester) async {
-    final db = await pumpApp(tester);
-    final a = await addRecipe(db, 'Chili');
+  /// Recipes → "+" → New recipe.
+  Future<void> openNew(WidgetTester tester) async {
     await openLibrary(tester);
     await tester.tap(find.byTooltip('Add a recipe'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('New recipe'));
     await tester.pumpAndSettle();
+  }
+
+  /// Save's arrow → "Save as a version of…" → [title].
+  Future<void> saveAsVersionOf(WidgetTester tester, String title) async {
+    await tester.tap(find.byTooltip('More ways to save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save as a version of…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, title));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets("Keep separate, then Save's arrow → Save as a version of… "
+      'saves it as version B', (tester) async {
+    final db = await pumpApp(tester);
+    final a = await addRecipe(db, 'Chili');
+    await openNew(tester);
+    // Only in the arrow's menu, not on the page.
+    expect(find.text('Save as a version of…'), findsNothing);
     await tester.enterText(fieldLabelled('Recipe name'), 'Easy chili');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
-    // Not the same name: kept apart, it saves as it is.
     await tester.tap(find.text('Keep separate'));
     await tester.pumpAndSettle();
-    expect(find.text('Save as a version of…'), findsOneWidget);
 
+    await saveAsVersionOf(tester, 'Chili');
+    // Saved: on the new recipe's page.
+    expect(tester.widget<ChoiceChip>(chip('B')).selected, isTrue);
+    final versions = await RecipeRepository(db).versionsOf(a);
+    expect(
+      [for (final v in versions) '${v.letter} ${v.title}'],
+      ['A Chili', 'B Easy chili'],
+    );
+  });
+
+  testWidgets("Save's arrow: backing out of the list saves nothing", (
+    tester,
+  ) async {
+    final db = await pumpApp(tester);
+    final a = await addRecipe(db, 'Chili');
+    await openNew(tester);
+    await tester.enterText(fieldLabelled('Recipe name'), 'Texas red');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More ways to save'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save as a version of…'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Chili'));
-    await tester.pumpAndSettle();
-    expect(find.text('Version B of Chili'), findsOneWidget);
-    // ✕: not a version after all.
-    await tester.tap(find.byTooltip('Not a version'));
-    await tester.pumpAndSettle();
-    expect(find.text('Version B of Chili'), findsNothing);
+    await pressBack(tester);
+    expect(fieldText(tester, fieldLabelled('Recipe name')), 'Texas red');
+    // Save alone still makes a recipe of its own.
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(await RecipeRepository(db).versionsOf(a), isEmpty);
+  });
+
+  testWidgets("Save's arrow with nothing filled in: a version, still to "
+      'fill in; ✕ undoes it', (tester) async {
+    final db = await pumpApp(tester);
+    final a = await addRecipe(db, 'Chili');
+    await openNew(tester);
+    await saveAsVersionOf(tester, 'Chili');
+    expect(find.text('Version B of Chili'), findsOneWidget);
+    expect(await RecipeRepository(db).versionsOf(a), isEmpty);
+    // Already a version: Save is all there is.
+    expect(find.byTooltip('More ways to save'), findsNothing);
+
+    await tester.tap(find.byTooltip('Not a version'));
+    await tester.pumpAndSettle();
+    expect(find.text('Version B of Chili'), findsNothing);
+    expect(find.byTooltip('More ways to save'), findsOneWidget);
+  });
+
+  testWidgets('editing a saved recipe: Save has no arrow', (tester) async {
+    final db = await pumpApp(tester);
+    await addRecipe(db, 'Chili');
+    await openLibrary(tester);
+    await tester.tap(find.text('Chili'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Show menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Save'), findsOneWidget);
+    expect(find.byTooltip('More ways to save'), findsNothing);
   });
 
   testWidgets('⋮ Make a version of… and Make it its own recipe, with Undo', (
