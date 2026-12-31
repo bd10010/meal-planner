@@ -23,6 +23,7 @@ import '../plan/plan_providers.dart';
 import 'chosen_recipes.dart';
 import 'shopping_providers.dart';
 import 'shopping_tab_bar.dart';
+import 'ticked_to_pantry.dart';
 
 /// Shopping → List (D-036): everything the next shopping period's meals
 /// need (D-040), by aisle, worked out from the plan each time. A tap ticks an item; press
@@ -213,6 +214,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                 ),
               ),
             ),
+          if (picks == null) TickedToPantryButton(trip: trip, rows: rows),
           if (rows.staples.isNotEmpty)
             _Staples(
               key: const ValueKey('staples'),

@@ -153,6 +153,10 @@ typedef ReceiptSize = ({double quantity, String? unit});
   return (name: words.join(' '), size: size);
 }
 
+/// Whether what someone typed ("Paper towels") isn't food (D-460).
+bool typedNotFood(String name) =>
+    _notFood(name.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), ' ').trim());
+
 /// Whether [name] has a word or phrase of what isn't food (D-064 layer 2).
 bool _notFood(String name) {
   final padded = ' $name ';

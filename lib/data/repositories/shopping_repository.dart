@@ -297,35 +297,36 @@ class ShoppingRepository {
       _updateItem(id, const ShoppingItemsCompanion(deletedAt: Value(null)));
 
   /// Unticks everything on the trip ending [tripEnd]; returns what was
-  /// ticked, for Undo ([retick]).
-  Future<List<String>> untickAll(Day tripEnd, {String? sharedPlanId}) =>
-      _db.transaction(() async {
-        final ticked =
-            await (_db.select(_db.shoppingItems)..where(
-                  (t) =>
-                      t.deletedAt.isNull() &
-                      _ownRow(t, tripEnd, sharedPlanId) &
-                      t.checkedAt.isNotNull(),
-                ))
-                .get();
-        for (final t in ticked) {
-          await _updateItem(
-            t.id,
-            const ShoppingItemsCompanion(checkedAt: Value(null)),
-          );
-        }
-        return [for (final t in ticked) t.id];
-      });
-
-  /// Ticks the items [ids] again (Undo of [untickAll]).
-  Future<void> retick(List<String> ids) => _db.transaction(() async {
-    for (final id in ids) {
+  /// ticked and when, for Undo ([retick]).
+  Future<Map<String, DateTime>> untickAll(
+    Day tripEnd, {
+    String? sharedPlanId,
+  }) => _db.transaction(() async {
+    final ticked =
+        await (_db.select(_db.shoppingItems)..where(
+              (t) =>
+                  t.deletedAt.isNull() &
+                  _ownRow(t, tripEnd, sharedPlanId) &
+                  t.checkedAt.isNotNull(),
+            ))
+            .get();
+    for (final t in ticked) {
       await _updateItem(
-        id,
-        ShoppingItemsCompanion(checkedAt: Value(DateTime.now())),
+        t.id,
+        const ShoppingItemsCompanion(checkedAt: Value(null)),
       );
     }
+    return {for (final t in ticked) t.id: t.checkedAt!};
   });
+
+  /// Ticks the items again (Undo of [untickAll]), as of when they were:
+  /// ticked anew, they'd be offered to the pantry again (D-460).
+  Future<void> retick(Map<String, DateTime> ticked) =>
+      _db.transaction(() async {
+        for (final MapEntry(key: id, value: at) in ticked.entries) {
+          await _updateItem(id, ShoppingItemsCompanion(checkedAt: Value(at)));
+        }
+      });
 
   /// A period now covers [period]: what you'd already ticked on a shared
   /// plan's own list for its dishes there stays ticked, and what you'd

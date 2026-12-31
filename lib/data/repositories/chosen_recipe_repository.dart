@@ -13,6 +13,7 @@ class ChosenRecipe {
     required this.servings,
     required this.bought,
     required this.ingredients,
+    required this.addedAt,
   });
 
   final String id;
@@ -24,6 +25,9 @@ class ChosenRecipe {
   /// The shopping keys already bought for it.
   final Set<String> bought;
   final List<RecipeIngredient> ingredients;
+
+  /// When it was put on the list.
+  final DateTime addedAt;
 
   String get title => recipe.title;
 
@@ -95,6 +99,7 @@ class ChosenRecipeRepository {
             servings: chosen.servings,
             bought: chosen.bought,
             ingredients: [],
+            addedAt: chosen.createdAt,
           ),
         );
         if (row.readTableOrNull(i) case final line?) one.ingredients.add(line);
