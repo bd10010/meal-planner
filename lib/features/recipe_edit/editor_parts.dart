@@ -7,6 +7,82 @@ import '../../domain/ingredients/ingredient_line_parser.dart';
 import '../../domain/ingredients/scaler.dart';
 import '../common/recipe_photo.dart';
 import '../common/settings_parts.dart';
+import '../common/sheets.dart';
+
+/// The editor's Save. With [onSaveAsVersion] it has an arrow on its right,
+/// which opens a menu with "Save as a version of…" (D-440). [onSave] null:
+/// both are off.
+class SaveButton extends StatelessWidget {
+  const SaveButton({super.key, required this.onSave, this.onSaveAsVersion});
+
+  final VoidCallback? onSave;
+  final VoidCallback? onSaveAsVersion;
+
+  static const _outer = Radius.circular(20);
+  static const _inner = Radius.circular(4);
+
+  @override
+  Widget build(BuildContext context) {
+    final saveAs = onSaveAsVersion;
+    if (saveAs == null) {
+      return FilledButton(onPressed: onSave, child: const Text('Save'));
+    }
+    final c = Theme.of(context).colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FilledButton(
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.only(left: 20, right: 16),
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.horizontal(
+                left: _outer,
+                right: _inner,
+              ),
+            ),
+          ),
+          onPressed: onSave,
+          child: const Text('Save'),
+        ),
+        const SizedBox(width: 2),
+        PopupMenuButton<VoidCallback>(
+          tooltip: 'More ways to save',
+          enabled: onSave != null,
+          position: PopupMenuPosition.under,
+          // Just below the button, not over its edge.
+          offset: const Offset(0, 8),
+          onOpened: unfocus,
+          onSelected: (action) => action(),
+          icon: const Icon(Icons.arrow_drop_down),
+          style: IconButton.styleFrom(
+            // As wide as a finger needs, as tall as Save.
+            fixedSize: const Size(48, 40),
+            padding: EdgeInsets.zero,
+            backgroundColor: c.primary,
+            foregroundColor: c.onPrimary,
+            disabledBackgroundColor: c.onSurface.withValues(alpha: 0.12),
+            disabledForegroundColor: c.onSurface.withValues(alpha: 0.38),
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.horizontal(
+                left: _inner,
+                right: _outer,
+              ),
+            ),
+          ),
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: saveAs,
+              child: const ListTile(
+                leading: Icon(Icons.layers_outlined),
+                title: Text('Save as a version of…'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
 
 /// One step while it's being edited.
 class StepEdit {

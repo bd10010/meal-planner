@@ -153,7 +153,8 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
   String? _titleError;
 
   /// A new recipe is saved as a version of this recipe's dish (D-230):
-  /// from "Add version", "Add as version D" or "Save as a version of…".
+  /// from "Add version", "Add as version D" or Save's arrow, "Save as a
+  /// version of…" (D-440).
   String? _versionOf;
   String _versionOfTitle = '';
   String _versionLetter = '';
@@ -546,14 +547,19 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
     });
   }
 
-  Future<void> _pickVersionOf() async {
-    unfocus();
+  /// Save's arrow → "Save as a version of…" (D-440): picks the dish, then
+  /// saves. With nothing filled in yet there's nothing to save: the recipe
+  /// only becomes a version, and the editor stays open.
+  Future<void> _saveAsVersionOf() async {
+    final blank = !_prefilled && !widget.copy && _snapshot() == _savedSnapshot;
     final card = await pickRecipe(context, title: 'A version of…');
-    if (card != null && mounted) await _setVersionOf(card.id);
+    if (card == null || !mounted) return;
+    await _setVersionOf(card.id);
+    if (!blank && mounted && _versionOf == card.id) await _save();
   }
 
-  /// For a new recipe, under its name: which dish it's a version of, the
-  /// offer to make it one, or "Save as a version of…" (D-230).
+  /// For a new recipe, under its name: which dish it's a version of, or the
+  /// offer to make it one (D-230).
   List<Widget> _versionParts(ThemeData theme) {
     final on = theme.colorScheme.onSecondaryContainer;
     Widget card(Widget child) => Card(
@@ -624,16 +630,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
         ),
       ];
     }
-    return [
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          icon: const Icon(Icons.layers_outlined),
-          label: const Text('Save as a version of…'),
-          onPressed: _pickVersionOf,
-        ),
-      ),
-    ];
+    return const [];
   }
 
   static const _nameTaken = 'You already have a recipe with this name';
@@ -1005,9 +1002,12 @@ class _RecipeEditorState extends ConsumerState<RecipeEditorScreen> {
           actions: [
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: FilledButton(
-                onPressed: original == null || _saving ? null : _save,
-                child: const Text('Save'),
+              child: SaveButton(
+                onSave: original == null || _saving ? null : _save,
+                // Only a new recipe that isn't a version yet (D-440).
+                onSaveAsVersion: widget.recipeId == null && _versionOf == null
+                    ? _saveAsVersionOf
+                    : null,
               ),
             ),
           ],
