@@ -931,6 +931,149 @@ void main() {
     expect(inDay('Today · Tue 15 Dec', 'Yogurt'), findsOneWidget);
   });
 
+  /// Opens today's breakfast's "+" and types [query] in its search.
+  Future<void> searchBreakfast(WidgetTester tester, String query) async {
+    await tester.tap(
+      find.descendant(
+        of: dayColumn('Today · Tue 15 Dec'),
+        matching: find.byTooltip("Add today's breakfast"),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(TextField),
+      ),
+      query,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapInSheet(WidgetTester tester, Finder what) async {
+    await tester.ensureVisible(what);
+    await tester.pumpAndSettle();
+    await tester.tap(what);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets("the dish picker finds the app's own foods (D-445): a tap adds "
+      'butter and keeps it as a simple food, a second takes both back, and so '
+      'does Undo', (tester) async {
+    final db = await pumpPlanEarly(tester);
+    await addPeriod(db, 14, 20);
+    await addRecipe(db, 'Butter chicken');
+    final foods = OwnFoodRepository(db);
+    await tester.pumpAndSettle();
+    await searchBreakfast(tester, 'butter');
+    final butter = find.byKey(const ValueKey('food-Butter'));
+    Finder within(String text) =>
+        find.descendant(of: butter, matching: find.text(text));
+    expect(within('1 tbsp (14 g) · 100 kcal'), findsOneWidget);
+    // The recipe is still in reach, below only the best few foods.
+    expect(find.textContaining(RegExp(r'^Show \d+ more$')), findsOneWidget);
+
+    await tapInSheet(tester, butter);
+    expect((await liveMeals(db)), hasLength(1));
+    expect((await foods.all()).single.name, 'Butter');
+    // Still in its place, ticked; not listed a second time.
+    expect(
+      find.descendant(of: butter, matching: find.byIcon(Icons.check_circle)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Butter'),
+      ),
+      findsOneWidget,
+    );
+
+    await tapInSheet(tester, butter);
+    expect(await liveMeals(db), isEmpty);
+    expect(await foods.all(), isEmpty);
+
+    await tapInSheet(tester, butter);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text("Added Butter to today's breakfast"), findsOneWidget);
+    expect(inDay('Today · Tue 15 Dec', 'Butter'), findsOneWidget);
+    expect(
+      inDay('Today · Tue 15 Dec', '1 tbsp (14 g) · 100 kcal'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(await liveMeals(db), isEmpty);
+    expect(await foods.all(), isEmpty);
+  });
+
+  testWidgets('the dish picker lists drinks too, and a food that is nowhere '
+      'can be typed in (D-445)', (tester) async {
+    final db = await pumpPlanEarly(tester);
+    await addPeriod(db, 14, 20);
+    await OwnFoodRepository(db).save(
+      OwnFood(
+        id: '',
+        name: 'Orange juice',
+        per: parseFoodAmount('1 cup (249 g)')!,
+        kcal: 122,
+        course: ItemCourse.drink,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await searchBreakfast(tester, '');
+    await tapInSheet(
+      tester,
+      find.widgetWithText(ListTile, 'Orange juice').first,
+    );
+    expect(await liveMeals(db), hasLength(1));
+
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(TextField),
+      ),
+      'Zorblax stew',
+    );
+    await tester.pumpAndSettle();
+    await tapInSheet(tester, find.text('Add “Zorblax stew” as a new food'));
+    expect(find.text('New food'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Serving size'),
+      '1 bowl',
+    );
+    await tester.pumpAndSettle();
+    await tapInSheet(tester, find.widgetWithText(FilledButton, 'Save'));
+    expect(await liveMeals(db), hasLength(2));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text("Added Orange juice and Zorblax stew to today's breakfast"),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('butter added after breakfast is already eaten (D-455); "Not '
+      'yet" plans it and keeps the simple food (D-445)', (tester) async {
+    final db = await pumpPlan(tester);
+    await addPeriod(db, 14, 20);
+    await tester.pumpAndSettle();
+    await searchBreakfast(tester, 'butter');
+    await tapInSheet(tester, find.byKey(const ValueKey('food-Butter')));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text("Added Butter to today's breakfast as already eaten"),
+      findsOneWidget,
+    );
+    expect((await liveMeals(db)).values.single.status, MealStatus.made);
+    await tester.tap(find.text('Not yet'));
+    await tester.pumpAndSettle();
+    expect((await liveMeals(db)).values.single.status, MealStatus.planned);
+    expect((await OwnFoodRepository(db).all()).single.name, 'Butter');
+  });
+
   testWidgets("the dish picker: restaurant food's places as chips; a "
       'chip lists its foods; one tap adds it under its full name (D-180)', (
     tester,

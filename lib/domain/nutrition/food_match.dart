@@ -144,11 +144,7 @@ void useOwnFoods(List<Food> foods) {
   foods = [
     for (final f in foods)
       switch (_phrases[matchWords(f.match.firstOrNull ?? '').join(' ')]) {
-        // No calories of its own: the table's food of that name counts
-        // for it (D-241).
-        final i? when !f.hasNumbers =>
-          f.withMeasuresFrom(foodTable[i]).withNumbersFrom(foodTable[i]),
-        final i? => f.withMeasuresFrom(foodTable[i]),
+        final i? => _borrow(f, foodTable[i]),
         null => f,
       },
   ];
@@ -166,6 +162,16 @@ void useOwnFoods(List<Food> foods) {
   _ownPhrases = phrases;
   _ownLongest = longest;
   _ownById = {for (final f in foods) f.id: f};
+}
+
+/// [own] with what it lacks from [table], the food of the same name: its
+/// measures; with no calories typed in, its numbers (D-241); with no price,
+/// what it costs now (D-445).
+Food _borrow(Food own, Food table) {
+  var f = own.withMeasuresFrom(table);
+  if (!f.hasNumbers) f = f.withNumbersFrom(table);
+  if (!f.priced) f = f.boughtAs(atPriceNow(table));
+  return f;
 }
 
 /// The table's foods whose price receipts have changed, at that price, by

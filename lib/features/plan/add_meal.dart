@@ -45,10 +45,9 @@ Future<void> addMealInteractive(
       : (day!, slot);
   if (when == null || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
-  final times = ProviderScope.containerOf(
-    context,
-    listen: false,
-  ).read(mealTimeRepositoryProvider);
+  final container = ProviderScope.containerOf(context, listen: false);
+  final times = container.read(mealTimeRepositoryProvider);
+  final foods = container.read(ownFoodRepositoryProvider);
   final meal = mealName(when.$1, when.$2, today);
   if (recipeId == null) {
     // As many dishes as the meal has: a main, sides, single items (D-121).
@@ -70,7 +69,11 @@ Future<void> addMealInteractive(
       messenger,
       addedText(added, meal),
       actionLabel: 'Undo',
-      onAction: () => repo.deleteMeals(ids),
+      onAction: () async {
+        await repo.deleteMeals(ids);
+        // And the simple foods it saved for them (D-445).
+        await foods.deleteAll([for (final a in added) ?a.madeFoodId]);
+      },
     );
     return;
   }
