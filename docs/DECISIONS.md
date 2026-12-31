@@ -17,6 +17,7 @@ Entry format:
 ---
 
 ## D-001 (2026-12-14) Flutter, Android only for now
+**"Android only" is over: D-470** (an iPhone version for the owner's family).
 **Decision:** Build with Flutter/Dart for Android (Samsung Galaxy S25 FE). Only the `android` platform folder is created.
 **Why:** Flutter 3.38.7, Java 17 and Android SDK 36 were already installed and are proven on this PC by the Reminders app. A single codebase can add iOS later, which matters once friends share recipes (D-005). Mature packages exist for local DB, OCR, notifications and calendars.
 **Rejected:** native Kotlin/Compose (Android only; an iPhone version would mean a rewrite).
@@ -1732,6 +1733,7 @@ Entry format:
 **Revisit if:** the owner wants 5d before 5c, or a different piece first.
 
 ## D-274 (2026-12-27) Getting the app to friends: an APK file, one key, Google's 2027 rules
+**"iPhones can't install it": superseded by D-470** (the family's iPhones, free, from a Mac).
 **Decision:**
 - **An APK file the owner sends**, as they said.
   - Always the same `applicationId` and signing key (D-003), so a new file installs over the old one and keeps the data.
@@ -2428,3 +2430,22 @@ The dish picker (D-121) listed recipes, takeout and the owner's saved simple foo
 **Claude's choices:** all of the above but the button itself.
 **Rejected:** a list to check first (a tap more; Undo and the pantry's swipes do the same); the button at the top (it would push the list down under a finger at the first tick); a schema column for "put away".
 **Revisit if:** the owner doesn't find it at the bottom of a long list, wants to pick items first, or non-food gets in.
+
+## D-470 (2026-12-31) An iPhone version for the owner's family, installed free from their Mac (amends D-001, D-274)
+**The owner:** "i would like to go ahead and see if we can get an iphone version working that i can put on my family members phone so they can start using - this is something i do want to start soon". The app stores come later: "i dont want to start app store stuff now". Their answers:
+- **Free, with a cable every week**, not Apple's $99 a year. The family has iPhones and a Mac.
+- **"literally whole app"** has to work before the family starts: signing in and sharing, timers and reminders, scanning, sharing from Safari.
+- Whether everyone has a Google account: not sure. So Google sign-in stays the only one (Sign in with Apple needs the $99 account; a Google account is free to make).
+
+**Decision:**
+- **A free Apple account's limits:** an app stops opening 7 days after it was installed, until it's installed again (the data stays); 3 iPhones; 3 apps on each.
+- **App id `com.personal.mealplanner.family`**, always signed by the same Apple account. Changing either, or deleting the app, loses the recipes on that iPhone. A store version later gets another id, and the data moves by backup (1g, to be built before that).
+- **iPhone only, iOS 15.5 or later** (ML Kit's text reading needs it).
+- **Pictures from a simulated iPhone on GitHub's Mac** (`.github/workflows/ios.yml`), as there's no Mac here. It runs only on a push to `ios-build`, and leaves its pictures and log on `ios-results`, so `git fetch` is enough (D-011). About 190 free minutes a month; GitHub says it stops there when no card is on file.
+- **`tool/ios/install.command`** on the family Mac gets the newest code, builds and installs.
+- **Two Flutters:** Android stays on this PC's 3.38.7 (shared with Reminders). The iPhone builds use 3.50.4, as Xcode 27 needs a newer one; a copy is in `B:/Personal/MealPlanner_Tools/flutter_ios`. The code has to be clean and pass its tests on both.
+- **On an iPhone** a timer has no countdown notification (iOS has none that counts by itself), only its alert at the end. A finished timer stays in the app until Stop: iOS takes a tapped notification away, which on Android means "dealt with". Meal reminders: the 40 soonest, as iOS keeps 64 waiting for the whole app.
+
+**Rejected:** TestFlight (the $99 account; it would end the weekly installing, and can come later); tools that install iPhone apps from Windows (they want the Apple password).
+**Not known yet:** whether a free account may use AlarmKit (a timer that rings on silent) and a Share menu entry in Safari. To be tried on a real iPhone early. Without them: a normal notification, and copying the link.
+**Revisit if:** the weekly installing gets tedious, more than 3 iPhones want it, or the family Mac is too old for the Xcode their iPhones need.
