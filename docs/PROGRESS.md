@@ -6,6 +6,23 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-30, night (session "Shopping list to pantry button": the shopping list's ticked items go in the pantry with one button; D-460)
+- **The owner:** "can we make a button to add all checked items from shopping list to pantry (say someone lost their receipt)".
+- **Where:** branch **`phase-2e-ticked-to-pantry`**, worktree **`B:\Personal\Meal-Plan_ticked`**, from `main` at `d4e77c2`. **No schema or server change** (v27). Doc numbers D-460 to D-464 and L-460 to L-464 (only D-460 used). Not merged, not on a device.
+- **What:** D-460. Code: `lib/features/shopping/ticked_to_pantry.dart`.
+- **Tests:** all 1571 passed (`python tool/run_tests.py`, 336 s). Analyze (in pieces, L-310) and format clean.
+- **Seen as pictures from a widget test:** Matcha light, dark, and at text sizes 1.5 and 2. **Not on the emulator or the phone.**
+- **To look at on the emulator:** Shopping: tick a few items and a hand-added "Paper towels", scroll down, tap the button: the message, then Undo. Again, then tick one more: it offers 1. Shopping → Pantry has them with their dates.
+- **Next steps:** the merge into `main`, the phone with the owner's OK (split build, v27), the owner's try.
+- **Merge message:**
+  ```
+  Merge phase-2e-ticked-to-pantry: ticked items go in the pantry
+
+  A button below the shopping list adds everything ticked to the pantry,
+  with Undo, for when there's no receipt to scan. Nothing goes in twice,
+  and what isn't food stays out. No schema change. D-460.
+  ```
+
 ## Status as of 2026-12-30, 20:20 (session "Merging pending changes", the combining session: "add any food" is in `main`; the phone has all of `main`; D-330)
 - **In `main` now: `phase-1am-add-any-food`** (D-445, tested as `1f4b1be`, the same files as `5057fd4` on `combined-2026-12-30e`), on top of round 5 (next section). Still **schema v27**, no server change.
 - **On the phone since 2026-12-30 20:14, with the owner's OK:** everything in `main` (round 5, Save's arrow D-440, D-445), arm64 split, code 2001, SHA-1 `ebd64dce…783a`. **Not opened there by us** (the owner was using the phone), and not tried by the owner yet.
@@ -122,7 +139,7 @@ enough on their own: you shouldn't need an earlier session's transcript.
 - **On the phone since 2026-12-30 18:41, with the owner's OK:** rounds 3 and 4 (the build of `601fc2d`, SHA-1 `03c84745…fe37`, v27). It opens on the owner's data without errors. Only builds with v27 or later can go on now. The owner hasn't tried it yet.
 - **The emulator has the same build** (x86_64, code 4001, v27), with a test plan for Wed 30 to Sun 3, a leftover pad thai, and Plan settings changed by the test (Food you have: As much as possible).
 - **Server: everything is applied, `20261231000000_food_prices.sql` too** (2026-12-30, with the owner's OK, sharing on by default). Trial rolled back first (24 checks), then live: all 10 files in `supabase/checks/` pass (514 checks), `db advisors` shows only the usual kind of warning. Tried from the emulator: its test receipt's 6 prices arrived, and turning off Account → Share my food prices took them away again. It's left off there, so test prices don't count. Not seen yet: other people's prices in the app (needs two other people who bought the same food).
-- **Next free doc numbers: D-460 and L-460** (435 to 439: leaving a shared plan, `phase-5l-leave-own-plan`; 440 to 444: Save's arrow; 445 to 449: adding any food, `phase-1am-add-any-food`; 450 to 454: Plan's List | Month switch, `phase-1an-plan-view`; 455 to 459: made meals and the shopping list, `phase-1ao-eaten-meals`). CLAUDE.md points here. Taken: everything up to D-306 and L-314 (L-311 is free), D-307 and L-315 to L-319 (tile counts), D-310 to D-319 and L-320 to L-329 (5e), D-320 to D-329 and L-330 to L-339 (Boards), D-330, and 340 to 434 for both, in the blocks in the table above and: clear names 405 to 409 (`phase-1ah-clear-names`, being built), receipt prices 410 to 414 (`phase-5k-receipt-prices`, being built), meal formulas 415 to 419 (`phase-1ai-meal-formulas`, being built), planning around food at home 420 to 424 (`phase-2d-plan-home-food`, being built), no help cards 425 to 429 (`phase-1aj-no-help-cards`, being built), new look 430 to 434 (`phase-1ak-new-look`, being built), friends menu 340 to 344, plan invites 345 to 349, leftovers 350 to 354, recipes from photos 355 to 359, post photos 360 to 364.
+- **Next free doc numbers: D-465 and L-465** (460 to 464: ticked items to the pantry, `phase-2e-ticked-to-pantry`; 435 to 439: leaving a shared plan, `phase-5l-leave-own-plan`; 440 to 444: Save's arrow; 445 to 449: adding any food, `phase-1am-add-any-food`; 450 to 454: Plan's List | Month switch, `phase-1an-plan-view`; 455 to 459: made meals and the shopping list, `phase-1ao-eaten-meals`). CLAUDE.md points here. Taken: everything up to D-306 and L-314 (L-311 is free), D-307 and L-315 to L-319 (tile counts), D-310 to D-319 and L-320 to L-329 (5e), D-320 to D-329 and L-330 to L-339 (Boards), D-330, and 340 to 434 for both, in the blocks in the table above and: clear names 405 to 409 (`phase-1ah-clear-names`, being built), receipt prices 410 to 414 (`phase-5k-receipt-prices`, being built), meal formulas 415 to 419 (`phase-1ai-meal-formulas`, being built), planning around food at home 420 to 424 (`phase-2d-plan-home-food`, being built), no help cards 425 to 429 (`phase-1aj-no-help-cards`, being built), new look 430 to 434 (`phase-1ak-new-look`, being built), friends menu 340 to 344, plan invites 345 to 349, leftovers 350 to 354, recipes from photos 355 to 359, post photos 360 to 364.
 
 ## Status as of 2026-12-30, evening (session "Meal formulas": meals built from parts, which plans fill in; D-415, L-415)
 - **The owner:** "implement meal formulas" (D-105's plan, not built until now).

@@ -12,6 +12,11 @@ final pantryItemsProvider = StreamProvider<List<PantryItem>>(
   (ref) => ref.watch(pantryRepositoryProvider).watchItems(),
 );
 
+/// Everything you've put in a pantry, gone or not (D-460).
+final putAwayProvider = StreamProvider.autoDispose<List<PutAway>>(
+  (ref) => ref.watch(pantryRepositoryProvider).watchPutAway(),
+);
+
 /// The shared pantries you're in, by name (5c-3).
 final sharedPantriesProvider = StreamProvider<List<SharedPantryRow>>(
   (ref) => ref.watch(pantryRepositoryProvider).watchShared(),
