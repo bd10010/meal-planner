@@ -6,6 +6,23 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-30, night (session "Shopping list to pantry button": the shopping list's ticked items go in the pantry with one button; D-460)
+- **The owner:** "can we make a button to add all checked items from shopping list to pantry (say someone lost their receipt)".
+- **Where:** branch **`phase-2e-ticked-to-pantry`**, worktree **`B:\Personal\Meal-Plan_ticked`**, from `main` at `d4e77c2`. **No schema or server change** (v27). Doc numbers D-460 to D-464 and L-460 to L-464 (only D-460 used). Not merged, not on a device.
+- **What:** D-460. Code: `lib/features/shopping/ticked_to_pantry.dart`.
+- **Tests:** all 1571 passed (`python tool/run_tests.py`, 336 s). Analyze (in pieces, L-310) and format clean.
+- **Seen as pictures from a widget test:** Matcha light, dark, and at text sizes 1.5 and 2. **Not on the emulator or the phone.**
+- **To look at on the emulator:** Shopping: tick a few items and a hand-added "Paper towels", scroll down, tap the button: the message, then Undo. Again, then tick one more: it offers 1. Shopping → Pantry has them with their dates.
+- **Next steps:** the merge into `main`, the phone with the owner's OK (split build, v27), the owner's try.
+- **Merge message:**
+  ```
+  Merge phase-2e-ticked-to-pantry: ticked items go in the pantry
+
+  A button below the shopping list adds everything ticked to the pantry,
+  with Undo, for when there's no receipt to scan. Nothing goes in twice,
+  and what isn't food stays out. No schema change. D-460.
+  ```
+
 ## Status as of 2026-12-30, 20:20 (session "Merging pending changes", the combining session: "add any food" is in `main`; the phone has all of `main`; D-330)
 - **In `main` now: `phase-1am-add-any-food`** (D-445, tested as `1f4b1be`, the same files as `5057fd4` on `combined-2026-12-30e`), on top of round 5 (next section). Still **schema v27**, no server change.
 - **On the phone since 2026-12-30 20:14, with the owner's OK:** everything in `main` (round 5, Save's arrow D-440, D-445), arm64 split, code 2001, SHA-1 `ebd64dce…783a`. **Not opened there by us** (the owner was using the phone), and not tried by the owner yet.

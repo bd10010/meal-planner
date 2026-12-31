@@ -2414,3 +2414,17 @@ The dish picker (D-121) listed recipes, takeout and the owner's saved simple foo
 **Why:** nobody shops for what's been eaten, and the owner shouldn't need to know that Month's "+" logs food without planning it.
 **Rejected:** asking "Eaten already?" each time (a tap more on every add); taking planned meals of past days off the list too (they may just not have been marked; the owner has "Auto-mark meals as made" for that).
 **Revisit if:** dishes meant for a late meal get marked eaten too often (lengthen `mealOverAfter`, one hour).
+
+## D-460 (2026-12-30) "Add N ticked items to the pantry" on the shopping list (amends D-064, D-065; no schema change)
+**The owner:** "can we make a button to add all checked items from shopping list to pantry (say someone lost their receipt)".
+- **A button below what's to buy**, above "You probably have": "Add 8 ticked items to the pantry". It's there only while something ticked can go in. One tap adds everything, with Undo; there's no review first. Ticking alone still adds nothing (D-064).
+- **Each item goes in as from the pantry's "+" chips** (D-065): the amount when that's how food is sold, else "some"; the freezer when the list said to freeze it. It's dated the day it was ticked, not the day of the tap.
+- **Never twice.** Left out is what you've put in a pantry since you ticked it (this button, a scanned receipt, the "+"), used up since or not, and what the pantry has enough of anyway. So the button counts only what's new, and a list can be put away in several goes.
+- **Not food stays out:** hand-added things in the receipts' not-food list ("Paper towels"). The message names it ("left out Paper towels"). A hand-added thing the app doesn't know goes in.
+- **Meals made since:** what they needed by amount (2 eggs) is eaten, so it's left out; what was bought for a spoonful (a jar, a head of garlic) goes in as "some".
+- **Which pantry:** the one the list checks (D-279), by name when it's shared ("to Apartment"). A list that checks none: My pantry.
+**How "since you ticked it" is known:** the tick's `checkedAt` against the pantry row's `createdAt` (`watchPutAway`). So Undo of "Untick all" puts back the old times (`retick`). A chosen recipe (D-300) doesn't keep when its items were ticked: there it's since the recipe went on the list, counting only food still in the pantry.
+**Code:** `lib/features/shopping/ticked_to_pantry.dart`, `PantryRepository.addItems`, `deleteAll`, `watchPutAway`; `typedNotFood`.
+**Claude's choices:** all of the above but the button itself.
+**Rejected:** a list to check first (a tap more; Undo and the pantry's swipes do the same); the button at the top (it would push the list down under a finger at the first tick); a schema column for "put away".
+**Revisit if:** the owner doesn't find it at the bottom of a long list, wants to pick items first, or non-food gets in.

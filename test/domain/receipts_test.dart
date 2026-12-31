@@ -656,6 +656,15 @@ void calibrationTests() {
       expect(guess('RED PEPPER').name, 'red pepper');
     });
 
+    test("what someone typed that isn't food (D-460)", () {
+      for (final t in ['Paper towels', 'Dish soap', 'Light bulbs', 'Foil']) {
+        expect(typedNotFood(t), isTrue, reason: t);
+      }
+      for (final t in ['Lemons', 'Paprika', 'Sponge cake', 'Soy sauce']) {
+        expect(typedNotFood(t), isFalse, reason: t);
+      }
+    });
+
     test("a hardware store's lines are not food, unless answered", () {
       final flashing = ReceiptItem('20IN X 10FT ROLL ALUM FLA', 1587);
       expect(guessItem(flashing).kind, ReceiptKind.notFood); // aluminum

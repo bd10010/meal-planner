@@ -17,6 +17,20 @@ import 'shopping_repository.dart';
 /// item's id and its copy's.
 typedef PantryMove = List<({String from, String to})>;
 
+/// Something to put in the pantry ([PantryRepository.addItems]): what
+/// [PantryRepository.addItem] takes.
+typedef NewPantryItem = ({
+  String name,
+  double? quantity,
+  String? unit,
+  PantryPlace? place,
+  Day? addedOn,
+});
+
+/// Food you put in a pantry, when, and whether it's [gone] since (used up
+/// or thrown out).
+typedef PutAway = ({PantryItem item, DateTime at, bool gone});
+
 /// The pantry (2a, D-065): what's at home, added by the owner, and what
 /// marking a meal Made takes from it. Several since 5c-3 (D-291): My
 /// pantry, and each shared one you're in. Changes to a shared one's food
@@ -65,6 +79,28 @@ class PantryRepository {
   /// or deleted. [PantryChoice.has] picks one pantry's.
   Stream<List<PantryItem>> watchItems() =>
       _live().watch().map((rows) => [for (final r in rows) itemOf(r)]);
+
+  /// Everything you've put in any pantry, gone or not, but not what was
+  /// deleted as a mistake: so the shopping list doesn't offer what you
+  /// ticked twice (D-460).
+  Stream<List<PutAway>> watchPutAway() {
+    final p = _db.pantryItems;
+    final me = _db.selectOnly(_db.profiles)
+      ..addColumns([_db.profiles.id])
+      ..where(_db.profiles.isMe.equals(true));
+    return (_db.select(p)..where(
+          (p) =>
+              p.deletedAt.isNull() &
+              (p.addedBy.isNull() | p.addedBy.isInQuery(me)),
+        ))
+        .watch()
+        .map(
+          (rows) => [
+            for (final r in rows)
+              (item: itemOf(r), at: r.createdAt, gone: r.goneAt != null),
+          ],
+        );
+  }
 
   Future<List<PantryItem>> items() async => [
     for (final r in await _live().get()) itemOf(r),
@@ -304,6 +340,25 @@ class PantryRepository {
     return id;
   }
 
+  /// Adds [items] together, to My pantry or the shared one [pantryId];
+  /// returns their ids, for Undo ([deleteAll]).
+  Future<List<String>> addItems(
+    List<NewPantryItem> items, {
+    String? pantryId,
+  }) => _db.transaction(
+    () async => [
+      for (final i in items)
+        await addItem(
+          i.name,
+          quantity: i.quantity,
+          unit: i.unit,
+          place: i.place,
+          addedOn: i.addedOn,
+          pantryId: pantryId,
+        ),
+    ],
+  );
+
   /// The shopping key an item is stored and found by.
   static String keyOf(String name) {
     final keys = shoppingKeys(name);
@@ -383,6 +438,12 @@ class PantryRepository {
   /// Added by mistake: soft delete; [restore] undoes it.
   Future<void> delete(String id) =>
       _write(id, PantryItemsCompanion(deletedAt: Value(_now())));
+
+  Future<void> deleteAll(Iterable<String> ids) => _db.transaction(() async {
+    for (final id in ids) {
+      await delete(id);
+    }
+  });
 
   Future<void> restore(String id) =>
       _write(id, const PantryItemsCompanion(deletedAt: Value(null)));
