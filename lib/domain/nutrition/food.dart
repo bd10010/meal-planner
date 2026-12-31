@@ -131,6 +131,31 @@ class Food {
     hasNumbers: hasNumbers,
   );
 
+  /// This food bought as [other] is: its price, package, peel and canned
+  /// form, for an own food with no price typed in whose name is [other]'s
+  /// (D-445), so a recipe with it costs and counts as before.
+  Food boughtAs(Food other) => Food(
+    id,
+    match: match,
+    kcal: kcal,
+    protein: protein,
+    fat: fat,
+    carbs: carbs,
+    gramsPerCup: gramsPerCup,
+    gramsEach: gramsEach,
+    sizes: sizes,
+    units: units,
+    trim: other.trim,
+    centsPerKg: other.centsPerKg,
+    priceIsEstimate: other.priceIsEstimate,
+    buyEach: other.buyEach,
+    packageGrams: other.packageGrams,
+    cooked: cooked,
+    canned: canned ?? other.canned,
+    priced: other.priced,
+    hasNumbers: hasNumbers,
+  );
+
   /// This food with [other]'s nutrition, for an own food with none typed
   /// in whose name is [other]'s (D-241): an own "Banana" with only a price
   /// counts as the table's banana. Its measures, price and links stay its

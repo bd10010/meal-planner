@@ -6,6 +6,24 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
+## Status as of 2026-12-30, night (session "Adding missing simple foods to meal plan": Plan's "+" finds any food; D-445, L-445)
+- **The owner:** "i dont see certain things from simple foods, like butter... i want ability to add everything i ate".
+- **Where:** branch **`phase-1am-add-any-food`**, worktree **`B:\Personal\Meal-Plan_anyfood`**, from `main` at `0a89e8e`, with round 5 (`fe3928a`) merged in. **No schema or server change** (v27). It goes in next; the combining session merges it (D-330).
+- **What:** D-445. Code: `lib/features/plan/dish_picker.dart`, `lib/domain/nutrition/usual_serving.dart`, `OwnFoodRepository.addBuiltIn`, `Food.boughtAs` (used in `useOwnFoods`).
+- **Tests:** all **1561** passed with round 5 merged in (`python tool/run_tests.py`, 337 s). Format clean; analyze clean on `lib/features/plan`, `lib/domain`, `lib/data` and `test` (the whole of `lib/features` at once crashed again, L-310).
+- **Seen as pictures from a widget test:** the picker empty, with "butter", "rice" and a name that is nowhere, and the plan after, in Matcha light, dark and at text size 1.5. (⅓ is an empty box there: the test has no fallback font. Look at White rice on the emulator.) **Not on the emulator or the phone.**
+- **To look at on the emulator:** Plan → a meal's "+" → type "butter", tap it, Done: "1 tbsp (14 g) · 100 kcal" on the plan; tap it there, change the amount. Undo, then More → Foods: Butter isn't under the simple foods. "eggs", "rice", "milk". A made-up name → "Add … as a new food" → Save. The search with the keyboard up.
+- **Next steps:** the merge, the phone with the owner's OK, the owner's try.
+- **Merge message:**
+  ```
+  Merge phase-1am-add-any-food: Plan's "+" finds any food
+
+  Searching in a meal's "+" also finds the 625 foods built into the app,
+  each added at a usual serving with one tap, and drinks. A food that
+  isn't there can be typed in on the spot. An own food without a price
+  goes by the built-in food of the same name. No schema change. D-445.
+  ```
+
 ## Status as of 2026-12-30, 19:55 (session "Merging pending changes", the combining session: round 5 is in `main`, not on the phone; D-330)
 - **Round 5 is in `main`** (built and tested as `4f446cf` on `combined-2026-12-30d`; still **schema v27**, no server change): the owner can leave a shared plan (D-435), Plan's List | Month switch as two icons (D-450), made meals leave the shopping list (D-455). Save's arrow (D-440) was in `main` already.
 - **Tests:** all **1552** passed (`python tool/run_tests.py`, 305 s); format clean; analyze clean in pieces (`dart analyze lib/features` as a whole crashed again, L-310: four pieces of it are clean).

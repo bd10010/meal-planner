@@ -8,16 +8,27 @@ import '../../domain/planner/day.dart';
 import '../../domain/planner/plan_enums.dart';
 import '../../domain/nutrition/display.dart';
 import '../../domain/nutrition/own_food.dart';
+import '../../domain/nutrition/usual_serving.dart';
 import '../common/recipe_photo.dart';
 import '../ingredients/bought_foods_screen.dart';
+import '../ingredients/own_food_sheet.dart';
 import '../common/sheets.dart';
 import 'plan_providers.dart';
 
 /// A dish the picker put in a meal: the planned meal's id and its name.
-typedef AddedDish = ({String mealId, String recipeId, String title});
+/// [madeFoodId]: the simple food saved for it, when it's one of the app's
+/// foods added for the first time (D-445); it goes when the dish is taken
+/// back.
+typedef AddedDish = ({
+  String mealId,
+  String recipeId,
+  String title,
+  String? madeFoodId,
+});
 
 /// Adds dishes to [day]'s [slot] (D-121): recipes and single items, as
-/// many as wanted. Each tap adds one at once (a second tap takes it out
+/// many as wanted; a search also finds the app's own foods, and a food
+/// that's nowhere can be typed in (D-445). Each tap adds one at once (a second tap takes it out
 /// again), so closing the sheet any way keeps them. With [sidesFirst]
 /// (the meal has a dish already) the Library's sides come first. Returns
 /// what was added, in order.
@@ -91,29 +102,83 @@ class _DishPickerSheetState extends ConsumerState<_DishPickerSheet> {
     return null;
   }
 
-  Future<void> _toggle(String recipeId, String title) async {
-    if (!_busy.add(recipeId)) return;
+  /// The app's foods added here (D-445): their recipes by name. Their rows
+  /// stay where they were tapped, though they're simple foods by now.
+  final _builtIn = <String, String>{};
+
+  /// Every food of the app's a search found is listed, not only the best.
+  bool _allBuiltIn = false;
+
+  Future<void> _once(String key, Future<void> Function() change) async {
+    if (!_busy.add(key)) return;
     try {
-      final had = _addedOf(recipeId);
-      if (had != null) {
-        await widget.repo.deleteMeal(had.mealId);
-        widget.added.remove(had);
-      } else {
-        final people = await _people;
-        final mealId = await widget.repo.addMeal(
-          day: widget.day,
-          slot: widget.slot,
-          recipeId: recipeId,
-          servings: people,
-          people: people,
-        );
-        widget.added.add((mealId: mealId, recipeId: recipeId, title: title));
-      }
+      await change();
     } finally {
-      _busy.remove(recipeId);
+      _busy.remove(key);
       if (mounted) setState(() {});
     }
   }
+
+  Future<void> _put(String recipeId, String title, {String? madeFoodId}) async {
+    final people = await _people;
+    final mealId = await widget.repo.addMeal(
+      day: widget.day,
+      slot: widget.slot,
+      recipeId: recipeId,
+      servings: people,
+      people: people,
+    );
+    widget.added.add((
+      mealId: mealId,
+      recipeId: recipeId,
+      title: title,
+      madeFoodId: madeFoodId,
+    ));
+  }
+
+  Future<void> _takeOut(AddedDish dish) async {
+    final foods = ref.read(ownFoodRepositoryProvider);
+    await widget.repo.deleteMeal(dish.mealId);
+    widget.added.remove(dish);
+    if (dish.madeFoodId case final id?) await foods.delete(id);
+  }
+
+  Future<void> _toggle(String recipeId, String title) =>
+      _once(recipeId, () async {
+        final had = _addedOf(recipeId);
+        if (had != null) {
+          await _takeOut(had);
+          _builtIn.removeWhere((_, id) => id == recipeId);
+        } else {
+          await _put(recipeId, title);
+        }
+      });
+
+  /// One of the app's foods: a tap saves it as a simple food and adds it.
+  Future<void> _toggleBuiltIn(BuiltInHit hit) => _once(hit.name, () async {
+    if (_builtIn[hit.name] case final recipeId?) {
+      if (_addedOf(recipeId) case final had?) await _takeOut(had);
+      _builtIn.remove(hit.name);
+      return;
+    }
+    final item = await ref
+        .read(ownFoodRepositoryProvider)
+        .addBuiltIn(hit.food, name: hit.name);
+    await _put(item.recipeId, hit.name, madeFoodId: item.madeFoodId);
+    _builtIn[hit.name] = item.recipeId;
+  });
+
+  /// A food that's nowhere: its page opens with the name typed, and once
+  /// saved it's added.
+  Future<void> _newFood(String name) => _once('new food', () async {
+    final foods = ref.read(ownFoodRepositoryProvider);
+    final id = await showOwnFoodSheet(context, name: name);
+    if (id == null) return;
+    final item = await foods.sideItemOf(id);
+    if (item == null) return;
+    await _put(item.id, item.title);
+    if (mounted) _search.clear();
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -133,11 +198,36 @@ class _DishPickerSheetState extends ConsumerState<_DishPickerSheet> {
           if (boughtMatches(b.food, query)) b,
     ];
     final places = query.isEmpty ? boughtPlaces(bought) : const <String>[];
+    // Every simple food, drinks too (D-445).
+    final own = [
+      for (final MapEntry(key: id, value: food)
+          in (ref.watch(itemFoodsProvider).value ?? const <String, OwnFood>{})
+              .entries)
+        if (!boughtIds.contains(id) && food.bought == null)
+          (id: id, food: food),
+    ]..sort((a, b) => compareNames(a.food.name, b.food.name));
+    // The app's own foods the search finds, but those that are simple foods
+    // already. One added here stays in its place.
+    final here = {for (final name in _builtIn.keys) sameNameKey(name)};
+    final builtIn = findBuiltIn(
+      query,
+      have: {
+        for (final i in own)
+          if (!here.contains(sameNameKey(i.food.name)))
+            sameNameKey(i.food.name),
+      },
+    );
+    final inPlace = {for (final h in builtIn) ?_builtIn[h.name]};
     final items = [
-      for (final i in choices?.items ?? const <({String id, String title})>[])
-        if (!boughtIds.contains(i.id) && i.title.toLowerCase().contains(lower))
+      for (final i in own)
+        if (!inPlace.contains(i.id) &&
+            (i.food.name.toLowerCase().contains(lower) ||
+                foodNameFound(i.food.name, query)))
           i,
     ];
+    final builtInShown = _allBuiltIn || builtIn.length <= _fewBuiltIn + 1
+        ? builtIn
+        : builtIn.take(_fewBuiltIn).toList();
     final sideIds = {for (final s in choices?.recipes ?? const []) s.id};
     final showSides = widget.sidesFirst && query.isEmpty;
     final sides = [
@@ -185,18 +275,38 @@ class _DishPickerSheetState extends ConsumerState<_DishPickerSheet> {
       onTap: () => _toggle(c.id, c.title),
     );
 
-    Widget itemRow(({String id, String title}) i) => ListTile(
+    Icon foodIcon({required bool drink}) =>
+        Icon(drink ? Icons.local_drink_outlined : Icons.egg_outlined);
+
+    Widget itemRow(({String id, OwnFood food}) i) => ListTile(
       key: ValueKey('dish-${i.id}'),
-      leading: const SizedBox.square(
+      leading: SizedBox.square(
         dimension: 40,
-        child: Icon(Icons.egg_outlined),
+        child: foodIcon(drink: i.food.isDrink),
       ),
-      title: Text(i.title),
-      subtitle: const Text('Simple food'),
+      title: Text(i.food.itemTitle),
+      subtitle: Text(_serving(i.food)),
       trailing: mark(i.id),
       selected: _addedOf(i.id) != null,
-      onTap: () => _toggle(i.id, i.title),
+      onTap: () => _toggle(i.id, i.food.itemTitle),
     );
+
+    Widget builtInRow(BuiltInHit h) {
+      final food = simpleFoodOf(h.food, name: h.name);
+      final id = _builtIn[h.name] ?? '';
+      return ListTile(
+        key: ValueKey('food-${h.name}'),
+        leading: SizedBox.square(
+          dimension: 40,
+          child: foodIcon(drink: food.isDrink),
+        ),
+        title: Text(h.name),
+        subtitle: Text(_serving(food)),
+        trailing: mark(id),
+        selected: _addedOf(id) != null,
+        onTap: () => _toggleBuiltIn(h),
+      );
+    }
 
     Widget boughtRow(BoughtItem b) => ListTile(
       key: ValueKey('dish-${b.recipeId}'),
@@ -250,10 +360,35 @@ class _DishPickerSheetState extends ConsumerState<_DishPickerSheet> {
         heading('Simple foods'),
         for (final i in items) itemRow(i),
       ],
+      if (builtIn.isNotEmpty) ...[
+        heading(items.isEmpty ? 'Foods' : 'More foods'),
+        for (final h in builtInShown) builtInRow(h),
+        if (builtInShown.length < builtIn.length)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: TextButton(
+                onPressed: () => setState(() => _allBuiltIn = true),
+                child: Text(
+                  'Show ${builtIn.length - builtInShown.length} more',
+                ),
+              ),
+            ),
+          ),
+      ],
       if (cards != null && cards.isNotEmpty) ...[
         heading(sides.isEmpty && places.isEmpty ? 'Recipes' : 'All recipes'),
         for (final c in cards) recipeRow(c),
       ],
+      if (query.isNotEmpty)
+        ListTile(
+          key: const Key('dish-new-food'),
+          leading: const SizedBox.square(dimension: 40, child: Icon(Icons.add)),
+          title: Text('Add “$query” as a new food'),
+          subtitle: const Text('If it isn’t in the list'),
+          onTap: () => _newFood(query),
+        ),
     ];
 
     return Padding(
@@ -292,10 +427,10 @@ class _DishPickerSheetState extends ConsumerState<_DishPickerSheet> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
               child: TextField(
                 controller: _search,
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => setState(() => _allBuiltIn = false),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Search recipes, foods or places',
+                  hintText: 'Search any food, recipe or place',
                   prefixIcon: const Icon(Icons.search),
                   filled: true,
                   isDense: true,
@@ -314,9 +449,7 @@ class _DishPickerSheetState extends ConsumerState<_DishPickerSheet> {
                       child: Padding(
                         padding: const EdgeInsets.all(24),
                         child: Text(
-                          query.isEmpty
-                              ? 'No recipes yet. Add some in Recipes first.'
-                              : 'Nothing matches',
+                          'No recipes yet. Search for any food above.',
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: muted,
@@ -332,6 +465,14 @@ class _DishPickerSheetState extends ConsumerState<_DishPickerSheet> {
     );
   }
 }
+
+/// How many of the app's foods a search lists at first, so the recipes it
+/// finds aren't far down.
+const _fewBuiltIn = 4;
+
+/// "1 tbsp (14 g) · 100 kcal".
+String _serving(OwnFood f) =>
+    '${f.per.text} · ${f.kcal == null ? 'no calories yet' : kcalText(f.kcal!)}';
 
 /// "Added Granola bar to today's breakfast", "… Granola bar and Yogurt
 /// …", "Added 3 dishes to …".
