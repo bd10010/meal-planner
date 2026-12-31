@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -11,9 +12,14 @@ import 'backend_config.dart';
 /// and Supabase signs in with it (D-272). Supabase keeps the session on
 /// the phone, so the person stays signed in across restarts.
 class SupabaseAccountBackend implements AccountBackend {
-  SupabaseAccountBackend._(this._client);
+  SupabaseAccountBackend._(this._client, {required bool googleReady})
+    : _googleReady = googleReady;
 
   final SupabaseClient _client;
+
+  /// Whether Google sign-in started. When it didn't, someone already signed
+  /// in stays so, and only signing in is off.
+  final bool _googleReady;
 
   /// The started client, for the sync service (5c-1), which acts with the
   /// same session.
@@ -25,10 +31,27 @@ class SupabaseAccountBackend implements AccountBackend {
       url: BackendConfig.supabaseUrl,
       publishableKey: BackendConfig.supabasePublishableKey,
     );
-    await GoogleSignIn.instance.initialize(
-      serverClientId: BackendConfig.googleWebClientId,
+    return SupabaseAccountBackend._(
+      Supabase.instance.client,
+      googleReady: await _startGoogle(),
     );
-    return SupabaseAccountBackend._(Supabase.instance.client);
+  }
+
+  static Future<bool> _startGoogle() async {
+    final iPhone = defaultTargetPlatform == TargetPlatform.iOS;
+    // Without its client id, Google's iOS code stops the whole app when
+    // someone signs in, so it's never started.
+    if (iPhone && BackendConfig.googleIosClientId == null) return false;
+    try {
+      await GoogleSignIn.instance.initialize(
+        clientId: iPhone ? BackendConfig.googleIosClientId : null,
+        serverClientId: BackendConfig.googleWebClientId,
+      );
+      return true;
+    } catch (e, st) {
+      debugPrint('Google sign-in unavailable: $e\n$st');
+      return false;
+    }
   }
 
   @override
@@ -43,6 +66,9 @@ class SupabaseAccountBackend implements AccountBackend {
 
   @override
   Future<AccountUser?> signInWithGoogle() async {
+    if (!_googleReady) {
+      throw const AccountException("Signing in doesn't work here yet.");
+    }
     final GoogleSignInAccount google;
     try {
       google = await GoogleSignIn.instance.authenticate();
@@ -83,6 +109,7 @@ class SupabaseAccountBackend implements AccountBackend {
   @override
   Future<void> signOut() async {
     await _client.auth.signOut();
+    if (!_googleReady) return;
     try {
       await GoogleSignIn.instance.signOut();
     } on GoogleSignInException {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -255,7 +256,10 @@ class _MealPlannerAppState extends ConsumerState<MealPlannerApp> {
     ref.listen(openRecipeRequestProvider, (_, _) => _openRecipe());
     ref.listen(openWeightRequestProvider, (_, _) => _openWeight());
 
-    return widget.dynamicColor
+    // Only Android has wallpaper colors: on an iPhone the plugin has no
+    // native side to ask (D-470).
+    return widget.dynamicColor &&
+            defaultTargetPlatform == TargetPlatform.android
         ? DynamicColorBuilder(builder: _app)
         : _app(null, null);
   }

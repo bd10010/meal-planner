@@ -15,4 +15,9 @@ abstract final class BackendConfig {
   /// key's SHA-1) needs no id in the app.
   static const googleWebClientId =
       '765432745694-6s7jgji2859e4va2re3hop5npr4ppdov.apps.googleusercontent.com';
+
+  /// The iPhone client in the same project (D-470). Null until it's made:
+  /// then an iPhone says that signing in isn't ready yet. Its reversed form
+  /// must also be a URL scheme in `ios/Runner/Info.plist`.
+  static const String? googleIosClientId = null;
 }

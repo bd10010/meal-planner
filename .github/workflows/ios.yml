@@ -1,0 +1,58 @@
+# The iPhone version on GitHub's Mac (D-470): builds the app, opens it on a
+# simulated iPhone, walks through it, and puts the pictures and the log on
+# the branch `ios-results`.
+#
+# A Mac minute costs $0.062 and the free plan has $12 a month (about 190
+# minutes), so it runs only on a push to `ios-build`:
+#   git push origin HEAD:ios-build
+#   git fetch origin ios-results
+name: iPhone
+
+on:
+  push:
+    branches: [ios-build]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: iphone
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.50.4
+
+jobs:
+  walk:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/flutter
+            ~/.pub-cache
+            ~/Library/Caches/CocoaPods
+          key: ios-${{ env.FLUTTER_VERSION }}-${{ hashFiles('pubspec.lock', 'ios/Podfile') }}
+          restore-keys: ios-${{ env.FLUTTER_VERSION }}-
+
+      - name: Flutter
+        run: |
+          if [ ! -x ~/flutter/bin/flutter ]; then
+            git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git ~/flutter
+          fi
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/flutter/bin:$PATH"
+          flutter config --no-analytics > /dev/null
+          flutter precache --ios
+          sw_vers; xcodebuild -version; pod --version
+          flutter pub get
+
+      - name: Walk
+        run: bash tool/ios/walk.sh "iPhone 17" results/iphone-17
+
+      - name: Results
+        if: always()
+        run: bash tool/ios/push_results.sh

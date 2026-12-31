@@ -38,7 +38,10 @@ Future<void> main() async {
   // And the weigh-in reminder (D-102).
   WeighInAlerts weighIns = const NoWeighInAlerts();
   try {
-    final r = await LocalTimerAlerts.create(onButton: onNotificationButton);
+    final r = await LocalTimerAlerts.create(
+      onButton: onNotificationButton,
+      iosCategories: [LocalWeighInAlerts.iosCategory],
+    );
     alerts = local = r.alerts;
     openedFromTimer = r.openedFromTimer;
     openedFrom = r.openedFrom;

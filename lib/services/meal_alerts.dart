@@ -48,6 +48,11 @@ class LocalMealAlerts implements MealAlerts {
 
   static const tag = 'meal';
 
+  /// iOS keeps only the 64 soonest notifications an app has waiting, and
+  /// drops the rest without a word. This leaves room for the weigh-ins and
+  /// timers. The rest are set as the app is opened again (D-470).
+  static const iosLimit = 40;
+
   static const _channel = AndroidNotificationChannel(
     'meal_reminders',
     'Meal reminders',
@@ -77,8 +82,13 @@ class LocalMealAlerts implements MealAlerts {
         debugPrint('Meal reminders: $e');
       });
 
-  Future<void> _sync(List<MealReminder> reminders) async {
+  Future<void> _sync(List<MealReminder> all) async {
     await _setUp();
+    final reminders = defaultTargetPlatform == TargetPlatform.iOS
+        ? ([
+            ...all,
+          ]..sort((a, b) => a.at.compareTo(b.at))).take(iosLimit).toList()
+        : all;
     final waiting = {
       for (final r in await _plugin.pendingNotificationRequests())
         if (r.payload?.startsWith('meal|') ?? false) r.id: r.payload,
@@ -112,6 +122,7 @@ class LocalMealAlerts implements MealAlerts {
             when: r.at.millisecondsSinceEpoch,
             showWhen: true,
           ),
+          iOS: const DarwinNotificationDetails(),
         ),
         androidScheduleMode: _exact
             ? AndroidScheduleMode.exactAllowWhileIdle

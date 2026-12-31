@@ -16,21 +16,27 @@
 // sound and vibrates for as long as that notification shows. A
 // notification's own sound is muted on vibrate on the owner's Samsung, even
 // with alarm usage (D-060).
+//
+// On an iPhone (D-470) there's no countdown notification: iOS has none that
+// counts by itself. A running timer has only its alert waiting, with the
+// same buttons.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../domain/format/durations.dart';
 import '../domain/timers/cook_timer.dart';
 import 'timer_alerts.dart';
 
 class LocalTimerAlerts implements TimerAlerts {
-  LocalTimerAlerts._(this._plugin, this._android);
+  LocalTimerAlerts._(this._plugin, this._android, this._ios);
 
   final FlutterLocalNotificationsPlugin _plugin;
   final AndroidFlutterLocalNotificationsPlugin? _android;
+  final IOSFlutterLocalNotificationsPlugin? _ios;
 
   /// Every timer notification's Android tag.
   static const tag = 'timer';
@@ -52,16 +58,28 @@ class LocalTimerAlerts implements TimerAlerts {
   /// marked `@pragma('vm:entry-point')`. `openedFromTimer` is true when a
   /// tap on a timer's notification started the app; `openedFrom` is the
   /// payload of any notification whose tap started it.
+  ///
+  /// [iosCategories]: the buttons of the app's other notifications. iOS
+  /// wants every notification's buttons named when the plugin starts.
   static Future<
     ({LocalTimerAlerts alerts, bool openedFromTimer, String? openedFrom})
   >
   create({
     required DidReceiveBackgroundNotificationResponseCallback onButton,
+    List<DarwinNotificationCategory> iosCategories = const [],
   }) async {
     final a = _make();
     await a._plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings(_icon),
+      settings: InitializationSettings(
+        android: const AndroidInitializationSettings(_icon),
+        // Asked for when a timer is first started, as on Android, not when
+        // the app opens.
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+          notificationCategories: [_iosCategory, ...iosCategories],
+        ),
       ),
       onDidReceiveNotificationResponse: (r) {
         if (r.notificationResponseType !=
@@ -106,8 +124,20 @@ class LocalTimerAlerts implements TimerAlerts {
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
           >(),
+      plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >(),
     );
   }
+
+  static final _iosCategory = DarwinNotificationCategory(
+    'timer',
+    actions: [
+      for (final b in TimerButton.values)
+        DarwinNotificationAction.plain(b.id, b.label),
+    ],
+  );
 
   Future<void> _setUp() async {
     await _android?.createNotificationChannel(_runningChannel);
@@ -193,6 +223,10 @@ class LocalTimerAlerts implements TimerAlerts {
     for (final t in timers) {
       if (t.isPaused || t.isDone(now)) continue;
       final payload = _payload(t);
+      if (_ios != null) {
+        if (waiting[t.id] != payload) await _schedule(t, payload);
+        continue;
+      }
       // Already showing its countdown, with its alarm set for this end. (Not
       // showing: notifications were just allowed, or it was swiped away.)
       if (waiting[t.id] == payload && shown.contains(t.id)) continue;
@@ -203,25 +237,35 @@ class LocalTimerAlerts implements TimerAlerts {
         notificationDetails: NotificationDetails(android: _countdown(t)),
         payload: payload,
       );
-      // The plugin refuses a moment already gone; one ending this instant
-      // rings a second from now instead.
-      final soonest = DateTime.now().add(const Duration(seconds: 1));
-      final at = t.endsAt!.isAfter(soonest) ? t.endsAt! : soonest;
-      await _plugin.zonedSchedule(
-        id: t.id,
-        title: t.label,
-        body: "Time's up",
-        // The moment itself: DateTime already knows the phone's time zone,
-        // so no zone database is needed (as in Reminders, D-046 there).
-        scheduledDate: tz.TZDateTime.from(at, tz.UTC),
-        notificationDetails: NotificationDetails(android: _alarm(t)),
-        androidScheduleMode: _exact
-            ? AndroidScheduleMode.alarmClock
-            : AndroidScheduleMode.inexactAllowWhileIdle,
-        payload: payload,
-      );
-      await _ring(t.id, at);
+      await _ring(t.id, await _schedule(t, payload));
     }
+  }
+
+  /// Sets [t]'s alarm for its end, and returns when that is.
+  Future<DateTime> _schedule(CookTimer t, String payload) async {
+    // The plugin refuses a moment already gone; one ending this instant
+    // rings a second from now instead.
+    final soonest = DateTime.now().add(const Duration(seconds: 1));
+    final at = t.endsAt!.isAfter(soonest) ? t.endsAt! : soonest;
+    await _plugin.zonedSchedule(
+      id: t.id,
+      title: t.label,
+      body: "Time's up",
+      // The moment itself: DateTime already knows the phone's time zone,
+      // so no zone database is needed (as in Reminders, D-046 there).
+      scheduledDate: tz.TZDateTime.from(at, tz.UTC),
+      notificationDetails: NotificationDetails(
+        android: _alarm(t),
+        iOS: DarwinNotificationDetails(
+          categoryIdentifier: _iosCategory.identifier,
+        ),
+      ),
+      androidScheduleMode: _exact
+          ? AndroidScheduleMode.alarmClock
+          : AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: payload,
+    );
+    return at;
   }
 
   /// Which end it's set for: a timer whose end moved (+1 min, resumed)
@@ -302,20 +346,35 @@ class LocalTimerAlerts implements TimerAlerts {
       if (n.tag == tag && n.id != null) n.id!,
   };
 
+  /// Never known on an iPhone: iOS takes a notification away when it's
+  /// tapped, so a finished timer would be gone from the page the tap opens.
+  /// It stays until Stop.
   @override
   Future<Set<int>?> showing() async =>
-      await enabled() ? await _activeIds() : null;
+      _ios == null && await enabled() ? await _activeIds() : null;
 
   @override
-  Future<bool> enabled() async =>
-      await _android?.areNotificationsEnabled() ?? false;
+  Future<bool> enabled() async {
+    if (_ios case final ios?) {
+      return (await ios.checkPermissions())?.isEnabled ?? false;
+    }
+    return await _android?.areNotificationsEnabled() ?? false;
+  }
 
   @override
-  Future<bool> requestPermission() async =>
-      await _android?.requestNotificationsPermission() ?? false;
+  Future<bool> requestPermission() async {
+    if (_ios case final ios?) {
+      return await ios.requestPermissions(alert: true, sound: true) ?? false;
+    }
+    return await _android?.requestNotificationsPermission() ?? false;
+  }
 
   @override
   Future<void> openSettings() async {
+    if (_ios != null) {
+      await launchUrl(Uri.parse('app-settings:'));
+      return;
+    }
     // The app's notification settings (the app's details page on phones
     // without them).
     await _android?.openAppNotificationSettings();

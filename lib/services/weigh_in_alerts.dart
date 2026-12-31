@@ -63,6 +63,25 @@ class LocalWeighInAlerts implements WeighInAlerts {
   /// The button that takes the weight.
   static const actionId = 'weigh_in';
 
+  /// The reminder's button on an iPhone, for [LocalTimerAlerts.create]
+  /// (`iosCategories`). iOS fixes its words when the app starts, so they
+  /// don't say the unit.
+  static final iosCategory = DarwinNotificationCategory(
+    'weigh_in',
+    actions: [
+      DarwinNotificationAction.text(
+        actionId,
+        'Enter weight',
+        buttonTitle: 'Save',
+        placeholder: "Today's weight",
+      ),
+    ],
+  );
+
+  static final _iosDetails = DarwinNotificationDetails(
+    categoryIdentifier: iosCategory.identifier,
+  );
+
   static const _channel = AndroidNotificationChannel(
     'weigh_in',
     'Weigh-in reminder',
@@ -151,7 +170,10 @@ class LocalWeighInAlerts implements WeighInAlerts {
         body: _body,
         // The moment itself, as the timers and meal reminders do.
         scheduledDate: tz.TZDateTime.from(at, tz.UTC),
-        notificationDetails: NotificationDetails(android: _details(unit)),
+        notificationDetails: NotificationDetails(
+          android: _details(unit),
+          iOS: _iosDetails,
+        ),
         androidScheduleMode: _exact
             ? AndroidScheduleMode.exactAllowWhileIdle
             : AndroidScheduleMode.inexactAllowWhileIdle,
@@ -173,6 +195,7 @@ class LocalWeighInAlerts implements WeighInAlerts {
       body: body,
       notificationDetails: NotificationDetails(
         android: _details(unit, body: body),
+        iOS: _iosDetails,
       ),
       payload: _payload(now, unit),
     );
@@ -200,6 +223,7 @@ class LocalWeighInAlerts implements WeighInAlerts {
           silent: true,
           timeoutAfter: 6000,
         ),
+        iOS: const DarwinNotificationDetails(presentSound: false),
       ),
       payload: '${payloadPrefix}saved',
     );
