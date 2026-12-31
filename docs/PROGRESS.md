@@ -6,13 +6,13 @@ enough on their own: you shouldn't need an earlier session's transcript.
 
 ---
 
-## Status as of 2026-12-30, 21:00 (session "Merging pending changes", the combining session: ticked items to the pantry is in `main`, not on the phone yet; D-330)
+## Status as of 2026-12-30, 20:56 (session "Merging pending changes", the combining session: ticked items to the pantry is in `main` and on the phone; D-330)
 - **In `main` now: `phase-2e-ticked-to-pantry`** (D-460; built and tested as `189f8dd` on `combined-2026-12-30f`). Still **schema v27**, no server change.
 - **Tests:** all **1571** passed (335 s); format clean; analyze clean in pieces (one piece crashed, clean when halved, L-310).
 - **Tried on the emulator:** three items ticked and a hand-added "Paper towels": "Add 3 ticked items to the pantry", the message ("left out Paper towels"), Undo, adding again; the pantry has them, "Freeze it" chicken in the freezer; one more tick offers 1, also seen in dark mode. No errors in the log.
 - **Not tried on a device:** a shared pantry, a list with chosen recipes, large text.
 - **The emulator has this build** (x86_64, code 4001, SHA-1 `47318565…57dd`). Left there by the test: Apple juice, Garlic and Chicken breasts in its pantry, four ticks and Paper towels on its list.
-- **The phone doesn't have it yet:** ask the owner. The APK is `B:\Personal\Meal-Plan_combined\build\app\outputs\flutter-apk\app-arm64-v8a-release.apk` (SHA-1 `1aecf06f…188e`), as long as no later build replaced it.
+- **On the phone since 2026-12-30 20:57, with the owner's OK:** all of `main`'s code (arm64 split, code 2001, SHA-1 `1aecf06f…188e`, data kept). Not opened there by us, not tried by the owner yet.
 - **Nothing else is waiting to be merged.**
 
 ## Status as of 2026-12-30, night (session "Shopping list to pantry button": the shopping list's ticked items go in the pantry with one button; D-460)
