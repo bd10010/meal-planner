@@ -24,7 +24,6 @@ import '../calendar/calendar_screen.dart';
 import '../common/amount_parts.dart';
 import '../common/recipe_photo.dart';
 import '../common/snack.dart';
-import '../pantry/shared_pantry.dart';
 import '../shopping/shopping_providers.dart';
 import 'add_meal.dart';
 import 'day_totals.dart';
@@ -513,7 +512,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       for (final m in meals ?? const <MealView>[])
         if (selection.contains(m.meal.id)) m.meal.id,
     };
-    final meId = ref.watch(meIdProvider);
 
     SharedPlanRow? step(int by) {
       if (plans == null || shown == null) return null;
@@ -533,7 +531,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               onList: () => _chooseSharedPlan(repo, plans!, shown),
             ),
     );
-    final owner = shown != null && shown.ownerId == meId;
 
     return Scaffold(
       appBar: selection.isNotEmpty && meals != null
@@ -542,55 +539,16 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               title: const _PlanTitle(),
               actions: [
                 if (shown != null && repo != null)
-                  PopupMenuButton<void>(
+                  SharedPlanMenu(
+                    plan: shown,
                     tooltip: 'Shared plan options',
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        onTap: () => invitePeople(context, shown),
-                        child: const Text('Invite people'),
-                      ),
-                      PopupMenuItem(
-                        onTap: () =>
-                            showPeopleSheet(context, repo: repo, plan: shown),
-                        child: const Text('People'),
-                      ),
-                      PopupMenuItem(
-                        onTap: () => pickPantryFor(
-                          context,
-                          sharedPlanId: shown.id,
-                          planName: shown.name,
-                        ),
-                        child: const Text('Pantry for this plan'),
-                      ),
-                      if (owner)
-                        PopupMenuItem(
-                          onTap: () => editSharedPlanInteractive(
-                            context,
-                            repo: repo,
-                            plan: shown,
-                            today: today,
-                          ),
-                          child: const Text('Change name and dates'),
-                        ),
-                      if (owner)
-                        PopupMenuItem(
-                          onTap: () => deletePlanInteractive(
-                            context,
-                            repo: repo,
-                            plan: shown,
-                          ),
-                          child: const Text('Delete plan'),
-                        )
-                      else
-                        PopupMenuItem(
-                          onTap: () => leavePlanInteractive(
-                            context,
-                            repo: repo,
-                            plan: shown,
-                          ),
-                          child: const Text('Leave plan'),
-                        ),
-                    ],
+                    onPicked: (action) => runSharedPlanAction(
+                      context,
+                      action,
+                      repo: repo,
+                      plan: shown,
+                      today: today,
+                    ),
                   ),
               ],
               bottom: bottom,
@@ -1000,6 +958,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         await _newSharedPlan(repo);
       case JoinSharedPlan():
         await _joinSharedPlan(repo);
+      case SharedPlanOption(:final plan, :final action):
+        await runSharedPlanAction(
+          context,
+          action,
+          repo: repo,
+          plan: plan,
+          today: _today,
+        );
     }
   }
 

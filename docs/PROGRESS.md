@@ -22,6 +22,23 @@ enough on their own: you shouldn't need an earlier session's transcript.
   recipe as its next version. No schema change. D-440.
   ```
 
+## Status as of 2026-12-30, night (session "Leaving a shared plan": the owner can leave, a ⋮ on every shared plan; D-435)
+- **Where:** branch **`phase-5l-leave-own-plan`** (pushed), worktree **`B:\Personal\Meal-Plan_leave`**, from `main` at `e455f46`. **No schema or server change.**
+- **What:** Leave plan for a plan's owner, who hands it over on the way out; Plan → Shared → ▾ has a ⋮ on each plan. All of it in D-435.
+- **Code:** `SharedPlanMenu`, `runSharedPlanAction` and `leavePlanInteractive` in `lib/features/plan/shared/shared_sheets.dart`; `SharedPlanRepository.leave(newOwner:)`.
+- **Tests:** the full suite passed (1540, 6 of them new), analyze is clean (in pieces, L-310), and the list, its menu and both questions were looked at as pictures from widget tests. **Not on the emulator or the phone.**
+- **To look at on a device:** ▾ on Shared, a ⋮ on a plan that isn't the one shown; leaving your own plan with one other person and with two (needs the real server and a second account).
+- **Next steps:** the combined build (D-330; `phase-1al-save-menu`, which only touches the recipe editor, is being built at the same time), `main`, the phone with the owner's OK.
+- **Doc numbers:** D-435 is used; D-436 to D-439 and L-435 to L-439 are this branch's and free. `phase-1al-save-menu` has 440 to 444 of both. **The next free ones are D-445 and L-445.**
+- **Merge message:**
+  ```
+  Merge phase-5l-leave-own-plan: the owner can leave a shared plan
+
+  Leave plan hands the plan to someone else on the way out. Each plan
+  in the list of shared plans has a menu with its options. No schema or
+  server change. D-435.
+  ```
+
 ## Status as of 2026-12-30, 18:30 (session "Resume merging and building changes", the combining session: rounds 3 and 4 are in `main` and on the phone; D-330)
 - **Round 4 is in `main`** (`70574e6`, **schema v27**, **1534 tests**, all passed on `601fc2d`, the same code): meal formulas (D-415) and plans that use the food at home (D-420). Round 3 (`7523b6d`, v26, 1457 tests) was before it: clear names, no help cards, receipt prices, the new look. The sections below that call these "waiting" are out of date; their names for screens are the new ones (D-405).
 - **Fixed while combining round 4:** Swap's suggested formula looks at the food at home too (`_suggestFormula` in `plan_editor.dart`), and leftovers are never planned into a meal whose main dish is formulas only (`takesLeftovers` in `planner.dart`). `test/domain/formulas_home_food_test.dart` covers both.

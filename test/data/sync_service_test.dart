@@ -271,6 +271,57 @@ void main() {
     expect(await sam.liveMeals(), hasLength(1));
   });
 
+  test('the owner leaves by handing the plan over: their dishes stay as '
+      'copies, the other one owns it (D-435)', () async {
+    final plan = await gameNight();
+    await ben.sharedDish(plan, sat9, await ben.recipe('Chili'));
+    await ben.sync.syncNow();
+    await sam.sync.syncNow();
+
+    await ben.shared.leave(plan, newOwner: 'p-sam');
+    expect((await ben.liveMeals()).single.sharedPlanId, isNull);
+    expect((await ben.plan(plan))!.deletedAt, isNotNull);
+    expect(server.row('shared_plans', plan)!['owner_id'], 'p-sam');
+    expect(server.row('shared_plans', plan)!['deleted_at'], isNull);
+
+    await sam.sync.syncNow();
+    expect((await sam.plan(plan))!.ownerId, 'p-sam');
+    expect([for (final p in await sam.shared.people(plan)) p.name], ['Sam']);
+    expect((await sam.liveMeals()).single.sharedPlanId, plan);
+  });
+
+  test('leaving again after the plan was handed over but the leaving '
+      "didn't get through", () async {
+    final plan = await gameNight();
+    // The first half reached the server; this phone still says Ben's.
+    await server.as('u-ben').rpc('make_plan_owner', {
+      'p_plan': plan,
+      'p_profile': 'p-sam',
+    });
+    expect((await ben.plan(plan))!.ownerId, 'p-ben');
+    await ben.shared.leave(plan, newOwner: 'p-sam');
+    expect((await ben.plan(plan))!.deletedAt, isNotNull);
+    expect(server.row('shared_plans', plan)!['owner_id'], 'p-sam');
+  });
+
+  test('handing over to someone who left meanwhile, or offline: says so, '
+      'and the owner is still in it', () async {
+    final plan = await gameNight();
+    Future<void> refused(String message) => expectLater(
+      ben.shared.leave(plan, newOwner: 'p-sam'),
+      throwsA(
+        isA<SharedPlanException>().having((e) => e.message, 'message', message),
+      ),
+    );
+    server.offline = true;
+    await refused(offlineMessage);
+    server.offline = false;
+    await server.as('u-sam').rpc('leave_shared_plan', {'p_plan': plan});
+    await refused("They aren't on that plan any more.");
+    expect((await ben.plan(plan))!.deletedAt, isNull);
+    expect(server.row('shared_plans', plan)!['owner_id'], 'p-ben');
+  });
+
   test('offline: changes wait in the outbox and go up once online', () async {
     final plan = await gameNight();
     final dish = await ben.sharedDish(plan, sat9, await ben.recipe('Chili'));
