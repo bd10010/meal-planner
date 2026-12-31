@@ -837,10 +837,16 @@ class PlanRepository {
             ),
           );
           await _leftovers.mealChanged(id);
+          if (meal.status == MealStatus.made) await _pantry.takeFor(id);
           return;
         }
         await _write(id, change.copyWith(locked: const Value(true)));
         await _leftovers.mealChanged(id);
+        if (meal.status == MealStatus.made) {
+          // It was this dish that was made: its food, not the other's.
+          await _pantry.putBackFor(id);
+          await _pantry.takeFor(id);
+        }
         await (_db.update(_db.plannedMeals)
               ..where((m) => m.leftoverOfId.equals(id) & m.deletedAt.isNull()))
             .write(change.copyWith(updatedAt: Value(DateTime.now())));
@@ -895,6 +901,7 @@ class PlanRepository {
           ),
         );
         await _leftovers.mealChanged(id);
+        await _pantry.takeAgainFor(id);
       });
 
   /// How much of a dish the owner eats, in servings ([portion], D-140,
@@ -929,6 +936,7 @@ class PlanRepository {
           await _shareServings(meal, by);
         }
         await _leftovers.mealChanged(id);
+        if (by != 0) await _pantry.takeAgainFor(id);
       });
 
   /// How many people eat a meal. Its servings change by as many, so a
@@ -1050,10 +1058,18 @@ class PlanRepository {
   /// Deletes a meal and the leftovers made from it. Returns every id
   /// deleted, for Undo ([restoreMeals]). Deleting leftovers alone makes
   /// the meal they came from for fewer.
-  Future<List<String>> deleteMeal(String id) => deleteMeals([id]);
+  ///
+  /// One dish deleted on its own was a mistake, so if it was made, the
+  /// pantry gets its food back (D-455).
+  Future<List<String>> deleteMeal(String id) => _db.transaction(() async {
+    final ids = await deleteMeals([id]);
+    if ((await _meal(id)).deletedAt != null) await _pantry.putBackFor(id);
+    return ids;
+  });
 
   /// [deleteMeal] for several meals at once (a selection, a period's
-  /// days). Leftovers whose meal is deleted too don't change it.
+  /// days). Leftovers whose meal is deleted too don't change it. That's
+  /// tidying up: what the made ones used stays off the pantry.
   Future<List<String>> deleteMeals(Iterable<String> ids) =>
       _db.transaction(() async {
         final all0 = await (_db.select(
@@ -1121,6 +1137,7 @@ class PlanRepository {
       if (m.mode == MealMode.leftovers && !ids.contains(m.leftoverOfId)) {
         await _shareServings(m, m.people);
       }
+      if (m.status == MealStatus.made) await _pantry.restoredFor(m.id);
     }
   });
 

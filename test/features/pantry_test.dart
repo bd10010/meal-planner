@@ -204,11 +204,11 @@ void main() {
     await pantry.add('1 onion');
     await openShopping(tester);
 
-    // Not in the pantry: the period's total, Monday's too.
+    // Not in the pantry: Monday's needs none any more either (D-455).
     expect(
       find.descendant(
         of: rowWith('Garlic', 'Chili'),
-        matching: find.text('4 cloves'),
+        matching: find.text('2 cloves'),
       ),
       findsOneWidget,
     );
